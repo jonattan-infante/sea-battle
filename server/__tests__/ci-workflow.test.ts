@@ -130,8 +130,27 @@ describe('e2e de Playwright en los PR', () => {
   });
 
   test('solo en PR (no al poner una etiqueta) y con permiso de solo lectura', () => {
-    expect(job('e2e')).toContain("if: github.event_name == 'pull_request' && github.event.action != 'labeled'");
-    for (const name of ['e2e', 'e2e-report']) expect(job(name)).toMatch(/permissions:\n\s+contents: read\n/);
+    for (const name of ['changes', 'e2e']) expect(job(name)).toContain("github.event_name == 'pull_request' && github.event.action != 'labeled'");
+    for (const name of ['changes', 'e2e', 'e2e-report']) expect(job(name)).toMatch(/permissions:\n\s+contents: read\n/);
+  });
+
+  // Un PR que solo trae documentación no corre el e2e (Jonattan, 2026-11-16); verify sí, siempre (H-29). La detección
+  // (scripts/ci/docs_only.py, con sus unitarios en test:scripts) compara el commit de prueba de la fusión con la base. Si
+  // falla, el e2e corre: lleva !cancelled() y mira que docs_only no sea 'true', nunca que sea 'false'
+  test('el e2e se salta en los PR de solo documentación y corre si la detección falla; verify y los deploys no dependen de ella', () => {
+    const changes = job('changes');
+    expect(changes).toMatch(/fetch-depth: 2\n/);
+    expect(changes).toContain('id: files');
+    expect(changes).toContain('run: python3 -B scripts/ci/docs_only.py HEAD^1 HEAD');
+    expect(changes).toContain('docs_only: ${{ steps.files.outputs.docs_only }}');
+    const e2e = job('e2e');
+    expect(e2e).toMatch(/^ {4}needs: changes$/m);
+    expect(e2e).toContain("if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'labeled' && needs.changes.outputs.docs_only != 'true' }}");
+    expect(CODE).not.toMatch(/docs_only == 'false'/);
+    expect(job('e2e-report')).toContain("if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}");
+    expect(job('verify')).not.toMatch(/needs:/);
+    for (const name of ['deploy-staging', 'deploy-production']) expect(job(name)).toMatch(/^ {4}needs: verify$/m);
+    expect(CODE).not.toMatch(/paths-ignore|paths:/); // un filtro de rutas del workflow dejaría verify esperando en main
   });
 
   test('el secreto de Clerk solo llega al paso de los tests, con la clave ficticia de reserva, y nunca a un echo', () => {
