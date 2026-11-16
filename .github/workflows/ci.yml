@@ -52,15 +52,38 @@ jobs:
       - name: Build (Next + servidor)
         run: npm run build
 
-  # e2e de Playwright en cada PR, sin desplegar nada: los tests de `npm run test:e2e` (sin @perf, @capture ni @soak, que
-  # piden GPU real o son largos) menos los @gpu, que miden por frame y con WebGL por CPU no llegan a su presupuesto. Todos
+  # ¿El PR solo trae documentación? (scripts/ci/docs_only.py: todo lo de docs/ y los .md fuera de public/). Entonces se salta
+  # el e2e; verify corre siempre (H-29). Compara el commit de prueba de la fusión (lo que el checkout trae en un PR) con su
+  # 1.er padre, la base: son los archivos que cambia el PR entero, no solo el último push. Si algo falla o no queda claro,
+  # docs_only no sale 'true' y el e2e corre
+  changes:
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.files.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v5.1.0
+        with:
+          fetch-depth: 2
+      - name: ¿Solo documentación?
+        id: files
+        run: python3 -B scripts/ci/docs_only.py HEAD^1 HEAD
+
+  # e2e de Playwright en cada PR que no sea solo documentación (changes), sin desplegar nada: los tests de
+  # `npm run test:e2e` (sin @perf, @capture ni @soak, que piden GPU real o son largos) menos los @gpu, que miden por frame
+  # y con WebGL por CPU no llegan a su presupuesto. Todos
   # siguen corriendo en el Mac. Cada shard es una máquina con su build y sus 4 servidores, y corre en serie como en el Mac
   # (workers: 1). Playwright reparte los archivos por número de tests, no por duración: con las duraciones del run
   # 40070721224, con 9 shards el más largo se queda en ~7,4 min de tests (con 8, 9 min; con 10, también 9). Al añadir
   # specs largos, revisar el reparto. El runner no tiene GPU: WebGL por llvmpipe, el OpenGL por software de Mesa (playwright.config.ts). Un
   # fallo se repite una vez y, si pasa, sale como «flaky» en el informe. No es un check obligatorio: eso lo decide Jonattan
   e2e:
-    if: github.event_name == 'pull_request' && github.event.action != 'labeled'
+    needs: changes
+    # !cancelled(): corre también si changes falla (entonces docs_only no es 'true'). Un e2e de más antes que uno de menos
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'labeled' && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
