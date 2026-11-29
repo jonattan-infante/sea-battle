@@ -307,6 +307,14 @@ describe('O-201 (AC-280 b): el stock, el cd y la am de un jugador no llegan al c
     return found;
   }
 
+  // O-218 (QA-89; AC-280 b): leaks() busca por nombre de clave, y el mismo dato con otro nombre (el total de cargas como `ch`)
+  // pasaba. Las claves que recibe B del barco de A y de sus volley son exactamente las públicas: las de ShipSnapshot, de `id` a
+  // `pw`, y las del evento volley de AC-278. Un campo nuevo obliga a tocar estas listas a propósito; cambiar el significado de
+  // uno que ya es público pasa por producto
+  const PUBLIC_SHIP_KEYS = ['id', 'k', 'c', 'n', 'o', 'x', 'z', 'h', 's', 'hp', 'mhp', 'st', 't', 'r', 'pu', 'lv', 'uf', 'fa', 'pw'];
+  const PUBLIC_VOLLEY_KEYS = ['type', 'shipId', 'targetId', 'from', 'to', 'duration', 'hits', 'cannons', 'am', 'pf'];
+  const sorted = (keys: Iterable<string>) => [...new Set(keys)].sort();
+
   test('B recibe el barco de A en el snapshot de entrada y en los deltas, sin sus pertrechos; comprar y elegir munición en A no le envía nada', async () => {
     await start({ setup: (w) => (w.startingGold = 1000) });
     const a = await join('a');
@@ -346,6 +354,18 @@ describe('O-201 (AC-280 b): el stock, el cd y la am de un jugador no llegan al c
     const all = [...before, ...b.frames];
     expect(all.filter((f) => f.me).every((f) => f.me!.id === b.welcome.playerId)).toBe(true);
     expect(all.flatMap(leaks)).toEqual([]);
+
+    // O-218: el barco de A completo lleva exactamente las públicas (`pw` solo con un poder activado, que en la entrada no hay);
+    // juntando el completo y los deltas salen todas, y ninguna más
+    const seenA = all.flatMap((f) => f.s ?? []).filter((ship) => ship.id === shipA.id);
+    const fullA = seenA.filter((ship) => ship.k !== undefined);
+    expect(fullA.length).toBeGreaterThan(0);
+    for (const ship of fullA) expect(sorted(Object.keys(ship))).toEqual(sorted(PUBLIC_SHIP_KEYS.filter((key) => key !== 'pw' || ship.pw !== undefined)));
+    expect(sorted(seenA.flatMap((ship) => Object.keys(ship)))).toEqual(sorted(PUBLIC_SHIP_KEYS));
+    // Sus volley, con la calibrada y sin la Pólvora: las de AC-278 con `am` y sin `pf`
+    const volleysA = eventsOf(all).filter((e) => e.type === 'volley' && e.shipId === shipA.id);
+    expect(volleysA.length).toBeGreaterThan(0);
+    for (const volley of volleysA) expect(sorted(Object.keys(volley))).toEqual(sorted(PUBLIC_VOLLEY_KEYS.filter((key) => key !== 'pf')));
   });
 });
 
