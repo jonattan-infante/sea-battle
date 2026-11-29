@@ -61,3 +61,17 @@ export function ac20RoutesTest(classId: string, options: { wind?: boolean } = {}
     expect({ classId, arrived }).toEqual({ classId, arrived: AC20_ROUTES });
   }, 120_000);
 }
+
+// La ruta `index` (desde 0) de las 1 000 de AC-20 para una clase: las mismas que recorre ac20RoutesTest, con la misma semilla
+// y el mismo orden de sorteos. AC-263 (c) fija la 684 del Bergantín con el Viento y Velas N3, la única que tocó una isla
+export function ac20Route(classId: string, index: number): { from: { x: number; z: number }; to: { x: number; z: number }; heading: number } {
+  const rng = createRng(2026);
+  const clearance = navClearance(classId);
+  const nav = navigatorOf(createWorld({ seed: 0, spawnNpcs: false, map: GAME_MAP }));
+  for (let i = 0; ; i++) {
+    const from = { x: (rng() * 2 - 1) * 480, z: (rng() * 2 - 1) * 480 };
+    const to = { x: (rng() * 2 - 1) * 480, z: (rng() * 2 - 1) * 480 };
+    const heading = rng() * Math.PI * 2;
+    if (i === index) return { from: nav.nearestNavigable(from, clearance), to: nav.nearestNavigable(to, clearance), heading };
+  }
+}
