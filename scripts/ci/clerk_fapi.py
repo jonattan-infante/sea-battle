@@ -2,8 +2,9 @@
 # AC-234: ¿algún test de invitado pide algo a la Frontend API de Clerk de desarrollo (*.clerk.accounts.dev)? Lee las
 # trazas de Playwright de una carpeta (test-results, con E2E_TRACE=network para que haya una por test) y cuenta, por test,
 # las peticiones a ese dominio, también las que fallan (con E2E_BLOCK_CLERK_FAPI=1 fallan todas por DNS, pero la traza las
-# registra igual). Un test es «de Clerk» si su título (o el de su describe) lleva @clerk: son los que abren el servidor
-# sin invitado (PORTS.auth). Sale con 1 si alguno que no lo es pidió algo, y con 2 si no hay ninguna traza o si las trazas
+# registra igual). Un test es «de Clerk» si su título (o el de su describe) lleva la etiqueta @clerk: son los que abren el
+# servidor sin invitado (PORTS.auth). La etiqueta es una palabra entera, como las de Playwright: «@clerk/clerk-js» en un
+# título no la lleva (O-191). Sale con 1 si alguno que no lo es pidió algo, y con 2 si no hay ninguna traza o si las trazas
 # no traen ninguna petición (Playwright solo graba la red con snapshots: true): sin red no se ha verificado nada.
 #
 # Cada traza es un zip con un par de entradas por contexto: `trace.trace` y `trace.network`, o, con varios contextos,
@@ -24,6 +25,7 @@ from urllib.parse import urlsplit
 
 FAPI_HOST = re.compile(r'(^|\.)clerk\.accounts\.dev$')
 CLERK_TAG = '@clerk'
+CLERK_TAG_WORD = re.compile(r'(?<!\S)@clerk(?!\S)')  # entre espacios, o al principio o al final
 ENTRY = re.compile(r'^(?P<prefix>(\d+-)?)trace\.(?P<kind>trace|network)$')
 EXAMPLES = 3
 
@@ -40,6 +42,11 @@ def shown(url):
     """Origen y ruta, sin query ni fragmento (pueden llevar tokens)."""
     parts = urlsplit(url)
     return f'{parts.scheme}://{parts.netloc}{parts.path}'
+
+
+def is_clerk(title):
+    """Si el título (con los de sus describe, separados por « › ») lleva la etiqueta @clerk como palabra entera."""
+    return bool(CLERK_TAG_WORD.search(title))
 
 
 def json_lines(data):
@@ -111,8 +118,8 @@ def tally(root):
 
 def report(tests, traces):
     """Las líneas del informe y el código de salida."""
-    clerk = {t: v for t, v in tests.items() if CLERK_TAG in t}
-    guest = {t: v for t, v in tests.items() if CLERK_TAG not in t}
+    clerk = {t: v for t, v in tests.items() if is_clerk(t)}
+    guest = {t: v for t, v in tests.items() if not is_clerk(t)}
     bad = {t: v for t, v in guest.items() if v['fapi']}
     lines = [
         f'{traces} trazas, {len(tests)} tests con traza ({len(guest)} de invitado, {len(clerk)} {CLERK_TAG}), '
