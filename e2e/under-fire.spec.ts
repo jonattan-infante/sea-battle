@@ -14,6 +14,7 @@ import fs from 'fs';
 import path from 'path';
 import { expect, Locator, Page, test, TestInfo } from '@playwright/test';
 import { UNDER_FIRE } from '../server/scenarios';
+import { cadence, msBound, REACT_COMMIT_FRAMES, syncDue } from './frame-rule';
 import { DebugShip, enterGame, hud, me, MIN_FRAME_MS, ships, slowFrames, waitFor } from './helpers';
 import { sailTo } from './net';
 import { OwnServer, startOwnServer } from './own-server';
@@ -32,50 +33,13 @@ test.beforeEach(async ({ context }) => {
 const PORT_TEXT = (n: number) => `Bajo fuego: el puerto abre tras ${n} s sin disparos`;
 const SAFE_R = 110;
 const EXPIRY_MS = 200; // AC-254 y AC-255: el aviso cambia ≤ 200 ms después de uf o del cruce, con la escena a ≥ 30 fps
-const SYNC_MS = 100; // el ciclo del sync del HUD (GameApp.tsx): lo que toma de cada snapshot, lo toma cada 100 ms
-const FPS30_MS = 34; // O-157: los ms solo se asertan con la mediana entre frames ≤ 34 ms (≥ 30 fps)
-
-// O-158 (BACKLOG; CI del PR #90, run 43935027066): con 650 ms entre frames, la tienda salió cerrada en el frame 2 y no en el 1.
-// Producto da 1 frame de margen a todo lo de (b), sea cual sea la causa. HIPÓTESIS del lead, sin traza: el sync cambia el
-// store entre 2 frames, pero el DOM cambia en una tarea posterior de React (la tienda se cierra en un useEffect, Shop.tsx) que
-// cae detrás del rAF del frame siguiente. La regla (a) no lleva margen: allí el cambio lo hace el ticker en el frame
-const REACT_COMMIT_FRAMES = 1;
-
-// (b) El índice del frame en que, como mucho, tiene que verse lo que toma el sync a partir del frame i: el primero que empieza
-// más de 100 ms después, más REACT_COMMIT_FRAMES (o el final de la muestra si no hay tantos)
-function syncDue(frames: { p: number }[], i: number): number {
-  const j = frames.findIndex((f, k) => k > i && f.p - frames[i].p > SYNC_MS);
-  return j < 0 ? frames.length : Math.min(frames.length, j + REACT_COMMIT_FRAMES);
-}
-
-// La cadencia de una muestra: la mediana, el p90 y el máximo entre frames, en ms
-type Cadence = { frames: number; median: number; p90: number; max: number };
-function cadence(frames: { p: number }[]): Cadence {
-  const d = frames.slice(1).map((f, i) => f.p - frames[i].p).sort((a, b) => a - b);
-  const at = (q: number) => (d.length ? d[Math.min(d.length - 1, Math.floor(q * d.length))] : Infinity);
-  return { frames: frames.length, median: at(0.5), p90: at(0.9), max: d.length ? d[d.length - 1] : Infinity };
-}
-const describeCadence = (c: Cadence) => `${c.frames} frames, entre frames mediana ${c.median.toFixed(0)} / p90 ${c.p90.toFixed(0)} / máx. ${c.max.toFixed(0)} ms`;
-
-// La cota en ms de una medida tomada por frame: se aserta solo si esa muestra va a ≥ 30 fps (al menos 6 frames y mediana ≤
-// 34 ms); si no, va al log y a las anotaciones del test como NO VERIFICADA, con la cadencia
-function msBound(label: string, ms: number, bound: number, c: Cadence): void {
-  const cad = describeCadence(c);
-  if (c.frames >= 6 && c.median <= FPS30_MS) {
-    console.log(`${label}: ${ms.toFixed(0)} ms (cota ${bound} ms, asertada) · ${cad}`);
-    expect(ms, `${label} (${cad})`).toBeLessThanOrEqual(bound);
-    return;
-  }
-  const why = `${label}: ${ms.toFixed(0)} ms NO VERIFICADA (la cota de ${bound} ms solo se aserta a ≥ 30 fps) · ${cad}`;
-  console.log(why);
-  test.info().annotations.push({ type: 'NO VERIFICADA', description: why });
-}
 
 // Un frame del HUD: el reloj, la marca del barco propio (interpolado, el que pinta el HUD), el estado del hueco de aviso,
 // el número y los botones
 interface Sample {
   p: number; // el inicio del frame (la marca de tiempo de requestAnimationFrame), en ms
   t: number; // serverTime() en ese instante: el mismo con el que decide el ticker del HUD (Hud.tsx, ZoneSlot)
+  now: number; // serverTime() al terminar la muestra, después de leer el DOM (O-252: el frame es ambiguo si uf cae entre t y now)
   uf: number;
   r: number; // distancia del barco propio al puerto
   slot: 'none' | 'pill' | 'protected' | 'under-fire';
@@ -118,7 +82,8 @@ function sample(page: Page, ms: number, mobile: boolean): Promise<Sample[]> {
             portCount: port?.querySelector('.slot__count')?.textContent ?? null,
             portFlame: !!port?.querySelector('.slot__fire svg'),
             portDisabled: port?.getAttribute('aria-disabled') ?? null,
-            shop: !!document.querySelector('[data-testid="shop"]')
+            shop: !!document.querySelector('[data-testid="shop"]'),
+            now: dbg.runtime().client.serverTime() // la última: después de leer el DOM
           });
           if (performance.now() < end) requestAnimationFrame(frame);
           else resolve(out);
@@ -128,6 +93,16 @@ function sample(page: Page, ms: number, mobile: boolean): Promise<Sample[]> {
     [ms, mobile] as const
   );
 }
+
+// O-252 (BACKLOG, «O-252, con la traza leída»; CI del run 46278437556): la muestra corre después del inicio del frame, y el
+// sync de 10 Hz del HUD (GameApp.tsx) puede quitar la marca, ya caducada, entre el inicio del frame y la muestra. Si uf cae
+// entre la hora del frame (t) y la de la muestra (now), ese frame vale con el estado de antes o con el de después. Solo ese
+// frame: la regla (a) sigue exigiendo el estado nuevo en el primer frame con t ≥ uf
+const ambiguous = (s: Pick<Sample, 't' | 'now'>, uf: number) => s.t < uf && uf <= s.now;
+const logAmbiguous = (label: string, samples: Sample[], uf: (s: Sample) => number) =>
+  samples.forEach((s, i) => {
+    if (ambiguous(s, uf(s))) console.log(`${label}: frame ${i} ambiguo (O-252): hora del frame ${s.t.toFixed(4)}, de la muestra ${s.now.toFixed(4)}, uf ${uf(s).toFixed(4)}; enseña «${s.slot}», Puerto ${s.port ?? '—'}`);
+  });
 
 // Lo que el hueco debe enseñar en un frame (D120)
 const expected = (s: Pick<Sample, 't' | 'uf' | 'r'>): Sample['slot'] => {
@@ -141,9 +116,11 @@ const expected = (s: Pick<Sample, 't' | 'uf' | 'r'>): Sample['slot'] => {
 // al llegar la marca o al empezar la muestra, el que da syncDue (b). Con la marca, el número es ceil(uf − t) ± 1, está en
 // el texto con «Bajo fuego» y «N s», y sin marca no hay ninguno
 function checkFrames(samples: Sample[], label: string): void {
+  logAmbiguous(label, samples, (s) => s.uf);
   let due = syncDue(samples, 0);
   samples.forEach((s, i) => {
     const want = expected(s);
+    const also = ambiguous(s, s.uf) ? expected({ ...s, t: s.now }) : want; // O-252: el de después, en el frame ambiguo
     const prev = samples[i - 1];
     if (prev && expected(prev) !== want) {
       const crossed = prev.r <= SAFE_R !== s.r <= SAFE_R;
@@ -152,7 +129,7 @@ function checkFrames(samples: Sample[], label: string): void {
     }
     expect(s.holders, `${label}: un solo [data-under-fire-seconds]`).toBeLessThanOrEqual(1);
     expect(s.both, `${label}: la píldora y el aviso a la vez`).toBe(false);
-    if (i >= due) expect(s.slot, `${label}: estado en el frame ${i} (t = ${s.t.toFixed(3)}, uf ${s.uf.toFixed(2)}, r ${s.r.toFixed(1)}), debido desde el frame ${due}`).toBe(want);
+    if (i >= due) expect([want, also], `${label}: estado en el frame ${i} (t = ${s.t.toFixed(3)}, muestra ${s.now.toFixed(3)}, uf ${s.uf.toFixed(2)}, r ${s.r.toFixed(1)}), debido desde el frame ${due}`).toContain(s.slot);
     if (s.slot === 'pill' || s.slot === 'under-fire') {
       expect(s.holders).toBe(1);
       const n = s.n!;
@@ -177,7 +154,7 @@ function expiryDelay(samples: Sample[], before: Sample['slot'], after: Sample['s
   expect(late.length, 'frames tras uf').toBeGreaterThan(0);
   expect(late[0].slot, `el primer frame tras uf (t = ${late[0].t.toFixed(3)}, uf ${uf.toFixed(3)})`).toBe(after);
   expect(late.filter((s) => s.slot === before).map((s) => s.t.toFixed(3)), `frames tras uf con «${before}»`).toEqual([]);
-  const prior = [...samples].reverse().find((s) => s.t < uf - 0.05);
+  const prior = [...samples].reverse().find((s) => s.t < uf - 0.05 && !ambiguous(s, uf));
   if (prior) expect(prior.slot).not.toBe(after);
   return (late[0].t - uf) * 1000;
 }
@@ -344,6 +321,7 @@ for (const mobile of [false, true]) {
     const uf = (await me(page))!.underFireUntil;
     const rest = await sample(page, Math.max(0, (uf - (await page.evaluate(() => window.__SEA_BATTLE__!.serverTime()))) * 1000) + 1000, mobile);
     // (a) Lo vuelve el ticker del hueco de aviso al caducar: en el primer frame tras uf, y ninguno después lo enseña bajo fuego
+    logAmbiguous(`AC-253 (${tag.trim()}): Puerto`, rest, () => uf);
     const lateRest = rest.filter((s) => s.t >= uf);
     expect(lateRest.length, 'frames tras uf').toBeGreaterThan(0);
     const back = lateRest[0];
@@ -351,7 +329,7 @@ for (const mobile of [false, true]) {
     expect(lateRest.filter((s) => s.port !== null).map((s) => s.t.toFixed(3)), 'frames tras uf con Puerto desactivado').toEqual([]);
     console.log(`AC-253 (${tag.trim()}): Puerto vuelve en el primer frame tras uf, ${((back.t - uf) * 1000).toFixed(0)} ms después`);
     msBound(`AC-253 (${tag.trim()}): Puerto vuelve tras uf`, (back.t - uf) * 1000, EXPIRY_MS, cadence(rest));
-    expect(rest.filter((s) => s.t < uf - 0.05).every((s) => s.port === 'under-fire')).toBe(true);
+    expect(rest.filter((s) => s.t < uf - 0.05 && !ambiguous(s, uf)).every((s) => s.port === 'under-fire')).toBe(true);
     await pressPort(page, mobile);
     await expect(page.getByTestId('shop')).toBeVisible();
   });
