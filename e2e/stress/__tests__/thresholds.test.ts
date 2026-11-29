@@ -30,8 +30,8 @@ const ok = (): Measured => ({
   errorLines: 0,
   unsavedFrames: 0,
   unknownRejections: 0,
-  progress: { matched: 20, total: 20 },
-  load: { pvpSinkings: 25, npcSinkings: 60, purchases: 14, minFiringMinutes: 9, roleSwap: true }
+  progress: { matched: 20, ready: 20, total: 20 },
+  load: { pvpSinkings: 25, npcSinkings: 60, purchases: 14, minFiringMinutes: 9, roleSwap: true, minStoresIntents: 12, minStoresRefusals: 2 }
 });
 
 const failed = (r: ReturnType<typeof evaluate>) => [...r.noise, ...r.checks, ...r.load].filter((c) => !c.pass).map((c) => c.id);
@@ -60,7 +60,7 @@ describe('veredicto de AC-142', () => {
     ['errores', (m: Measured) => (m.errorLines = 1)],
     ['unsaved', (m: Measured) => (m.unsavedFrames = 3)],
     ['avisos-desconocidos', (m: Measured) => (m.unknownRejections = 1)], // AC-280 d (O-202): un aviso que el bot no sabe leer
-    ['progreso', (m: Measured) => (m.progress = { matched: 19, total: 20 })]
+    ['progreso', (m: Measured) => (m.progress = { matched: 19, ready: 20, total: 20 })]
   ])('una cota roja (%s) con la carga dentro de los límites: RECHAZADO', (id, breakIt) => {
     const m = ok();
     breakIt(m);
@@ -123,7 +123,10 @@ describe('veredicto de AC-142', () => {
     ['carga-compras', (m: Measured) => (m.load.purchases = 9)],
     ['carga-disparos', (m: Measured) => (m.load.minFiringMinutes = 7)],
     ['carga-roles', (m: Measured) => (m.load.roleSwap = false)],
-    ['carga-cliente-21', (m: Measured) => (m.client21 = { tried: false, full: false })]
+    ['carga-cliente-21', (m: Measured) => (m.client21 = { tried: false, full: false })],
+    ['carga-pertrechos', (m: Measured) => (m.load.minStoresIntents = 9)], // O-259: ≥ 10 intenciones de pertrechos por bot
+    ['carga-rechazos-pertrechos', (m: Measured) => (m.load.minStoresRefusals = 0)], // O-259: ≥ 1 rechazo de D146 por bot
+    ['listos', (m: Measured) => (m.progress = { matched: 19, ready: 19, total: 20 })] // O-257: un bot sin dar su último frame
   ])('todo en verde con la carga incompleta (%s): NO VERIFICADO', (id, breakIt) => {
     const m = ok();
     breakIt(m);
@@ -180,5 +183,22 @@ describe('sumUnknownRejections (AC-280 d)', () => {
   test('1 aviso del segundo bot: la cota avisos-desconocidos en rojo y la corrida RECHAZADO', () => {
     const r = evaluate({ ...ok(), unknownRejections: sumUnknownRejections([{ unknownRejections: {} }, { unknownRejections: { 'Un aviso nuevo': 1 } }]) }, AC142);
     expect([r.verdict, failed(r)]).toEqual(['RECHAZADO', ['avisos-desconocidos']]);
+  });
+});
+
+// O-257 (QA-95): la fila de la BD se compara con el último frame solo si el bot lo dio listo (en la zona, parado, sin objetivo
+// ni marca). Una fila distinta de un bot listo es un fallo del servidor; un bot que no llegó listo no tiene con qué comparar
+describe('progreso y bots listos (O-257)', () => {
+  test('una fila distinta de un bot listo: RECHAZADO por progreso, aunque otro no llegara listo', () => {
+    const m = ok();
+    m.progress = { matched: 18, ready: 19, total: 20 };
+    const r = evaluate(m, AC142);
+    expect([r.verdict, failed(r)]).toEqual(['RECHAZADO', ['progreso', 'listos']]);
+  });
+
+  test('los 20 listos y las 20 filas iguales: la cota de progreso en verde con 0 que faltan', () => {
+    const r = evaluate(ok(), AC142);
+    expect(r.checks.find((c) => c.id === 'progreso')).toMatchObject({ value: 0, limit: 0, pass: true });
+    expect(r.load.find((c) => c.id === 'listos')).toMatchObject({ value: 20, limit: 20, pass: true });
   });
 });
