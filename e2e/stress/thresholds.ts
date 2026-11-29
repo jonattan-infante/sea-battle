@@ -26,8 +26,12 @@ export const AC142 = {
   minNpcSinkings: 40,
   minPurchases: 10,
   minFiringMinutes: 8,
-  minStoresIntents: 10, // O-259: intenciones de pertrechos de cada bot en los 10 min (usePower, selectAmmo y buy de un lote)
-  minStoresRefusals: 1, // O-259: rechazos de los pertrechos (D146) que reconoce cada bot
+  // O-259 (criterio final de producto, en los 10 min medidos): cada bot, ≥ 10 intenciones de uso (usePower y selectAmmo, sin
+  // la forzada) y ≥ 1 andanada especial; los 20, ≥ 20 rechazos de los pertrechos de D146 reconocidos, de ≥ 2 claves
+  minStoresUse: 10,
+  minSpecialVolleys: 1,
+  minStoresRefusals: 20,
+  minStoresRefusalKeys: 2,
   minutes: 10
 };
 export type Bounds = typeof AC142;
@@ -69,7 +73,7 @@ export interface Measured {
   // O-257: ready, los bots que dieron su último frame listos (en la zona, parados, sin objetivo ni marca); matched, de esos, los
   // que tienen la fila de la BD igual a su último frame. Sin estar listo no hay último frame con el que comparar
   progress: { matched: number; ready: number; total: number };
-  load: { pvpSinkings: number; npcSinkings: number; purchases: number; minFiringMinutes: number; roleSwap: boolean; minStoresIntents: number; minStoresRefusals: number };
+  load: { pvpSinkings: number; npcSinkings: number; purchases: number; minFiringMinutes: number; roleSwap: boolean; minStoresUse: number; minSpecialVolleys: number; storesRefusals: number; storesRefusalKeys: number };
 }
 
 // AC-280 (d), O-217: los avisos de rechazo que los bots no saben leer, sumados de todos los bots y de todos los textos (cada
@@ -152,8 +156,10 @@ export function evaluate(m: Measured, b: Bounds): { verdict: Verdict; reason: st
     ge('carga-disparos', 'Minutos con disparos, el peor bot', m.load.minFiringMinutes, b.minFiringMinutes),
     eq('carga-roles', 'Intercambio de roles a los 5 min (1 = hecho)', m.load.roleSwap ? 1 : 0, 1),
     eq('carga-cliente-21', 'Intento del cliente 21 a los 5 min (1 = hecho)', m.client21.tried ? 1 : 0, 1),
-    ge('carga-pertrechos', 'Intenciones de pertrechos, el peor bot (O-259)', m.load.minStoresIntents, b.minStoresIntents),
-    ge('carga-rechazos-pertrechos', 'Rechazos de pertrechos reconocidos (D146), el peor bot (O-259)', m.load.minStoresRefusals, b.minStoresRefusals),
+    ge('carga-pertrechos', 'Intenciones de uso de pertrechos (usePower y selectAmmo, sin la forzada), el peor bot (O-259)', m.load.minStoresUse, b.minStoresUse),
+    ge('carga-andanadas-especiales', 'Andanadas especiales, el peor bot (O-259)', m.load.minSpecialVolleys, b.minSpecialVolleys),
+    ge('carga-rechazos-pertrechos', 'Rechazos de los pertrechos de D146 reconocidos, los 20 bots (O-259)', m.load.storesRefusals, b.minStoresRefusals),
+    ge('carga-claves-rechazos', 'Claves distintas de esos rechazos (O-259)', m.load.storesRefusalKeys, b.minStoresRefusalKeys),
     eq('listos', 'Bots que dieron su último frame en la zona, parados, sin objetivo ni marca (O-257)', m.progress.ready, m.progress.total)
   ];
   const red = checks.filter((c) => !c.pass);
