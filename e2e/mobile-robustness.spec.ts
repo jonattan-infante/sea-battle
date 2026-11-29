@@ -141,7 +141,7 @@ test.describe('Selección táctil @mobile', () => {
       await page.touchscreen.tap(merchant.screen!.sx, merchant.screen!.sy);
       await expect(page.getByTestId('target-frame')).toHaveAttribute('data-target-id', merchant.id);
 
-      const ids = ['m-attack', 'm-target', 'm-repair', 'm-port', 'player-frame', 'target-frame', 'minimap'];
+      const ids = ['m-attack', 'm-target', 'm-repair', 'm-port', 'm-wind', 'm-powder', 'm-ammo', 'player-frame', 'target-frame', 'minimap']; // 1.4: AC-274 a
       const boxes: Record<string, Box> = {};
       for (const id of ids) {
         const box = await page.getByTestId(id).boundingBox();
@@ -151,7 +151,7 @@ test.describe('Selección táctil @mobile', () => {
       console.log(`AC-80 (844×390): ${ids.map((id) => `${id} ${Math.round(boxes[id].width)}×${Math.round(boxes[id].height)}@${Math.round(boxes[id].x)},${Math.round(boxes[id].y)}`).join(' · ')}`);
       expect(boxes['m-attack'].width).toBeGreaterThanOrEqual(64);
       expect(boxes['m-attack'].height).toBeGreaterThanOrEqual(64);
-      for (const id of ['m-target', 'm-repair', 'm-port']) {
+      for (const id of ['m-target', 'm-repair', 'm-port', 'm-wind', 'm-powder', 'm-ammo']) {
         expect(boxes[id].width, id).toBeGreaterThanOrEqual(48);
         expect(boxes[id].height, id).toBeGreaterThanOrEqual(48);
       }
