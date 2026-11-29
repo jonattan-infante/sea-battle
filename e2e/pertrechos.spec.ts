@@ -11,7 +11,7 @@ import { pwCards } from '../src/client/pertrechos';
 import { POWER_COOLDOWN, POWER_DURATION } from '../src/game/constants';
 import { noChargesText, powerActiveText, stockFullText } from '../src/game/pertrechos-texts';
 import type { PlayerView } from '../src/game/types';
-import { closePwWelcome, DebugShip, enterGame, glbBeforeEntry, installCommitCounter, commits, me, ships, trackSocket, waitFor } from './helpers';
+import { closePwWelcome, DebugShip, enterGame, glbBeforeEntry, installCommitCounter, commits, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { intents, intentNames, Net, sailTo, volleysBy } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -816,13 +816,16 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
     const HOLD_MS = 22_000;
     const sloop = await startOwnServer({ SEA_BATTLE_NPCS: '0' });
     try {
+      // O-258: con E2E_MIN_FRAME_MS (≥ 1000 en el control), el primer frame tras montarse el panel tarda ≥ 1 s. Va antes que
+      // el resto de scripts de inicio, para que la medida use los mismos frames que la página
+      if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
       await page.route('**/hold-entry.glb', async (route) => {
         await new Promise((r) => setTimeout(r, HOLD_MS));
         await route.abort();
       });
       await glbBeforeEntry(page, '/hold-entry.glb', 40_000);
       await page.addInitScript(() => {
-        const w = { shownAt: 0, hiddenAt: 0, coverGoneAt: 0, underCover: false };
+        const w = { mountedAt: 0, shownAt: 0, hiddenAt: 0, coverGoneAt: 0, underCover: false };
         (window as unknown as { __hold: typeof w }).__hold = w;
         const check = () => {
           const panel = document.querySelector('[data-testid="pw-welcome"]');
@@ -830,6 +833,7 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
           if (!covered && !w.coverGoneAt && document.querySelector('.game-root [data-testid="loading"]')) w.coverGoneAt = performance.now();
           if (panel && covered) w.underCover = true;
           if (panel && !w.shownAt) {
+            w.mountedAt = performance.now();
             w.shownAt = -1;
             requestAnimationFrame((t) => (w.shownAt = t));
           }
@@ -842,9 +846,9 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
       const welcome = page.getByTestId('pw-welcome');
       await expect(welcome).toBeVisible();
       await expect(welcome).toBeHidden({ timeout: 30_000 });
-      const w = await page.evaluate(() => (window as unknown as { __hold: { shownAt: number; hiddenAt: number; coverGoneAt: number; underCover: boolean } }).__hold);
+      const w = await page.evaluate(() => (window as unknown as { __hold: { mountedAt: number; shownAt: number; hiddenAt: number; coverGoneAt: number; underCover: boolean } }).__hold);
       const lasted = w.hiddenAt - w.shownAt;
-      console.log(`AC-261 (f) con la entrada retenida: portada fuera a los ${(w.coverGoneAt / 1000).toFixed(2)} s · bienvenida visible ${((w.shownAt - w.coverGoneAt) / 1000).toFixed(2)} s después · se fue a los ${(lasted / 1000).toFixed(2)} s · bajo la portada ${w.underCover}`);
+      console.log(`AC-261 (f) con la entrada retenida: portada fuera a los ${(w.coverGoneAt / 1000).toFixed(2)} s · bienvenida visible ${((w.shownAt - w.coverGoneAt) / 1000).toFixed(2)} s después (primer frame a ${(w.shownAt - w.mountedAt).toFixed(0)} ms de montarse; E2E_MIN_FRAME_MS ${MIN_FRAME_MS}) · se fue a los ${(lasted / 1000).toFixed(2)} s · bajo la portada ${w.underCover}`);
       expect(w.coverGoneAt).toBeGreaterThanOrEqual(20_000); // la portada tapó el juego ≥ 20 s
       expect(w.underCover).toBe(false);
       expect(w.shownAt).toBeGreaterThanOrEqual(w.coverGoneAt);
