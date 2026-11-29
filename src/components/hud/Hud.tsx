@@ -24,7 +24,7 @@ import {
   xpProgress,
   zoneSlotOf
 } from '../../client/hud-logic';
-import { dismissPwWelcome, MeHud, openPwWelcome, Relation, TargetHud, useHud } from '../../client/hud-store';
+import { dismissPwWelcome, MeHud, openPwWelcome, Relation, startPwWelcomeTimer, TargetHud, useHud } from '../../client/hud-store';
 import { ammoButton, ammoSlot, loadedAmmo, powerFacts, powerSlot, PW_KEYS, SlotView } from '../../client/pertrechos';
 import { PW_SHORT, PwKind } from '../../game/pertrechos-texts';
 import { isArrowCode } from '../../client/key-bindings';
@@ -902,6 +902,10 @@ function PwWelcome() {
   const open = state === 'open';
   useLayoutEffect(() => {
     window.dispatchEvent(new Event(HUD_BLOCKS_EVENT));
+    if (!open) return;
+    // O-258: los 20 s empiezan en el primer frame después de montarse el panel, que es el primero que lo pinta
+    const frame = requestAnimationFrame(startPwWelcomeTimer);
+    return () => cancelAnimationFrame(frame);
   }, [open]);
   if (!open) return null;
   return (
