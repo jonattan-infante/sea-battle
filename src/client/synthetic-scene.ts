@@ -13,6 +13,9 @@ import { createRng } from '../game/vec';
 import type { RenderShip } from './game-client';
 import type { RenderSource } from './runtime';
 
+// 1.4: los poderes de la escena estándar con pertrechos, en ciclos de 15 s activos y 5 s sin poder (AC-281 a y e)
+const POWER_CYCLE = 20;
+
 export type SceneName = 'hero' | 'standard' | 'showcase' | 'damage' | 'gallery';
 
 export interface SceneShip {
@@ -30,6 +33,9 @@ export interface SceneShip {
   protectedFor?: number; // s de protección desde el inicio de la escena
   level?: number; // nivel de un jugador (1.1, la insignia de su placa); por defecto, el 1
   family?: FamilyChoice; // familia de un jugador (1.3, el modelo de AC-227); por defecto, sin familia
+  // Poderes (1.4, `pw`): los que lleva. `fixed`: activos desde el principio y sin acabar (las capturas de las láminas A y C);
+  // si no, en ciclos de 15 s activos y 5 s sin poder, desfasados por barco (AC-281 a y e: poderes que empiezan y acaban)
+  powers?: { w?: boolean; p?: boolean; fixed?: boolean; endAt?: number };
 }
 
 export interface SceneDuel {
@@ -38,6 +44,8 @@ export interface SceneDuel {
   period: number; // s entre andanadas
   offset: number; // s hasta la primera
   accuracy: number;
+  am?: 'c' | 'l'; // 1.4 (§17.5): munición especial de sus andanadas
+  pf?: true; // con la Pólvora (§17.4)
 }
 
 export interface SceneSpec {
@@ -99,6 +107,7 @@ export class SyntheticSource implements RenderSource {
   private readonly pending: { at: number; event: GameEvent }[] = [];
   private readonly listeners = new Set<(e: GameEvent) => void>();
   private readonly rng: () => number;
+  private readonly powered: { ship: RenderShip; spec: NonNullable<SceneShip['powers']>; phase: number }[] = [];
   private readonly t0 = performance.now();
   private time = 0;
 
@@ -119,6 +128,7 @@ export class SyntheticSource implements RenderSource {
         family: s.kind === 'player' ? s.family ?? 'none' : null,
         powers: null
       };
+      if (s.powers) this.powered.push({ ship, spec: s.powers, phase: (this.powered.length * 3.7) % POWER_CYCLE });
       this.ships.push(ship);
       this.byId.set(s.id, ship);
       this.motions.push({ ship, x0: s.x, z0: s.z, heading0: s.heading, speed: s.speed, orbit: s.orbit });
@@ -144,6 +154,14 @@ export class SyntheticSource implements RenderSource {
         s.x = m.x0 + Math.sin(m.heading0) * m.speed * t;
         s.z = m.z0 + Math.cos(m.heading0) * m.speed * t;
       }
+    }
+    // Los poderes de la escena (1.4): fijos, o en ciclos que se activan y acaban. Un objeto nuevo solo al cambiar, como `pw`
+    for (const p of this.powered) {
+      const end = p.spec.fixed ? (p.spec.endAt ?? 1e6) : Math.floor((t + p.phase) / POWER_CYCLE) * POWER_CYCLE - p.phase + 15;
+      const cur = p.ship.powers;
+      const w = p.spec.w ? end : undefined;
+      const pp = p.spec.p ? end : undefined;
+      if (!cur || cur.w !== w || cur.p !== pp) p.ship.powers = { ...(w !== undefined ? { w } : {}), ...(pp !== undefined ? { p: pp } : {}) };
     }
     for (const d of this.duels) {
       if (t >= d.next) {
@@ -175,7 +193,10 @@ export class SyntheticSource implements RenderSource {
     const distance = Math.hypot(target.x - shooter.x, target.z - shooter.z);
     const duration = distance / CANNONBALL_SPEED;
     const damage = (stats.cannon ?? CANNON_LEVELS[CANNON_LEVELS.length - 1]).damage;
-    this.emit({ type: 'volley', shipId: shooter.id, targetId: target.id, from: { x: shooter.x, z: shooter.z }, to: { x: target.x, z: target.z }, duration, hits, cannons });
+    const volley: GameEvent = { type: 'volley', shipId: shooter.id, targetId: target.id, from: { x: shooter.x, z: shooter.z }, to: { x: target.x, z: target.z }, duration, hits, cannons };
+    if (d.am) volley.am = d.am;
+    if (d.pf) volley.pf = true;
+    this.emit(volley);
     const impact: GameEvent = { type: 'impact', shipId: target.id, byShipId: shooter.id, damage: hits * damage, hits, misses: cannons - hits, pos: { x: target.x, z: target.z } };
     this.pending.push({ at: t + duration, event: impact });
     this.pending.sort((a, b) => a.at - b.at);
@@ -283,7 +304,9 @@ export function heroScene(view: SceneView): SceneSpec {
 // (sceneIslands). standard-scene.test.ts comprueba que ningún punto de la órbita de ningún barco queda a menos de su margen
 // (radio + navClearance) de un círculo, con las islas de la 1.0 y con las de la 1.1 (AC-210). families: el peor caso de
 // AC-197 (AC-227 b), con los 20 jugadores en Navío, la mitad de cada familia (alternas); el 21.º, el del jefe, no cambia
-export function standardScene(view: SceneView, options: { i2?: boolean; islands?: readonly IslandDef[]; families?: boolean } = {}): SceneSpec {
+// powers (1.4; AC-281 a, VFX-33): el peor caso de los pertrechos, con los 20 jugadores con los 2 poderes (en ciclos que empiezan y
+// acaban) y sus andanadas con munición especial y la Pólvora
+export function standardScene(view: SceneView, options: { i2?: boolean; islands?: readonly IslandDef[]; families?: boolean; powers?: boolean } = {}): SceneSpec {
   const rng = createRng(89);
   const islands = options.islands ?? GAME_MAP.islands;
   const isle = island('I1', islands);
@@ -320,14 +343,15 @@ export function standardScene(view: SceneView, options: { i2?: boolean; islands?
   const hpFor = (i: number) => (i % 7 === 0 ? 0.2 : i % 5 === 0 ? 0.4 : 0.7 + 0.3 * rng());
   const ships: SceneShip[] = roster.map((r, i) => ({
     id: `s${i + 1}`, kind: r.kind, classId: r.classId, name: r.name, ...(r.family ? { family: r.family } : {}), x: cells[i].x + (rng() - 0.5) * 4, z: cells[i].z + (rng() - 0.5) * 4,
-    heading: rng() * Math.PI * 2, hp: hpFor(i), speed: r.kind === 'merchant' ? 2 : 3, orbit: 5
+    heading: rng() * Math.PI * 2, hp: hpFor(i), speed: r.kind === 'merchant' ? 2 : 3, orbit: 5,
+    ...(options.powers && r.kind === 'player' ? { powers: { w: true, p: true } } : {})
   }));
   // 8 duelos jugador ↔ pirata (en los dos sentidos) entre barcos cercanos
   const duels: SceneDuel[] = [];
   for (let k = 0; k < 8; k++) {
     const a = ships[k * 2];
     const b = ships[20 + (k % 12)];
-    duels.push({ shooter: a.id, target: b.id, period: 3 + rng(), offset: rng() * 2, accuracy: 0.75 });
+    duels.push({ shooter: a.id, target: b.id, period: 3 + rng(), offset: rng() * 2, accuracy: 0.75, ...(options.powers ? { am: k % 2 ? 'l' : 'c', pf: true } as const : {}) });
     duels.push({ shooter: b.id, target: a.id, period: 4.5, offset: 1 + rng() * 2, accuracy: 0.6 });
   }
   return { name: 'standard', focus, seed: 89, ships, duels };

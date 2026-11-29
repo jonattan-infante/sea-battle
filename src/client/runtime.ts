@@ -27,6 +27,8 @@ import { FloatingTextLayer, LabelLayer, LabelTarget, OverlayHost, ReloadState, S
 import { DAMAGE_FX, Effects, RENDER_ORDER, rgba } from './vfx/effects';
 import { makeRing, RING_MODE, RingSpec } from './vfx/rings';
 import { VolleyRandom, volleySide } from './vfx/volley';
+import { BallStyle } from './vfx/balls';
+import { halosOf, POWER_FX, powerLevel, specialTrail, VOLLEY_FX, volleyArc } from './vfx/powers';
 import { damageScene, galleryScene, heroScene, islandsForScene, SceneName, showcaseScene, standardScene, SyntheticSource } from './synthetic-scene';
 
 const deg = Math.PI / 180;
@@ -139,6 +141,13 @@ interface ShipView extends LabelTarget {
   repairClock: number;
   smokeSlot: boolean;
   fireSlot: boolean;
+  // 1.4 (VFX-SPEC §17): la intensidad de cada poder en este frame (entrada, salida y últimos 3 s) y sus emisores
+  wind: number;
+  powder: number;
+  gustDist: number;
+  gustSide: 1 | -1;
+  gustAt: number; // s del reloj de VFX de la última ráfaga
+  powderAcc: number;
 }
 
 interface VolleyRecord {
@@ -151,6 +160,7 @@ interface VolleyRecord {
   shown: boolean;
   expires: number; // s del reloj de VFX
   hitIndex: number;
+  pf: boolean; // 1.4: andanada con la Pólvora (el barril delante del número, §17.4)
 }
 
 interface Flight {
@@ -170,6 +180,9 @@ interface Flight {
   tx: number; tz: number; // última posición conocida del objetivo
   arc: number;
   trailAt: number;
+  am: '' | 'c' | 'l'; // 1.4 (§17.5): munición especial de la andanada
+  pf: boolean; // con la Pólvora (§17.4)
+  special: boolean; // lleva su estela especial (el presupuesto de §17.5)
 }
 
 interface WreckState {
@@ -204,7 +217,7 @@ export class VfxDirector {
     for (let i = 0; i < FLIGHT_CAPACITY; i++) {
       this.flights.push({
         active: false, fired: false, volley: null, shooterId: '', targetId: '', start: 0, duration: 0, hit: false, side: 1, cannon: 0,
-        mine: false, mx: 0, my: 0, mz: 0, ox: 0, oy: 0, oz: 0, tx: 0, tz: 0, arc: 1.5, trailAt: 0
+        mine: false, mx: 0, my: 0, mz: 0, ox: 0, oy: 0, oz: 0, tx: 0, tz: 0, arc: 1.5, trailAt: 0, am: '', pf: false, special: false
       });
     }
   }
@@ -240,7 +253,7 @@ export class VfxDirector {
           if (record.hits > 0 ? record.arrivedHit : record.arrivedAny) this.showNumber(record);
         } else {
           // Andanada anterior a nuestra llegada al área: el número sale ya
-          this.showNumber({ shooterId: e.byShipId, targetId: e.shipId, hits: e.hits, arrivedHit: true, arrivedAny: true, impact: { damage: e.damage, hits: e.hits }, shown: false, expires: 0, hitIndex: 0 });
+          this.showNumber({ shooterId: e.byShipId, targetId: e.shipId, hits: e.hits, arrivedHit: true, arrivedAny: true, impact: { damage: e.damage, hits: e.hits }, shown: false, expires: 0, hitIndex: 0, pf: false });
         }
         break;
       }
@@ -280,7 +293,7 @@ export class VfxDirector {
     if (e.shipId === myId) rt.onOwnVolley();
     const record: VolleyRecord = {
       shooterId: e.shipId, targetId: e.targetId, hits: e.hits, arrivedHit: false, arrivedAny: false, impact: null, shown: false,
-      expires: t + e.duration + e.cannons * 0.045 + 1.5, hitIndex: 0
+      expires: t + e.duration + e.cannons * 0.045 + 1.5, hitIndex: 0, pf: e.pf === true
     };
     this.volleys.push(record);
     if (this.volleys.length > 64) this.volleys.shift();
@@ -295,6 +308,7 @@ export class VfxDirector {
     const hitMask = rand.hitMask(count, e.hits);
     const d = Math.hypot(e.to.x - e.from.x, e.to.z - e.from.z);
     const tModel = target?.model;
+    const low = rt.mobile || rt.lowQuality;
     for (let k = 0; k < count; k++) {
       const f = this.flights.find((x) => !x.active) ?? this.oldestFlight();
       f.active = true;
@@ -313,8 +327,11 @@ export class VfxDirector {
       f.mx = e.from.x;
       f.my = 1.2;
       f.mz = e.from.z;
-      f.arc = Math.max(1.5, Math.min(5, 0.06 * d));
+      f.am = e.am ?? '';
+      f.pf = e.pf === true;
+      f.arc = volleyArc(d, f.am === 'l'); // la Bala ligera, más alta (§17.5)
       f.trailAt = 0;
+      f.special = (f.am !== '' || f.pf) && specialTrail(k, count, mine, low);
       if (f.hit) {
         // Punto aleatorio dentro de la elipse del casco (0,6·L/2 × 0,6·B/2) a 0,6·F, en coordenadas del casco
         const L = tModel?.recipe.L ?? 20;
@@ -362,7 +379,7 @@ export class VfxDirector {
     let kind: DamageTextKind = 'others';
     if (mineShot) kind = r.impact.damage >= DAMAGE_TEXT.heavyRatio * s.maxHp ? 'heavy' : 'dealt';
     else if (mineHit) kind = 'taken';
-    rt.floating?.spawn(kind, `−${r.impact.damage}`, s.x, label.y, s.z, r.targetId, now);
+    rt.floating?.spawn(kind, `−${r.impact.damage}`, s.x, label.y, s.z, r.targetId, now, r.pf);
   }
 
   // Por frame: balas en vuelo
@@ -407,8 +424,9 @@ export class VfxDirector {
       const y = f.my + (iy - f.my) * s + lift;
       const z = f.mz + (iz - f.mz) * s;
       const shadowPx = 6 * (1 - 0.5 * (lift / f.arc));
-      balls.push(x, y, z, shadowPx / rt.ppm, 0.35 * Math.max(0, 1 - y / 8));
-      if (trails && f.mine && t - f.trailAt >= 0.06) {
+      balls.push(x, y, z, shadowPx / rt.ppm, 0.35 * Math.max(0, 1 - y / 8), this.ballStyle(f));
+      if (f.special) this.specialTrail(f, x, y, z, t);
+      else if (trails && f.mine && f.am === '' && !f.pf && t - f.trailAt >= 0.06) {
         f.trailAt = t;
         fx.ballTrail(x, y, z);
       }
@@ -416,6 +434,46 @@ export class VfxDirector {
     balls.end((rt.mobile ? 6 : 7) / rt.ppm, CAM_RIGHT, rt.camUp);
     // Andanadas cuyo impacto no llegó (objetivo protegido o hundido): se descartan
     while (this.volleys.length > 0 && this.volleys[0].expires < t) this.volleys.shift();
+  }
+
+  // El estilo de la bala de una andanada especial (§17.4 y §17.5): null es la rasa
+  private readonly styles = {
+    c: { core: new THREE.Color(VOLLEY_FX.normal.core), rim: new THREE.Color(VOLLEY_FX.calibratedRim), size: 1, glowScale: 1, glowAlpha: 0 },
+    l: { core: new THREE.Color(VOLLEY_FX.normal.core), rim: new THREE.Color(VOLLEY_FX.lightRim), size: 1, glowScale: 1, glowAlpha: 0 },
+    pf: { core: new THREE.Color(VOLLEY_FX.powderCore), rim: new THREE.Color(VOLLEY_FX.powderRim), size: 1, glowScale: VOLLEY_FX.powderGlow.scale, glowAlpha: VOLLEY_FX.powderGlow.alpha },
+    pfl: { core: new THREE.Color(VOLLEY_FX.powderCore), rim: new THREE.Color(VOLLEY_FX.powderRim), size: 1, glowScale: VOLLEY_FX.powderGlow.scale, glowAlpha: VOLLEY_FX.powderGlow.alpha }
+  } satisfies Record<string, BallStyle>;
+
+  private ballStyle(f: Flight): BallStyle | undefined {
+    if (f.am === '' && !f.pf) return undefined;
+    // La ligera mide 5 px en escritorio y en móvil (la rasa, 7 y 6)
+    const lightSize = VOLLEY_FX.lightBallPx / (this.rt.mobile ? 6 : 7);
+    this.styles.l.size = this.styles.pfl.size = lightSize;
+    if (f.pf) return f.am === 'l' ? this.styles.pfl : this.styles.pf;
+    return f.am === 'c' ? this.styles.c : this.styles.l;
+  }
+
+  // Las estelas especiales (§17.5): trazadora con la calibrada; puntos orquídea con la ligera; brasas con la Pólvora (con la
+  // calibrada manda la trazadora). Las emite el reloj de VFX, sin la estela de humo de §3
+  private specialTrail(f: Flight, x: number, y: number, z: number, t: number): void {
+    const fx = this.rt.effects;
+    if (f.am === 'c') {
+      if (t - f.trailAt < VOLLEY_FX.tracerEveryS) return;
+      const dt = f.trailAt > 0 ? t - f.trailAt : VOLLEY_FX.tracerEveryS;
+      f.trailAt = t;
+      const dx = f.tx - f.mx;
+      const dz = f.tz - f.mz;
+      const horiz = Math.hypot(dx, dz) / Math.max(0.05, f.duration);
+      fx.tracer(x, y, z, dx, 0, dz, horiz * dt);
+    } else if (f.am === 'l') {
+      if (t - f.trailAt < VOLLEY_FX.lightTrailEveryS) return;
+      f.trailAt = t;
+      fx.lightTrail(x, y, z);
+    } else if (f.pf) {
+      if (t - f.trailAt < VOLLEY_FX.powderTrailEveryS) return;
+      f.trailAt = t;
+      fx.powderTrail(x, y, z);
+    }
   }
 
   private fire(f: Flight): void {
@@ -434,7 +492,7 @@ export class VfxDirector {
     const h = shooter.ship.heading;
     const dx = f.side * Math.cos(h);
     const dz = -f.side * Math.sin(h);
-    rt.effects.muzzle(f.mx, f.my, f.mz, dx, dz, shooter.model.recipe.cannonScale);
+    rt.effects.muzzle(f.mx, f.my, f.mz, dx, dz, shooter.model.recipe.cannonScale, f.pf);
   }
 
   private arrive(f: Flight, x: number, y: number, z: number, target: ShipView | undefined, now: number): void {
@@ -444,7 +502,7 @@ export class VfxDirector {
     if (f.hit && target) {
       const index = record ? record.hitIndex++ : 0;
       if (visible) {
-        rt.effects.impact(x, Math.max(y, 0.5), z, index);
+        rt.effects.impact(x, Math.max(y, 0.5), z, index, 1, f.pf ? VOLLEY_FX.powderFlash : 1);
         rt.vfxCounters.hits++;
       }
       target.hitAt = now;
@@ -507,7 +565,17 @@ export class VfxDirector {
         const vmax = SHIP_CLASSES[view.model.classId]?.maxSpeed ?? 10;
         const sinkK = s.state === 'sinking' ? clamp01((now - s.sinkingSince) / SINK_MS) : 0;
         contact.push(s.x, s.z, s.heading, 1.4 * r.B, 1.1 * r.L, (0.22 + 0.13 * clamp01(s.speed / vmax)) * (1 - sinkK));
+        // 1.4 (§17.1 a §17.3, D131): un halo por poder alrededor del casco, con la espuma de contacto (los de fuera primero)
+        if (shown) {
+          for (const h of halosOf(view.wind, view.powder)) {
+            const level = h.power === 'wind' ? view.wind : view.powder;
+            const b = r.B / 2 + h.margin;
+            const w = Math.max(POWER_FX.haloWidthM, POWER_FX.haloWidthPx / rt.ppm) / b;
+            contact.pushHalo(s.x, s.z, s.heading, r.L / 2 + h.margin, b, w, h.veil ? POWER_FX.haloVeil : 0, h.power === 'wind' ? this.windColor : this.powderColor, POWER_FX.haloAlpha * level);
+          }
+        }
       }
+      if (s.state === 'alive' && shown) this.powerParticles(view, dt, low);
 
       // Estela por distancia recorrida (densidad constante)
       const moved = Math.hypot(s.x - view.lastX, s.z - view.lastZ);
@@ -523,13 +591,13 @@ export class VfxDirector {
           if (!shown) continue;
           const fw = Math.sin(s.heading);
           const fz = Math.cos(s.heading);
-          fx.wakeStern(s.x - fw * r.L / 2, s.z - fz * r.L / 2, s.heading, r.B, f, lifeScale);
+          fx.wakeStern(s.x - fw * r.L / 2, s.z - fz * r.L / 2, s.heading, r.B, f, lifeScale, view.wind > 0);
           view.wakeCount++;
           if (view.wakeCount % 2 === 0) {
             for (const side of SIDES) {
               const bx = s.x + fw * r.L / 2 + Math.cos(s.heading) * side * r.B / 2;
               const bz = s.z + fz * r.L / 2 - Math.sin(s.heading) * side * r.B / 2;
-              fx.wakeBow(bx, bz, s.heading, r.B, s.speed, f, side, lifeScale);
+              fx.wakeBow(bx, bz, s.heading, r.B, s.speed, f, side, lifeScale, view.wind > 0);
             }
           }
         }
@@ -613,6 +681,47 @@ export class VfxDirector {
       this.sinking(view, now, dt, shown);
     }
     contact.end();
+  }
+
+  private readonly windColor = new THREE.Color(POWER_FX.wind);
+  private readonly powderColor = new THREE.Color(POWER_FX.powder);
+
+  // 1.4 (§17.1 y §17.2, D132): las ráfagas del Viento (solo navegando, por distancia, alternando banda y por fuera del halo)
+  // y las brasas de la Pólvora (de una porta al azar de las 2 bandas). Su α inicial lleva la intensidad del poder
+  private powerParticles(view: ShipView, dt: number, low: boolean): void {
+    const fx = this.rt.effects;
+    const s = view.ship;
+    const r = view.model.recipe;
+    const t = fx.time;
+    if (view.wind > 0 && s.speed > 0.6) {
+      const moved = Math.hypot(s.x - view.lastX, s.z - view.lastZ);
+      if (moved < 20) view.gustDist += moved;
+      const step = Math.max(1.5, 0.06 * r.L);
+      const life = POWER_FX.gustLife[low ? 1 : 0];
+      while (view.gustDist >= step) {
+        view.gustDist -= step;
+        if (t - view.gustAt < life / POWER_FX.gustMax) continue; // ≤ 10 vivas por barco
+        view.gustAt = t;
+        view.gustSide = view.gustSide === 1 ? -1 : 1;
+        const lx = view.gustSide * (r.B / 2 + 4.0 + Math.random() * 2.5);
+        const lz = (Math.random() - 0.5) * r.L;
+        const h = s.heading;
+        fx.gust(s.x + lx * Math.cos(h) + lz * Math.sin(h), s.z - lx * Math.sin(h) + lz * Math.cos(h), h, r.L, view.wind, life);
+      }
+    } else view.gustDist = 0;
+    if (view.powder > 0) {
+      view.powderAcc += dt * POWER_FX.embersPerS[low ? 1 : 0];
+      const port = view.model.sockets.cannonsPort;
+      const stbd = view.model.sockets.cannonsStbd;
+      while (view.powderAcc >= 1) {
+        view.powderAcc -= 1;
+        const side: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+        const sockets = side === 1 ? port : stbd;
+        if (sockets.length === 0) continue;
+        this.v.copy(sockets[Math.floor(Math.random() * sockets.length)]).applyMatrix4(view.mesh.matrix);
+        fx.powderEmber(this.v.x, this.v.y, this.v.z, side * Math.cos(s.heading), -side * Math.sin(s.heading), view.powder);
+      }
+    } else view.powderAcc = 0;
   }
 
   // Punto aleatorio de la cubierta en coordenadas de mundo (queda en this.v)
@@ -1276,8 +1385,9 @@ export class GameRuntime implements OverlayHost, ChipHost {
   // cualquier nivel: rellenar la pantalla con el ppm de N1 juntaría los barcos un 19 % (Q23, D31).
   // i2: la escena estándar con la población del I2 (AC-89, la variante de producto). families: en la estándar, el peor caso
   // de AC-197, con los 20 jugadores en Navío y la mitad de cada familia (AC-227 b); en la galería, las 15 combinaciones
-  // ammo (1.4): la munición cargada de la escena, para el círculo de alcance de la lámina C (D140)
-  startScene(name: SceneName, options: { myShipId?: string; cannonLevel?: number; i2?: boolean; families?: boolean; ammo?: AmmoId; ammoStock?: number } = {}): SyntheticSource {
+  // ammo (1.4): la munición cargada de la escena, para el círculo de alcance de la lámina C (D140). powers (1.4): la estándar
+  // con el peor caso de los pertrechos (AC-281 a)
+  startScene(name: SceneName, options: { myShipId?: string; cannonLevel?: number; i2?: boolean; families?: boolean; ammo?: AmmoId; ammoStock?: number; powers?: boolean } = {}): SyntheticSource {
     this.sceneCannonLevel = options.cannonLevel ?? 1;
     this.sceneAmmo = options.ammo ?? NORMAL_AMMO;
     this.sceneAmmoStock = options.ammoStock ?? 20;
@@ -1286,7 +1396,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
       : { w: this.viewW, h: this.viewH, ppm: this.targetPpm(), sinT: this.sinT };
     // AC-210: las islas que pinta y usa la escena (islandsForScene): las de la bienvenida en las de prueba; las de la 1.0 en la portada
     const islands = islandsForScene(name, this.client.welcome);
-    const spec = name === 'hero' ? heroScene(view) : name === 'showcase' ? showcaseScene() : name === 'damage' ? damageScene() : name === 'gallery' ? galleryScene({ families: options.families }) : standardScene(view, { i2: options.i2, islands, families: options.families });
+    const spec = name === 'hero' ? heroScene(view) : name === 'showcase' ? showcaseScene() : name === 'damage' ? damageScene() : name === 'gallery' ? galleryScene({ families: options.families }) : standardScene(view, { i2: options.i2, islands, families: options.families, powers: options.powers });
     const source = new SyntheticSource(options.myShipId ? { ...spec, myShipId: options.myShipId } : spec, islands);
     this.setSource(source);
     return source;
@@ -1585,7 +1695,8 @@ export class GameRuntime implements OverlayHost, ChipHost {
       smoke: false, fire: false, smokeAcc: 0, fireAcc: 0, coreAcc: 0, emberAcc: 0, repairAcc: 0, chipAcc: 0, wakeDist: 0, wakeCount: 0,
       lastX: ship.x, lastZ: ship.z, hitAt: -Infinity, lastDamagedAt: -Infinity, heel: 1, emergeAt: -Infinity, sinkFx: false,
       sinkRingAcc: 0, sprayAcc: 0, debris: false, fireUnder: [false, false, false], shieldEnd: -Infinity, wasProtected: false,
-      lastHp: ship.hp, repairGain: 0, repairClock: 0, smokeSlot: false, fireSlot: false
+      lastHp: ship.hp, repairGain: 0, repairClock: 0, smokeSlot: false, fireSlot: false,
+      wind: 0, powder: 0, gustDist: 0, gustSide: 1, gustAt: -Infinity, powderAcc: 0
     };
   }
 
@@ -1653,6 +1764,10 @@ export class GameRuntime implements OverlayHost, ChipHost {
       view.wasProtected = prot;
       const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(2 * Math.PI * 2 * t)); // VFX §12
       fx.uShield.value = prot ? pulse : Math.max(0, 1 - (now - view.shieldEnd) / 300) * pulse;
+      // 1.4 (§17.0, §17.1): la intensidad de cada poder con el reloj del servidor, igual en todos los clientes (VFX-29)
+      view.wind = s.state === 'dead' ? 0 : powerLevel(s.powers?.w, serverTime, this.reducedMotion);
+      view.powder = s.state === 'dead' ? 0 : powerLevel(s.powers?.p, serverTime, this.reducedMotion);
+      fx.uWind.value = view.wind;
     }
     this.shipShadows.end();
   }

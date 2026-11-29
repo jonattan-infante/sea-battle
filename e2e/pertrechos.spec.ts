@@ -132,6 +132,9 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     // (e): sigue atacando el mismo objetivo, sin cancelAttack, stop ni moveTo
     expect(intentNames(net).filter((n) => !PW_INTENTS.has(n))).toEqual([]);
     expect((await probe(page)).target).toBe(merchant.id);
+    // VFX-31 (§17.4): con la Pólvora activa, el número de daño lleva el barril delante; sin ella, oculto
+    const barrels = page.locator('.wo-float [data-testid="float-powder"]');
+    await expect.poll(async () => barrels.evaluateAll((els) => els.filter((e) => (e as HTMLElement).style.display !== 'none' && (e.closest('.wo-float') as HTMLElement).style.display !== 'none').length), { timeout: 15_000 }).toBeGreaterThan(0);
   });
 
   test('AC-276: Viento activo, Pólvora en enfriamiento y la calibrada cargada con 13; la ranura cambia en el frame del fin', async ({ page }) => {

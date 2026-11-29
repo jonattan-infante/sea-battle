@@ -4,15 +4,18 @@ import * as THREE from 'three';
 import { PALETTE, RING_COLORS } from '../art';
 import { BallLayer, ContactLayer } from './balls';
 import { makeSpec, ParticlePool, ParticleSpec, SHAPE } from './particles';
+import { POWER_FX, VOLLEY_FX } from './powers';
 import { RingLayer } from './rings';
 
 // renderOrder (§0.2): océano 0 → sombras de los barcos con GLB 0,5 (ship-shadow.ts) → P_WATER 1 → P_CONTACT 2 → islas 3 →
 // RINGS 4 → barcos 5 → sombras de las balas 6 → balas 7 → P_ALPHA 8 → P_ADD 9
 export const RENDER_ORDER = { ocean: 0, shipShadows: 0.5, water: 1, contact: 2, islands: 3, rings: 4, ships: 5, shadows: 6, balls: 7, alpha: 8, add: 9 };
 
+// 1.4 (VFX-SPEC §17.8, O-165): P_CONTACT de 64 a 96 (los halos) y P_ADD de 384 a 512 (las brasas y la trazadora); 0 llamadas
+// de dibujo más. Con el pool lleno, el ring buffer recicla la partícula más vieja, como siempre
 export const POOLS = {
-  desktop: { add: 384, alpha: 1280, water: 768, balls: 96, contact: 64, rings: 64 }, // P_ALPHA con los cuerpos de llama (D21)
-  mobile: { add: 192, alpha: 640, water: 384, balls: 64, contact: 64, rings: 64 }
+  desktop: { add: 512, alpha: 1280, water: 768, balls: 96, contact: 96, rings: 64 }, // P_ALPHA con los cuerpos de llama (D21)
+  mobile: { add: 256, alpha: 640, water: 384, balls: 64, contact: 96, rings: 64 }
 };
 
 // §6 humo y fuego de vida baja: tasas por socket (1/s) y vidas (s) (D20, D21), y barcos que los llevan a la vez, los
@@ -68,8 +71,18 @@ const C = {
   repair: [rgba('#3DDC97', 0.9), rgba('#3DDC97', 0)],
   chip: [rgba('#C9965E', 1), rgba('#C9965E', 0)],
   sparkle: [rgba('#FFF2B3', 1), rgba('#FFF2B3', 0)],
-  goldSpark: [rgba(RING_COLORS.wreck, 1), rgba('#FFB347', 0)]
+  goldSpark: [rgba(RING_COLORS.wreck, 1), rgba('#FFB347', 0)],
+  // 1.4 (VFX-SPEC §17): Pólvora (fogonazo, brasas y estela), Viento (estela teñida y ráfagas) y munición especial
+  powderCore: [rgba('#FFFFFF', 1), rgba('#FFD27A', 0)],
+  powderPlume: [rgba('#FF6A1F', 0.9), rgba('#D9381A', 0)],
+  windWake: [rgba(POWER_FX.windWake, 1), rgba(POWER_FX.windWake, 0)],
+  tracer: [rgba(VOLLEY_FX.calibratedRim, 1), rgba(VOLLEY_FX.calibratedRim, 0)],
+  lightTrail: [rgba(VOLLEY_FX.lightTrail, 0.7), rgba(VOLLEY_FX.lightTrail, 0)],
+  powderTrail: [rgba(POWER_FX.powder, 0.8), rgba(POWER_FX.powder, 0)]
 };
+// Colores que llevan la intensidad del poder en su α inicial (m(t), §17.3): se copian y se escala el α al emitir
+const GUST = [rgba(POWER_FX.gustHead, 0.9), rgba(POWER_FX.wind, 0)];
+const EMBER = [rgba(POWER_FX.emberHot, 0.85), rgba(POWER_FX.powder, 0)];
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -88,6 +101,7 @@ export class Effects {
   private readonly wakeTmp = new Float32Array(4);
   private readonly wakeTmp1 = new Float32Array(4);
   private readonly wakeColors = [this.wakeTmp, this.wakeTmp1];
+  private readonly fadeTmp = [new Float32Array(4), new Float32Array(4)];
 
   constructor(mobile: boolean) {
     this.mobile = mobile;
@@ -116,6 +130,7 @@ export class Effects {
       water: this.water.live(this.time),
       balls: this.balls.active,
       contact: this.contact.active,
+      halos: this.contact.halos, // 1.4 (VFX-33): halos de los poderes en P_CONTACT
       rings: this.rings.active
     };
   }
@@ -160,14 +175,25 @@ export class Effects {
     s.vz = z * speed;
   }
 
+  // Una pareja de colores con el α inicial × k (la intensidad del poder), en un búfer reutilizado
+  private faded(colors: Float32Array[], k: number): Float32Array[] {
+    const [a, b] = this.fadeTmp;
+    a.set(colors[0]);
+    a[3] *= k;
+    b.set(colors[1]);
+    return this.fadeTmp;
+  }
+
   // ---- §1 Fogonazo (5 partículas por cañón) y §2 humo (3) ----
-  muzzle(x: number, y: number, z: number, dx: number, dz: number, scale: number): void {
-    let s = this.spec(x, y, z, 0.1, 0.9 * scale, 1.5 * scale, C.muzzleCore, SHAPE.disc);
-    s.pxMin = 10;
+  // powder (1.4, §17.4): con la Pólvora, × 1,35 (mínimo 14 px), núcleo blanco a #FFD27A, penacho #FF6A1F y 6 chispas
+  muzzle(x: number, y: number, z: number, dx: number, dz: number, scale: number, powder = false): void {
+    const k = powder ? VOLLEY_FX.powderMuzzle : 1;
+    let s = this.spec(x, y, z, 0.1, 0.9 * scale * k, 1.5 * scale * k, powder ? C.powderCore : C.muzzleCore, SHAPE.disc);
+    s.pxMin = powder ? 14 : 10;
     this.add.emit(s);
-    s = this.spec(x + dx * 0.9, y, z + dz * 0.9, 0.1, 0.6 * scale, 1.2 * scale, C.muzzlePlume, SHAPE.disc);
+    s = this.spec(x + dx * 0.9, y, z + dz * 0.9, 0.1, 0.6 * scale * k, 1.2 * scale * k, powder ? C.powderPlume : C.muzzlePlume, SHAPE.disc);
     this.add.emit(s);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (powder ? VOLLEY_FX.powderSparks : 3); i++) {
       s = this.spec(x, y, z, 0.25, 0.18, 0.18, C.spark, SHAPE.streak);
       this.cone(s, dx, 0, dz, 25 * (Math.PI / 180), 9);
       s.gravity = -9.8;
@@ -212,8 +238,9 @@ export class Effects {
   }
 
   // ---- §5 Impacto en madera (18 partículas; desde el 5.º impacto de la andanada, 4 chispas y 3 astillas) ----
-  impact(x: number, y: number, z: number, index: number, scale = 1): void {
-    let s = this.spec(x, y, z, 0.09, 1.6 * scale, 1.6 * scale, C.flash, SHAPE.disc);
+  // flash (1.4, §17.4): el destello de una andanada con Pólvora, × 1,3
+  impact(x: number, y: number, z: number, index: number, scale = 1, flash = 1): void {
+    let s = this.spec(x, y, z, 0.09, 1.6 * scale * flash, 1.6 * scale * flash, C.flash, SHAPE.disc);
     s.pxMin = 14;
     this.add.emit(s);
     const sparks = index >= 4 ? 4 : 8;
@@ -334,26 +361,80 @@ export class Effects {
   }
 
   // ---- §8 Estela ----
-  wakeStern(x: number, z: number, heading: number, beam: number, f: number, lifeScale: number): void {
-    this.wakeTmp.set(C.wake[0]);
+  // wind (1.4, §17.1): con el Viento, la espuma de popa y el bigote salen en #90ECE4 con el mismo α
+  wakeStern(x: number, z: number, heading: number, beam: number, f: number, lifeScale: number, wind = false): void {
+    this.wakeTmp.set(wind ? C.windWake[0] : C.wake[0]);
     this.wakeTmp[3] = 0.55 * f;
-    this.wakeTmp1.set(C.wake[1]);
+    this.wakeTmp1.set(wind ? C.windWake[1] : C.wake[1]);
     const s = this.spec(x, 0, z, 2.6 * lifeScale, 0.6 * beam, 1.6 * beam, this.wakeColors, SHAPE.foam);
     s.rot = heading;
     s.stretch = 0.8 / 0.6;
     this.water.emit(s);
   }
 
-  wakeBow(x: number, z: number, heading: number, beam: number, speed: number, f: number, side: 1 | -1, lifeScale: number): void {
-    this.wakeTmp.set(C.wake[0]);
+  wakeBow(x: number, z: number, heading: number, beam: number, speed: number, f: number, side: 1 | -1, lifeScale: number, wind = false): void {
+    this.wakeTmp.set(wind ? C.windWake[0] : C.wake[0]);
     this.wakeTmp[3] = 0.45 * f;
-    this.wakeTmp1.set(C.wake[1]);
+    this.wakeTmp1.set(wind ? C.windWake[1] : C.wake[1]);
     const s = this.spec(x, 0, z, 1.6 * lifeScale, 0.3 * beam, 0.9 * beam, this.wakeColors, SHAPE.foam);
     // Velocidad lateral perpendicular al rumbo: las dos manchas forman la V del bigote
     s.vx = Math.cos(heading) * side * 0.15 * speed;
     s.vz = -Math.sin(heading) * side * 0.15 * speed;
     s.rot = heading;
     this.water.emit(s);
+  }
+
+  // ---- §17 Pertrechos (1.4) ----
+  // Ráfaga del Viento (§17.1, D132): en el agua, alineada con el rumbo y quieta en el mundo; largo max(0,40·L; 24 px), ancho
+  // max(0,6 m; 2 px). k: la intensidad del poder (m(t)), que escala el α inicial
+  gust(x: number, z: number, heading: number, length: number, k: number, life: number): void {
+    const width = Math.max(0.6, 2 / this.ppm);
+    const len = Math.max(0.4 * length, 24 / this.ppm);
+    const s = this.spec(x, 0, z, life, width, width, this.faded(GUST, k), SHAPE.streak);
+    s.rot = heading + Math.PI / 2; // el eje estirado (X local de la partícula) a lo largo del rumbo
+    s.stretch = len / width;
+    this.water.emit(s);
+  }
+
+  // Brasa de la Pólvora (§17.2, D132): de una porta, sube y cae; 0,45 → 0,2 m (mínimo 4 px), vida 0,9 s
+  powderEmber(x: number, y: number, z: number, dx: number, dz: number, k: number): void {
+    const s = this.spec(x, y, z, 0.9, 0.45, 0.2, this.faded(EMBER, k), SHAPE.streak);
+    s.vx = dx * 1.0;
+    s.vy = 3.2 + rand(-0.4, 0.4);
+    s.vz = dz * 1.0;
+    s.gravity = -2.5;
+    s.drag = 0.5;
+    s.stretch = 1.5;
+    s.pxMin = 4;
+    this.add.emit(s);
+  }
+
+  // Trazadora de la Bala calibrada (§17.5): una raya blanca de 2,2 px en la dirección del vuelo, vida 0,15 s. La dirección
+  // la da una velocidad mínima (la forma 4 se estira según la velocidad en pantalla); el largo, el tramo entre 2 emisiones
+  tracer(x: number, y: number, z: number, dx: number, dy: number, dz: number, segment: number): void {
+    const width = VOLLEY_FX.tracerPx / this.ppm;
+    const s = this.spec(x, y, z, VOLLEY_FX.tracerLife, width, width, C.tracer, SHAPE.streak);
+    const l = Math.hypot(dx, dy, dz) || 1;
+    s.vx = (dx / l) * 0.01;
+    s.vy = (dy / l) * 0.01;
+    s.vz = (dz / l) * 0.01;
+    s.stretch = Math.max(1, segment / width);
+    s.pxMin = VOLLEY_FX.tracerPx;
+    this.add.emit(s);
+  }
+
+  // Estela punteada de la Bala ligera (§17.5): discos orquídea de 0,5 a 1,2 m (mínimo 4 px), vida 0,5 s
+  lightTrail(x: number, y: number, z: number): void {
+    const s = this.spec(x, y, z, 0.5, 0.5, 1.2, C.lightTrail, SHAPE.disc);
+    s.pxMin = 4;
+    this.alpha.emit(s);
+  }
+
+  // Brasas tras la bala roja (§17.4): 0,4 m (mínimo 3 px), vida 0,25 s
+  powderTrail(x: number, y: number, z: number): void {
+    const s = this.spec(x, y, z, 0.25, 0.4, 0.4, C.powderTrail, SHAPE.disc);
+    s.pxMin = 3;
+    this.add.emit(s);
   }
 
   // ---- §12 Reaparición: 3 ondas de 2 m a 2,4·L ----
