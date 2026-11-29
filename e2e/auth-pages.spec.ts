@@ -337,7 +337,7 @@ async function run(page: Page, size: Size) {
   await page.waitForURL((u) => u.pathname === '/');
 }
 
-test.describe('AD-35 · AC-140: inicio de sesión y registro como el juego', () => {
+test.describe('AD-35 · AC-140: inicio de sesión y registro como el juego @clerk', () => {
   test('1440×900: tarjeta centrada, fondo de la landing, en español, con el aspecto de §16.3 y la vuelta a la portada', async ({ page }) => {
     test.setTimeout(120_000);
     await run(page, { w: 1440, h: 900, label: '1440×900' });
@@ -366,7 +366,7 @@ test('D58–D60: las claves de la tabla de errores están en la localización de
 
 // HIPÓTESIS de D58: Clerk busca el error por su código en unstable__errors, también user_locked, que no está en sus tipos
 // ni en esES. Se comprueba con una respuesta simulada de la Frontend API al crear el inicio de sesión: no toca Clerk
-test('D58: user_locked sale con el texto de la tabla (respuesta simulada de Clerk)', async ({ page }) => {
+test('D58: user_locked sale con el texto de la tabla (respuesta simulada de Clerk) @clerk', async ({ page }) => {
   const where = '/sign-in 1440×900, con user_locked simulado';
   await page.route(/\/v1\/client\/sign_ins\?/, (route) =>
     route.request().method() !== 'POST'
@@ -397,7 +397,7 @@ const secretKey = () =>
 // (Turnstile), así que va con un Testing Token de @clerk/testing, solo de la instancia de desarrollo. Solo se envían
 // usuarios que la instancia rechaza según su /v1/environment, y se comprueba que ningún registro se completa: no se crea
 // ninguna cuenta
-test.describe('D58 en el registro, con Testing Token', () => {
+test.describe('D58 en el registro, con Testing Token @clerk', () => {
   test('1440×900: usuario de 3 caracteres y usuario solo numérico', async ({ page }) => {
     test.setTimeout(120_000);
     const key = secretKey();
