@@ -299,9 +299,11 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(probe).toContain('gpu_real: ${{ steps.probe.outputs.gpu_real }}');
   });
 
-  test('(b) frente al tag anterior, en Linux y en el macOS de (a), con el A/A antes del A/B y las trazas subidas', () => {
+  test('(b) frente al tag anterior, solo en el macOS de (a), con el A/A antes del A/B y las trazas subidas', () => {
     const b = job('ac90-relative');
-    expect(b).toContain('runner: [ubuntu-26.04, macos-15]');
+    // O-187 (QA-85; producto, 2026-11-29): Linux con llvmpipe sale de (b)
+    expect(b).toMatch(/^ {4}runs-on: macos-15$/m);
+    expect(b).not.toMatch(/matrix|ubuntu|llvmpipe|runner\.os/);
     expect(b).toContain('fetch-depth: 0');
     expect(b).toContain(`tag="\${BASELINE:-$(git tag -l 'v*' --sort=-v:refname | grep -vxF "v\${version}" | head -1)}"`);
     expect(b).toContain('git worktree add --detach "$RUNNER_TEMP/base" "$tag"');
