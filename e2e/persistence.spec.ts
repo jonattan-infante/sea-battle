@@ -7,7 +7,7 @@ import { expect, Page, test } from '@playwright/test';
 import { Client } from 'pg';
 import { upgradePrice } from '../src/game/constants';
 import { levelOf, rankOf } from '../src/game/xp';
-import { LegacyProgress, migrated, rowV1, rowV2, rowV3 } from '../server/__tests__/fixtures/progress-rows';
+import { LegacyProgress, migrated, rowV1, rowV2, rowV4 } from '../server/__tests__/fixtures/progress-rows';
 import { startTempCluster, TempCluster } from '../server/__tests__/pg/cluster';
 import { migrate } from '../server/db/migrate';
 import { createPool } from '../server/db/pool';
@@ -47,10 +47,12 @@ async function open(page: Page, query: string): Promise<void> {
   await page.waitForFunction(() => window.__SEA_BATTLE__?.ready() === true, null, { timeout: 30_000 });
 }
 
+// Todo SavedProgress, también el `stock` de la 1.4: el tipo de retorno hace que una clave nueva rompa el typecheck aquí,
+// en vez de dejar fuera de la comparación lo que el cliente recibe
 const progress = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate((): SavedProgress | null => {
     const p = window.__SEA_BATTLE__!.player() as SavedProgress | null;
-    return p ? { gold: p.gold, xp: p.xp, ships: p.ships, activeShip: p.activeShip, families: p.families, family: p.family } : null;
+    return p ? { gold: p.gold, xp: p.xp, ships: p.ships, activeShip: p.activeShip, families: p.families, family: p.family, stock: p.stock } : null;
   });
 
 test('AC-97: con 750 de oro, Cañones N2 y un Bergantín, recargar devuelve exactamente eso, también tras reiniciar el servidor', async ({ page }) => {
@@ -69,7 +71,7 @@ test('AC-97: con 750 de oro, Cañones N2 y un Bergantín, recargar devuelve exac
   const expected: SavedProgress = { ...migrated(seeded), gold: 750, ships: { sloop: { cannons: 1, hull: 1, sails: 1 }, brig: { cannons: 2, hull: 1, sails: 1 } } };
   await waitFor(() => progress(page), (p) => JSON.stringify(p) === JSON.stringify(expected), 5000, 50);
   const rows = await sql<{ state: unknown }>('SELECT state FROM player_progress WHERE user_id = $1', ['test-ana']);
-  expect(rows[0].state).toEqual(rowV3(expected)); // la fila de la 1.0 pasa a v: 3 al escribir (AC-219)
+  expect(rows[0].state).toEqual(rowV4(expected, expected.stock)); // la fila de la 1.0 pasa a v: 4 al escribir, con los pertrechos de bienvenida (GDD §13, 1.4; AC-219 y AC-261 c)
 
   // 1) Recargar la página
   await open(page, '?testUser=ana');
