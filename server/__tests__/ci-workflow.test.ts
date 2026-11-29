@@ -307,13 +307,28 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(b).toContain('fetch-depth: 0');
     expect(b).toContain(`tag="\${BASELINE:-$(git tag -l 'v*' --sort=-v:refname | grep -vxF "v\${version}" | head -1)}"`);
     expect(b).toContain('git worktree add --detach "$RUNNER_TEMP/base" "$tag"');
-    expect(b).toContain('AC90_OUT="$RUNNER_TEMP/ac90" npx tsx scripts/ci/ac90-relative.ts');
-    expect(b).toContain('python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90"');
+    // El método de producto del 2026-11-29 (O-188): calentamiento, 6 pares de 30 s por fase, mediana de los cocientes y
+    // una repetición entera si el A/A sale de la cota, que solo depende del A/A (retry lo escribe ac90_relative.py)
+    const bSteps = b.split(/\n {6}- /);
+    const at = (title: string) => bSteps.findIndex((x) => x.startsWith(`name: ${title}\n`));
+    const [m1, v1, m2, v2] = ['Medida (AC-235 b)', 'Veredicto (AC-235 b)', 'Medida, la repetición (AC-235 b)', 'Veredicto de la repetición (AC-235 b)'].map(at);
+    expect([v1 - m1, m2 - v1, v2 - m2]).toEqual([1, 1, 1]);
+    expect(bSteps[m1]).toContain('AC90_OUT="$RUNNER_TEMP/ac90/1" npx tsx scripts/ci/ac90-relative.ts');
+    expect(bSteps[v1]).toContain('id: verdict1');
+    expect(bSteps[v1]).toContain('python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90/1" --attempt 1');
+    for (const k of [m1, v1]) expect(bSteps[k]).not.toMatch(/\bif:/);
+    for (const k of [m2, v2]) expect(bSteps[k]).toContain("if: steps.verdict1.outputs.retry == 'true'");
+    expect(bSteps[m2]).toContain('AC90_OUT="$RUNNER_TEMP/ac90/2" npx tsx scripts/ci/ac90-relative.ts');
+    expect(bSteps[v2]).toContain('python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90/2" --attempt 2');
+    expect(b).toContain('path: ${{ runner.temp }}/ac90\n'); // las trazas de los 2 intentos
     expect(b).not.toMatch(/secrets\./);
     expect(b).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk');
     const script = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'ci', 'ac90-relative.ts'), 'utf8');
-    expect(script).toContain("['aa', 'A'], ['aa', 'A2'], ['aa', 'A'], ['aa', 'A2'], ['aa', 'A'], ['aa', 'A2'],");
-    expect(script).toContain("['ab', 'A'], ['ab', 'B'], ['ab', 'A'], ['ab', 'B'], ['ab', 'A'], ['ab', 'B']");
+    expect(script).toContain("const BLOCK_S = Number(process.env.AC90_BLOCK_S ?? 30);");
+    expect(script).toContain("const PAIRS = Number(process.env.AC90_PAIRS ?? 6);");
+    expect(script).toContain("const PLAN: [string, number, Arm][] = [['warm', 0, 'A'], ['warm', 0, 'B'], ...pairs('aa', 'A2'), ...pairs('ab', 'B')];");
+    expect(script).toContain("[[phase, k + 1, 'A'], [phase, k + 1, other]]");
+    expect(script).toContain('if (!(PAIRS >= 6 && BLOCK_S >= 30))');
     expect(script).toContain("startScene('standard', { cannonLevel: 3, families: true })");
   });
 

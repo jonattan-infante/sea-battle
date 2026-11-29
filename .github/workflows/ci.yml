@@ -484,9 +484,11 @@ jobs:
 
   # AC-235 (b): AC-90 relativo. El candidato (B, lo que trae el checkout) frente a la última versión publicada (A, el tag
   # anterior: el último v* que no es el de package.json, o el de la entrada baseline), en la misma máquina y el mismo job,
-  # en el peor caso de AC-197: bloques de 60 s, primero el A/A (A A′ A A′ A A′) y después el A/B (A B A B A B). OK si el p95
-  # del trabajo por frame del hilo principal del renderer del candidato es ≤ 1,10 × el de A; NO VERIFICADO (con aviso, sin
-  # fallar) si el A/A sale de [1/1,05, 1,05]; FALLA si no (scripts/ci/ac90-relative.ts y ac90_relative.py). Solo en el
+  # en el peor caso de AC-197, con el método de producto del 2026-11-29 (O-188): un bloque de calentamiento por build que
+  # no cuenta y, por fase, 6 pares de bloques de 30 s, primero el A/A (A A′) y después el A/B (A B); el cociente de cada
+  # fase es la mediana de los cocientes de sus pares. OK si el del trabajo por frame del hilo principal del renderer del
+  # candidato es ≤ 1,10 × el de A; NO VERIFICADO (con aviso, sin fallar) si el A/A sale de [1/1,05, 1,05], después de
+  # repetir la medida una vez; FALLA si no (scripts/ci/ac90-relative.ts y ac90_relative.py). Solo en el
   # macOS de (a), con su GPU paravirtual: en Linux, llvmpipe da de 8 a 17 frames por bloque de 60 s, nunca llega a una
   # medida y gasta unos 20 min (O-187; producto, 2026-11-29). Cada build con su clave de Clerk ficticia (sin Clerk: los
   # servidores van con AUTH_BYPASS y sin NPC del servidor; la escena es la sintética del cliente)
@@ -494,7 +496,9 @@ jobs:
     needs: ac235
     if: needs.ac235.outputs.all == 'true'
     runs-on: macos-15
-    timeout-minutes: 75
+    # Una medida son 26 bloques de 30 s, más 15 s de asentamiento y la carga de cada uno (unos 23 min): con la repetición,
+    # unos 50 min
+    timeout-minutes: 90
     permissions:
       contents: read
     env:
@@ -540,15 +544,34 @@ jobs:
         env:
           AC90_A_URL: http://localhost:3200
           AC90_B_URL: http://localhost:3300
-        run: AC90_OUT="$RUNNER_TEMP/ac90" npx tsx scripts/ci/ac90-relative.ts
+        run: AC90_OUT="$RUNNER_TEMP/ac90/1" npx tsx scripts/ci/ac90-relative.ts
       - name: Veredicto (AC-235 b)
+        id: verdict1
         shell: bash
         env:
           TAG: ${{ steps.base.outputs.tag }}
         run: |
           {
             echo "### AC-90 relativo en macos-15"
-            python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90" "A=A ${TAG}" "A2=A′ ${TAG}" "B=B candidato $(git rev-parse --short HEAD)"
+            python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90/1" --attempt 1 "A=A ${TAG}" "A2=A′ ${TAG}" "B=B candidato $(git rev-parse --short HEAD)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      # Si el A/A sale de [1/1,05, 1,05], la medida entera se repite una vez; si vuelve a salir, NO VERIFICADO por ruido.
+      # La repetición depende solo del A/A, nunca del A/B (producto, 2026-11-29; O-188)
+      - name: Medida, la repetición (AC-235 b)
+        if: steps.verdict1.outputs.retry == 'true'
+        env:
+          AC90_A_URL: http://localhost:3200
+          AC90_B_URL: http://localhost:3300
+        run: AC90_OUT="$RUNNER_TEMP/ac90/2" npx tsx scripts/ci/ac90-relative.ts
+      - name: Veredicto de la repetición (AC-235 b)
+        if: steps.verdict1.outputs.retry == 'true'
+        shell: bash
+        env:
+          TAG: ${{ steps.base.outputs.tag }}
+        run: |
+          {
+            echo "### AC-90 relativo en macos-15, la repetición"
+            python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90/2" --attempt 2 "A=A ${TAG}" "A2=A′ ${TAG}" "B=B candidato $(git rev-parse --short HEAD)"
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Logs de los servidores
         if: ${{ failure() }}
