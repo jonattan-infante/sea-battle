@@ -5,12 +5,12 @@
 // Formato de la fila (GDD §13, «Formato de la fila (1.3)»): la 1.3 lee v: 1 (la de la 1.0, con 0 de XP), v: 2 (la de la
 // 1.1) y v: 3, y siempre escribe v: 3. Una v: 1 o v: 2 entra con los niveles de su `upgrades` en cada barco de
 // `ownedShips` y sin familia (Q35 y Q39; AC-219). Con las 5 clases jugables, ningún barco de la fila queda aparte.
-// Puente de la 1.3.x (GDD §13, «Lectura y escritura de la fila en la 1.4 y en la 1.3.x puente»; AC-284): también lee las
-// filas v: 4 de la 1.4, que son una v: 3 con `stock` (las cargas de los pertrechos), y rechaza lo mismo que la 1.4 (AC-282 c).
-// Con una v: 4 se juega como la 1.3, sin pertrechos: el `stock` no entra en el progreso, va aparte (RowCarry) y se vuelve a
-// escribir tal como estaba en la fila, con las claves que este juego no conoce, en una v: 4. El puente nunca cambia el
-// `stock`, así que el que se leyó al entrar es el de la última escritura. Una v: 3 se escribe en v: 3, y una v: 1 o v: 2, en
-// v: 3, como en la 1.3.0
+// 1.4 (GDD §13, «Formato de la fila (1.4)» y «Lectura y escritura de la fila en la 1.4 y en la 1.3.x puente»; AC-282): lee
+// v: 1 a v: 4 y siempre escribe v: 4, que es una v: 3 con `stock`, las cargas de los pertrechos. Una v: 1 a v: 3 entra con
+// los pertrechos de bienvenida (STARTER_STOCK, AC-261 c) y pasa a v: 4 cuando su jugador escribe, sin migración SQL. Una v: 4
+// entra con su `stock`: una clave conocida que falta cuenta como 0, y las que este juego no conoce se conservan al escribir
+// y no se juegan (AC-282 d y e). Los rechazos son los del puente 1.3.x (PR #100), que tiene que estar en prod antes que la
+// 1.4: los dos aceptan y rechazan las mismas filas (AC-282 c y AC-284 c; fixtures/progress-1.3.x.ts)
 import {
   FamilyChoice,
   GOLD_CAP,
@@ -20,11 +20,13 @@ import {
   PlayerShipClass,
   SHIP_FAMILIES,
   ShipFamily,
+  STARTER_STOCK,
+  STOCK_IDS,
   UPGRADE_LEVELS,
   UpgradeId,
   XP_CAP
 } from '../src/game/constants';
-import { ShipLevels, Upgrades } from '../src/game/types';
+import { ShipLevels, Stock, Upgrades } from '../src/game/types';
 
 export interface SavedProgress {
   gold: number;
@@ -33,6 +35,7 @@ export interface SavedProgress {
   activeShip: PlayerShipClass;
   families: ShipFamily[]; // en el orden de SHIP_FAMILIES, sin repetidos
   family: FamilyChoice; // «none» o una de families
+  stock: Stock; // las cargas de los 4 pertrechos y, de una v: 4, las claves que este juego no conoce (1.4)
 }
 
 // Ids de clase de la fila (GDD §13, «Ids de clase de la fila»), en el orden de esa tabla. Son los de la fila, no los de la
@@ -59,14 +62,9 @@ export type ProgressRow = ProgressRowV3 | ProgressRowV4;
 // Las cargas de cada pertrecho, tal como están en la fila: una clave por pertrecho, conocido o no (GDD §13, (a) a (c))
 export type RowStock = Record<string, number>;
 
-// Lo que trae la fila y el puente no juega, para volver a escribirlo tal cual: con qué versión se escribe y, en una v: 4,
-// su `stock`. Una v: 1, v: 2 o v: 3, y un usuario nuevo, se escriben en v: 3 (NEW_ROW)
-export type RowCarry = { v: 3 } | { v: 4; stock: RowStock };
-export const NEW_ROW: RowCarry = Object.freeze({ v: 3 });
-
 export interface ParsedRow {
   progress: SavedProgress;
-  carry: RowCarry;
+  starter: boolean; // una v: 1 a v: 3: entra con los pertrechos de bienvenida (AC-261 c y f)
 }
 
 const V1_KEYS = ['v', 'gold', 'upgrades', 'ownedShips', 'activeShip'];
@@ -111,49 +109,49 @@ function orderedShips(ships: ShipLevels): ShipLevels {
   return out;
 }
 
+// Las 4 del catálogo, en su orden y con las que falten a 0 (AC-282 e), y detrás las que este juego no conoce, tal cual
+function orderedStock(stock: Partial<RowStock>): Stock {
+  const out = {} as Stock;
+  for (const id of STOCK_IDS) out[id] = stock[id] ?? 0;
+  for (const [key, n] of Object.entries(stock)) if (!(STOCK_IDS as readonly string[]).includes(key) && n !== undefined) out[key] = n;
+  return out;
+}
+
 // Copia del progreso de un jugador (Player o PlayerView), sin referencias compartidas
 export function progressOf(p: SavedProgress): SavedProgress {
-  return { gold: p.gold, xp: p.xp, ships: orderedShips(p.ships), activeShip: p.activeShip, families: [...p.families], family: p.family };
+  return { gold: p.gold, xp: p.xp, ships: orderedShips(p.ships), activeShip: p.activeShip, families: [...p.families], family: p.family, stock: orderedStock(p.stock) };
 }
 
-// Lo que se escribe en la columna state (jsonb), con `families` en el orden de §6. Las claves de `ships` van en el orden de
-// la tabla de ids, aunque Postgres guarde las de un objeto en el suyo (GDD §13). Con la versión que se leyó (AC-284 a y b):
-// una v: 4 sigue en v: 4, con una copia del `stock` de la fila, sin quitar ni añadir claves; lo demás (y un usuario nuevo),
-// en v: 3, como en la 1.3.0 (AC-218)
-export function serializeProgress(p: SavedProgress, carry: RowCarry = NEW_ROW): ProgressRow {
+// Lo que se escribe en la columna state (jsonb): siempre v: 4 (AC-282 a), con `families` en el orden de §6 y el `stock` con
+// las 4 del catálogo y las claves que no conoce (AC-282 d). Las claves de `ships` van en el orden de la tabla de ids, aunque
+// Postgres guarde las de un objeto en el suyo (GDD §13)
+export function serializeProgress(p: SavedProgress): ProgressRowV4 {
   const ships: Record<string, Upgrades> = {};
   for (const [classId, levels] of Object.entries(orderedShips(p.ships))) ships[classId] = levels;
-  const row: ProgressRowV3 = { v: 3, gold: p.gold, xp: p.xp, ships, activeShip: p.activeShip, families: SHIP_FAMILIES.filter((f) => p.families.includes(f)), family: p.family };
-  return carry.v === 4 ? { ...row, v: 4, stock: { ...carry.stock } } : row;
-}
-
-// Huella de la fila que escribe `p` con `carry`, sin depender del orden de las claves de un objeto. persistence.ts reconoce
-// con ella en la BD un intento suyo que venció en el cliente (O-42 b): con una v: 4, el `stock` también tiene que ser el
-// suyo, porque otra versión pudo escribir el mismo progreso con otro
-export function rowKey(p: SavedProgress, carry: RowCarry = NEW_ROW): string {
-  return JSON.stringify(serializeProgress(p, carry), (_key, value: unknown) =>
-    isPlainObject(value) ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, value[k]])) : value
-  );
+  return { v: 4, gold: p.gold, xp: p.xp, ships, activeShip: p.activeShip, families: SHIP_FAMILIES.filter((f) => p.families.includes(f)), family: p.family, stock: orderedStock(p.stock) };
 }
 
 // Huella para saber si cambió algo desde la última escritura (cero escrituras en reposo). No depende del orden de las
-// claves; lleva la XP (la de un coatacante que gana XP sin oro también se escribe), los niveles de cada barco y las familias
+// claves; lleva la XP (la de un coatacante que gana XP sin oro también se escribe), los niveles de cada barco, las familias y,
+// desde la 1.4, las cargas (gastarlas se escribe como el oro, en ≤ 5 s y al desconectarse: AC-282 b). Con la fila escrita
+// solo desde el progreso, también es la huella de la fila (O-42 b)
 export function progressKey(p: SavedProgress): string {
   const ships = ROW_SHIPS.map((c) => {
     const levels = p.ships[c];
     return levels ? UPGRADE_IDS.map((id) => levels[id]) : null;
   });
-  return JSON.stringify([p.gold, p.xp, ships, p.activeShip, SHIP_FAMILIES.map((f) => p.families.includes(f)), p.family]);
+  const stock = Object.entries(orderedStock(p.stock)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return JSON.stringify([p.gold, p.xp, ships, p.activeShip, SHIP_FAMILIES.map((f) => p.families.includes(f)), p.family, stock]);
 }
 
 // Acepta exactamente las filas v: 1 de la 1.0, las v: 2 de la 1.1, las v: 3 de la 1.3 y las v: 4 de la 1.4, y rechaza las
-// demás como registro corrupto (AC-131, AC-156, AC-282 c y GDD §13, «Se rechazan»). Una v: 1 o v: 2 pasa a v: 3 con la
-// primera escritura de su jugador; una v: 4 sigue en v: 4, con su `stock` (AC-284)
+// demás como registro corrupto (AC-131, AC-156, AC-282 c y GDD §13, «Se rechazan»). Una v: 1 a v: 3 entra con los pertrechos
+// de bienvenida (AC-261 c); una v: 4, con su `stock` (AC-261 e), también si está todo a 0
 export function parseRow(raw: unknown): ParsedRow | null {
   if (!isPlainObject(raw)) return null;
   if (raw.v === 4) return parseV4(raw);
   const progress = raw.v === 3 ? parseV3(raw) : parseLegacy(raw);
-  return progress && { progress, carry: NEW_ROW };
+  return progress && { progress: { ...progress, stock: { ...STARTER_STOCK } }, starter: true };
 }
 
 // Solo el progreso que se juega
@@ -162,14 +160,14 @@ export function parseProgress(raw: unknown): SavedProgress | null {
 }
 
 // Una v: 4 (GDD §13, «Formato de la fila (1.4)»): las 7 claves de la v: 3 con sus reglas, y `stock`, un objeto con como
-// mucho 16 claves, cada una con la forma de un id y un entero de 0 a 9 999. Se acepta una clave que este juego no conoce y
-// no se rellenan las que faltan: el puente no juega pertrechos, solo los conserva (AC-282 d y e)
+// mucho 16 claves, cada una con la forma de un id y un entero de 0 a 9 999. Se acepta una clave que este juego no conoce, y
+// una conocida que falta cuenta como 0 (AC-282 d y e). Los topes del juego (5 y 100) no son del formato (AC-282 f)
 function parseV4(raw: Record<string, unknown>): ParsedRow | null {
   if (!hasExactKeys(raw, V4_KEYS)) return null;
   const { stock: rawStock, ...rest } = raw;
   const progress = parseV3({ ...rest, v: 3 });
   const stock = parseStock(rawStock);
-  return progress && stock && { progress, carry: { v: 4, stock } };
+  return progress && stock && { progress: { ...progress, stock: orderedStock(stock) }, starter: false };
 }
 
 // Una copia, con las claves en el orden de la fila
@@ -185,7 +183,7 @@ function parseStock(raw: unknown): RowStock | null {
 }
 
 // Una v: 1 de la 1.0 o una v: 2 de la 1.1
-function parseLegacy(raw: Record<string, unknown>): SavedProgress | null {
+function parseLegacy(raw: Record<string, unknown>): Omit<SavedProgress, 'stock'> | null {
   if (raw.v !== 1 && raw.v !== 2) return null;
   const v2 = raw.v === 2;
   if (!hasExactKeys(raw, v2 ? V2_KEYS : V1_KEYS)) return null;
@@ -206,7 +204,7 @@ function parseLegacy(raw: Record<string, unknown>): SavedProgress | null {
   return { gold: gold as number, xp: v2 ? (xp as number) : 0, ships: orderedShips(ships), activeShip, families: [], family: NO_FAMILY };
 }
 
-function parseV3(raw: Record<string, unknown>): SavedProgress | null {
+function parseV3(raw: Record<string, unknown>): Omit<SavedProgress, 'stock'> | null {
   if (!hasExactKeys(raw, V3_KEYS)) return null;
   const { gold, xp, ships: rawShips, activeShip, families, family } = raw;
   if (!isGold(gold) || !isXp(xp)) return null;

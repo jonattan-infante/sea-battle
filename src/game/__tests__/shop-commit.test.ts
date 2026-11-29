@@ -71,7 +71,7 @@ describe('planBuy + applyBuy = buy', () => {
 
   test('applyPurchase sobre una copia del progreso da lo mismo que se aplica después al jugador: un barco, una mejora del activo, una de otro barco y una familia', () => {
     const w = inPort(20000);
-    const progress = () => ({ gold: w.player.gold, ships: copyShips(w.player.ships), activeShip: w.player.activeShip, families: [...w.player.families], family: w.player.family });
+    const progress = () => ({ gold: w.player.gold, ships: copyShips(w.player.ships), activeShip: w.player.activeShip, families: [...w.player.families], family: w.player.family, stock: { ...w.player.stock } });
     const items: ShopItem[] = [brig, { kind: 'upgrade', upgrade: 'cannons', level: 2, ship: 'brig' }, cannons2, { kind: 'family', family: 'es' }];
     for (const item of items) {
       const plan = planBuy(w.world, 'a', item);
@@ -88,7 +88,8 @@ describe('planBuy + applyBuy = buy', () => {
       ships: { sloop: { cannons: 2, hull: 1, sails: 1 }, brig: { cannons: 2, hull: 1, sails: 1 } },
       activeShip: 'brig',
       families: ['es'],
-      family: 'es'
+      family: 'es',
+      stock: { wind: 1, powder: 1, calibrated: 20, light: 20 } // los de bienvenida: ninguna de estas compras los toca
     });
   });
 });
