@@ -581,7 +581,7 @@ Con la bala rasa y sin poderes. **1.4:** con cada munición y con la Pólvora fi
 
 Con el Viento, todos los barcos del jugador con Velas N1 superan al Capitán (10 m/s) y a la Cañonera (8), y con Velas N3 también al pirata (11), el más rápido de los NPC. En 15 s, un barco con el Viento le saca a otro igual sin él 3,75 × su velocidad sin Viento en metros: 45 m la Fragata con Velas N3.
 
-**Duelos con semilla** (1 000 por fila, sin reparar, la recarga lista y los pertrechos activos desde la primera andanada; las bandas se fijan antes de medir, como en §9). Lo verifica BACKLOG AC-286:
+**Duelos con semilla** (1 000 por fila, sin reparar, la recarga lista y los pertrechos activos desde la primera andanada; las bandas se fijan antes de medir, como en §9). Lo verifica BACKLOG AC-286. *2026-11-29 (BACKLOG AC-286, a pregunta de dev): las andanadas gastadas se miden por mediana, como el tiempo, y las cargas de poder, en cada duelo. La fila 9 parte de las 2 Fragatas ya a 12 m/s, la premisa del cálculo de abajo; desde parado, la distancia no empieza a cerrarse hasta que la que huye llega a 12 m/s (≈ 10,5 s), y eso va al log, sin cota:*
 
 | # | Duelo | Tiempo hasta hundir (mediana) | Vida perdida por el jugador | Cargas gastadas |
 |---|---|---|---|---|
@@ -593,7 +593,7 @@ Con el Viento, todos los barcos del jugador con Velas N1 superan al Capitán (10
 | 6 | Fragata con todo a N3 con Pólvora fina y Bala calibrada vs Capitán pirata | 8–12 s | 5–16 % | 1 carga y ≤ 5 andanadas |
 | 7 | PvP: Fragata con todo a N3 con Pólvora fina y Bala calibrada vs Fragata con todo a N3 sin pertrechos, ambas a tiro | Gana la de los pertrechos en ≥ 95 %, en 19–24 s | 65–90 % (la ganadora) | 1 carga y ≤ 9 andanadas |
 | 8 | PvP: Fragata con todo a N3 con Bala ligera, manteniéndose a 81–95 m de otra igual sin pertrechos | 33–42 s | **0 %** | ≤ 14 andanadas |
-| 9 | PvP: lo mismo que el 8, pero la perseguidora activa el Viento a favor con la primera andanada en contra | La perseguidora entra en sus 80 m en ≤ 7 s y sigue a tiro mientras dura su Viento | — | 1 carga (la perseguidora) |
+| 9 | PvP: lo mismo que el 8, con las 2 ya a su velocidad máxima (12 m/s), pero la perseguidora activa el Viento a favor con la primera andanada en contra | La perseguidora entra en sus 80 m en ≤ 7 s desde que lo activa, en cada duelo, y sigue a tiro mientras dura su Viento | — | 1 carga (la perseguidora) |
 | — | Referencia sin pertrechos (§9): Balandra N1 vs Pirata · Bergantín (cañones N2) vs Cañonera · Fragata con todo a N3 vs Capitán | 18–24 s · 15–22 s · 12–20 s | 25–40 % · 10–25 % · 10–25 % | — |
 
 *Referencia de producto (valor esperado por andanadas, sin Monte Carlo; HIPÓTESIS hasta AC-286), con el método de las filas 1.1 de §9: las andanadas salen cada recarga desde t = 0 y la bala vuela distancia / 120 m/s.*
