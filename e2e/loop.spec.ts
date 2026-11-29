@@ -1,12 +1,16 @@
 // Bucle principal (plan de AC-108, bloque 1): seleccionar → atacar → hundir → oro → mejorar → morir. Cada test hace la
 // interacción real del jugador (clic, tecla) y aserta el observable del AC (frames de WebSocket, DOM o contadores);
 // la API del cliente solo se usa para navegar hasta el punto de partida.
+// O-240 (QA-91) y O-254 (QA-94): las cotas en ms de este spec que se comparan con una medida por frame (AC-58 y la superior de
+// AC-127) se asertan en la CI con la regla en frames de O-157 y O-158 (e2e/frame-rule.ts). Sus ms van al log y se asertan
+// solo con la escena a ≥ 30 fps. Con E2E_MIN_FRAME_MS, esos 2 tests frenan los frames de la página para comprobarlo
 import { expect, Page, test } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { TARGET_FAN, TARGETS_POINT } from '../server/scenarios';
 import { TOAST_MS } from '../src/client/hud-store';
 import { CANNON_LEVELS, SHIP_CLASSES } from '../src/game/constants';
-import { commits, DebugShip, enterGame, hud, installCommitCounter, me, openUpgrades, ships, trackSocket, waitFor } from './helpers';
+import { cadence, msBound, REACT_COMMIT_FRAMES, syncDue } from './frame-rule';
+import { commits, DebugShip, enterGame, hud, installCommitCounter, me, MIN_FRAME_MS, openUpgrades, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { events, intentNames, intents, sailTo, shipName, volleysBy } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -218,34 +222,50 @@ test.describe('Selección y ataque', () => {
 test.describe('Botín', () => {
   test('AC-58: al hundir un NPC, el HUD muestra "+N oro" y el contador actualizado ≤ 200 ms después de llegar el frame con el botín', async ({ page }) => {
     test.setTimeout(120_000);
+    if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
     await enterGame(page, own.url);
     const gold0 = await goldOf(page, 'player-gold');
     // El mercante de 140 m, que ningún otro test daña: el botín es la recompensa entera, sin repartir (GDD §10)
     const target = (await atTargets(page))[140];
     await sailTo(page, target.x, target.z - 45);
     await arrive(page, target.x, target.z - 45, 2.5);
-    // Reloj de la página: llegada del frame con el botín propio y cambios del panel de oro
+    // Reloj de la página: llegada del frame con el botín propio, cambios del panel de oro (en ms, para el log y la cota a
+    // ≥ 30 fps) y lo que enseña el panel en cada frame (para la regla en frames de O-157 y O-158, O-240). `frame` es el
+    // índice del primer frame que ve el botín: el primero cuyo requestAnimationFrame corre después de llegar el frame
     await page.evaluate(() => {
-      const w = window as unknown as { __LOOT__: { t: number; gold: number }[]; __GOLD__: { t: number; counter: string; gain: string | null }[] };
+      const w = window as unknown as { __LOOT__: Loot[]; __GOLD__: GoldChange[]; __GOLD_FRAMES__: GoldFrame[]; __GOLD_DONE__: boolean };
       w.__LOOT__ = [];
       w.__GOLD__ = [];
+      w.__GOLD_FRAMES__ = [];
+      w.__GOLD_DONE__ = false;
       const rt = window.__SEA_BATTLE__!.runtime();
       const client = rt.client;
+      const panel = document.querySelector('[data-testid="player-gold-panel"]')!;
+      const read = () => ({ counter: panel.querySelector('[data-testid="player-gold"]')?.textContent ?? '', gain: panel.querySelector('.hud-gold__gain')?.textContent ?? null });
       client.onFrame((f) => {
         const mine = client.player?.id ?? client.welcome?.playerId;
-        for (const e of f.e ?? []) if (e.type === 'loot' && e.playerId === mine) w.__LOOT__.push({ t: performance.now(), gold: e.gold });
+        for (const e of f.e ?? []) if (e.type === 'loot' && e.playerId === mine) w.__LOOT__.push({ t: performance.now(), gold: e.gold, frame: w.__GOLD_FRAMES__.length });
       });
-      const panel = document.querySelector('[data-testid="player-gold-panel"]')!;
       new MutationObserver(() => {
-        w.__GOLD__.push({ t: performance.now(), counter: panel.querySelector('[data-testid="player-gold"]')?.textContent ?? '', gain: panel.querySelector('.hud-gold__gain')?.textContent ?? null });
+        w.__GOLD__.push({ t: performance.now(), ...read() });
       }).observe(panel, { subtree: true, childList: true, characterData: true });
+      // Hasta 6 frames y 1 s después del primer frame que ve el botín: la regla pide como mucho 2 frames tras el primero
+      const frame = (p: number) => {
+        w.__GOLD_FRAMES__.push({ p, ...read() });
+        const loot = w.__LOOT__[0];
+        if (loot && w.__GOLD_FRAMES__.length >= loot.frame + 6 && p - loot.t > 1000) w.__GOLD_DONE__ = true;
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
     });
     await clickShip(page, target.id);
     await page.keyboard.press('Space');
-    const loot = await waitFor(() => page.evaluate(() => (window as unknown as { __LOOT__: { t: number; gold: number }[] }).__LOOT__), (l) => l.length > 0, 60_000, 200);
-    await page.waitForTimeout(500);
-    const changes = await page.evaluate(() => (window as unknown as { __GOLD__: { t: number; counter: string; gain: string | null }[] }).__GOLD__);
-    const { t, gold } = loot[0];
+    await waitFor(() => page.evaluate(() => (window as unknown as { __GOLD_DONE__: boolean }).__GOLD_DONE__), (done) => done, 60_000, 200);
+    const { loot, changes, frames } = await page.evaluate(() => {
+      const w = window as unknown as { __LOOT__: Loot[]; __GOLD__: GoldChange[]; __GOLD_FRAMES__: GoldFrame[] };
+      return { loot: w.__LOOT__, changes: w.__GOLD__, frames: w.__GOLD_FRAMES__ };
+    });
+    const { t, gold, frame: seenAt } = loot[0];
     expect(gold).toBe(SHIP_CLASSES.merchant.reward);
     const expectedCounter = gold0 + gold;
     const counterAt = changes.find((c) => c.t >= t && Number(c.counter.replace(/\D/g, '')) === expectedCounter)?.t;
@@ -253,10 +273,29 @@ test.describe('Botín', () => {
     console.log(`AC-58: botín +${gold} · contador ${gold0} → ${expectedCounter} a ${counterAt !== undefined ? (counterAt - t).toFixed(0) : '—'} ms · "+${gold}" a ${gainAt !== undefined ? (gainAt - t).toFixed(0) : '—'} ms del frame`);
     expect(counterAt).toBeDefined();
     expect(gainAt).toBeDefined();
-    expect(counterAt! - t).toBeLessThanOrEqual(200);
-    expect(gainAt! - t).toBeLessThanOrEqual(200);
+    // En frames (O-157 b con el margen de O-158): el contador y "+N oro" salen, como mucho, en el frame siguiente al primero
+    // que empieza más de 100 ms después del primer frame que ve el botín. "+N oro" sale del evento loot, que el cliente
+    // reproduce en el frame (EVENT_LEAD_S, game-client.ts)
+    const due = syncDue(frames, seenAt);
+    const counterFrame = frames.findIndex((f, i) => i >= seenAt && Number(f.counter.replace(/\D/g, '')) === expectedCounter);
+    const gainFrame = frames.findIndex((f, i) => i >= seenAt && f.gain === `+${gold}`);
+    const at = (i: number) => (i >= 0 && i < frames.length ? `${(frames[i].p - t).toFixed(0)} ms` : '—');
+    console.log(`AC-58: el primer frame que ve el botín es el ${seenAt} (${at(seenAt)}) · contador en el frame ${counterFrame} (${at(counterFrame)}) · "+${gold}" en el ${gainFrame} (${at(gainFrame)}) · debido ≤ ${due} (${at(due)}, ${REACT_COMMIT_FRAMES} de margen tras el primero > 100 ms después)`);
+    expect(counterFrame, 'el contador, en un frame tras el botín').toBeGreaterThanOrEqual(0);
+    expect(gainFrame, `"+${gold}", en un frame tras el botín`).toBeGreaterThanOrEqual(0);
+    expect(counterFrame, `el contador en el frame ${counterFrame}; el debido es el ${due}`).toBeLessThanOrEqual(due);
+    expect(gainFrame, `"+${gold}" en el frame ${gainFrame}; el debido es el ${due}`).toBeLessThanOrEqual(due);
+    // Los ≤ 200 ms de AC-58, con la cadencia del segundo anterior al botín y lo que sigue: solo se asertan a ≥ 30 fps
+    const c = cadence(frames.filter((f) => f.p >= t - 1000));
+    msBound('AC-58: el contador tras el frame con el botín', counterAt! - t, 200, c);
+    msBound(`AC-58: "+${gold}" tras el frame con el botín`, gainAt! - t, 200, c);
   });
 });
+
+// AC-58: lo que apunta la página (performance.now(), en ms)
+type Loot = { t: number; gold: number; frame: number };
+type GoldChange = { t: number; counter: string; gain: string | null };
+type GoldFrame = { p: number; counter: string; gain: string | null };
 
 // PvP en el servidor propio, fuera de la zona segura, a 40 m (alcance 60 m)
 const PVP = { a: { x: -60, z: -160 }, b: { x: -60, z: -200 } };
@@ -447,6 +486,7 @@ test.describe('Puerto', () => {
 
   test('AC-127 @mobile: en 390×844, 4 toques en Puerto fuera de la zona dejan un solo aviso, que caduca a TOAST_MS del último toque', async ({ page }) => {
     test.setTimeout(120_000);
+    if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
     await enterGame(page, SHIPYARD);
     const port = page.getByTestId('m-port');
     await sailTo(page, 0, 170);
@@ -466,26 +506,49 @@ test.describe('Puerto', () => {
       await expect(page.getByTestId('toasts').locator('.toast:visible'), `toque ${i + 1}: sin otros avisos`).toHaveCount(1);
       await page.waitForTimeout(400);
     }
-    const lifeMs = await page.evaluate(
+    // Desde ahí, 2 medidas: el instante en que el aviso sale del DOM visible (MutationObserver, en ms) y lo que enseña cada
+    // frame (requestAnimationFrame), hasta el primer frame sin el aviso
+    const { lifeMs, frames, lastTap } = await page.evaluate(
       (text) =>
-        new Promise<number>((resolve) => {
+        new Promise<{ lifeMs: number; frames: { p: number; shown: boolean }[]; lastTap: number }>((resolve) => {
+          const lastTap = (window as unknown as { lastPortTap: number }).lastPortTap;
           const box = document.querySelector('[data-testid="toasts"]')!;
           const shown = () => Array.from(box.querySelectorAll<HTMLElement>('.toast')).some((t) => t.offsetParent !== null && t.textContent?.includes(text));
-          const done = () => {
-            observer.disconnect();
-            resolve(performance.now() - (window as unknown as { lastPortTap: number }).lastPortTap);
-          };
+          const frames: { p: number; shown: boolean }[] = [];
+          let lifeMs: number | null = null;
           const observer = new MutationObserver(() => {
-            if (!shown()) done();
+            if (lifeMs === null && !shown()) {
+              lifeMs = performance.now() - lastTap;
+              observer.disconnect();
+            }
           });
           observer.observe(box, { childList: true, subtree: true });
-          if (!shown()) done();
+          if (!shown()) lifeMs = performance.now() - lastTap;
+          const frame = (p: number) => {
+            const visible = shown();
+            frames.push({ p, shown: visible });
+            if (!visible && lifeMs !== null) resolve({ lifeMs, frames, lastTap });
+            else requestAnimationFrame(frame);
+          };
+          requestAnimationFrame(frame);
         }),
       PORT_NOTICE
     );
     console.log(`AC-127: el aviso del Puerto caduca a ${Math.round(lifeMs)} ms del 4.º toque (TOAST_MS ${TOAST_MS})`);
+    // La cota inferior se queda en ms (O-254): es la que prueba que la vida se reinicia con cada toque, y un frame lento no
+    // la infla
     expect(lifeMs).toBeGreaterThanOrEqual(TOAST_MS - 100);
-    expect(lifeMs).toBeLessThanOrEqual(TOAST_MS + 100);
+    // La superior, en frames (O-254, regla de O-157 con el margen de O-158): el aviso ya no se ve, como mucho, en el frame
+    // siguiente al primero que empieza TOAST_MS después del último toque. Lo quita un setTimeout (hud-store.ts,
+    // scheduleDismiss), no un ticker del frame, y en llvmpipe esa tarea puede caer detrás del rAF siguiente: de ahí el margen
+    const expiry = frames.findIndex((f) => f.p >= lastTap + TOAST_MS);
+    const due = expiry < 0 ? frames.length : Math.min(frames.length, expiry + REACT_COMMIT_FRAMES);
+    const goneAt = frames.findIndex((f) => !f.shown);
+    const at = (i: number) => (i >= 0 && i < frames.length ? `${Math.round(frames[i].p - lastTap)} ms` : '—');
+    console.log(`AC-127: sin el aviso desde el frame ${goneAt} (${at(goneAt)} del toque); el primero tras TOAST_MS es el ${expiry} (${at(expiry)}) y el debido, el ${due}`);
+    expect(goneAt, 'un frame sin el aviso').toBeGreaterThanOrEqual(0);
+    expect(goneAt, `sin el aviso en el frame ${goneAt}; el debido es el ${due}`).toBeLessThanOrEqual(due);
+    msBound(`AC-127: la vida del aviso desde el 4.º toque (TOAST_MS ${TOAST_MS} + 100)`, lifeMs, TOAST_MS + 100, cadence(frames));
   });
 });
 
