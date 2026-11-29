@@ -16,9 +16,11 @@ async function probe(channel: string) {
   const browser = await chromium.launch({ channel, args });
   try {
     const page = await browser.newPage();
-    const gl = await page.evaluate(() => {
-      const read = (kind: 'webgl2' | 'webgl'): GlInfo => {
-        const ctx = document.createElement('canvas').getContext(kind) as WebGLRenderingContext | null;
+    // El código del navegador va como texto: tsx compila con keepNames y envolvería las funciones con nombre en __name(),
+    // que no existe en la página
+    const gl = (await page.evaluate(`(() => {
+      const read = (kind) => {
+        const ctx = document.createElement('canvas').getContext(kind);
         if (!ctx) return null;
         const info = ctx.getExtension('WEBGL_debug_renderer_info');
         return {
@@ -28,27 +30,27 @@ async function probe(channel: string) {
         };
       };
       return { webgl2: read('webgl2'), webgl: read('webgl') };
-    });
+    })()`)) as { webgl2: GlInfo; webgl: GlInfo };
     // chrome://gpu pinta su contenido en shadow DOM anidados (<info-view>, sus tablas y sus filas): se recorre entero, con
     // un salto de línea tras cada bloque y un espacio tras cada celda
     let gpuPage = '';
     try {
       await page.goto('chrome://gpu', { waitUntil: 'load', timeout: 15_000 });
       await page.waitForTimeout(1500);
-      gpuPage = await page.evaluate(() => {
+      gpuPage = (await page.evaluate(`(() => {
         const BLOCK = new Set(['LI', 'TR', 'DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'TABLE', 'UL', 'INFO-VIEW-TABLE-ROW']);
-        const walk = (node: Node): string => {
-          if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+        const walk = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) return node.textContent || '';
           if (!(node instanceof Element) && !(node instanceof ShadowRoot) && !(node instanceof Document)) return '';
           if (node instanceof Element && ['STYLE', 'SCRIPT', 'TEMPLATE'].includes(node.tagName)) return '';
           let out = '';
           if (node instanceof Element && node.shadowRoot) out += walk(node.shadowRoot);
           node.childNodes.forEach((c) => (out += walk(c)));
-          if (node instanceof Element) out += BLOCK.has(node.tagName) ? '\n' : node.tagName === 'TD' ? ' ' : '';
+          if (node instanceof Element) out += BLOCK.has(node.tagName) ? '\\n' : node.tagName === 'TD' ? ' ' : '';
           return out;
         };
         return walk(document);
-      });
+      })()`)) as string;
     } catch (e) {
       gpuPage = `chrome://gpu no disponible: ${(e as Error).message.split('\n')[0]}`;
     }
