@@ -3883,3 +3883,165 @@ Jonattan, 2026-11-29: «Ya no tenemos el mac». La CI tiene el runner `macos-15`
 - **Verificación:** (1) un unitario: con el Welcome recibido y la portada puesta, el temporizador no corre; (2) un e2e con la entrada retenida ≥ 20 s (con la portada a la vista más tiempo del que dura la bienvenida): al quitarse la portada, la bienvenida sale, y se va sola a los 20 s ± 0,5 contados desde su primer frame visible; (3) el e2e de AC-261 (f) de hoy, que medía «a los 20.00 s se fue sola», sigue en verde.
 - **AC-261 (f) vuelve a QA solo en este punto,** con el PR #125. Lo demás de lo que aprobó QA-90 sigue valiendo.
 - **Para ux:** PT-10 puede decir «a los 20 s desde que se ve», con una nota que remita aquí. Producto no edita ART-DIRECTION.
+
+## Aceptación y triaje de QA-94
+*Lo decide producto el 2026-11-29, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-29-94.md` (sin commitear, en la rama `docs/qa-94-sync`, desde `4245a59` de `origin/feat/release-1-4-v2`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** se acepta la sincronización de la 1.4 con la 1.3.1. Desde hoy, `feat/release-1-4-v2` es la rama de integración de la 1.4. De los 3 hallazgos, O-255 sube a P2 porque se repite en la línea de E21. O-254 y O-256 se quedan en P3.
+
+### 1. Lo que se acepta
+- **La sincronización** (QA-94, 5 de 5 APROBADOS). `4245a59` es `main` (`24d6ace`, la 1.3.1) más el delta propio de la 1.4, los 3 commits de docs y el arreglo de O-195. No se pierde nada (§2), los 8 archivos de infraestructura son los de `main` y los docs salen idénticos a `035d36d` (§6.1).
+- **La salida de `persistence-v4-bridge.test.ts`.** Sus 19 tests prueban el servidor del puente, que en la 1.4 ya no existe. Su lógica sigue probada contra el fixture congelado, idéntico byte a byte a `server/progress.ts` de `main`, y la ida y vuelta 1.4 → puente → 1.4 sigue probada con Postgres (QA-94 §3.2). **Regla nueva, por la nota de QA-94 §3.2:** si hiciera falta una 1.3.x después de fusionar la 1.4 en `main`, sale del tag `v1.3.1`, donde siguen esos 19 tests.
+- **O-196 se cierra.** La primera CI de la 1.4 con `test:map11` dentro de `verify` tarda 23 min 16 s, por debajo de los 28 de la vigilancia (`:3460`; QA-94 §6.3). Como dato, es más que lo que estima `TECH-ARCHITECTURE.md` (20-21 min): `ac287-sink` tarda 787,5 s, no unos 582. Si la CI del PR de la versión 1.4 pasa de 28 min, vuelve a producto.
+- **O-211:** pasa en este run. Sigue en vigilancia sin plazo.
+
+### 2. La rama de integración de la 1.4 (dato)
+**Desde el 2026-11-29, `feat/release-1-4-v2` sustituye a `feat/release-1-4` como rama de integración de la 1.4.** Es la rama vieja rebasada sobre `main` con la 1.3.1, más los docs hasta `035d36d` (dato del lead; QA-94 §7 lo sostiene).
+- Los PR de la 1.4 van contra la v2. Uno abierto contra la rama vieja se rebasa sobre la v2 y repite su CI completa antes de QA (decisión 8 de «QA-86, QA-87 y QA-88»).
+- Las menciones a `feat/release-1-4` y sus SHA en este archivo (`d2d8c4c`, `b9a06d6`, `fb26176`, `b8b47b8`…) son históricas. La equivalencia de cada commit está en el `range-diff` de QA-94 §2.1; por ejemplo, `b8b47b8` es `0ce07c1` en la v2.
+- Con esto queda hecha la fila 1 de «Lo que queda para la 1.4» de «QA-86, QA-87 y QA-88» (`:3593`), traer la 1.3.1 a la línea de la 1.4.
+- **El PR #126 sustituye al #125** (dato del lead). La rama es `feat/e21-d146-rejection-texts-v2`, contra `feat/release-1-4-v2`, con los mismos commits rebasados. Suma el arreglo de VFX-30 (`308da07`) y el de los 20 s de la bienvenida (`b4c672a`). Donde el §7 de «QA-90, QA-91 y QA-92» (AC-261 f, que llega con el #126) dice «el PR #125», se lee el #126. El §7 no se toca. AC-261 (f) y la fila 1 de §6 de esa adenda (D146, O-225 a O-228) se verifican en el #126.
+
+### 3. Hallazgos
+
+| Id | QA | Producto | Decisión | Destino | Se cierra con |
+|---|---|---|---|---|---|
+| O-254 | P3 | P3 | **Entra en el arreglo de O-240**, que ya mueve a la regla de O-157 toda la familia de cotas en ms de `e2e/loop.spec.ts` (decisión 6 de «QA-90, QA-91 y QA-92»). AC-127 está en ese mismo archivo (`:448`). Se pasó 43 ms de la cota superior, y eso es un retraso de la observación, no del aviso. La cota inferior (≥ `TOAST_MS` − 100 desde el último toque) es la que prueba que la vida se reinicia (AC-127, `:1155`), y un frame lento no la infla: **se queda en ms.** La superior pasa en la CI a la regla en frames de O-157, y sus ms van al log y se asertan en local a ≥ 30 fps | El PR de O-240, en la línea de la 1.4 | Los criterios de O-240. Además, en la CI, la cota inferior de AC-127 sigue asertada en ms |
+| O-255 | P3 | **P2 de la 1.4** | **Se acepta medirlo antes del PR de la versión, y sube a P2:** cae en 2 de los 7 runs de E21 y en ninguno de la 1.3.1 (QA-94 §5.3), y E21 toca `hud-store.ts` y `Hud.tsx`, así que una regresión de E21 en el aviso del capitán no está descartada | dev, con 5 Whys, sobre la traza del run 46287868011 (shard 2), el único con trazas, antes de que caduque el 2026-12-06. Puerta del PR de la versión 1.4 | Abajo |
+| O-256 | P3 | P3 | **Se acepta lo esperado por QA:** `progress-v4-bridge.test.ts:7` y `TECH-ARCHITECTURE.md:123` dicen que esas pruebas viven en la 1.3.1 (el tag `v1.3.1`) y en el ensayo de AC-285 | dev, en el siguiente PR que toque esos archivos en la línea de la 1.4; como tarde, antes del PR de la versión | `git grep -n 'persistence-v4-bridge' -- . ':!docs/game/qa'` solo da menciones históricas (`BACKLOG.md:3443` y `migrate-in-tests.test.ts:3`) y las 2 líneas corregidas |
+
+**O-255, decidido antes de leer la traza:**
+1. **El aviso salió y caducó antes de que el test lo buscara**, que es la carrera que sospecha QA (el aviso dura 3,5 s y el test tarda en encontrar al capitán con `ships()` en llvmpipe). El fallo es del test. El arreglo observa el aviso desde antes de hundir el 10.º pirata, sin cambiar el texto ni los 5 s, y sin quitar ninguna aserción. Criterio: `captain.spec.ts:82` sale 20 de 20 en local con `--retries=0`, 4 núcleos y `--project=desktop`, y en verde a la primera en la CI del PR.
+2. **El aviso no llegó a salir en los 5 s siguientes a la aparición del capitán,** con el reloj del servidor. Es un defecto del juego contra AC-111 (`:999`): sube a P1 y se arregla antes del PR de la versión 1.4, con un test que caiga sin el arreglo.
+3. **Otra cosa** (el tope del test, la entrada, la carga): se triagea con su familia, como O-3 de QA-75.
+4. **Si la traza caduca sin leer:** sigue en P2. En la CI del PR de la versión, un rojo o un flaky de AC-111 vuelve a producto antes del botón.
+
+**O-252, con la traza leída** (producto, 2026-11-29, más tarde; diagnóstico de dev en la traza del run 46278437556, shard 8, intento 1, sin QA)**: se acepta la propuesta de dev. Sigue en P3 y va en el mismo PR que O-240 y O-255.**
+- **Qué pasó.** Es la rama «otra cosa» de la decisión 5 de «QA-90, QA-91 y QA-92»: el fallo está en la medida, no en el juego.
+  - `checkFrames` (`e2e/under-fire.spec.ts`) esperaba la píldora en el frame 140 (t = 29,847, con `uf` en 29,85) y no la encontró.
+  - Las 166 muestras son monótonas y la cadencia ronda los 67 ms.
+  - El sync del HUD a 10 Hz (`GameApp.tsx:291`) quitó la marca cuando ya había caducado de verdad, después del vsync del frame 140 y antes de sus callbacks de rAF. La muestra le pone al frame la hora de su inicio.
+  - Ni el juego ni las reglas (a) y (b) de O-157 y O-158 tienen nada que corregir.
+- **La regla de la muestra.** Cada muestra apunta también `serverTime(performance.now())` cuando se ejecuta. Si `uf` cae entre la hora del frame y la de la muestra, ese frame vale con el estado de antes o con el de después. Solo ese frame queda ambiguo. Fuera de él, todo se aserta como hoy, y la regla (a) sigue exigiendo el estado nuevo en el primer frame cuya hora de inicio es ≥ `uf`. Vale para todos los usos de `checkFrames` en el spec, también el Puerto de AC-253.
+- **Criterio:**
+  1. El `git diff` solo toca `e2e/` y no quita ni afloja ninguna aserción fuera del frame ambiguo. El log da, por cada frame ambiguo, la hora del frame, la de la muestra y `uf`.
+  2. **Controles por aserción**, con la regla de los mutantes:
+     - un mutante que quita la píldora 1 frame antes de `uf` (por ejemplo, a `uf` − 0,1 s) cae en `checkFrames`;
+     - otro que la quita 1 frame después del primero con hora ≥ `uf` cae por la regla (a).
+  3. En local, `under-fire.spec.ts` entero sale 10 de 10 en los 2 tamaños con `--retries=0`, y en verde con `E2E_MIN_FRAME_MS=700`.
+  4. En la CI del PR, el e2e completo sale en verde a la primera.
+- **Si O-255 resulta ser un defecto del juego** (su rama 2), ese arreglo sale de este PR, que es solo de tests, y va aparte con su QA.
+
+## Aceptación y triaje de QA-95
+*Lo decide producto el 2026-11-29, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-29-95.md` (PR #126, `b4c672a` sobre `feat/release-1-4-v2`; sin commitear, en la rama `docs/qa-94-sync`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** se acepta el #126, y puede fusionarse ya. AC-262 queda hecho. AC-280 (d) sigue abierto, ahora por O-257 (P2, el arnés), que no trae el PR. Los 4 P3 van después, antes del PR de la versión 1.4.
+
+### 1. Lo que se acepta
+- **El #126 entero** (QA-95: 17 criterios APROBADOS). D146 con PT-12 y PT-13, O-225 a O-228, O-250, AC-261 (f) con la regla del §7 de «QA-90, QA-91 y QA-92», AC-271, AC-273, AC-275, AC-278 con VFX-30 en 2 contextos, `runtime.flightKinds` y `308da07`. La CI 46290328850 da `verify` en verde (22 min 50 s, por debajo de los 28 de O-196) y 213 passed, 0 flaky y 0 failed. Ningún test cambiado se debilita (QA-95 §4.16).
+- **AC-262: hecho.** El mutante de O-225 cae en `checkShopTab`, en escritorio y en móvil (QA-95 §4.3).
+- **AC-261 (f): hecho con la letra del §7.** El e2e retenido caza el defecto contra el código viejo (QA-95 §4.6, 2b). Se queda corto de margen en la CI (19,53 s): O-258.
+- **Se cierran** O-225, O-226, O-227, O-228, O-250 y O-251. En las 2 corridas oficiales, `unknownRejections` da 0 en cada bot y 0 en total (QA-95 §4.11b).
+- **Por qué AC-280 (d) no frena la fusión.** Su FALLA viene del arnés y no del PR: el diff de `world.ts` solo cambia textos y el de `bot.ts` solo cómo reconoce los avisos (QA-95 §4.11). El juego hace lo que dice AC-96: un barco desconectado sigue 10 s en el mundo y se le puede atacar. Frenar el #126 no acerca AC-280 (d), y sí retrasa todo lo que va encima.
+
+### 2. Hallazgos
+
+| Id | QA | Producto | Decisión | Destino | Se cierra con |
+|---|---|---|---|---|---|
+| O-257 | P2 | **P2 de la 1.4, puerta de AC-280 (d)** | **Se acepta el diagnóstico (5 porqués de QA-95 §8) y la opción (a).** Antes de guardar `lastMe`, cada bot está en la zona, parado, sin objetivo de ataque y sin marca de bajo fuego; si la tiene, espera a que caduque. Así su estado final no puede cambiar en el margen de AC-96: la zona protege a quien no tiene marca (E20), y los NPC no entran (H-2003). Se queda la comparación con el último frame, que es lo que promete AC-142: la BD guarda lo que vio el jugador. **Descartada la (b),** comparar con el estado del servidor pasado el margen: cambiaría la referencia de AC-142 en lugar de quitar la causa. Se corrige también el comentario de `bot.ts:540` | dev (arnés), en la línea de la 1.4, antes del PR de la versión, en el mismo PR que O-259 | (1) Un unitario de la salida del bot: con marca o con objetivo, no guarda `lastMe`. (2) El log de cada bot da la hora de `lastMe`, su marca y su objetivo en ese momento. (3) El `npm run test:stress` oficial sale APROBADO sobre el SHA del arreglo, con 20 de 20 filas iguales al último frame. Un NO VERIFICADO por el dado de carga no cuenta como verde y se relanza. Si sale 2 veces seguidas, vuelve a producto |
+| O-258 | P3 | P3 | **Se acepta la propuesta:** el temporizador arranca en el primer `requestAnimationFrame` después de montarse el panel, que es lo que mide el test. Con la de hoy, en una máquina lenta el jugador vería menos de 19,5 s | dev, antes del PR de la versión 1.4 | En la CI, el e2e retenido sigue en 20 s ± 0,5 y el log da la duración. Un control con el primer frame retenido ≥ 1 s (con `E2E_MIN_FRAME_MS`, por ejemplo) cae por aserción con el código de hoy y pasa con el arreglo |
+| O-259 | P3 | P3 | **Lo cubre el arnés, no solo el unitario.** AC-280 (d) dice «con los bots usando pertrechos». Con 3 intenciones por bot en 10 min, la corrida no representa la carga de la 1.4, ni para AC-280 (d) ni para el tick de AC-281 (d). El bot usa sus poderes en combate cuando los tiene. Cuando se queda sin cargas, compra en el puerto un lote de lo que gastó, si le sobra oro. Y como mucho 1 vez por minuto envía un `usePower` en enfriamiento, a propósito, para que llegue un rechazo de D146 | dev (arnés), en el mismo PR que O-257 | El informe da, por bot, las intenciones de pertrechos y los rechazos de pertrechos reconocidos. En la corrida oficial, cada bot da ≥ 10 intenciones de pertrechos y ≥ 1 rechazo de D146 reconocido, con `unknownRejections` en 0. Si no, la corrida es NO VERIFICADA por carga, como con el dado de disparos |
+| O-260 | P3 | P3 | **Se acepta la propuesta:** el escaparate usa `volleyAccuracy(niveles, munición)`, como el servidor | dev, antes de las capturas de la regresión de la 1.4 (AC-289, paso 6) | En la captura B, la calibrada nunca enseña menos impactos que la rasa, con la misma semilla; QA lo compara con la lámina B |
+| O-261 | P3 | P3 | **Se acepta:** la fila «Bienvenida» de `TECH-ARCHITECTURE.md` (con `entryShown` y la portada), la lista de tests de `pertrechos.spec.ts` y el comentario de `runtime.ts:356` (2 contextos) | dev, en el siguiente PR que toque esos archivos; como tarde, antes del PR de la versión | QA lee las 3 |
+
+**E21 tras QA-95.** A lo hecho en «QA-90, QA-91 y QA-92» (§1) se suman AC-262 y AC-261 (f), con la regla del §7. Siguen abiertos: AC-277, AC-280 (d) (O-257 y O-259), AC-281 (c) a (e), AC-285 y AC-289.
+
+**O-259, con los humos de dev** (producto, 2026-11-29, más tarde; 2 corridas de humo no oficiales con 20 bots, dato de dev sin QA): **opción A, con la opción C para el rechazo forzado, y el criterio de los rechazos pasa a contarse en la corrida entera. Sustituye la columna «Se cierra con» de O-259 en la tabla de arriba.**
+- **El dato.** O-257 funciona en los 2 humos: los 20 bots dan su último frame listos y las 20 filas salen iguales. O-259 se queda corto por el oro. Cada carga de poder cuesta 100 y los bots acaban con entre 1 y 178 de oro. En 4 min salen de 1 a 14 intenciones por bot (1,45 por bot y minuto de media), con 4 bots en 1 o 2. Los rechazos de D146 van de 0 a 3 por bot.
+- **A, sí:** el bot carga la especial al empezar cada combate y vuelve a la rasa al acabar, sin gastar oro. Es lo que hace un jugador, reparte las andanadas especiales entre más combates y ejercita `am`, el `stock` propio y las andanadas especiales en el tick (AC-281 d), que es la carga que importa.
+- **C, solo para el rechazo forzado:** si no hay ningún poder en enfriamiento, el `usePower` forzado va a uno sin cargas y vuelve «Sin cargas de…», también un texto de D146. Sigue siendo como mucho 1 por minuto y **no cuenta como uso**.
+- **B, no:** el calentamiento no es la ventana medida, y contarlo inflaría la cifra sin cambiar la carga de los 10 minutos.
+- **D, no por ahora:** sin A todavía no hay medida, y bajar el mínimo de antemano sería elegir el resultado.
+- **Los rechazos se cuentan en la corrida, no por bot.** El código que reconoce los avisos es el mismo en los 20 bots (`refusalOf`). La lección de AC-233 se prueba con que lleguen textos de D146 de varias claves y ninguno quede sin reconocer, no con que cada bot reciba uno.
+
+**El criterio final de O-259**, en los 10 minutos medidos de la corrida oficial:
+1. Cada bot da ≥ 10 intenciones de pertrechos de uso, `usePower` y `selectAmmo` (sin contar la forzada), y lanza ≥ 1 andanada especial.
+2. En toda la corrida llegan ≥ 20 rechazos de D146 reconocidos, de ≥ 2 claves distintas (por ejemplo, `power-cooldown` y `no-charges`), con `unknownRejections` en 0 en cada bot.
+3. El informe da las 2 cosas por bot y en total. Si no se cumplen, la corrida es NO VERIFICADA por carga, como con el dado de disparos.
+
+**Antes de la corrida oficial:** un humo de dev con A, de 10 minutos medidos. Si algún bot queda por debajo de 10 intenciones, vuelve a producto con las cifras de cada bot, antes de gastar la corrida oficial. El arreglo del `buy` repetido cada 250 ms en el puerto bajo fuego entra en el mismo PR; QA lo lee en el diff.
+
+## AC-235 (c) y (d): Jonattan elige la opción A (2026-11-29)
+*Lo registra producto el 2026-11-29. La decisión es de Jonattan, hacia las 20:30Z, y la trajo el lead. Literal: «Opción A para la GPU». Responde a la pregunta del runner con GPU (`:2966`, `:3275`, `:3572` y §4 de «QA-90, QA-91 y QA-92»). Va al final del archivo, sin notas en otras líneas.*
+
+**La decisión:** no hay runner de GPU de pago (la opción B queda descartada). Lo que necesita GPU real queda NO VERIFICADO en cada versión, y el CHANGELOG lo declara en «Límites conocidos». Es la opción que recomendaba producto.
+
+**Lo que cambia:**
+- **AC-235 (c), AC-90 absoluto** (`:2957`): NO VERIFICADO en cada versión, sin pregunta pendiente. AC-90 (`:1193`) se queda sin equipo de referencia (decisión 4 de «QA-90, QA-91 y QA-92»). La medida del coste por frame es AC-235 (b), con el método v3.
+- **AC-235 (d), los 21 `@gpu`** (`:2958`): sigue la decisión 4 de «QA-90, QA-91 y QA-92». Se hace 1 run de prueba en el runner `macos-15` con la vara de cadencia; no depende de esta decisión. Los `@gpu` que pasen quedan verificados en cada versión. Los que den NO VERIFICADO por cadencia, o todos si el job no da medida, van a «Límites conocidos», con su nombre.
+- **AC-289, paso 5** (`:3172`): la decisión de Jonattan que pedía ya está tomada. (c), y lo que (d) no verifique, entran como NO VERIFICADOS declarados. (b) y (e) siguen teniendo que salir en verde.
+- **El CHANGELOG de cada versión** lista en «Límites conocidos»: AC-90 absoluto, sin GPU real en la CI; los `@gpu` que no verifique (d); y el resultado de la sonda de AC-235 (a). Lo escribe el lead en el commit de versión.
+
+**Deja de estar pendiente de Jonattan:** la pregunta del runner con GPU. Producto solo se la vuelve a plantear en un caso, decidido antes (decisión 1 de «QA-86, QA-87 y QA-88», último recurso): si v3 no pasa su verificación ni con el plan B y (b) queda informativo, la 1.4 saldría sin ninguna medida del coste por frame, y eso cambia la premisa.
+
+**Sigue pendiente de Jonattan:** AC-236 (la credencial de la BD de prod y dónde se guarda el volcado), el visto bueno a la tanda de evaluadores de AC-277 cuando esté lista, y el botón de cada versión.
+
+## SP-01 — Spike: WebGPU · P3, fuera de la 1.4
+*Lo pide Jonattan el 2026-11-29, hacia las 20:40Z, y lo trajo el lead. Literal: «Anotalo como un spike en el proyecto usar webgpu». Lo registra producto. `SP-` es un prefijo nuevo, para los spikes: investigación con un tope de tiempo, cuyo entregable es un informe y no código de producción. Va al final del archivo, sin notas en otras líneas.*
+
+**La pregunta que responde:** ¿mejora WebGPU lo que se ve y el coste por frame frente al WebGL de hoy, y con qué riesgo de compatibilidad? Con la respuesta, producto decide si abre una épica de migración o no.
+
+**Por qué P3 y fuera de la 1.4:**
+- **No hay ningún dato de que el render sea hoy el cuello de botella.** El peor caso de AC-197 con los poderes da 52 draw calls de 100 y 166 303 triángulos de 250 000 (QA-95 §2; AC-281 a).
+- **Es una migración grande.** El manual de three.js dice que `ShaderMaterial`, `RawShaderMaterial` y `onBeforeCompile()` «are not supported in `WebGPURenderer`», y que esa parte «must be ported to node materials and TSL» ([three.js, WebGPURenderer](https://threejs.org/manual/pages/webgpurenderer.html)). En `src/` los usan 8 archivos de producción (`git grep` de producto): `ocean-material.ts`, `sail-visibility.ts`, `ship-geometry.ts`, `ship-shadow.ts`, `runtime.ts` y `vfx/balls.ts`, `particles.ts` y `rings.ts`.
+- **Con la opción A, la CI no tiene GPU real** para medir fps («AC-235 (c) y (d): Jonattan elige la opción A», justo arriba).
+- **three.js sigue recomendando `WebGLRenderer`** para lo que es solo WebGL 2, y avisa de que, según la escena, se pueden encontrar «missing features or a better performance with `WebGLRenderer`» (misma fuente).
+
+**El riesgo de compatibilidad (a noviembre de 2025, [web.dev](https://web.dev/blog/webgpu-supported-major-browsers)):**
+
+| Navegador | WebGPU |
+|---|---|
+| Chrome y Edge de escritorio | Desde la 113, en Windows, macOS y ChromeOS. Linux no figura en la lista |
+| Chrome en Android | Desde la 121, con Android 12 o posterior y GPU Qualcomm o ARM |
+| Firefox | Windows desde la 141; macOS ARM desde la 145. «Support for Linux, Android, and Intel-based Macs is in progress» |
+| Safari | macOS, iOS e iPadOS 26 |
+
+Así que el respaldo a WebGL 2 es obligatorio durante un tiempo. `WebGPURenderer` lo trae: «If a device/browser doesn't support WebGPU, the renderer can automatically fall back to using a WebGL 2 backend» ([three.js](https://threejs.org/manual/pages/webgpurenderer.html)). Que ese respaldo sea más lento que el `WebGLRenderer` de hoy lo dicen hilos del foro de three.js, no la documentación: es HIPÓTESIS, y la prueba la mide. No hay datos de qué navegadores usan los jugadores de Sea Battle. El informe lo dice, sin inventar cuotas.
+
+**Antes de la prueba de concepto, ux define el objetivo visual.** Qué mejora se busca (por ejemplo, el océano, las partículas o la luz) es terreno de `game-ux`. Lo entrega como cualquier diseño: con una imagen en `docs/game/art/` y sus cifras (`CLAUDE.md`), y diciendo si cree que WebGL podría darlo al mismo coste. Sin ese objetivo, la prueba solo mediría el coste, y el informe lo diría así.
+
+**La prueba de concepto, acotada:**
+- **El océano y un barco** con `WebGPURenderer`, frente a la misma escena con el `WebGLRenderer` de hoy. El barco es el Navío español, el GLB más pesado (`ship_line_es`, 117 196 B), con su KTX2 y su sombra. El océano y los materiales del barco se portan a TSL.
+- **Los 3 caminos, en la misma escena y la misma máquina:** (1) el `WebGLRenderer` de hoy; (2) `WebGPURenderer` con WebGPU; (3) `WebGPURenderer` con su respaldo a WebGL 2 (`forceWebGL: true`).
+- **Fuera de la prueba:** las islas, los VFX, el HUD y el multijugador. El informe estima su coste de migración por inventario (los archivos de arriba, React Three Fiber y drei, y los cargadores de KTX2 y meshopt), sin portarlos.
+- **Sin código de producción:** vive en una rama `spike/webgpu` que no se fusiona. Nada entra en `src/` ni en `server/`.
+- **Tope:** lo fija el lead antes de empezar; producto propone 2 jornadas de dev y 1 de QA. Si se agota, el informe sale con lo que haya medido.
+
+**Cómo se mide, con la opción A:**
+
+| Qué | Dónde | Por qué allí |
+|---|---|---|
+| Que los 3 caminos arrancan y pintan la escena, y qué adaptador da `navigator.gpu.requestAdapter()` | CI: el runner `macos-15` y Linux con llvmpipe | Es funcional. Si el runner macOS ofrece WebGPU con su Metal paravirtual es HIPÓTESIS; la sonda de AC-235 (a) lo puede registrar. En Linux, el camino (3) es el que cuenta |
+| Las draw calls y los triángulos (`renderer.info`) | CI | Son contadores de la CPU y no dependen de la GPU |
+| El trabajo por frame del hilo principal, en p95, de los 3 caminos | CI, en el runner `macos-15`, en relativo y con el método de AC-235 (b) (A/A, pares alternos y la misma máquina) | Lo relativo vale sin GPU real, como en (b). Lo absoluto, no |
+| Los fps absolutos, el tiempo de GPU (`timestamp-query`, si está) y la calidad visual frente a la imagen de ux | Un equipo con GPU real. El de QA tiene una AMD Radeon integrada (radeonsi renoir), de la clase de un portátil común (QA-95 §1) | La CI no tiene GPU real. En Chrome para Linux, WebGPU puede pedir flags: el informe dice cuáles. Es un dato de un solo equipo, para decidir, y no una puerta de versión (Jonattan, 2026-11-17: «No debemos depender de un equipo puntual») |
+| Móvil real (Android con Qualcomm o ARM, iOS 26) | Fuera de la prueba | No hay dispositivos en el proyecto. El informe lo deja como riesgo abierto |
+
+**El entregable: un informe** en `docs/game/SPIKE-01-WEBGPU.md` (lo escribe dev y QA coteja las medidas), con:
+1. la tabla de los 3 caminos: draw calls, triángulos, p95 por frame en relativo, fps y tiempo de GPU en el equipo de QA;
+2. las capturas frente a la imagen de ux;
+3. el inventario de migración, con lo que hay que portar a TSL y lo que no funciona con `WebGPURenderer`;
+4. la matriz de compatibilidad, con su fuente y su fecha;
+5. **la recomendación: épica sí o no.**
+
+**Cuándo sale «épica sí»** (decidido antes de medir; si no se cumplen las 3, es «no»):
+- (a) ux ve su objetivo en la captura de WebGPU y dice que con WebGL no se alcanza al mismo coste;
+- (b) el p95 por frame con WebGPU es ≤ 1,00 × el del `WebGLRenderer` de hoy, en el runner y en el equipo de QA;
+- (c) el respaldo a WebGL 2 queda ≤ 1,10 × el `WebGLRenderer` de hoy, la cota de AC-235 (b). Si no, los jugadores sin WebGPU pagarían la migración, y la alternativa sería mantener 2 renderers, que el informe tiene que costear.
+
+**Con un «no»,** el informe dice qué lo haría cambiar; por ejemplo, que Firefox saque WebGPU en Linux y Android, o que un perfil muestre el render como el cuello de botella.
+
+**WebAssembly queda descartado como vía para los gráficos:**
+- **Acelera el código de la CPU, no la GPU,** y ya se usa donde compensa: el transcodificador de KTX2 (`public/basis/dc5e5d6a/basis_transcoder.wasm`) y `MeshoptDecoder` (`src/client/models/ship-glb.ts`).
+- **No hay ningún dato de que el JS del cliente sea el cuello de botella.** Los presupuestos medidos son las draw calls y los commits de React (AC-89, AC-83 y AC-85), y la simulación corre en el servidor (regla 1 de `CLAUDE.md`).
+- **Solo se reabre** si un perfil muestra que el JS del cliente, y no el render ni React, se lleva la mayor parte del frame.
