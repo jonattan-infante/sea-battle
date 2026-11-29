@@ -69,6 +69,9 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     expect((await probe(page)).range).toBe(80);
     await expect(page.getByTestId('range-ammo')).toHaveCount(0);
 
+    // AC-272 (d): el encuadre no cambia al cargar la Bala ligera (ppm₀ es el de AC-24 con los cañones sin munición especial)
+    const ppm0 = () => page.evaluate(() => window.__SEA_BATTLE__!.runtime().stats().ppm0);
+    const ppm0Normal = await ppm0();
     // AC-273 (b): 3 con la rasa → calibrated; 3 otra vez → normal; 3 → calibrated; 4 con la calibrada → light
     net.reset();
     for (const k of ['3', '3', '3', '4']) await pressAndSettle(page, k, 150);
@@ -84,7 +87,8 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     await expect(chip).toHaveAttribute('data-ammo', 'light');
     await expect(chip).toHaveText('20');
     await expect(page.getByTestId('btn-light')).toHaveAttribute('aria-pressed', 'true');
-    console.log(`AC-279: ligera → círculo ${(await probe(page)).range} m y «${(await range.innerText()).trim()}»`);
+    console.log(`AC-279: ligera → círculo ${(await probe(page)).range} m y «${(await range.innerText()).trim()}» · AC-272 (d): ppm₀ ${ppm0Normal} con la rasa y ${await ppm0()} con la ligera`);
+    expect(await ppm0()).toBe(ppm0Normal);
 
     // Atacar con la ligera; AC-273 (e): ninguna pulsación cancela el ataque
     await page.keyboard.press('Space');
