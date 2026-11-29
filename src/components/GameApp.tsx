@@ -35,7 +35,7 @@ import {
   targetDistance,
   underFireSeconds
 } from '../client/hud-logic';
-import { familyArrived, MeHud, noticeArrived, resetSaveWarning, sameShallow, startFamilyIntent, syncUnsaved, TargetHud, useHud } from '../client/hud-store';
+import { dismissPwWelcome, familyArrived, MeHud, noticeArrived, pwWelcomeArrived, resetSaveWarning, sameShallow, startFamilyIntent, syncUnsaved, TargetHud, useHud } from '../client/hud-store';
 import { actionOf, isArrowCode, routeKey, ViewAction } from '../client/key-bindings';
 import { closeOnOtherWindows, useOptions } from '../client/options-store';
 import { predictedShip, rememberShip } from '../client/own-ship-memory';
@@ -357,7 +357,10 @@ export default function GameApp({ guest }: { guest: boolean }) {
         isPortUnderFireText(n.text) ? hud.pushToast('danger', n.text, undefined, { key: PORT_FIRE_TOAST_KEY, fire: true }) : noticeArrived(n)
       ),
       client.onEvent(onEvent),
-      client.onWelcome((w) => setWelcome(w))
+      client.onWelcome((w) => {
+        setWelcome(w);
+        pwWelcomeArrived(w.starter === true); // los pertrechos de bienvenida (AC-261 f, D143)
+      })
     ];
     const onAttempt = (n: number) => useHud.setState({ reconnectAttempt: n });
     client.socket.io.on('reconnect_attempt', onAttempt);
@@ -495,6 +498,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
           return;
         }
         client.usePower(power);
+        dismissPwWelcome(); // el primer uso de un pertrecho cierra la bienvenida (D143)
       },
       pressAmmo: (ammo: SpecialAmmoId) => {
         const me = mine();
@@ -506,6 +510,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
           return;
         }
         client.selectAmmo(next);
+        dismissPwWelcome();
         syncRef.current();
       },
       cycleAmmo: () => {
@@ -519,6 +524,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
           return;
         }
         client.selectAmmo(next);
+        dismissPwWelcome();
         syncRef.current();
       },
       retry: () => client.retry(),
