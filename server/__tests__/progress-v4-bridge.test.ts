@@ -3,8 +3,9 @@
 // v: 4; este test prueba el del puente, congelado en fixtures/progress-1.3.x.ts:
 // el lector acepta v: 1 a v: 4 y rechaza lo mismo que la 1.4; con una v: 4 se juega como la 1.3 y se escribe v: 4 con el
 // `stock` tal como está en la fila, también las claves que este juego no conoce. Con v: 1 a v: 3 lee y escribe exactamente
-// lo mismo que la 1.3.0 (su lector y su escritor, congelados en fixtures/progress-1.3.0.ts). Las escrituras con Postgres y
-// socket.io real, en persistence-v4-bridge.test.ts
+// lo mismo que la 1.3.0 (su lector y su escritor, congelados en fixtures/progress-1.3.0.ts). Las escrituras del puente con
+// Postgres y socket.io real (persistence-v4-bridge.test.ts) ya no están en la 1.4, que no tiene el servidor del puente: viven
+// en la 1.3.1 (el tag v1.3.1) y en el ensayo de AC-285 (O-256)
 import { GOLD_CAP, XP_CAP } from '../../src/game/constants';
 import { parseProgress, parseRow, progressKey, rowKey, SavedProgress, serializeProgress } from './fixtures/progress-1.3.x';
 import { parseProgress as parse130, progressKey as key130, serializeProgress as serialize130 } from './fixtures/progress-1.3.0';
