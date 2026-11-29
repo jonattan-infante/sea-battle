@@ -268,7 +268,8 @@ describe('AC-234: e2e de invitado sin Clerk', () => {
 // staging, tras deploy-staging; (f) las capturas de Clerk, tapadas. Ningún secreto de Railway, y los de Clerk solo en
 // el paso que los usa
 describe('AC-235: lo que medía el Mac, en la CI', () => {
-  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging', 'entry-staging-mac'];
+  // *Cambiado a propósito con la 1.4 (decisión 2 de «QA-90, QA-91 y QA-92»):* (e) solo en macOS, sin entry-staging-mac
+  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging'];
   const stepsOf = (name: string) => job(name).split(/\n {6}- /);
 
   test('ac235: el PR de una versión (hacia main, desde este repo, con la etiqueta staging) o a mano; nunca cualquier PR', () => {
@@ -284,7 +285,7 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(gate).toMatch(/permissions: \{\}/);
     for (const name of JOBS.slice(1, 4)) expect(job(name)).toMatch(/^ {4}needs: ac235$/m);
     for (const name of ['ac90-relative', 'clerk-captures']) expect(job(name)).toContain("if: needs.ac235.outputs.all == 'true'");
-    expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all\]\n {8}default: 'no'$/m);
+    expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all, entry\]\n {8}default: 'no'$/m); // entry: (e) a mano
     // O-186 (QA-85): un solo workflow_dispatch, con e2e (AC-234) primero y después mac y baseline
     expect(CI.match(/^ {2}workflow_dispatch:$/gm)).toHaveLength(1);
     const dispatch = CI.slice(CI.indexOf('\n  workflow_dispatch:\n'), CI.indexOf('\npermissions:'));
@@ -317,38 +318,49 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(script).toContain("startScene('standard', { cannonLevel: 3, families: true })");
   });
 
-  test('(e) tras deploy-staging, con staging en el SHA del PR, Linux primero y el macOS solo si Linux cae', () => {
+  // *Cambiado a propósito con la 1.4 (decisión 2 de «QA-90, QA-91 y QA-92»):* (e) corre siempre en el runner macOS de (a),
+  // sin Linux primero, con la cadencia al log (NO VERIFICADO con el brazo B a menos de 30 fps, que se relanza una vez). A
+  // mano (mac=entry), contra el commit que sirva staging, para probar el job; el veredicto es el del PR de la versión
+  test('(e) solo en macos-15, tras deploy-staging en el PR de la versión o a mano con mac=entry, con el SHA de staging al empezar y al terminar', () => {
     const e = job('entry-staging');
+    expect(CI).not.toMatch(/^ {2}entry-staging-mac:$/m);
+    expect(e).toMatch(/^ {4}runs-on: macos-15$/m);
+    expect(e).not.toMatch(/llvmpipe|libegl|EGL_PLATFORM/);
     expect(e).toMatch(/^ {4}needs: \[ac235, deploy-staging\]$/m);
-    expect(e).toContain("if: needs.ac235.outputs.staging == 'true' && needs.deploy-staging.result == 'success'");
-    expect(e).toContain('test "$commit" = "$SHA"');
+    expect(e).toContain("if: ${{ !cancelled() && needs.ac235.outputs.staging == 'true' && (needs.deploy-staging.result == 'success' || github.event_name == 'workflow_dispatch') }}");
     expect(e).toContain("AC227_RUNS: '20'");
     expect(e).toContain('REMOTE_STAGING_HOSTS: sea-battle-staging.up.railway.app');
-    const mac = job('entry-staging-mac');
-    expect(mac).toContain("if: ${{ !cancelled() && needs.entry-staging.result == 'failure' }}");
-    expect(mac).toContain('runs-on: macos-15');
     // O-189 (QA-85): un push durante la medida cancela la que esté en curso, en vez de lanzar otra con el mismo usuario
     // QA a la vez, y el SHA de staging se comprueba al empezar y al terminar
-    for (const j of [e, mac]) {
-      expect(j).toMatch(/^ {4}concurrency:\n {6}group: entry-staging\n {6}cancel-in-progress: true$/m);
-      const steps = j.split(/\n {6}- /);
-      const measure = steps.findIndex((s) => s.startsWith('name: La entrada contra staging'));
-      expect(steps.findIndex((s) => s.startsWith('name: Staging sirve el SHA del PR'))).toBeLessThan(measure);
-      expect(steps[measure + 1]).toMatch(/^name: Staging sigue en el SHA del PR\n/);
-      expect(steps[measure + 1]).toContain('test "$commit" = "$SHA"');
-    }
+    expect(e).toMatch(/^ {4}concurrency:\n {6}group: entry-staging\n {6}cancel-in-progress: true$/m);
+    const steps = e.split(/\n {6}- /);
+    const measure = steps.findIndex((x) => x.startsWith('name: La entrada contra staging'));
+    const before = steps.findIndex((x) => x.startsWith('name: Staging sirve el SHA del PR'));
+    expect(before).toBeLessThan(measure);
+    expect(steps[before]).toContain('SHA: ${{ github.event.pull_request.head.sha }}');
+    expect(steps[before]).toContain('test "$commit" = "$SHA"');
+    expect(steps[before]).toContain('if [ -z "$SHA" ]; then SHA="$commit";'); // a mano, el que sirva staging
+    expect(steps[before]).toContain('echo "STAGING_SHA=${SHA}" >> "$GITHUB_ENV"');
+    expect(steps[measure + 1]).toMatch(/^name: Staging sigue en el SHA del PR\n/);
+    expect(steps[measure + 1]).toContain('test "$commit" = "$STAGING_SHA"');
+    // NO VERIFICADO por cadencia: un solo intento más, y solo por eso
+    expect(steps[measure]).toContain('for attempt in 1 2; do');
+    expect(steps[measure]).toContain(`[ "$attempt" = 1 ] && grep -q 'NO VERIFICADO por cadencia' "$RUNNER_TEMP/entry-1.log"`);
+    expect(steps[measure]).toContain('exit "$code"');
     const gate = job('ac235');
-    expect(gate).toContain('if [ "$EVENT" = pull_request ]; then all=true; staging=true;'); // a mano, nunca (e)
+    expect(gate).toContain('if [ "$EVENT" = pull_request ]; then all=true; staging=true;');
+    expect(gate).toContain('[ "$MAC" = entry ] && staging=true || staging=false;'); // a mano, solo con mac=entry
   });
 
   test('los secretos de Clerk solo en el paso que los usa, salida por redact_clerk.py, y nada se sube sin tapar y comprobar', () => {
-    for (const name of ['clerk-captures', 'entry-staging', 'entry-staging-mac']) {
+    for (const name of ['clerk-captures', 'entry-staging']) {
       const steps = stepsOf(name);
       const withSecret = steps.filter((s) => /secrets\./.test(s));
       expect(withSecret).toHaveLength(1);
       expect(withSecret[0]).toContain('CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}');
       expect(withSecret[0]).toContain('shell: bash');
-      expect(withSecret[0]).toMatch(/2>&1 \| python3 -u scripts\/ci\/redact_clerk\.py stream$/m);
+      // (e) guarda además la salida ya tapada en RUNNER_TEMP, que no se sube, para ver si relanza por cadencia
+      expect(withSecret[0]).toMatch(/2>&1 \| python3 -u scripts\/ci\/redact_clerk\.py stream( \| tee "\$RUNNER_TEMP\/entry-\$\{attempt\}\.log")?$/m);
       const check = steps.findIndex((s) => s.includes('redact_clerk.py check'));
       expect(steps[check - 1]).toContain('redact_clerk.py redact');
       const uploads = steps.map((s, i) => [s, i] as const).filter(([s]) => s.includes('actions/upload-artifact'));
