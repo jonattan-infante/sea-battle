@@ -11,7 +11,6 @@ import { Socket as ClientSocket } from 'socket.io-client';
 import { AMMO_PRICE, POWER_PRICE, TICK_RATE, UNDER_FIRE_WINDOW } from '../../src/game/constants';
 import { C2S } from '../../src/game/protocol';
 import { shipOfPlayer, spawnMerchant, STOCK_FULL_TEXT } from '../../src/game/world';
-import { migrate } from '../db/migrate';
 import { createPool } from '../db/pool';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
 import { createPgStore } from '../persistence';
@@ -40,9 +39,7 @@ let writes: string[] = []; // las escrituras del servidor de juego (INSERT y UPD
 
 beforeAll(async () => {
   db = await createTestDb();
-  const direct = createPool(db.url);
-  await migrate(direct);
-  await direct.end();
+  await db.migrate(); // O-195: con su propio plazo, no el de 3 s del pool de producción
 });
 
 afterAll(async () => {
