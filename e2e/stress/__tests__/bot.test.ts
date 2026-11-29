@@ -253,3 +253,15 @@ test('E21: atacando, el bot usa un poder con cargas y sin enfriamiento, y despuÃ
   expect(bot.ruleRejections).toEqual({ [POWER_COOLDOWN_TEXT]: 1 });
   expect(bot.unknownRejections).toEqual({});
 });
+
+// AC-280 (d), O-217 (QA-89): la cadena entera desde el aviso. knownRejection solo es el clasificador; aquÃ­ el bot recibe un
+// aviso de rechazo que no conoce y lo cuenta con su texto, y el conocido del mismo frame no cuenta
+test('E21: un aviso de rechazo que el bot no conoce cuenta 1 vez en unknownRejections, con su texto; uno conocido, no', () => {
+  const r = botAttacking();
+  bot = r.bot;
+  const text = 'Un aviso que el servidor no daba';
+  expect(knownRejection(text)).toBe(false);
+  r.socket.fire(S2C.frame, { t: 100.1, n: [{ kind: 'error', text }, { kind: 'error', text: POWER_COOLDOWN_TEXT }] });
+  expect(bot.unknownRejections).toEqual({ [text]: 1 });
+  expect(bot.ruleRejections).toEqual({ [text]: 1, [POWER_COOLDOWN_TEXT]: 1 });
+});
