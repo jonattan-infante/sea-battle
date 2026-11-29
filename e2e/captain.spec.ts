@@ -27,6 +27,38 @@ async function sailTo(page: Page, x: number, z: number): Promise<void> {
   await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - x, s.z - z) < 4, 30_000, 200);
 }
 
+// O-255 (QA-94; BACKLOG, «O-255, decidido antes de leer la traza», salida 1): el aviso vive TOAST_MS (3,5 s), y en llvmpipe
+// el frame que pinta al capitán congela la página segundos. En el run 46287868011 el aviso de B salió y caducó mientras el
+// test comprobaba a A, y B lo buscó después. Por eso se observa desde antes de hundir el 10.º pirata. Se apunta la llegada
+// del evento del capitán, con el reloj del servidor de su frame, y la entrada del aviso en el DOM: su texto, si es visible
+// y el serverTime() de ese instante. El aviso tiene que entrar ≤ 5 s después de la aparición, con el reloj del servidor
+interface CaptainWatch {
+  spawn: { t: number; at: number } | null; // t: el reloj del servidor del frame con el evento; at: serverTime() al recibirlo
+  toasts: { text: string; t: number; visible: boolean }[]; // los avisos del capitán al entrar en el DOM, con serverTime()
+}
+
+async function watchCaptain(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __CAPTAIN__: CaptainWatch };
+    const client = window.__SEA_BATTLE__!.runtime().client;
+    const watch: CaptainWatch = { spawn: null, toasts: [] };
+    w.__CAPTAIN__ = watch;
+    client.onFrame((f) => {
+      for (const e of f.e ?? []) if (e.type === 'captain' && !watch.spawn) watch.spawn = { t: f.t, at: client.serverTime() };
+    });
+    const box = document.querySelector('[data-testid="toasts"]');
+    if (!box) throw new Error('sin [data-testid="toasts"] al empezar a observar');
+    const seen = new WeakSet<Element>();
+    new MutationObserver(() => {
+      for (const el of Array.from(box.querySelectorAll<HTMLElement>('.toast'))) {
+        if (seen.has(el) || !el.textContent?.includes('Capitán pirata')) continue;
+        seen.add(el);
+        watch.toasts.push({ text: el.textContent, t: client.serverTime(), visible: el.checkVisibility() });
+      }
+    }).observe(box, { childList: true, subtree: true });
+  });
+}
+
 // Selecciona el objetivo atacable más cercano y ataca con el teclado, como el jugador (Tab + Espacio, GDD §5)
 async function attackNearest(page: Page, targetId: string): Promise<void> {
   await page.keyboard.press('Tab');
@@ -93,6 +125,7 @@ test.describe('Capitán pirata (AC-111)', () => {
         pages.push(page);
       }
       const [a, b] = pages;
+      for (const page of pages) await watchCaptain(page);
       // A se acerca al cebo desde el borde de la zona segura y lo hunde (el 10.º pirata)
       await sailTo(a, CAPTAIN_BAIT_POINT.x, CAPTAIN_BAIT_POINT.z - 45);
       const bait = (await ships(a)).find((s) => s.kind === 'pirate')!;
@@ -104,7 +137,16 @@ test.describe('Capitán pirata (AC-111)', () => {
         const own = (await me(page))!;
         const dist = Math.hypot(captain!.x - own.x, captain!.z - own.z);
         const text = SPAWN_TEXT[quadrantOf(captain!)];
-        await expect(page.getByTestId('toasts').getByText(text, { exact: true })).toBeVisible({ timeout: 5000 });
+        // El aviso, con su texto exacto y visible al entrar, ≤ 5 s después de la aparición con el reloj del servidor (O-255).
+        // La espera es larga a propósito: lo que se aserta es el reloj del servidor, no lo que tarde la página en contestar
+        const watch = await waitFor(() => page.evaluate(() => (window as unknown as { __CAPTAIN__: CaptainWatch }).__CAPTAIN__), (w) => !!w.spawn && w.toasts.length > 0, 15_000, 100);
+        const toast = watch.toasts[0];
+        const delay = toast.t - watch.spawn!.t;
+        console.log(`AC-111 ${label}: aviso en el DOM a ${delay.toFixed(2)} s de la aparición del capitán (reloj del servidor; el evento llegó a ${(watch.spawn!.at - watch.spawn!.t).toFixed(2)} s), visible ${toast.visible}`);
+        expect(toast.text).toBe(text);
+        expect(toast.visible, 'el aviso, visible al entrar').toBe(true);
+        expect(delay, 'el aviso, ≤ 5 s tras la aparición (reloj del servidor)').toBeLessThanOrEqual(5);
+        expect(delay).toBeGreaterThanOrEqual(0);
         // El marcador se redibuja a 2 Hz: se espera a que el halo siga al capitán y luego se mide
         await waitFor(() => minimapMarker(page, captain!), (m) => m.haloShip === captain!.id, 3000, 100);
         const fresh = (await ships(page)).find((s) => s.id === captain!.id)!;
