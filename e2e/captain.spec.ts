@@ -4,7 +4,8 @@
 import { BrowserContext, expect, Page, test } from '@playwright/test';
 import { CAPTAIN_CLASS, INTEREST_RADIUS } from '../src/game/constants';
 import { CAPTAIN_BAIT_POINT, CAPTAIN_DOWN_POINT } from '../server/scenarios';
-import { DebugShip, enterGame, me, ships, waitFor } from './helpers';
+import { cadence, msBound, REACT_COMMIT_FRAMES, syncDue } from './frame-rule';
+import { DebugShip, enterGame, me, MIN_FRAME_MS, ships, slowFrames, waitFor } from './helpers';
 import { startOwnServer } from './own-server';
 
 const VIEWPORT = { width: 1440, height: 900 };
@@ -32,30 +33,53 @@ async function sailTo(page: Page, x: number, z: number): Promise<void> {
 // test comprobaba a A, y B lo buscó después. Por eso se observa desde antes de hundir el 10.º pirata. Se apunta la llegada
 // del evento del capitán, con el reloj del servidor de su frame, y la entrada del aviso en el DOM: su texto, si es visible
 // y el serverTime() de ese instante. El aviso tiene que entrar ≤ 5 s después de la aparición, con el reloj del servidor
+// O-263 (QA-96; BACKLOG, «Aceptación y triaje de QA-96»): en llvmpipe el aviso entra a 2,7–2,8 s de la aparición, porque el
+// cliente reproduce el evento en el frame (game-client.ts, update: DELAY_S y EVENT_LEAD_S) y los frames duran cientos de ms.
+// Los ≤ 5 s solo se asertan con la página a ≥ 30 fps entre la llegada del evento y la entrada del aviso (la vara de O-157).
+// Por debajo, quedan NO VERIFICADOS, y lo que se aserta, siempre, es la regla en frames: la (b) de O-157 con el margen de
+// O-158, contada desde el frame en que el cliente reproduce el evento (onEvent, con la hora del frame: document.timeline)
 interface CaptainWatch {
-  spawn: { t: number; at: number } | null; // t: el reloj del servidor del frame con el evento; at: serverTime() al recibirlo
+  spawn: { t: number; at: number; p: number } | null; // t: el reloj del servidor del frame con el evento; at: serverTime() y p: performance.now() al recibirlo
+  played: { p: number } | null; // la hora del frame (rAF) en que el cliente reproduce el evento y empuja el aviso
   toasts: { text: string; t: number; visible: boolean }[]; // los avisos del capitán al entrar en el DOM, con serverTime()
+  done: boolean; // el muestreo por frame ya tiene el aviso y 5 frames más
 }
+type CaptainFrame = { p: number; toast: boolean }; // cada frame (rAF): su hora y si el aviso del capitán está en el DOM
 
 async function watchCaptain(page: Page): Promise<void> {
   await page.evaluate(() => {
     const w = window as unknown as { __CAPTAIN__: CaptainWatch };
     const client = window.__SEA_BATTLE__!.runtime().client;
-    const watch: CaptainWatch = { spawn: null, toasts: [] };
+    const watch: CaptainWatch = { spawn: null, played: null, toasts: [], done: false };
+    const frames: CaptainFrame[] = [];
     w.__CAPTAIN__ = watch;
+    (window as unknown as { __CAPTAIN_FRAMES__: CaptainFrame[] }).__CAPTAIN_FRAMES__ = frames;
     client.onFrame((f) => {
-      for (const e of f.e ?? []) if (e.type === 'captain' && !watch.spawn) watch.spawn = { t: f.t, at: client.serverTime() };
+      for (const e of f.e ?? []) if (e.type === 'captain' && !watch.spawn) watch.spawn = { t: f.t, at: client.serverTime(), p: performance.now() };
+    });
+    client.onEvent((e) => {
+      if (e.type === 'captain' && !watch.played) watch.played = { p: (document.timeline.currentTime as number | null) ?? performance.now() };
     });
     const box = document.querySelector('[data-testid="toasts"]');
     if (!box) throw new Error('sin [data-testid="toasts"] al empezar a observar');
+    const isCaptain = (el: Element) => !!el.textContent?.includes('Capitán pirata');
     const seen = new WeakSet<Element>();
     new MutationObserver(() => {
       for (const el of Array.from(box.querySelectorAll<HTMLElement>('.toast'))) {
-        if (seen.has(el) || !el.textContent?.includes('Capitán pirata')) continue;
+        if (seen.has(el) || !isCaptain(el)) continue;
         seen.add(el);
-        watch.toasts.push({ text: el.textContent, t: client.serverTime(), visible: el.checkVisibility() });
+        watch.toasts.push({ text: el.textContent!, t: client.serverTime(), visible: el.checkVisibility({ visibilityProperty: true }) });
       }
     }).observe(box, { childList: true, subtree: true });
+    // Hasta tener el aviso y 5 frames más (o 3 min, de tope)
+    const until = performance.now() + 180_000;
+    const frame = (p: number) => {
+      frames.push({ p, toast: Array.from(box.querySelectorAll('.toast')).some(isCaptain) });
+      const at = frames.findIndex((f) => f.toast);
+      if ((at >= 0 && frames.length - at > 5) || performance.now() > until) watch.done = true;
+      else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   });
 }
 
@@ -119,6 +143,7 @@ test.describe('Capitán pirata (AC-111)', () => {
       const pages: Page[] = [];
       for (let i = 0; i < 2; i++) {
         const ctx = await browser.newContext({ viewport: VIEWPORT });
+        if (MIN_FRAME_MS > 0) await slowFrames(ctx, MIN_FRAME_MS); // el control de O-263 (BACKLOG, QA-96)
         contexts.push(ctx);
         const page = await ctx.newPage();
         await enterGame(page, server.url);
@@ -137,16 +162,29 @@ test.describe('Capitán pirata (AC-111)', () => {
         const own = (await me(page))!;
         const dist = Math.hypot(captain!.x - own.x, captain!.z - own.z);
         const text = SPAWN_TEXT[quadrantOf(captain!)];
-        // El aviso, con su texto exacto y visible al entrar, ≤ 5 s después de la aparición con el reloj del servidor (O-255).
-        // La espera es larga a propósito: lo que se aserta es el reloj del servidor, no lo que tarde la página en contestar
-        const watch = await waitFor(() => page.evaluate(() => (window as unknown as { __CAPTAIN__: CaptainWatch }).__CAPTAIN__), (w) => !!w.spawn && w.toasts.length > 0, 15_000, 100);
+        // El aviso, con su texto exacto y visible al entrar (O-255). La espera de 15 s es el tope para un aviso que no llega
+        // nunca; el retraso se lee con el reloj del servidor y según la cadencia (O-263)
+        const readWatch = () => page.evaluate(() => (window as unknown as { __CAPTAIN__: CaptainWatch }).__CAPTAIN__);
+        await waitFor(readWatch, (w) => !!w.spawn && w.toasts.length > 0, 15_000, 100);
+        const watch = await waitFor(readWatch, (w) => w.done && !!w.played, 30_000, 100);
         const toast = watch.toasts[0];
         const delay = toast.t - watch.spawn!.t;
-        console.log(`AC-111 ${label}: aviso en el DOM a ${delay.toFixed(2)} s de la aparición del capitán (reloj del servidor; el evento llegó a ${(watch.spawn!.at - watch.spawn!.t).toFixed(2)} s), visible ${toast.visible}`);
         expect(toast.text).toBe(text);
         expect(toast.visible, 'el aviso, visible al entrar').toBe(true);
-        expect(delay, 'el aviso, ≤ 5 s tras la aparición (reloj del servidor)').toBeLessThanOrEqual(5);
         expect(delay).toBeGreaterThanOrEqual(0);
+        // O-263: el frame en que el cliente reproduce el evento, el primero con el aviso en el DOM y la cadencia de la página
+        // desde el último frame antes de la llegada hasta ese
+        const frames = await page.evaluate(() => (window as unknown as { __CAPTAIN_FRAMES__: CaptainFrame[] }).__CAPTAIN_FRAMES__);
+        const playedAt = frames.findIndex((f) => f.p >= watch.played!.p);
+        const enterAt = frames.findIndex((f) => f.toast);
+        const due = syncDue(frames, playedAt);
+        const from = Math.max(0, frames.findLastIndex((f) => f.p <= watch.spawn!.p));
+        const c = cadence(frames.slice(from, enterAt + 1));
+        console.log(`AC-111 ${label}: aviso en el DOM a ${delay.toFixed(2)} s de la aparición del capitán (reloj del servidor; el evento llegó a ${(watch.spawn!.at - watch.spawn!.t).toFixed(2)} s), visible ${toast.visible} · evento reproducido en el frame ${playedAt}, aviso en el ${enterAt}, debido ≤ ${due} (${REACT_COMMIT_FRAMES} de margen tras el primero > 100 ms después) · de la llegada al aviso: ${c.frames} frames, mediana ${c.median.toFixed(0)} ms, el más largo ${c.max.toFixed(0)} ms`);
+        expect(playedAt, 'el frame en que se reproduce el evento').toBeGreaterThanOrEqual(0);
+        expect(enterAt, 'un frame con el aviso').toBeGreaterThanOrEqual(0);
+        expect(enterAt, `el aviso en el frame ${enterAt}; el evento se reprodujo en el ${playedAt} y el debido es el ${due}`).toBeLessThanOrEqual(due);
+        msBound(`AC-111 ${label}: el aviso tras la aparición (≤ 5 s, reloj del servidor)`, delay * 1000, 5000, c, 3);
         // El marcador se redibuja a 2 Hz: se espera a que el halo siga al capitán y luego se mide
         await waitFor(() => minimapMarker(page, captain!), (m) => m.haloShip === captain!.id, 3000, 100);
         const fresh = (await ships(page)).find((s) => s.id === captain!.id)!;
