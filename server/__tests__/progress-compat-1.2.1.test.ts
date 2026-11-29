@@ -6,7 +6,10 @@
 // escrita (carryAfterWrite). Sus compras usan los precios de la 1.2.1, que son globales.
 // persistence-rollback.test.ts prueba lo mismo con Postgres y el servidor de la 1.3
 import { FAMILY_PRICE, FamilyChoice, GOLD_CAP, PLAYER_SHIP_ORDER, PlayerShipClass, SHIP_FAMILIES, XP_CAP } from '../../src/game/constants';
-import { parseProgress, progressKey, SavedProgress, serializeProgress } from '../progress';
+// *Cambiado a propósito con la 1.4 (AC-282):* la 1.4 escribe v: 4, que la 1.2.1 rechaza, así que la vuelta atrás ya no va a
+// la 1.2.1 sino al puente 1.3.x (progress-compat-1.3.x.test.ts). Este test sigue probando la pareja 1.3 ↔ 1.2.1 con el
+// lector y el escritor del puente congelados, que con v: 1 a v: 3 son los de la 1.3.0 (progress-v4-bridge.test.ts, AC-284 b)
+import { parseProgress, progressKey, SavedProgress, serializeProgress } from './fixtures/progress-1.3.x';
 import {
   carryAfterWrite,
   parseProgress as parse121,

@@ -7,6 +7,9 @@
 // v: 3, que solo lee la 1.2.1, el puente de AC-220 que está en prod (progress.test.ts prueba que la 1.2.0, la 1.0.3 y la
 // 1.0.2 la rechazan). Al final, la ida y vuelta con la 1.2.1, con su lector y su escritor congelados
 // (fixtures/progress-1.2.1.ts) y la misma guarda de revision: la base del ensayo de AC-229
+// *Cambiado a propósito con la 1.4 (AC-282 a y AC-284):* la 1.4 escribe siempre v: 4, con `stock`, así que la ida y vuelta
+// es con el puente 1.3.x (fixtures/progress-1.3.x.ts), la base del ensayo de AC-285; la 1.2.1 solo queda para las filas v: 3
+// que escribió ella
 import { createServer, Server as HttpServer } from 'http';
 import { AddressInfo } from 'net';
 import { Pool } from 'pg';
@@ -16,14 +19,15 @@ import { DISCONNECT_GRACE, TICK_RATE } from '../../src/game/constants';
 import { C2S, S2C } from '../../src/game/protocol';
 import { Notice, PlayerView, ShipSnapshot, Welcome } from '../../src/game/types';
 import { shipOfPlayer } from '../../src/game/world';
-import { FAMILY_PRICE, upgradePrice } from '../../src/game/constants';
+import { AMMO_PRICE, FAMILY_PRICE, upgradePrice } from '../../src/game/constants';
 import { createPool } from '../db/pool';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
 import { createPgStore } from '../persistence';
 import { SavedProgress } from '../progress';
 import { connectGame, joinGame, Joined, sleep, waitFor } from './fixtures/game-socket';
+import { parseRow as parseBridge, SavedProgress as BridgeProgress, serializeProgress as serializeBridge } from './fixtures/progress-1.3.x';
 import { carryAfterWrite, parseProgress as parse121, progressKey as key121, RowCarry, SavedProgress as Saved121, serializeProgress as serialize121 } from './fixtures/progress-1.2.1';
-import { LegacyProgress, migrated, rowV1, rowV3 } from './fixtures/progress-rows';
+import { LegacyProgress, migrated, rowV1, rowV3, Played, rowV4, STARTER } from './fixtures/progress-rows';
 import { createTestDb, TestDb } from './pg/test-db';
 
 const testAuth = async (auth: unknown) => {
@@ -88,7 +92,9 @@ async function restart(): Promise<void> {
 
 const join = (userId: string): Promise<Joined> => joinGame(url, { token: userId }, userId, sockets);
 const world = () => game!.world;
-const fields = (v: PlayerView): SavedProgress => ({ gold: v.gold, xp: v.xp, ships: v.ships, activeShip: v.activeShip, families: v.families, family: v.family });
+const fields = (v: PlayerView): SavedProgress => ({ gold: v.gold, xp: v.xp, ships: v.ships, activeShip: v.activeShip, families: v.families, family: v.family, stock: v.stock });
+// La fila que escribe la 1.4: siempre v: 4, con las cargas del progreso (AC-282 a)
+const written = (p: SavedProgress) => rowV4(p, p.stock);
 const texts = (j: Joined) => j.notices().map((n) => n.text);
 
 // Una fila de la 1.1 con todo: XP, los dos barcos nuevos y el Navío como barco activo
@@ -102,7 +108,8 @@ const V2 = {
 };
 const L = V2.upgrades;
 // Con lo que se juega esa fila en la 1.3 (AC-219 y AC-226 a): los 5 barcos con sus niveles, el Navío activo y sin familia
-const PLAYED: SavedProgress = { gold: 4321, xp: 1234, ships: { sloop: L, brig: L, schooner: L, frigate: L, line: L }, activeShip: 'line', families: [], family: 'none' };
+// y, desde la 1.4, con los pertrechos de bienvenida (AC-261 c)
+const PLAYED: SavedProgress = { gold: 4321, xp: 1234, ships: { sloop: L, brig: L, schooner: L, frigate: L, line: L }, activeShip: 'line', families: [], family: 'none', stock: STARTER() };
 const FRIGATE: LegacyProgress = { gold: 1234, upgrades: { cannons: 2, hull: 3, sails: 1 }, ownedShips: ['sloop', 'brig', 'frigate'], activeShip: 'frigate', xp: 0 };
 const N1 = { cannons: 1, hull: 1, sails: 1 };
 
@@ -148,15 +155,17 @@ describe('AC-219 y AC-226 (a): una v: 2 con la Goleta y el Navío entra con ello
   });
 });
 
-describe('AC-218: la 1.3 siempre escribe v: 3', () => {
-  test('v: 2: el oro y la XP ganados se escriben en v: 3, con los 5 barcos, el Navío activo y sin familia', async () => {
+// *Cambiado a propósito con la 1.4 (AC-282 a):* la 1.3 escribía v: 3; la 1.4 escribe siempre v: 4, con los pertrechos de
+// bienvenida si la fila era v: 1 a v: 3
+describe('AC-218 y AC-282 (a): la 1.4 siempre escribe v: 4', () => {
+  test('v: 2: el oro y la XP ganados se escriben en v: 4, con los 5 barcos, el Navío activo y sin familia', async () => {
     await seed('u-cai', V2);
     await startServer();
     await join('u-cai');
     world().players.get('u-cai')!.gold += 40;
     world().players.get('u-cai')!.xp += 66;
     await game!.flushProgress();
-    expect(await rowOf('u-cai')).toEqual({ state: rowV3({ ...PLAYED, gold: 4361, xp: 1300 }), revision: 2 });
+    expect(await rowOf('u-cai')).toEqual({ state: written({ ...PLAYED, gold: 4361, xp: 1300 }), revision: 2 });
   });
 
   test('v: 2: una mejora de un barco que no se navega se confirma después de escribirse (AC-130 a, AC-213 b): solo cambia ese barco', async () => {
@@ -166,7 +175,7 @@ describe('AC-218: la 1.3 siempre escribe v: 3', () => {
     d.c.emit(C2S.buy, { itemId: 'hull:3', ship: 'sloop' });
     await waitFor(() => texts(d).includes('Compra realizada'), 3000, 'la compra del Casco N3 de la Balandra');
     const after: SavedProgress = { ...PLAYED, gold: 2000 - upgradePrice('sloop', 'hull', 3), ships: { sloop: { ...L, hull: 3 }, line: L } };
-    expect((await rowOf('u-dan')).state).toEqual(rowV3(after));
+    expect((await rowOf('u-dan')).state).toEqual(written(after));
     await waitFor(() => d.me().ships.sloop?.hull === 3, 3000, 'la vista con el Casco N3');
     expect(fields(d.me())).toEqual(after);
   });
@@ -177,7 +186,7 @@ describe('AC-218: la 1.3 siempre escribe v: 3', () => {
     const e = await join('u-eva');
     e.c.emit(C2S.selectShip, { classId: 'brig' });
     await waitFor(() => e.me().activeShip === 'brig', 3000, 'el cambio al Bergantín');
-    expect((await rowOf('u-eva')).state).toEqual(rowV3({ ...PLAYED, activeShip: 'brig' }));
+    expect((await rowOf('u-eva')).state).toEqual(written({ ...PLAYED, activeShip: 'brig' }));
   });
 
   test('v: 2 con solo el Navío: entra con el Navío y, al escribir, la fila queda con el Navío solo y la misma XP', async () => {
@@ -187,10 +196,10 @@ describe('AC-218: la 1.3 siempre escribe v: 3', () => {
     expect(fields(f.me())).toEqual({ ...PLAYED, xp: 500, ships: { line: L } });
     world().players.get('u-flor')!.gold += 1;
     await game!.flushProgress();
-    expect((await rowOf('u-flor')).state).toEqual(rowV3({ ...PLAYED, gold: 4322, xp: 500, ships: { line: L } }));
+    expect((await rowOf('u-flor')).state).toEqual(written({ ...PLAYED, gold: 4322, xp: 500, ships: { line: L } }));
   });
 
-  test('v: 1: entra con 0 de XP y sus niveles en cada barco y, al escribir, pasa a v: 3 con una revisión más (AC-219)', async () => {
+  test('v: 1: entra con 0 de XP y sus niveles en cada barco y, al escribir, pasa a v: 4 con una revisión más (AC-219)', async () => {
     await seed('u-gal', rowV1(FRIGATE));
     await startServer();
     const g = await join('u-gal');
@@ -199,15 +208,15 @@ describe('AC-218: la 1.3 siempre escribe v: 3', () => {
     await game!.flushProgress();
     const { state, revision } = await rowOf('u-gal');
     expect(revision).toBe(2);
-    expect(state).toEqual(rowV3({ ...migrated(FRIGATE), gold: 1244 }));
+    expect(state).toEqual(written({ ...migrated(FRIGATE), gold: 1244 }));
   });
 
-  test('un usuario nuevo se escribe en v: 3: la Balandra a nivel 1 y activa, families [] y family «none»', async () => {
+  test('un usuario nuevo se escribe en v: 4: la Balandra a nivel 1 y activa, families [] y family «none», y los pertrechos de bienvenida', async () => {
     await startServer();
     await join('u-hugo');
     await game!.flushProgress();
     const { state } = await rowOf('u-hugo');
-    expect(state).toEqual({ v: 3, gold: 100, xp: 0, ships: { sloop: N1 }, activeShip: 'sloop', families: [], family: 'none' });
+    expect(state).toEqual({ v: 4, gold: 100, xp: 0, ships: { sloop: N1 }, activeShip: 'sloop', families: [], family: 'none', stock: { wind: 1, powder: 1, calibrated: 20, light: 20 } });
   });
 
   // La fila exacta de AC-218, leída con un SELECT y comparada como JSON (sin depender del orden de las claves de un objeto)
@@ -215,11 +224,11 @@ describe('AC-218: la 1.3 siempre escribe v: 3', () => {
     await startServer();
     const j = await join('u-ac218');
     const player = world().players.get('u-ac218')!;
-    const saved: SavedProgress = { gold: 1234, xp: 2500, ships: { sloop: { cannons: 3, hull: 1, sails: 2 }, brig: { ...N1 } }, activeShip: 'brig', families: ['gb', 'es'], family: 'es' };
+    const saved: SavedProgress = { gold: 1234, xp: 2500, ships: { sloop: { cannons: 3, hull: 1, sails: 2 }, brig: { ...N1 } }, activeShip: 'brig', families: ['gb', 'es'], family: 'es', stock: STARTER() };
     Object.assign(player, { ...saved, families: ['es', 'gb'] }); // el escritor las ordena
     await game!.flushProgress();
     const { rows } = await db.admin.query("SELECT state, state->'families' AS families FROM player_progress WHERE user_id = $1", ['u-ac218']);
-    expect(rows[0].state).toEqual({ v: 3, gold: 1234, xp: 2500, ships: { sloop: { cannons: 3, hull: 1, sails: 2 }, brig: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'brig', families: ['gb', 'es'], family: 'es' });
+    expect(rows[0].state).toEqual({ v: 4, gold: 1234, xp: 2500, ships: { sloop: { cannons: 3, hull: 1, sails: 2 }, brig: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'brig', families: ['gb', 'es'], family: 'es', stock: { wind: 1, powder: 1, calibrated: 20, light: 20 } });
     expect(rows[0].families).toEqual(['gb', 'es']); // una lista conserva su orden en el jsonb
     j.c.disconnect();
 
@@ -264,7 +273,7 @@ describe('AC-219: no hay migración en bloque', () => {
     expect(again.welcome.shipId).toBe(k.welcome.shipId);
     world().players.get('u-kai')!.gold += 5;
     await game!.flushProgress();
-    expect((await rowOf('u-kai')).state).toEqual(rowV3({ ...PLAYED, gold: 4326 }));
+    expect((await rowOf('u-kai')).state).toEqual(written({ ...PLAYED, gold: 4326 }));
   });
 });
 
@@ -338,7 +347,7 @@ describe('revisión (AC-130): la guarda sigue igual con las filas de la 1.3', ()
   });
 });
 
-// ---- La vuelta atrás a la 1.2.1 (GDD §13 y Q36; AC-220, y la base de AC-229 y AC-230) ----
+// ---- La vuelta atrás (GDD §13; AC-220 y AC-229 hasta la 1.3, AC-284 y AC-285 desde la 1.4) ----
 
 const lv = (cannons: number, hull: number, sails: number) => ({ cannons, hull, sails });
 
@@ -363,47 +372,71 @@ async function as121(userId: string) {
   return { live, write };
 }
 
-describe('AC-220 y AC-229: una partida de la 1.3 va a la 1.2.1 y vuelve sin perder familias, compras ni niveles por barco', () => {
-  test('la 1.3 compra la española y una mejora para un barco que no navega; la 1.2.1 compra Cañones N3 y cambia a la Balandra; la 1.3 vuelve con todo', async () => {
-    const start: SavedProgress = { gold: 9000, xp: 1500, ships: { sloop: N1, frigate: lv(2, 2, 2), line: lv(2, 1, 1) }, activeShip: 'line', families: [], family: 'none' };
+// El puente 1.3.x sobre la BD, como su persistencia (PR #100): lee la fila con su `carry` (en una v: 4, el `stock`) y escribe
+// con la guarda de revision y el mismo `carry` toda la sesión
+async function asBridge(userId: string) {
+  const { state, revision } = await rowOf(userId);
+  const read = parseBridge(state);
+  if (!read) throw new Error(`el puente rechaza ${JSON.stringify(state)}`);
+  const live: BridgeProgress = read.progress;
+  let rev = revision;
+  const write = async () => {
+    const { rowCount } = await db.admin.query('UPDATE player_progress SET state = $2, revision = revision + 1 WHERE user_id = $1 AND revision = $3', [userId, serializeBridge(live, read.carry), rev]);
+    expect(rowCount).toBe(1);
+    rev++;
+  };
+  return { live, carry: read.carry, write };
+}
+
+describe('AC-284 y AC-285: una partida de la 1.4 va al puente 1.3.x y vuelve sin perder pertrechos, familias, compras ni niveles por barco', () => {
+  // *Cambiado a propósito con la 1.4 (AC-282 a):* hasta la 1.3 este caso iba a la 1.2.1 (AC-220); la 1.2.1 rechaza la v: 4,
+  // así que la vuelta atrás de la 1.4 es el puente (GDD §13, «Lectura de las filas anteriores y vuelta atrás (1.4)»)
+  test('la 1.4 compra la española, una mejora para un barco que no navega y un lote de calibrada; el puente compra Cañones N3 y cambia a la Balandra; la 1.4 vuelve con todo y su stock', async () => {
+    const start: Played = { gold: 9000, xp: 1500, ships: { sloop: N1, frigate: lv(2, 2, 2), line: lv(2, 1, 1) }, activeShip: 'line', families: [], family: 'none' };
     await seed('u-ida', rowV3(start));
 
-    // La 1.3: la española (la pone en uso) y Cañones N2 para la Balandra, sin navegarla (AC-213 b)
+    // La 1.4: la española (la pone en uso), Cañones N2 para la Balandra (AC-213 b) y un lote de calibrada
     await startServer();
     const a = await join('u-ida');
     a.c.emit(C2S.buy, { itemId: 'family:es' });
     await waitFor(() => a.me().family === 'es', 3000, 'la compra de la española');
     a.c.emit(C2S.buy, { itemId: 'cannons:2', ship: 'sloop' });
     await waitFor(() => a.me().ships.sloop?.cannons === 2, 3000, 'Cañones N2 de la Balandra');
+    a.c.emit(C2S.buy, { itemId: 'ammo:calibrated' });
+    await waitFor(() => a.me().stock.calibrated === 40, 3000, 'el lote de calibrada');
     await stopServer();
-    const gold13 = 9000 - FAMILY_PRICE - upgradePrice('sloop', 'cannons', 2);
-    const by13: SavedProgress = { ...start, gold: gold13, ships: { ...start.ships, sloop: lv(2, 1, 1) }, families: ['es'], family: 'es' };
-    expect(await rowOf('u-ida')).toEqual({ state: rowV3(by13), revision: 3 });
+    const gold14 = 9000 - FAMILY_PRICE - upgradePrice('sloop', 'cannons', 2) - AMMO_PRICE;
+    const stock14 = { wind: 1, powder: 1, calibrated: 40, light: 20 };
+    const by14: SavedProgress = { ...start, gold: gold14, ships: { ...start.ships, sloop: lv(2, 1, 1) }, families: ['es'], family: 'es', stock: stock14 };
+    expect(await rowOf('u-ida')).toEqual({ state: written(by14), revision: 4 });
 
-    // La 1.2.1: juega con la Fragata (el Navío no lo juega), compra Cañones N3 (1 500, global) y cambia a la Balandra
-    const old = await as121('u-ida');
-    expect(old.live).toEqual({ gold: gold13, upgrades: lv(2, 2, 2), ownedShips: ['sloop', 'frigate'], activeShip: 'frigate', xp: 1500 });
-    old.live.gold -= 1500;
-    old.live.upgrades.cannons = 3;
-    await old.write();
-    old.live.activeShip = 'sloop';
-    await old.write();
-    expect((await rowOf('u-ida')).revision).toBe(5);
+    // El puente: juega como la 1.3 (el Navío también), compra Cañones N3 de la Fragata y cambia a la Balandra
+    const bridge = await asBridge('u-ida');
+    expect(bridge.carry).toEqual({ v: 4, stock: stock14 });
+    bridge.live.gold -= upgradePrice('frigate', 'cannons', 3);
+    bridge.live.ships = { ...bridge.live.ships, frigate: lv(3, 2, 2) };
+    await bridge.write();
+    bridge.live.activeShip = 'sloop';
+    await bridge.write();
+    expect(await rowOf('u-ida')).toMatchObject({ state: { v: 4, stock: stock14 }, revision: 6 });
 
-    // Vuelve la 1.3: la española comprada y en uso, la Fragata con su compra, la Balandra con el mayor de cada eje (el coste
-    // aceptado de GDD §13) y el Navío como lo dejó
+    // Vuelve la 1.4: lo comprado allí, lo de antes y el stock como lo dejó
     await startServer();
     const back = await join('u-ida');
-    const expected: SavedProgress = { ...by13, gold: gold13 - 1500, ships: { sloop: lv(3, 2, 2), frigate: lv(3, 2, 2), line: lv(2, 1, 1) }, activeShip: 'sloop' };
+    const expected: SavedProgress = { ...by14, gold: gold14 - upgradePrice('frigate', 'cannons', 3), ships: { sloop: lv(2, 1, 1), frigate: lv(3, 2, 2), line: lv(2, 1, 1) }, activeShip: 'sloop' };
+    expect(back.welcome.starter).toBeUndefined(); // una v: 4: sin el aviso de bienvenida (AC-261 f)
     expect(fields(back.me())).toEqual(expected);
     expect(ownSnapshot(back)?.fa).toBe('es');
     world().players.get('u-ida')!.gold += 1;
     await game!.flushProgress();
-    expect(await rowOf('u-ida')).toEqual({ state: rowV3({ ...expected, gold: expected.gold + 1 }), revision: 6 });
+    expect(await rowOf('u-ida')).toEqual({ state: written({ ...expected, gold: expected.gold + 1 }), revision: 7 });
   });
 
-  test('una fila v: 3 escrita por la 1.2.1 (con un Bergantín comprado allí) la lee la 1.3 con todo, y en reposo no la reescribe', async () => {
-    const start: SavedProgress = { gold: 4321, xp: 2500, ships: { sloop: lv(3, 1, 2), schooner: lv(1, 2, 3), frigate: lv(2, 2, 1), line: lv(3, 3, 2) }, activeShip: 'line', families: ['gb', 'es'], family: 'gb' };
+});
+
+describe('AC-220: una fila v: 3 escrita por la 1.2.1 sigue entrando en la 1.4', () => {
+  test('una fila v: 3 escrita por la 1.2.1 (con un Bergantín comprado allí) la lee la 1.4 con todo y los pertrechos de bienvenida, y en reposo no la reescribe', async () => {
+    const start: Played = { gold: 4321, xp: 2500, ships: { sloop: lv(3, 1, 2), schooner: lv(1, 2, 3), frigate: lv(2, 2, 1), line: lv(3, 3, 2) }, activeShip: 'line', families: ['gb', 'es'], family: 'gb' };
     await seed('u-vuelta', rowV3(start));
     const old = await as121('u-vuelta');
     old.live.gold -= 2000;
@@ -414,7 +447,7 @@ describe('AC-220 y AC-229: una partida de la 1.3 va a la 1.2.1 y vuelve sin perd
 
     await startServer();
     const v = await join('u-vuelta');
-    expect(fields(v.me())).toEqual({ ...start, gold: 2321, ships: { ...start.ships, brig: lv(2, 2, 1) }, activeShip: 'brig' });
+    expect(fields(v.me())).toEqual({ ...start, gold: 2321, ships: { ...start.ships, brig: lv(2, 2, 1) }, activeShip: 'brig', stock: STARTER() });
     expect(ownSnapshot(v)?.fa).toBe('gb');
     await sleep(300);
     v.c.disconnect();

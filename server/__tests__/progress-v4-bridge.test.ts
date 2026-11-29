@@ -1,10 +1,12 @@
-// El puente 1.3.x (GDD §13, «Lectura y escritura de la fila en la 1.4 y en la 1.3.x puente»; BACKLOG AC-284 y AC-282 c):
+// El puente 1.3.x (GDD §13, «Lectura y escritura de la fila en la 1.4 y en la 1.3.x puente»; BACKLOG AC-284 y AC-282 c).
+// *Cambiado a propósito con la 1.4 (AC-282):* el código del puente ya no es el de server/progress.ts, que escribe siempre
+// v: 4; este test prueba el del puente, congelado en fixtures/progress-1.3.x.ts:
 // el lector acepta v: 1 a v: 4 y rechaza lo mismo que la 1.4; con una v: 4 se juega como la 1.3 y se escribe v: 4 con el
 // `stock` tal como está en la fila, también las claves que este juego no conoce. Con v: 1 a v: 3 lee y escribe exactamente
 // lo mismo que la 1.3.0 (su lector y su escritor, congelados en fixtures/progress-1.3.0.ts). Las escrituras con Postgres y
 // socket.io real, en persistence-v4-bridge.test.ts
 import { GOLD_CAP, XP_CAP } from '../../src/game/constants';
-import { parseProgress, parseRow, progressKey, rowKey, SavedProgress, serializeProgress } from '../progress';
+import { parseProgress, parseRow, progressKey, rowKey, SavedProgress, serializeProgress } from './fixtures/progress-1.3.x';
 import { parseProgress as parse130, progressKey as key130, serializeProgress as serialize130 } from './fixtures/progress-1.3.0';
 import { LegacyProgress, rowV1, rowV2, v1Shapes } from './fixtures/progress-rows';
 import { AC282C, lv, N1, PLAYED, STOCK, stockKeys, V3, V4 } from './fixtures/progress-v4-rows';

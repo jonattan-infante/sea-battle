@@ -2,7 +2,7 @@
 // los rechazos de AC-282 (c), que el puente comparte con la 1.4. Se escriben a mano, no con serializeProgress, para que un
 // fallo del escritor no quede oculto en la siembra
 import { GOLD_CAP, XP_CAP } from '../../../src/game/constants';
-import { SavedProgress } from '../../progress';
+import { SavedProgress } from './progress-1.3.x';
 import { rowV1, rowV2 } from './progress-rows';
 
 export const N1 = { cannons: 1, hull: 1, sails: 1 };

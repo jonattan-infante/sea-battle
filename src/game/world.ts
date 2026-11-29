@@ -769,9 +769,7 @@ function itemRefusal(player: Player, item: ShopItem): string | null {
 // La compra sobre el progreso (el jugador o una copia que se escribe en la BD). Limitación conocida (P3): entre planBuy
 // y applyBuy pasa la escritura (~20 ms); si en ese rato el jugador pierde oro (muerte), el precio se descuenta con suelo
 // 0 y puede pagar de menos. La compra ya está escrita y confirmada, así que se entrega igualmente
-// Hasta que el progreso guardado lleve las cargas (server/progress.ts, H-2107), un pertrecho comprado solo cambia el oro de
-// la copia que se escribe; applyBuy lo suma al jugador
-export function applyPurchase(progress: Omit<PlayerProgress, 'stock'> & { stock?: Stock }, item: ShopItem, price: number): void {
+export function applyPurchase(progress: PlayerProgress, item: ShopItem, price: number): void {
   progress.gold = Math.max(0, progress.gold - price);
   if (item.kind === 'upgrade') {
     // La mejora queda en el barco elegido; el barco activo no cambia (§11, «Mejorar el barco que no se navega»)
@@ -781,7 +779,7 @@ export function applyPurchase(progress: Omit<PlayerProgress, 'stock'> & { stock?
   }
   if (item.kind === 'stock') {
     // Un lote más de cargas (GDD §7b); las claves que el juego no conoce se conservan
-    if (progress.stock) progress.stock = { ...progress.stock, [item.id]: (progress.stock[item.id] ?? 0) + stockLot(item.id) };
+    progress.stock = { ...progress.stock, [item.id]: (progress.stock[item.id] ?? 0) + stockLot(item.id) };
     return;
   }
   if (item.kind === 'family') {
