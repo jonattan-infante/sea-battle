@@ -12,7 +12,9 @@ import { io } from 'socket.io-client';
 import { UNDER_FIRE_WINDOW } from '../../../src/game/constants';
 import { C2S, S2C } from '../../../src/game/protocol';
 import type { PlayerView, ServerFrame, ShipSnapshot } from '../../../src/game/types';
-import { NO_CHARGES_TEXT, NOT_AFLOAT_TEXT, PORT_UNDER_FIRE_TEXT, POWER_ACTIVE_TEXT, POWER_COOLDOWN_TEXT, STOCK_FULL_TEXT } from '../../../src/game/world';
+import { POWER_IDS, STOCK_IDS } from '../../../src/game/constants';
+import { cooldownPrefix, noChargesText, NOT_AFLOAT_TEXT, powerActiveText, powerCooldownText, stockFullText } from '../../../src/game/pertrechos-texts';
+import { PORT_UNDER_FIRE_TEXT } from '../../../src/game/world';
 import { Bot, knownRejection, rejectedKinds } from '../bot';
 
 jest.mock('socket.io-client', () => ({ io: jest.fn() }));
@@ -220,15 +222,22 @@ test('E20: un buy medido en el puerto que recibe el aviso de bajo fuego queda re
   expect(bot.ruleRejections).toEqual({});
 });
 
-// AC-280 (d), 1.4: los avisos de los pertrechos salen de la simulación (importados, no copiados: la lección de AC-233)
+// AC-280 (d), 1.4, D146: los avisos de los pertrechos salen de las funciones de src/game/pertrechos-texts.ts y el bot los
+// reconoce con su inversa, refusalOf (importada, no copiada: la lección de AC-233), con cualquier pertrecho y cualquier número
 test('E21: los avisos de los pertrechos se reconocen; el tope de la tienda responde a buy, y los de usePower y selectAmmo a ninguna orden medida', () => {
-  expect(rejectedKinds(STOCK_FULL_TEXT)).toEqual(['buy']);
-  expect(rejectedKinds(NOT_AFLOAT_TEXT)).toEqual(['attack', 'repair', 'buy', 'moveTo']);
-  for (const text of [POWER_ACTIVE_TEXT, POWER_COOLDOWN_TEXT, NO_CHARGES_TEXT]) {
-    expect([text, rejectedKinds(text)]).toEqual([text, []]);
-    expect([text, knownRejection(text)]).toEqual([text, true]);
+  for (const id of STOCK_IDS) {
+    expect([id, rejectedKinds(stockFullText(id))]).toEqual([id, ['buy']]);
+    expect([id, rejectedKinds(noChargesText(id)), knownRejection(noChargesText(id))]).toEqual([id, [], true]);
   }
-  expect(knownRejection(`Aviso: ${POWER_ACTIVE_TEXT}`)).toBe(false); // anclado: solo el aviso entero
+  expect(rejectedKinds(NOT_AFLOAT_TEXT)).toEqual(['attack', 'repair', 'buy', 'moveTo']);
+  for (const p of POWER_IDS) {
+    for (const text of [powerActiveText(p), powerCooldownText(p, 1), powerCooldownText(p, 27), powerCooldownText(p, 45)]) {
+      expect([text, rejectedKinds(text)]).toEqual([text, []]);
+      expect([text, knownRejection(text)]).toEqual([text, true]);
+    }
+    expect(knownRejection(`${cooldownPrefix(p)}0 s`)).toBe(false); // el número es un entero ≥ 1
+  }
+  expect(knownRejection(`Aviso: ${powerActiveText('wind')}`)).toBe(false); // anclado: solo el aviso entero
   expect(knownRejection('Un aviso que el servidor no daba')).toBe(false);
 });
 
@@ -249,8 +258,9 @@ test('E21: atacando, el bot usa un poder con cargas y sin enfriamiento, y despu�
   r.socket.fire(S2C.frame, { t: 100.3, me: me({ stock: { wind: 0, powder: 0, calibrated: 20, light: 20 }, cd: { powder: 145, wind: 145 } }) });
   decideNow(bot);
   expect(stores()).toEqual([[C2S.usePower, { power: 'powder' }], [C2S.usePower, { power: 'wind' }], [C2S.selectAmmo, { ammo: 'calibrated' }]]);
-  r.socket.fire(S2C.frame, { t: 100.4, n: [{ kind: 'error', text: POWER_COOLDOWN_TEXT }] });
-  expect(bot.ruleRejections).toEqual({ [POWER_COOLDOWN_TEXT]: 1 });
+  const cooldown = powerCooldownText('powder', 44);
+  r.socket.fire(S2C.frame, { t: 100.4, n: [{ kind: 'error', text: cooldown }] });
+  expect(bot.ruleRejections).toEqual({ [cooldown]: 1 });
   expect(bot.unknownRejections).toEqual({});
 });
 
@@ -261,7 +271,8 @@ test('E21: un aviso de rechazo que el bot no conoce cuenta 1 vez en unknownRejec
   bot = r.bot;
   const text = 'Un aviso que el servidor no daba';
   expect(knownRejection(text)).toBe(false);
-  r.socket.fire(S2C.frame, { t: 100.1, n: [{ kind: 'error', text }, { kind: 'error', text: POWER_COOLDOWN_TEXT }] });
+  const cooldown = powerCooldownText('wind', 12);
+  r.socket.fire(S2C.frame, { t: 100.1, n: [{ kind: 'error', text }, { kind: 'error', text: cooldown }] });
   expect(bot.unknownRejections).toEqual({ [text]: 1 });
-  expect(bot.ruleRejections).toEqual({ [text]: 1, [POWER_COOLDOWN_TEXT]: 1 });
+  expect(bot.ruleRejections).toEqual({ [text]: 1, [cooldown]: 1 });
 });

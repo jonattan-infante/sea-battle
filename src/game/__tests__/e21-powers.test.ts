@@ -15,11 +15,7 @@ import {
   maxHpFor,
   maxSpeedOf,
   moveTo,
-  NO_CHARGES_TEXT,
-  NOT_AFLOAT_TEXT,
   PORT_UNDER_FIRE_TEXT,
-  POWER_ACTIVE_TEXT,
-  POWER_COOLDOWN_TEXT,
   respawn,
   selectAmmo,
   selectShip,
@@ -28,6 +24,7 @@ import {
   usePower
 } from '../world';
 import { angleDelta, distance } from '../vec';
+import { noChargesText, NOT_AFLOAT_TEXT, powerCooldownText, refusalOf } from '../pertrechos-texts';
 import { soloSinkCost } from '../stats';
 import { DT, dummy, emptyWorld, placePirate, placePlayer, run, runUntil } from './helpers'; import { ac20Route, hullTouchesIsland } from './ac20-routes';
 
@@ -215,14 +212,22 @@ describe('AC-265 — Enfriamiento, combinar y rechazos', () => {
     const after = snapshot();
     expect(after).toEqual({ stock: 4, end: t0 + POWER_DURATION, cd: t0 + POWER_COOLDOWN });
     run(world, 10);
-    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: POWER_ACTIVE_TEXT });
+    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: 'Viento a favor ya está activo' });
     expect(snapshot()).toEqual(after);
-    run(world, 34);
+    // D146: el motivo lleva los segundos que faltan con la regla de PT-3, ceil(fin − world.time) y nunca 0: 30 justo al acabar
+    // el efecto, 15 a mitad del enfriamiento y 1 en su último tick
+    run(world, 5.05);
+    expect(world.time - t0).toBeCloseTo(15.05, 6);
+    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: 'Viento a favor: listo en 30 s' });
+    run(world, 14.5);
+    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: powerCooldownText('wind', 16) }); // t0 + 29,55
+    run(world, 14.45);
     expect(world.time - t0).toBeCloseTo(44, 6);
-    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: POWER_COOLDOWN_TEXT });
+    // En t0 + 44 faltan 1 s justos: según el redondeo del reloj, ceil da 1 o 2
+    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: expect.stringMatching(/^Viento a favor: listo en [12] s$/) });
     expect(snapshot()).toEqual(after);
     run(world, 0.95);
-    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: POWER_COOLDOWN_TEXT }); // t0 + 44,95
+    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: 'Viento a favor: listo en 1 s' }); // t0 + 44,95
     run(world, DT);
     expect(world.time - t0).toBeCloseTo(45, 6);
     expect(usePower(world, 'a', 'wind')).toEqual({ ok: true });
@@ -251,7 +256,7 @@ describe('AC-265 — Enfriamiento, combinar y rechazos', () => {
     const { world, ship, player } = stocked();
     player.stock.wind = 0;
     const before = JSON.stringify({ stock: player.stock, end: player.powerEnd, cd: player.cooldownEnd });
-    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: NO_CHARGES_TEXT });
+    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: noChargesText('wind') });
     ship.state = 'sinking';
     expect(usePower(world, 'a', 'powder')).toEqual({ ok: false, reason: NOT_AFLOAT_TEXT });
     expect(selectAmmo(world, 'a', 'calibrated')).toEqual({ ok: false, reason: NOT_AFLOAT_TEXT });
@@ -306,7 +311,9 @@ describe('AC-266 — Hundirse, cambiar de barco y desconectarse', () => {
     expect(isPowerActive(world, player, 'wind')).toBe(false);
     expect(player.ammo).toBe('calibrated');
     expect(player.cooldownEnd.wind).toBe(t0 + POWER_COOLDOWN);
-    expect(usePower(world, 'a', 'wind')).toEqual({ ok: false, reason: POWER_COOLDOWN_TEXT });
+    const refused = usePower(world, 'a', 'wind');
+    expect(refused.ok).toBe(false);
+    expect(refusalOf((refused as { reason: string }).reason)).toMatchObject({ key: 'power-cooldown', id: 'wind' });
   });
 
   test('(b) con wind activo en la zona segura y sin marca, cambiar a otro barco suyo: el poder sigue hasta t0 + 15 con la velocidad del barco nuevo × 1,25', () => {

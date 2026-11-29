@@ -4,7 +4,8 @@ import { CANNON_LEVELS, PlayerShipClass, TICK_RATE } from '../constants';
 import { parseSelectAmmo, parseUsePower } from '../protocol';
 import { volleyAccuracy, volleyDamage } from '../stats';
 import { GameEvent, Player, Ship, Upgrades, World } from '../types';
-import { attack, drainEvents, maxHpFor, NO_CHARGES_TEXT, selectAmmo, step } from '../world';
+import { noChargesText } from '../pertrechos-texts';
+import { attack, drainEvents, maxHpFor, selectAmmo, step } from '../world';
 import { DT, dummy, emptyWorld, placePlayer, run } from './helpers';
 
 const lv = (cannons: number, hull: number, sails: number): Upgrades => ({ cannons, hull, sails });
@@ -72,7 +73,8 @@ describe('AC-268 — Elegir munición', () => {
   test('(b) light con 0 cargas se rechaza sin cambios; (c) normal vuelve a la rasa', () => {
     const { world, player } = frigateAt(50, 1, { calibrated: 20, light: 0 });
     selectAmmo(world, 'a', 'calibrated');
-    expect(selectAmmo(world, 'a', 'light')).toEqual({ ok: false, reason: NO_CHARGES_TEXT });
+    expect(selectAmmo(world, 'a', 'light')).toEqual({ ok: false, reason: 'Sin Bala ligera: cómprala en el puerto' });
+    expect(noChargesText('light')).toBe('Sin Bala ligera: cómprala en el puerto');
     expect([player.ammo, player.stock.light, player.stock.calibrated]).toEqual(['calibrated', 0, 20]);
     expect(selectAmmo(world, 'a', 'normal')).toEqual({ ok: true });
     expect(player.ammo).toBe('normal');

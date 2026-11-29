@@ -25,7 +25,8 @@ import {
   zoneSlotOf
 } from '../../client/hud-logic';
 import { dismissPwWelcome, MeHud, openPwWelcome, Relation, TargetHud, useHud } from '../../client/hud-store';
-import { ammoButton, ammoSlot, loadedAmmo, powerFacts, powerSlot, PW_KEYS, PW_SHORT, PwKind, SlotView } from '../../client/pertrechos';
+import { ammoButton, ammoSlot, loadedAmmo, powerFacts, powerSlot, PW_KEYS, SlotView } from '../../client/pertrechos';
+import { PW_SHORT, PwKind } from '../../game/pertrechos-texts';
 import { isArrowCode } from '../../client/key-bindings';
 import { useOptions } from '../../client/options-store';
 import { HUD_BLOCKS_EVENT } from '../../client/overlays';
