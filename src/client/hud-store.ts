@@ -100,6 +100,9 @@ interface HudState {
   shopNotice: ShopNotice | null; // el aviso dentro del Astillero (O-48): uno a la vez
   familyIntent: FamilyIntent | null; // la compra o el cambio de familia que espera al servidor (D101)
   freeView: boolean; // vista libre (E13): solo cambia al entrar o salir, nunca por frame (el botón Centrar)
+  // La bienvenida a los pertrechos (1.4; D143, AC-261 f): «waiting» desde la entrada con los de bienvenida hasta que no queda
+  // ninguna pista de primera sesión; «open» mientras se ve; «none» sin ella o ya cerrada en esta entrada
+  pwWelcome: 'none' | 'waiting' | 'open';
   select: (id: string | null) => void;
   setShopOpen: (open: boolean) => void;
   setFreeView: (free: boolean) => void;
@@ -140,6 +143,7 @@ export const useHud = create<HudState>((set) => ({
   shopNotice: null,
   familyIntent: null,
   freeView: false,
+  pwWelcome: 'none',
   select: (id) => set({ selectedId: id }),
   // Al cerrar el Astillero, su aviso se va con él y no pasa a la columna del HUD, y la familia en espera se olvida (O-48)
   setShopOpen: (open) => {
@@ -147,7 +151,8 @@ export const useHud = create<HudState>((set) => ({
       clearTimeout(shopNoticeTimer);
       clearTimeout(familyTimer);
     }
-    set(open ? { shopOpen: true } : { shopOpen: false, shopNotice: null, familyIntent: null });
+    // Abrir el puerto cierra la bienvenida de los pertrechos (D143): ya está donde se compran
+    set(open ? { shopOpen: true, ...(useHud.getState().pwWelcome === 'open' ? { pwWelcome: 'none' as const } : {}) } : { shopOpen: false, shopNotice: null, familyIntent: null });
   },
   setFreeView: (free) => set((s) => (s.freeView === free ? s : { freeView: free })),
   pushToast: (kind, text, rank, options) => {
@@ -273,4 +278,37 @@ export function familyArrived(player: Pick<PlayerView, 'family' | 'families'>): 
   if (!intent || !familyResolved(intent, player)) return;
   endFamilyIntent();
   pushShopNotice('ok', familyDoneText(intent.family));
+}
+
+// ---- La bienvenida a los pertrechos (1.4; ART-DIRECTION D143, AC-261 f, PT-10) ----
+// Sale una vez por entrada con los pertrechos de bienvenida (Welcome.starter: jugador nuevo, fila v: 1 a v: 3 o invitado),
+// cuando no queda ninguna pista de primera sesión, y se cierra con ✕, con el primer uso de un pertrecho, al abrir el puerto o
+// a los 20 s. Sin modal: no para el juego
+export const PW_WELCOME_MS = 20_000;
+let pwWelcomeTimer: ReturnType<typeof setTimeout> | undefined;
+let pwWelcomeShown = false; // ya salió en esta entrada: una reconexión (otra bienvenida del servidor) no la repite
+
+export function pwWelcomeArrived(starter: boolean): void {
+  if (pwWelcomeShown || useHud.getState().pwWelcome !== 'none') return;
+  if (starter) useHud.setState({ pwWelcome: 'waiting' });
+}
+
+export function openPwWelcome(): void {
+  if (useHud.getState().pwWelcome !== 'waiting') return;
+  pwWelcomeShown = true;
+  useHud.setState({ pwWelcome: 'open' });
+  clearTimeout(pwWelcomeTimer);
+  pwWelcomeTimer = setTimeout(dismissPwWelcome, PW_WELCOME_MS);
+}
+
+export function dismissPwWelcome(): void {
+  clearTimeout(pwWelcomeTimer);
+  if (useHud.getState().pwWelcome !== 'none') useHud.setState({ pwWelcome: 'none' });
+}
+
+// Solo para los unitarios: vuelve al estado de una página recién cargada
+export function resetPwWelcome(): void {
+  clearTimeout(pwWelcomeTimer);
+  pwWelcomeShown = false;
+  useHud.setState({ pwWelcome: 'none' });
 }
