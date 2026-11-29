@@ -8,7 +8,9 @@
 // 2. Bots (bot.ts): 10 PvP y 10 PvE, que intercambian el rol a mitad de la medida, y el cliente 21 a la vez.
 // 3. Calentamiento de ≥ 60 s; la medida empieza en la siguiente línea «📈 Métricas» del servidor (server/metrics.ts), así
 //    que cada minuto medido es exactamente una ventana del servidor. Carga ≤ 10 en cada minuto.
-// 4. Fin: los bots vuelven al puerto, se desconectan y 5 s después se compara cada fila de la BD con su último frame.
+// 4. Fin: los bots vuelven al puerto, sueltan su objetivo y esperan, parados, a que caduque su marca de bajo fuego (O-257:
+//    el barco sigue 10 s en el mundo tras desconectarse, AC-96). Cada uno da su último frame solo así; se desconectan y 5 s
+//    después se compara cada fila de la BD con ese último frame. El log da, por bot, la hora, la marca y el objetivo.
 // Todo lo del proceso sale de las líneas «📈 Métricas» del propio servidor (server/metrics.ts), las mismas que AC-143 lee
 // del log de Railway. Deja en qa-artifacts/stress/<fecha>/ stress.json, resumen.md, orders.jsonl, server.log y run.log,
 // con una línea por minuto de cada métrica. Sale con 0 (APROBADO), 1 (RECHAZADO) o 2 (NO VERIFICADO).
@@ -29,14 +31,14 @@ import { MAX_PLAYERS } from '../../src/game/constants';
 import { C2S, S2C } from '../../src/game/protocol';
 import type { PlayerView } from '../../src/game/types';
 import { OwnServer, startOwnServer } from '../own-server';
-import { Bot, OrderRecord } from './bot';
+import { Bot, ExitState, OrderRecord } from './bot';
 import { bucket, r1, r2, roundSummary, summarize, Summary } from './stats';
 import { AC142, evaluate, Measured, MIN_CORES, noiseBounds, ServerMinute, sumUnknownRejections } from './thresholds';
 
 const ROOT = path.join(__dirname, '..', '..');
 const JOIN_TIMEOUT_MS = 30_000;
 const JOIN_STAGGER_MS = 200;
-const HOME_TIMEOUT_MS = 90_000;
+const HOME_TIMEOUT_MS = 120_000; // al puerto, soltar el objetivo y esperar los 10 s de la marca (O-257), también tras hundirse
 const SETTLE_AFTER_STOP_MS = 5000; // AC-142: la BD se compara 5 s después de parar los bots
 
 interface Config {
@@ -247,19 +249,22 @@ async function main(): Promise<number> {
     }
     clearTimeout(swapTimer);
 
-    // 4. Al puerto, desconexión y comparación de la BD con el último frame
+    // 4. Al puerto, sin objetivo ni marca (O-257), desconexión y comparación de la BD con el último frame
     for (const b of bots) b.homing = true;
     const homeDeadline = performance.now() + HOME_TIMEOUT_MS;
-    while (bots.some((b) => !b.home && !b.me?.death) && performance.now() < homeDeadline) await sleep(250);
-    const lastMe = new Map<string, PlayerView | null>(bots.map((b) => [b.userId, b.me && { ...b.me }]));
+    while (bots.some((b) => !b.ready) && performance.now() < homeDeadline) await sleep(250);
+    const lastMeAt = Date.now();
+    const lastMe = new Map<string, PlayerView | null>(bots.map((b) => [b.userId, b.lastMe()]));
+    const exits = new Map<string, ExitState>(bots.map((b) => [b.userId, b.exitState()]));
+    for (const b of bots) log(exitLine(b, lastMe.get(b.userId) ?? null, exits.get(b.userId)!, lastMeAt));
     for (const b of bots) b.stop();
     await sleep(SETTLE_AFTER_STOP_MS);
     const progress = await compareProgress(cluster.url, lastMe);
-    log(`Progreso guardado: ${progress.matched} de ${progress.total} filas iguales al último frame${progress.mismatches.length ? ` (${progress.mismatches.join('; ')})` : ''}`);
+    log(`Progreso guardado: ${progress.matched} de ${progress.total} filas iguales al último frame${progress.mismatches.length ? ` (${progress.mismatches.join('; ')})` : ''}${progress.notReady.length ? `; sin último frame, por no estar listos: ${progress.notReady.join(', ')}` : ''}`);
     await sleep(500);
     await cleanup();
 
-    const result = analyze({ cfg, official, sha, bots, minutesData, measureStart, measureEnd, W, wall, noise, uptimes, errorLines, progress, roleSwap, client21 });
+    const result = analyze({ cfg, official, sha, bots, minutesData, measureStart, measureEnd, W, wall, noise, uptimes, errorLines, progress, roleSwap, client21, exits, lastMeAt });
     fs.writeFileSync(path.join(outDir, 'stress.json'), JSON.stringify(result, null, 1));
     fs.writeFileSync(path.join(outDir, 'resumen.md'), summaryMarkdown(result));
     fs.writeFileSync(
@@ -312,6 +317,13 @@ async function tryClient21(url: string): Promise<{ full: boolean; entered: boole
   }
 }
 
+// O-257: el log de cada bot al guardar su último frame: la hora, si estaba listo, su marca de bajo fuego y su objetivo
+function exitLine(b: Bot, me: PlayerView | null, e: ExitState, at: number): string {
+  const mark = e.uf === null ? 'sin barco' : e.uf <= e.serverT ? `marca ${r1(e.uf)} s, caducada (servidor ${r1(e.serverT)} s)` : `MARCA ${r1(e.uf)} s, activa (servidor ${r1(e.serverT)} s)`;
+  return `Último frame de ${b.name} (${b.userId}) a las ${new Date(at).toISOString()}: ${me ? 'listo' : 'NO LISTO, sin último frame'} · ${mark} · objetivo ${e.target ?? 'ninguno'} · ${e.distance === null ? '—' : `${e.distance} m del puerto`} · velocidad ${e.speed ?? '—'} · ${e.state ?? 'sin barco'}`;
+}
+
+// AC-142 con O-257: solo los bots listos dieron último frame; el resto queda fuera de la comparación y se dice
 async function compareProgress(url: string, lastMe: Map<string, PlayerView | null>) {
   const db = new Client({ connectionString: url });
   await db.connect();
@@ -319,14 +331,19 @@ async function compareProgress(url: string, lastMe: Map<string, PlayerView | nul
     const { rows } = await db.query('SELECT user_id, state FROM player_progress WHERE user_id = ANY($1)', [[...lastMe.keys()]]);
     const byUser = new Map(rows.map((r) => [r.user_id as string, parseProgress(r.state)]));
     const mismatches: string[] = [];
+    const notReady: string[] = [];
     let matched = 0;
     for (const [userId, me] of lastMe) {
+      if (!me) {
+        notReady.push(userId);
+        continue;
+      }
       const row = byUser.get(userId);
-      const want = me && progressOf({ gold: me.gold, xp: me.xp, ships: me.ships, activeShip: me.activeShip, families: me.families, family: me.family, stock: me.stock });
-      if (row && want && progressKey(row) === progressKey(want)) matched++;
-      else mismatches.push(`${userId}: BD ${row ? `${row.gold} de oro, ${row.activeShip}` : 'sin fila'} frente a frame ${want ? `${want.gold} de oro, ${want.activeShip}` : 'sin frame'}`);
+      const want = progressOf({ gold: me.gold, xp: me.xp, ships: me.ships, activeShip: me.activeShip, families: me.families, family: me.family, stock: me.stock });
+      if (row && progressKey(row) === progressKey(want)) matched++;
+      else mismatches.push(`${userId}: BD ${row ? `${row.gold} de oro, ${row.activeShip}` : 'sin fila'} frente a frame ${want.gold} de oro, ${want.activeShip}`);
     }
-    return { matched, total: lastMe.size, mismatches };
+    return { matched, ready: lastMe.size - notReady.length, total: lastMe.size, mismatches, notReady };
   } finally {
     await db.end();
   }
@@ -383,9 +400,11 @@ interface AnalyzeInput {
   noise: Measured['noise'];
   uptimes: { when: string; uptime: string }[];
   errorLines: string[];
-  progress: { matched: number; total: number; mismatches: string[] };
+  progress: { matched: number; ready: number; total: number; mismatches: string[]; notReady: string[] };
   roleSwap: boolean;
   client21: { tried: boolean; full: boolean; entered: boolean };
+  exits: Map<string, ExitState>;
+  lastMeAt: number;
 }
 
 type Result = ReturnType<typeof analyze>;
@@ -405,6 +424,10 @@ function analyze(i: AnalyzeInput) {
     const volleys = bucket(b.volleysAt.map(wall), measureStart, W, n);
     const own = b.orders.filter(inRun);
     const kinds = ['attack', 'repair', 'respawn', 'buy', 'moveTo'] as const;
+    // O-259: intenciones y rechazos de los pertrechos en los 10 min medidos
+    const stores = b.storesSent.filter((x) => wall(x.at) >= measureStart && wall(x.at) < measureEnd);
+    const refusals = b.storesRefusals.filter((x) => wall(x.at) >= measureStart && wall(x.at) < measureEnd);
+    const countBy = <T>(list: T[], key: (x: T) => string) => list.reduce<Record<string, number>>((acc, x) => ({ ...acc, [key(x)]: (acc[key(x)] ?? 0) + 1 }), {});
     return {
       bot: b.name,
       finalRole: b.role,
@@ -425,6 +448,17 @@ function analyze(i: AnalyzeInput) {
       ),
       ruleRejections: b.ruleRejections,
       unknownRejections: b.unknownRejections, // AC-280 d: avisos que el bot no sabe leer
+      stores: {
+        intents: stores.length,
+        usePower: stores.filter((x) => x.kind === 'usePower' && !x.forced).length,
+        forcedUsePower: stores.filter((x) => x.forced).length,
+        selectAmmo: stores.filter((x) => x.kind === 'selectAmmo').length,
+        buy: stores.filter((x) => x.kind === 'buy').length,
+        byId: countBy(stores, (x) => `${x.kind}:${x.id}`),
+        refusals: refusals.length,
+        refusalsByKey: countBy(refusals, (x) => x.key)
+      },
+      lastMe: { at: new Date(i.lastMeAt).toISOString(), ...i.exits.get(b.userId)! }, // O-257
       pvpDeaths: b.pvpDeathsAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
       npcKills: b.npcKillsAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
       purchases: b.purchasesAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
@@ -458,13 +492,15 @@ function analyze(i: AnalyzeInput) {
     errorLines: i.errorLines.length,
     unsavedFrames: perBot.reduce((a, b) => a + b.unsavedFrames, 0),
     unknownRejections: sumUnknownRejections(perBot),
-    progress: { matched: i.progress.matched, total: i.progress.total },
+    progress: { matched: i.progress.matched, ready: i.progress.ready, total: i.progress.total },
     load: {
       pvpSinkings: perBot.reduce((a, b) => a + b.pvpDeaths, 0),
       npcSinkings: perBot.reduce((a, b) => a + b.npcKills, 0),
       purchases: perBot.reduce((a, b) => a + b.purchases, 0),
       minFiringMinutes: Math.min(...perBot.map((b) => b.firingMinutes)),
-      roleSwap: i.roleSwap
+      roleSwap: i.roleSwap,
+      minStoresIntents: Math.min(...perBot.map((b) => b.stores.intents)),
+      minStoresRefusals: Math.min(...perBot.map((b) => b.stores.refusals))
     }
   };
   const ev = evaluate(measured, AC142);
@@ -506,6 +542,7 @@ function analyze(i: AnalyzeInput) {
     uptimes: i.uptimes,
     errorLines: i.errorLines.slice(0, 50),
     progressMismatches: i.progress.mismatches,
+    progressNotReady: i.progress.notReady,
     client21: i.client21,
     perMinute: i.minutesData.map((d, w) => {
       const b = windowOf(bots, measureStart, W, wall, w);
@@ -567,7 +604,18 @@ function summaryMarkdown(r: Result): string {
     '',
     '| Bot | Rol final | msg/s | KB/s | Min. con disparos | Hundido por jugador | NPC hundidos | Compras | Excede cubeta | Desc. | Oro |',
     '|---|---|---|---|---|---|---|---|---|---|---|',
-    ...r.bots.map((b) => `| ${b.bot} | ${b.finalRole} | ${b.messagesPerSecond} | ${b.kbPerSecond} | ${b.firingMinutes} | ${b.pvpDeaths} | ${b.npcKills} | ${b.purchases} | ${b.overBucket} | ${b.disconnects.length} | ${b.gold ?? '—'} |`)
+    ...r.bots.map((b) => `| ${b.bot} | ${b.finalRole} | ${b.messagesPerSecond} | ${b.kbPerSecond} | ${b.firingMinutes} | ${b.pvpDeaths} | ${b.npcKills} | ${b.purchases} | ${b.overBucket} | ${b.disconnects.length} | ${b.gold ?? '—'} |`),
+    '',
+    '## Pertrechos por bot (O-259) y último frame (O-257)',
+    '',
+    'Intenciones y rechazos de los pertrechos en los 10 min medidos. «A propósito»: el usePower en enfriamiento, como mucho 1 por minuto. Último frame: la marca de bajo fuego y el objetivo al guardarlo.',
+    '',
+    '| Bot | Intenciones | usePower | A propósito | selectAmmo | buy | Rechazos D146 | Desconocidos | Último frame | Marca (s) / servidor (s) | Objetivo |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
+    ...r.bots.map(
+      (b) =>
+        `| ${b.bot} | ${b.stores.intents} | ${b.stores.usePower} | ${b.stores.forcedUsePower} | ${b.stores.selectAmmo} | ${b.stores.buy} | ${b.stores.refusals}${b.stores.refusals ? ` (${Object.entries(b.stores.refusalsByKey).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} | ${Object.values(b.unknownRejections).reduce((a, n) => a + n, 0)} | ${b.lastMe.ready ? 'listo' : 'NO LISTO'} | ${b.lastMe.uf === null ? '—' : r1(b.lastMe.uf)} / ${r1(b.lastMe.serverT)} | ${b.lastMe.target ?? 'ninguno'} |`
+    )
   ];
   return lines.filter((l, idx) => l !== '' || lines[idx - 1] !== '').join('\n') + '\n';
 }
