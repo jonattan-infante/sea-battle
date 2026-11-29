@@ -6,7 +6,7 @@ import { createServer, Server as HttpServer } from 'http';
 import { AddressInfo } from 'net';
 import { Server } from 'socket.io';
 import { io as ioClient, Socket as ClientSocket } from 'socket.io-client';
-import { MAX_PLAYERS, POWER_COOLDOWN, POWER_DURATION, TICK_RATE, UNDER_FIRE_WINDOW } from '../../src/game/constants';
+import { MAX_PLAYERS, POWER_COOLDOWN, POWER_DURATION, STOCK_IDS, TICK_RATE, UNDER_FIRE_WINDOW } from '../../src/game/constants';
 import { C2S, S2C } from '../../src/game/protocol';
 import { GameEvent, Notice, PlayerView, ServerFrame, ShipDelta, Welcome } from '../../src/game/types';
 import { NO_CHARGES_TEXT, NOT_AFLOAT_TEXT, PORT_UNDER_FIRE_TEXT, POWER_ACTIVE_TEXT, POWER_COOLDOWN_TEXT, shipOfPlayer, spawnCaptain, spawnMerchant, STOCK_FULL_TEXT } from '../../src/game/world';
@@ -283,6 +283,69 @@ describe('AC-278: la andanada especial lleva am y pf en el tirador, el blanco y 
     expect(kinds(a)).toEqual(expected);
     expect(kinds(b)).toEqual(expected);
     expect(kinds(c)).toEqual(expected);
+  });
+});
+
+// O-201 (QA-87; GDD §13: el stock, el cd y la am propios viajan en la vista privada, «los de los demás no viajan»). El snapshot
+// de entrada lleva el barco entero, también una clave que no esté en SNAPSHOT_KEYS; los deltas, solo esas claves
+describe('O-201 (AC-280 b): el stock, el cd y la am de un jugador no llegan al cliente de otro', () => {
+  // Fuera de la vista privada (`me`): un id de pertrecho como clave (el stock o el cd, con cualquier nombre), `stock` o `cd`
+  // por su nombre en cualquier parte, y `am` en un barco (el evento volley sí la lleva, AC-278)
+  function leaks(frame: ServerFrame): string[] {
+    const found: string[] = [];
+    const walk = (value: unknown, path: string) => {
+      if (Array.isArray(value)) value.forEach((x, i) => walk(x, `${path}[${i}]`));
+      else if (value && typeof value === 'object')
+        for (const [key, x] of Object.entries(value)) {
+          if ((STOCK_IDS as readonly string[]).includes(key) || key === 'stock' || key === 'cd') found.push(`${path}.${key}`);
+          walk(x, `${path}.${key}`);
+        }
+    };
+    const { me: _own, ...rest } = frame;
+    walk(rest, 'frame');
+    (frame.s ?? []).forEach((ship, i) => 'am' in ship && found.push(`frame.s[${i}].am`));
+    return found;
+  }
+
+  test('B recibe el barco de A en el snapshot de entrada y en los deltas, sin sus pertrechos; comprar y elegir munición en A no le envía nada', async () => {
+    await start({ setup: (w) => (w.startingGold = 1000) });
+    const a = await join('a');
+    const shipA = shipOfPlayer(game.world, 'a')!;
+    shipA.pos = { x: 60, z: 40 }; // en el puerto
+    Object.assign(game.world.players.get('a')!.stock, { wind: 4, powder: 3, calibrated: 77, light: 63 });
+    await advance(0.5);
+    const b = await join('b');
+    shipOfPlayer(game.world, 'b')!.pos = { x: 60, z: 60 };
+    await advance(0.5);
+    expect(deltasOf(b, shipA.id).some((ship) => ship.k !== undefined)).toBe(true); // el barco de A, completo
+
+    // En el puerto, A compra un lote y elige la calibrada: su vista cambia, y a B no le llega ningún frame
+    const before = b.frames.splice(0);
+    await send(a, C2S.buy, { itemId: 'ammo:light' });
+    await advance(0.5);
+    await send(a, C2S.selectAmmo, { ammo: 'calibrated' });
+    await advance(0.5);
+    expect([a.me().stock.light, a.me().am]).toEqual([63 + 20, 'calibrated']);
+    expect(b.frames).toHaveLength(0);
+
+    // En mar abierto, A activa Viento y dispara calibradas: B ve `pw` y los volley, y A gasta cargas
+    openSea('a', 200, -380);
+    openSea('b', 200, -340);
+    const merchant = spawnMerchant(game.world);
+    merchant.pos = { x: 200, z: -350 };
+    merchant.ai = null;
+    merchant.hp = merchant.maxHp = 1e9;
+    await send(a, C2S.usePower, { power: 'wind' });
+    await send(a, C2S.attack, { targetId: merchant.id });
+    await advance(9);
+    expect(a.me().stock.calibrated).toBeLessThan(77);
+    expect(a.me().cd.wind).toBeGreaterThan(0);
+    expect(deltasOf(b, shipA.id).some((ship) => ship.pw?.w !== undefined)).toBe(true);
+    expect(eventsOf(b.frames).some((e) => e.type === 'volley' && e.shipId === shipA.id && e.am === 'c')).toBe(true);
+
+    const all = [...before, ...b.frames];
+    expect(all.filter((f) => f.me).every((f) => f.me!.id === b.welcome.playerId)).toBe(true);
+    expect(all.flatMap(leaks)).toEqual([]);
   });
 });
 
