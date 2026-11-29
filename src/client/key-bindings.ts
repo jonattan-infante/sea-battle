@@ -19,15 +19,20 @@ export const DEFAULT_BINDINGS: Bindings = {
 };
 
 // Las teclas de acciones fijas (AC-209): las del manejador de teclado de GameApp.tsx (Espacio, Tab, R y P), Enter, que
-// pulsa el botón con el foco (Zarpar y los del aviso de conexión), y N, reservada para la pantalla de niveles (AC-190).
-// Esc no está: cancela la espera antes de llegar aquí (AC-205)
+// pulsa el botón con el foco (Zarpar y los del aviso de conexión), N, reservada para la pantalla de niveles (AC-190), y
+// 1 a 4, los pertrechos de la 1.4 (Viento, Pólvora, Bala calibrada y Bala ligera; AC-273 g). Esc no está: cancela la
+// espera antes de llegar aquí (AC-205)
 export const FIXED_KEYS = {
   Space: 'attack',
   Tab: 'target',
   Enter: 'confirm',
   KeyR: 'repair',
   KeyP: 'port',
-  KeyN: 'levels'
+  KeyN: 'levels',
+  Digit1: 'wind',
+  Digit2: 'powder',
+  Digit3: 'calibrated',
+  Digit4: 'light'
 } as const;
 export type FixedAction = (typeof FIXED_KEYS)[keyof typeof FIXED_KEYS];
 
