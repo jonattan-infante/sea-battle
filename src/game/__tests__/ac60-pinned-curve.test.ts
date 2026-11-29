@@ -1,0 +1,26 @@
+// AC-287 (b) y O-177 (QA-84): la curva de AC-60, fijada al tick con los valores de `ea19143` (la 1.3.0 con los documentos de
+// E21, antes de cualquier código de E21). El test de AC-164 compara el bot extendido con el bot del mismo árbol, así que no ve
+// si un cambio mueve la curva (QA-84 lo demostró con la recompensa de la Cañonera ×2: la Fragata baja de 60,9 a 53,2 min y
+// AC-164 sigue en verde). Este sí: el bot de AC-60 no usa pertrechos, así que E21 no puede mover ni un tick.
+// Los valores salen de `simulateShipFirst` en `ea19143` (economy-bot.ts no cambia entre `ea19143` y `4b6ed5d`, que solo
+// añade `line`). Si un cambio de balance los mueve a propósito, se actualizan aquí con la decisión de producto que lo pide
+import { MAP_1_1, TICK_RATE } from '../constants';
+import { simulateShipFirst } from './economy-bot';
+
+const SEEDS = [1, 2, 3, 4, 5];
+// [500 de oro, Bergantín, Fragata con sus 6 mejoras] en ticks, por semilla
+// El mapa de producción (AC-210) con el I2, el de QA-80: Fragata con sus 6 mejoras en 64,2 / 67,1 / 60,9 / 55,8 / 57,1 min
+// (mediana 60,9). El mapa 1.0 lo cubre AC-60 en economy.test.ts con sus bandas, y los hitos del Navío, AC-164 en test:map11,
+// fijados también desde ea19143 (~39 s en Jest: el bot simula hasta la Fragata)
+const PINNED: [string, boolean, typeof MAP_1_1, number[][]][] = [
+  ['mapa 1.1, I2 encendido', true, MAP_1_1, [[9537, 24950, 77050], [2737, 15510, 80470], [4401, 18620, 73060], [3004, 13400, 66970], [5031, 15750, 68480]]]
+];
+
+const tick = (t: number) => (t === Infinity ? Infinity : Math.round(t * TICK_RATE));
+
+test.each(PINNED)('AC-287 (b): %s, semillas 1–5: 500 de oro, Bergantín y Fragata con sus 6 mejoras al mismo tick que en ea19143', (_label, i2, map, pinned) => {
+  const runs = SEEDS.map((seed) => simulateShipFirst(seed, i2, map));
+  const got = runs.map((r) => [tick(r.t500), tick(r.tBrig), tick(r.tAll)]);
+  console.log(`AC-287 (b) ${_label}: Fragata con sus 6 en ${got.map((g) => (g[2] / TICK_RATE / 60).toFixed(1)).join(' / ')} min`);
+  expect(got).toEqual(pinned);
+});
