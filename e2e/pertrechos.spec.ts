@@ -11,7 +11,7 @@ import { pwCards } from '../src/client/pertrechos';
 import { POWER_COOLDOWN, POWER_DURATION } from '../src/game/constants';
 import { noChargesText, powerActiveText, stockFullText } from '../src/game/pertrechos-texts';
 import type { PlayerView } from '../src/game/types';
-import { closePwWelcome, DebugShip, enterGame, installCommitCounter, commits, me, ships, trackSocket, waitFor } from './helpers';
+import { closePwWelcome, DebugShip, enterGame, glbBeforeEntry, installCommitCounter, commits, me, ships, trackSocket, waitFor } from './helpers';
 import { intents, intentNames, Net, sailTo, volleysBy } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -804,6 +804,54 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
     console.log(`AC-261 (f): a los ${(lasted / 1000).toFixed(2)} s se fue sola`);
     expect(Math.abs(lasted - 20_000)).toBeLessThanOrEqual(500);
     expect(w.together).toBe(false);
+  });
+
+  // Decisión de producto del 2026-11-29 (BACKLOG, AC-261 f, punto 7): los 20 s cuentan desde el primer frame en que la
+  // bienvenida se ve, no desde el Welcome. La entrada se retiene 22 s con glbBeforeEntry: el GLB de la Balandra (el barco del
+  // invitado sin escenario, y el que la portada prevé para un invitado nuevo) tarda 22 s y falla, con el tope de la entrada a
+  // 40 s. La bienvenida no está en el DOM mientras la portada tapa el juego, sale al quitarse y se va sola a los 20 s ± 0,5
+  // contados desde su primer frame visible (el rAF que sigue a montarse)
+  test('con la entrada retenida 22 s, sale al quitarse la portada y se va a los 20 s desde que se ve', async ({ page }) => {
+    test.setTimeout(150_000);
+    const HOLD_MS = 22_000;
+    const sloop = await startOwnServer({ SEA_BATTLE_NPCS: '0' });
+    try {
+      await page.route('**/hold-entry.glb', async (route) => {
+        await new Promise((r) => setTimeout(r, HOLD_MS));
+        await route.abort();
+      });
+      await glbBeforeEntry(page, '/hold-entry.glb', 40_000);
+      await page.addInitScript(() => {
+        const w = { shownAt: 0, hiddenAt: 0, coverGoneAt: 0, underCover: false };
+        (window as unknown as { __hold: typeof w }).__hold = w;
+        const check = () => {
+          const panel = document.querySelector('[data-testid="pw-welcome"]');
+          const covered = [...document.querySelectorAll<HTMLElement>('[data-testid="loading"]')].some((c) => !c.hidden);
+          if (!covered && !w.coverGoneAt && document.querySelector('.game-root [data-testid="loading"]')) w.coverGoneAt = performance.now();
+          if (panel && covered) w.underCover = true;
+          if (panel && !w.shownAt) {
+            w.shownAt = -1;
+            requestAnimationFrame((t) => (w.shownAt = t));
+          }
+          if (!panel && w.shownAt > 0 && !w.hiddenAt) w.hiddenAt = performance.now();
+        };
+        new MutationObserver(check).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+      });
+      await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3'));
+      await enterGame(page, sloop.url);
+      const welcome = page.getByTestId('pw-welcome');
+      await expect(welcome).toBeVisible();
+      await expect(welcome).toBeHidden({ timeout: 30_000 });
+      const w = await page.evaluate(() => (window as unknown as { __hold: { shownAt: number; hiddenAt: number; coverGoneAt: number; underCover: boolean } }).__hold);
+      const lasted = w.hiddenAt - w.shownAt;
+      console.log(`AC-261 (f) con la entrada retenida: portada fuera a los ${(w.coverGoneAt / 1000).toFixed(2)} s · bienvenida visible ${((w.shownAt - w.coverGoneAt) / 1000).toFixed(2)} s después · se fue a los ${(lasted / 1000).toFixed(2)} s · bajo la portada ${w.underCover}`);
+      expect(w.coverGoneAt).toBeGreaterThanOrEqual(20_000); // la portada tapó el juego ≥ 20 s
+      expect(w.underCover).toBe(false);
+      expect(w.shownAt).toBeGreaterThanOrEqual(w.coverGoneAt);
+      expect(Math.abs(lasted - 20_000)).toBeLessThanOrEqual(500);
+    } finally {
+      await sloop.kill();
+    }
   });
 
   test('con una pista pendiente espera; sale al completarla y nunca a la vez que ella', async ({ page }) => {
