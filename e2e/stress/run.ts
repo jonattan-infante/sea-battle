@@ -30,7 +30,7 @@ import type { PlayerView } from '../../src/game/types';
 import { OwnServer, startOwnServer } from '../own-server';
 import { Bot, OrderRecord } from './bot';
 import { bucket, r1, r2, roundSummary, summarize, Summary } from './stats';
-import { AC142, evaluate, Measured, ServerMinute } from './thresholds';
+import { AC142, evaluate, Measured, ServerMinute, sumUnknownRejections } from './thresholds';
 
 const ROOT = path.join(__dirname, '..', '..');
 const JOIN_TIMEOUT_MS = 30_000;
@@ -440,7 +440,7 @@ function analyze(i: AnalyzeInput) {
     kbPerSecond: Math.max(...perBot.map((b) => b.kbPerSecond)),
     errorLines: i.errorLines.length,
     unsavedFrames: perBot.reduce((a, b) => a + b.unsavedFrames, 0),
-    unknownRejections: perBot.reduce((a, b) => a + Object.values(b.unknownRejections).reduce((x, n) => x + n, 0), 0),
+    unknownRejections: sumUnknownRejections(perBot),
     progress: { matched: i.progress.matched, total: i.progress.total },
     load: {
       pvpSinkings: perBot.reduce((a, b) => a + b.pvpDeaths, 0),

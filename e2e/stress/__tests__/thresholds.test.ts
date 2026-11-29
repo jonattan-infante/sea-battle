@@ -2,7 +2,7 @@
 // - ruido (carga > 6 al empezar o > 10 en un minuto, o control con event loop p99 > 5 ms): NO VERIFICADO, nunca RECHAZADO;
 // - con el ruido dentro, una cota roja es RECHAZADO aunque falte carga (menos carga solo puede esconder un fallo);
 // - todo en verde con la carga incompleta: NO VERIFICADO; todo en verde con la carga completa: APROBADO
-import { AC142, evaluate, Measured, ServerMinute } from '../thresholds';
+import { AC142, evaluate, Measured, ServerMinute, sumUnknownRejections } from '../thresholds';
 
 const minute = (o: Partial<ServerMinute> = {}): ServerMinute => ({
   lostTicks: 0,
@@ -165,5 +165,20 @@ describe('veredicto de AC-142', () => {
     const empty = ok();
     empty.minutes = [];
     expect(evaluate(empty, AC142).verdict).toBe('NO VERIFICADO');
+  });
+});
+
+// AC-280 (d), O-217 (QA-89): la suma de los bots que alimenta la cota avisos-desconocidos (run.ts). Con 2 bots o más: un
+// aviso de un bot que no es el primero también cuenta y deja la corrida en RECHAZADO
+describe('sumUnknownRejections (AC-280 d)', () => {
+  test('suma los avisos desconocidos de todos los bots y de todos los textos', () => {
+    expect(sumUnknownRejections([])).toBe(0);
+    expect(sumUnknownRejections([{ unknownRejections: {} }, { unknownRejections: {} }])).toBe(0);
+    expect(sumUnknownRejections([{ unknownRejections: {} }, { unknownRejections: { a: 1 } }, { unknownRejections: { a: 2, b: 1 } }])).toBe(4);
+  });
+
+  test('1 aviso del segundo bot: la cota avisos-desconocidos en rojo y la corrida RECHAZADO', () => {
+    const r = evaluate({ ...ok(), unknownRejections: sumUnknownRejections([{ unknownRejections: {} }, { unknownRejections: { 'Un aviso nuevo': 1 } }]) }, AC142);
+    expect([r.verdict, failed(r)]).toEqual(['RECHAZADO', ['avisos-desconocidos']]);
   });
 });
