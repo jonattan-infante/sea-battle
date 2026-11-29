@@ -156,7 +156,7 @@ describe('e2e de Playwright en los PR', () => {
     expect(job('e2e-report')).toContain("if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}");
     expect(job('verify')).not.toMatch(/needs:/);
     for (const name of ['deploy-staging', 'deploy-production']) expect(job(name)).toMatch(/^ {4}needs: verify$/m);
-    expect(CODE).not.toMatch(/paths-ignore|paths:/); // un filtro de rutas del workflow dejaría verify esperando en main
+    expect(CODE).not.toMatch(/paths-ignore|^\s+paths:/m); // un filtro de rutas del workflow dejaría verify esperando en main (anclada: O-185)
   });
 
   test('el secreto de Clerk solo llega al paso de los tests, con la clave ficticia de reserva, y nunca a un echo', () => {
@@ -361,5 +361,111 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
       }
     }
     for (const name of JOBS) expect(job(name)).not.toMatch(/RAILWAY|contents: write/);
+  });
+});
+
+// AC-232 (c): test:map11 dentro de verify, el único check obligatorio del ruleset de main (O-175), cuando el PR toca el
+// balance: src/game/, package.json, package-lock.json o este workflow (O-176). Siempre en el PR de la versión, en un push y
+// a mano; ante la duda, corre. Los 2 pasos van sin if (H-29). La detección se ejecuta aquí de verdad, con bash y git, sobre
+// repos temporales
+describe('AC-232 (c): test:map11 dentro de verify cuando el PR toca el balance', () => {
+  const { spawnSync } = jest.requireActual('child_process') as typeof import('child_process');
+  const os = jest.requireActual('os') as typeof import('os');
+  const steps = job('verify').split(/\n {6}- /);
+  const index = (title: string) => {
+    const found = steps.map((s, i) => [s, i] as const).filter(([s]) => s.startsWith(`name: ${title}`));
+    expect(found).toHaveLength(1);
+    return found[0][1];
+  };
+  const detect = index('¿Toca el balance? (AC-232 c)');
+  const run = index('AC-232 (b) y AC-173 (b), si el PR toca el balance (npm run test:map11)');
+  // El bloque run: | del paso de detección, sin su sangría (y sin los comentarios del paso siguiente)
+  const lines = steps[detect].split('\n');
+  const from = lines.indexOf('        run: |') + 1;
+  const end = lines.findIndex((l, i) => i >= from && l !== '' && !l.startsWith(' '.repeat(10)));
+  const script = lines.slice(from, end < 0 ? undefined : end).map((l) => l.slice(10)).join('\n');
+
+  test('2 pasos de verify, sin if, después del build; un solo test:map11 en todo el workflow y ningún job aparte', () => {
+    expect(job('verify')).toMatch(/- uses: actions\/checkout@v5\.1\.0\n {8}with:\n(?: {10}#[^\n]*\n)? {10}fetch-depth: 2\n/);
+    expect(detect).toBeGreaterThan(index('Build (Next + servidor)'));
+    expect(run).toBe(detect + 1);
+    expect(steps[detect]).toContain('id: map11');
+    expect(steps[detect]).toContain('shell: bash');
+    expect(steps[run]).toContain('RUN: ${{ steps.map11.outputs.run }}');
+    expect(steps[run]).toContain(`if [ "$RUN" = false ]; then`);
+    expect(steps[run]).toContain('npm run test:map11 -- --ci --maxWorkers=2');
+    expect(CODE.match(/^\s+npm run test:map11/gm)).toHaveLength(1); // la orden, no el nombre del paso
+    expect(CI).not.toMatch(/^ {2}map11(-paths)?:$/m);
+    expect(CODE).not.toMatch(/run == 'true'|RUN" = true/); // corre salvo que diga false, nunca solo si dice true
+    const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    expect(PKG.scripts['test:map11']).toBe('jest --testMatch "**/__map11__/**/*.test.ts"');
+    expect(fs.readdirSync(path.join(__dirname, '..', '..', 'src', 'game', '__map11__')).sort()).toEqual(['ac164-line-curve.test.ts', 'ac173b-economy.test.ts']);
+  });
+
+  const BASE = ['src/game/stats.ts', 'src/game/__map11__/ac164-line-curve.test.ts', 'docs/game/BACKLOG.md', 'server/index.ts', 'package.json', 'package-lock.json', '.github/workflows/ci.yml'];
+  function decide(event: string, baseRef: string, change: string[] | null): { run: string; log: string } {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ac232c-'));
+    try {
+      const git = (...args: string[]) => {
+        const out = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8' });
+        expect(out.status).toBe(0);
+      };
+      git('init', '-q', '-b', 'main');
+      for (const f of BASE) {
+        fs.mkdirSync(path.join(repo, path.dirname(f)), { recursive: true });
+        fs.writeFileSync(path.join(repo, f), `${f}\n`);
+      }
+      git('add', '-A');
+      git('commit', '-q', '-m', 'base');
+      if (change) {
+        for (const f of change) fs.appendFileSync(path.join(repo, f), 'cambio\n');
+        git('commit', '-q', '-am', 'pr');
+      }
+      const output = path.join(repo, 'github-output');
+      fs.writeFileSync(output, '');
+      const env = { PATH: process.env.PATH ?? '', HOME: repo, EVENT: event, BASE_REF: baseRef, GITHUB_OUTPUT: output } as unknown as NodeJS.ProcessEnv;
+      // Como GitHub con shell: bash (bash --noprofile --norc -eo pipefail)
+      const out = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], { cwd: repo, encoding: 'utf8', env });
+      expect({ status: out.status, stderr: out.stderr.replace(/^fatal:.*\n?/gm, '') }).toEqual({ status: 0, stderr: '' });
+      return { run: fs.readFileSync(output, 'utf8'), log: out.stdout };
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  test.each([
+    ['src/game/stats.ts, que world.ts importa (O-176)', ['src/game/stats.ts']],
+    ['un test de __map11__', ['src/game/__map11__/ac164-line-curve.test.ts']],
+    ['package.json (el script test:map11)', ['package.json']],
+    ['package-lock.json', ['package-lock.json']],
+    ['el propio workflow', ['.github/workflows/ci.yml']],
+    ['docs y src/game a la vez', ['docs/game/BACKLOG.md', 'src/game/stats.ts']]
+  ])('un PR hacia otra rama que toca %s corre test:map11', (_, change) => {
+    const { run, log } = decide('pull_request', 'feat/release-1-3-1', change);
+    expect(run).toBe('run=true\n');
+    expect(log).toContain('git diff --quiet: 1');
+  });
+
+  test.each([
+    ['solo docs', ['docs/game/BACKLOG.md']],
+    ['solo el servidor', ['server/index.ts']]
+  ])('un PR hacia otra rama que toca %s no corre test:map11', (_, change) => {
+    const { run, log } = decide('pull_request', 'feat/release-1-3-1', change);
+    expect(run).toBe('run=false\n');
+    expect(log).toContain('git diff --quiet: 0');
+  });
+
+  test.each([
+    ['el PR de la versión (hacia main)', 'pull_request', 'main'],
+    ['un push', 'push', ''],
+    ['a mano', 'workflow_dispatch', '']
+  ])('%s corre test:map11 siempre, aunque solo traiga docs', (_, event, baseRef) => {
+    expect(decide(event, baseRef, ['docs/game/BACKLOG.md']).run).toBe('run=true\n');
+  });
+
+  test('si git no puede comparar (sin el 1.er padre: la detección cae), corre', () => {
+    const { run, log } = decide('pull_request', 'feat/release-1-3-1', null);
+    expect(run).toBe('run=true\n');
+    expect(log).toMatch(/git diff --quiet: 12[89]/);
   });
 });
