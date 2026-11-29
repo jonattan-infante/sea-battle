@@ -1,6 +1,24 @@
 // Protocolo cliente ↔ servidor (GDD §13). El cliente solo envía intenciones; el servidor valida forma y campos.
 // Validación estricta: tipos exactos, números finitos y ningún campo extra (AC-05).
-import { FamilyChoice, MAP_HALF_SIZE, MAX_NAME_LENGTH, MAX_UPGRADE_LEVEL, NO_FAMILY, PLAYER_SHIP_ORDER, PlayerShipClass, SHIP_FAMILIES, ShipFamily, UPGRADE_LEVELS, UpgradeId } from './constants';
+import {
+  AmmoId,
+  FamilyChoice,
+  MAP_HALF_SIZE,
+  MAX_NAME_LENGTH,
+  MAX_UPGRADE_LEVEL,
+  NO_FAMILY,
+  NORMAL_AMMO,
+  PLAYER_SHIP_ORDER,
+  PlayerShipClass,
+  POWER_IDS,
+  PowerId,
+  SHIP_FAMILIES,
+  ShipFamily,
+  SPECIAL_AMMO_IDS,
+  StockId,
+  UPGRADE_LEVELS,
+  UpgradeId
+} from './constants';
 import { Vec2 } from './vec';
 import type { ShopItem } from './world';
 
@@ -14,6 +32,8 @@ export const C2S = {
   buy: 'buy',
   selectShip: 'selectShip',
   selectFamily: 'selectFamily', // 1.3: cambiar de aspecto en el puerto (GDD §13)
+  usePower: 'usePower', // 1.4: activar un poder (GDD §7b y §13)
+  selectAmmo: 'selectAmmo', // 1.4: cargar una munición
   respawn: 'respawn',
   viewAt: 'viewAt' // vista libre (E13): centro de la vista mientras se desplaza, o null al volver al seguimiento
 } as const;
@@ -94,15 +114,24 @@ export function parseRepair(data: unknown): { on: boolean } | null {
 
 const isPlayerShip = (value: unknown): value is PlayerShipClass => typeof value === 'string' && (PLAYER_SHIP_ORDER as readonly string[]).includes(value);
 const isFamily = (value: unknown): value is ShipFamily => typeof value === 'string' && (SHIP_FAMILIES as readonly string[]).includes(value);
+const isPowerId = (value: unknown): value is PowerId => typeof value === 'string' && (POWER_IDS as readonly string[]).includes(value);
+const isSpecialAmmo = (value: unknown): value is (typeof SPECIAL_AMMO_IDS)[number] => typeof value === 'string' && (SPECIAL_AMMO_IDS as readonly string[]).includes(value);
 
-// itemId: "cannons:2" | "hull:3" | "sails:2" (con `ship`) | "ship:brig" | … | "family:gb" | "family:es". Una mejora nombra
-// el barco para el que se compra (1.3; GDD §13): sin `ship`, o con `ship` en un barco o una familia, no es una intención
-// válida. Que el barco sea del jugador lo decide el servidor (AC-213 d)
+// itemId: "cannons:2" | "hull:3" | "sails:2" (con `ship`) | "ship:brig" | … | "family:gb" | "family:es" | "power:wind" |
+// "power:powder" | "ammo:calibrated" | "ammo:light". Una mejora nombra el barco para el que se compra (1.3; GDD §13): sin
+// `ship`, o con `ship` en un barco, una familia o un pertrecho, no es una intención válida. Que el barco sea del jugador lo
+// decide el servidor (AC-213 d)
 export function parseShopItem(itemId: unknown, ship?: unknown): ShopItem | null {
   if (typeof itemId !== 'string' || itemId.length > 32) return null;
   const match = /^([a-z]+):([a-z0-9]+)$/.exec(itemId);
   if (!match) return null;
   const [, kind, value] = match;
+  // Pertrechos (1.4; GDD §13): sin `ship`, y solo los ids del catálogo; `ammo:normal` no se vende (AC-260 i)
+  if (kind === 'power' || kind === 'ammo') {
+    if (ship !== undefined) return null;
+    const known = kind === 'power' ? isPowerId(value) : isSpecialAmmo(value);
+    return known ? { kind: 'stock', id: value as StockId } : null;
+  }
   if (kind === 'ship' || kind === 'family') {
     if (ship !== undefined) return null;
     if (kind === 'family') return isFamily(value) ? { kind: 'family', family: value } : null; // «none» no se vende (AC-222)
@@ -116,6 +145,7 @@ export function parseShopItem(itemId: unknown, ship?: unknown): ShopItem | null 
 
 export function shopItemId(item: ShopItem): string {
   if (item.kind === 'ship') return `ship:${item.classId}`;
+  if (item.kind === 'stock') return `${isPowerId(item.id) ? 'power' : 'ammo'}:${item.id}`;
   return item.kind === 'family' ? `family:${item.family}` : `${item.upgrade}:${item.level}`;
 }
 
@@ -139,4 +169,16 @@ export function parseSelectShip(data: unknown): { classId: PlayerShipClass } | n
 export function parseSelectFamily(data: unknown): { family: FamilyChoice } | null {
   if (!isPlainObject(data) || !onlyKeys(data, ['family'])) return null;
   return data.family === NO_FAMILY || isFamily(data.family) ? { family: data.family } : null;
+}
+
+// usePower (1.4; GDD §13): `{ power: 'wind' | 'powder' }` y ningún campo más (AC-05). Lo demás lo decide el servidor (AC-265)
+export function parseUsePower(data: unknown): { power: PowerId } | null {
+  if (!isPlainObject(data) || !onlyKeys(data, ['power'])) return null;
+  return isPowerId(data.power) ? { power: data.power } : null;
+}
+
+// selectAmmo (1.4): `{ ammo: 'normal' | 'calibrated' | 'light' }`. Si le quedan cargas lo decide el servidor (AC-268)
+export function parseSelectAmmo(data: unknown): { ammo: AmmoId } | null {
+  if (!isPlainObject(data) || !onlyKeys(data, ['ammo'])) return null;
+  return data.ammo === NORMAL_AMMO || isSpecialAmmo(data.ammo) ? { ammo: data.ammo } : null;
 }

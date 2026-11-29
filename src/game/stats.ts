@@ -1,6 +1,27 @@
 // Cifras derivadas de las tablas de constants.ts que comparten la simulación y el cliente (AC-189: el coste de un NPC en el
 // panel del objetivo). Sin estado al importarse: el cliente lo usa sin arrastrar world.ts, que construye el grafo de rutas
-import { CANNON_LEVELS, CannonStats, PlayerShipClass, SHIP_CLASSES, UPGRADE_LEVELS } from './constants';
+import {
+  ACCURACY_CAP,
+  AmmoId,
+  AMMO_LOT,
+  AMMO_PRICE,
+  AMMO_STOCK_MAX,
+  CALIBRATED_ACCURACY_BONUS,
+  CANNON_LEVELS,
+  CannonStats,
+  LIGHT_DAMAGE_FACTOR,
+  LIGHT_RANGE_BONUS,
+  PlayerShipClass,
+  POWDER_DAMAGE_FACTOR,
+  POWER_IDS,
+  POWER_LOT,
+  POWER_PRICE,
+  POWER_STOCK_MAX,
+  PowerId,
+  SHIP_CLASSES,
+  StockId,
+  UPGRADE_LEVELS
+} from './constants';
 import { ShipLevels, Upgrades } from './types';
 
 // Los niveles de un barco recién comprado (AC-215) y de una clase que el jugador no tiene
@@ -51,4 +72,33 @@ export function marksDanger(cost: number): boolean {
 
 export function tooStrong(npcClassId: string, player: { activeShip: string; ships: ShipLevels }): boolean {
   return marksDanger(soloSinkCost(npcClassId, player));
+}
+
+// ---- Pertrechos (1.4; GDD §7b) ----
+// Las cifras de una andanada con la munición y la Pólvora fina. Las comparten la simulación (updateCombat), la tienda y el
+// HUD del cliente, y los tests de balance recalculan con ellas la tabla de DPS de §7b (AC-286 b)
+
+export const isPower = (id: StockId): id is PowerId => (POWER_IDS as readonly string[]).includes(id);
+
+// Precio, cargas por lote y tope de cada pertrecho (GDD §7b, «Catálogo»)
+export const stockPrice = (id: StockId): number => (isPower(id) ? POWER_PRICE : AMMO_PRICE);
+export const stockLot = (id: StockId): number => (isPower(id) ? POWER_LOT : AMMO_LOT);
+export const stockMax = (id: StockId): number => (isPower(id) ? POWER_STOCK_MAX : AMMO_STOCK_MAX);
+
+// Daño por bala: round(daño del cañón × 1,25 con Pólvora × 0,8 con Bala ligera), una sola vez al final (GDD §7b, «Daño y
+// redondeo»). Con Pólvora y Bala ligera, el de la rasa
+export function volleyDamage(cannonDamage: number, ammo: AmmoId, powder: boolean): number {
+  return Math.round(cannonDamage * (powder ? POWDER_DAMAGE_FACTOR : 1) * (ammo === 'light' ? LIGHT_DAMAGE_FACTOR : 1));
+}
+
+// Precisión por bala: +15 puntos con la Bala calibrada, con tope de 95 %; la del cañón con las demás. El modelo de §7 no
+// cambia: no depende de la distancia (AC-272 a)
+export function volleyAccuracy(cannonAccuracy: number, ammo: AmmoId): number {
+  return ammo === 'calibrated' ? Math.min(ACCURACY_CAP, cannonAccuracy + CALIBRATED_ACCURACY_BONUS) : cannonAccuracy;
+}
+
+// Alcance efectivo, el de la munición cargada: +15 m con la Bala ligera. El encuadre de la cámara y la marca de peligro
+// usan el del cañón sin munición especial (GDD §7b, «Reglas»)
+export function effectiveRange(cannonRange: number, ammo: AmmoId): number {
+  return cannonRange + (ammo === 'light' ? LIGHT_RANGE_BONUS : 0);
 }
