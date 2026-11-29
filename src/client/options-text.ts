@@ -19,7 +19,12 @@ export const FIXED_NAMES: Record<FixedAction, string> = {
   confirm: 'Aceptar',
   repair: 'Reparar',
   port: 'Puerto',
-  levels: 'Niveles'
+  levels: 'Niveles',
+  // 1.4 (AC-273 g): los nombres de los pertrechos (ART-DIRECTION «Pertrechos (1.4)», D139)
+  wind: 'Viento a favor',
+  powder: 'Pólvora fina',
+  calibrated: 'Bala calibrada',
+  light: 'Bala ligera'
 };
 
 // Después de «pasa a», con artículo (§20.4): «a la flecha abajo», «a la S» (las letras son femeninas), «al 5»
