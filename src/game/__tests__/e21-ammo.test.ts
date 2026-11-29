@@ -218,7 +218,10 @@ describe('AC-272 (a) — La probabilidad de impacto no depende de la distancia',
   });
 });
 
-describe('E21 — La fórmula de la andanada (GDD §7b, «Daño y redondeo» y «Precisión»)', () => {
+// AC-286 (c) (producto, 2026-11-29): los mutantes «sin el tope de 95 %» y «daño redondeado 2 veces» se verifican aquí, porque
+// con las cifras decididas ninguna fila de duelos ni la tabla de DPS los distingue (0,80 + 0,15 = 0,95; 30, 38 y 48 dan los
+// mismos enteros con los 2 redondeos)
+describe('E21 — AC-286 (c): la fórmula de la andanada (GDD §7b, «Daño y redondeo» y «Precisión»)', () => {
   test('daño: un solo redondeo al final, con las cifras de los 3 cañones', () => {
     const table = CANNON_LEVELS.map((c) => [volleyDamage(c.damage, 'normal', false), volleyDamage(c.damage, 'normal', true), volleyDamage(c.damage, 'light', false), volleyDamage(c.damage, 'light', true), volleyDamage(c.damage, 'calibrated', true)]);
     expect(table).toEqual([

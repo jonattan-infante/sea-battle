@@ -177,8 +177,8 @@ describe('E15 — Balance de la Goleta y del Navío (AC-163, 1 000 duelos con se
 
 // ---- E21 — AC-286: los duelos con semilla de GDD §7b, «Balance verificable» (1.4) ----
 // Las 9 filas, con el mismo bot y el mismo punto de partida que las de AC-163 (equip() por barco), los pertrechos activos
-// desde la primera andanada y sin reparar. Las bandas van escritas a mano, del GDD. «Cargas gastadas» se aserta con la
-// mediana, como el resto de la fila, y el log da también el máximo
+// desde la primera andanada y sin reparar. Las bandas van escritas a mano, del GDD. «Cargas gastadas» (producto, 2026-11-29,
+// triaje de QA-83 a QA-85): las andanadas, por mediana, con el máximo y el p95 al log; las cargas de poder, exactas en cada duelo
 
 interface Stores {
   calibrated?: boolean;
@@ -279,13 +279,13 @@ interface Flight {
   heldUntilWindEnds: boolean; // fila 9: desde que entra, sigue a ≤ 80 m hasta que acaba su Viento
   wind: number; // cargas de Viento gastadas por la perseguidora
 }
-function flee(seed: number, chaserWind: boolean): Flight {
+function flee(seed: number, chaserWind: boolean, standstill = false): Flight {
   const world = emptyWorld(seed);
   world.rng = createRng(seed * 7919 + 1);
   const me = equip(world, 'a', -300, -420, { classId: 'frigate', upgrades: N3 });
   const foe = equip(world, 'b', -388, -420, { classId: 'frigate', upgrades: N3 });
   me.heading = foe.heading = Math.PI / 2;
-  me.speed = foe.speed = 12; // la persecución ya en marcha, las dos a su máxima: la premisa del cálculo de §7b para la fila 9
+  if (!standstill) me.speed = foe.speed = 12; // la persecución ya en marcha, las dos a su máxima: la premisa de §7b para la fila 9
   // («1,2 s acelerando de 12 a 15 a 2,5 m/s² y el resto a 3 m/s»); desde parado, las dos acelerarían igual los primeros 4,8 s
   arm(world, 'a', { light: true });
   world.players.get('b')!.stock.wind = chaserWind ? 1 : 0;
@@ -331,16 +331,19 @@ function flee(seed: number, chaserWind: boolean): Flight {
   };
 }
 
+// Percentil 95 (el valor por debajo del cual queda el 95 % de los duelos)
+const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.ceil(0.95 * xs.length) - 1];
+const volleysLog = (xs: number[]) => `mediana ${median(xs)}, p95 ${p95(xs)}, máx. ${Math.max(...xs)}`;
+
 const bands = (label: string, r: StoreDuel[], cap: { ammo?: number; powder?: number }) => {
   const time = median(r.map((d) => d.time));
   const lost = median(r.map((d) => d.hpLost));
   const ammo = median(r.map((d) => d.ammo));
-  const powder = median(r.map((d) => d.powder));
   console.log(
-    `AC-286 ${label}: ${time.toFixed(2)} s, vida perdida ${pct(lost)}; andanadas especiales mediana ${ammo} (máx. ${Math.max(...r.map((d) => d.ammo))}), Pólvora ${powder} (máx. ${Math.max(...r.map((d) => d.powder))}); muertes ${r.filter((d) => d.died).length}/1000`
+    `AC-286 ${label}: ${time.toFixed(2)} s, vida perdida ${pct(lost)}; andanadas especiales ${volleysLog(r.map((d) => d.ammo))}; Pólvora ${[...new Set(r.map((d) => d.powder))].join('/')} en cada duelo; muertes ${r.filter((d) => d.died).length}/1000`
   );
   if (cap.ammo !== undefined) expect(ammo).toBeLessThanOrEqual(cap.ammo);
-  if (cap.powder !== undefined) expect(powder).toBeLessThanOrEqual(cap.powder);
+  if (cap.powder !== undefined) expect(r.map((d) => d.powder)).toEqual(r.map(() => cap.powder)); // exacta en cada duelo
   return { time, lost };
 };
 
@@ -359,7 +362,7 @@ describe('E21 — AC-286: duelos con semilla de GDD §7b (1 000 por fila)', () =
     const r = seeds.map((s) => kiteGunboat(s));
     const time = median(r.map((k) => k.time));
     const ammo = median(r.map((k) => k.ammo));
-    console.log(`AC-286 fila 3: ${time.toFixed(2)} s (hundida en ${r.filter((k) => k.time < Infinity).length}/1000), vida perdida máx. ${pct(Math.max(...r.map((k) => k.hpLost)))}, andanadas de la cañonera ${r.reduce((a, k) => a + k.volleys, 0)}; andanadas especiales mediana ${ammo} (máx. ${Math.max(...r.map((k) => k.ammo))}); distancia ${Math.min(...r.map((k) => k.minD)).toFixed(2)}–${Math.max(...r.map((k) => k.maxD)).toFixed(2)} m`);
+    console.log(`AC-286 fila 3: ${time.toFixed(2)} s (hundida en ${r.filter((k) => k.time < Infinity).length}/1000), vida perdida máx. ${pct(Math.max(...r.map((k) => k.hpLost)))}, andanadas de la cañonera ${r.reduce((a, k) => a + k.volleys, 0)}; andanadas especiales ${volleysLog(r.map((k) => k.ammo))}; distancia ${Math.min(...r.map((k) => k.minD)).toFixed(2)}–${Math.max(...r.map((k) => k.maxD)).toFixed(2)} m`);
     expect(r.filter((k) => k.minD < 66 || k.maxD > 75)).toEqual([]); // el bot cumple su parte
     expect([time >= 45, time <= 65, ammo <= 16]).toEqual([true, true, true]);
     expect(r.map((k) => k.hpLost)).toEqual(r.map(() => 0));
@@ -393,17 +396,20 @@ describe('E21 — AC-286: duelos con semilla de GDD §7b (1 000 por fila)', () =
     const r = seeds.map((s) => flee(s, false));
     const time = median(r.map((f) => f.time));
     const ammo = median(r.map((f) => f.ammo));
-    console.log(`AC-286 fila 8: ${time.toFixed(2)} s (hundida en ${r.filter((f) => f.time < Infinity).length}/1000), vida perdida máx. ${pct(Math.max(...r.map((f) => f.hpLost)))}; andanadas mediana ${ammo} (máx. ${Math.max(...r.map((f) => f.ammo))}); distancia ${Math.min(...r.map((f) => f.minD)).toFixed(2)}–${Math.max(...r.map((f) => f.maxD)).toFixed(2)} m`);
+    console.log(`AC-286 fila 8: ${time.toFixed(2)} s (hundida en ${r.filter((f) => f.time < Infinity).length}/1000), vida perdida máx. ${pct(Math.max(...r.map((f) => f.hpLost)))}; andanadas ${volleysLog(r.map((f) => f.ammo))}; distancia ${Math.min(...r.map((f) => f.minD)).toFixed(2)}–${Math.max(...r.map((f) => f.maxD)).toFixed(2)} m`);
     expect(r.filter((f) => f.minD < 81 || f.maxD > 95)).toEqual([]); // el bot cumple su parte
     expect([time >= 33, time <= 42, ammo <= 14]).toEqual([true, true, true]);
     expect(r.map((f) => f.hpLost)).toEqual(r.map(() => 0));
   });
 
-  test('fila 9 (PvP): lo mismo, y la perseguidora activa el Viento con la primera andanada en contra → entra en sus 80 m en ≤ 7 s y sigue a tiro mientras dura su Viento, con 1 carga', () => {
+  // Producto (2026-11-29): las 2 Fragatas parten a 12 m/s y la cota de 7 s vale en cada duelo; desde parado, al log sin cota
+  test('fila 9 (PvP): lo mismo, y la perseguidora activa el Viento con la primera andanada en contra → entra en sus 80 m en ≤ 7 s en cada duelo y sigue a tiro mientras dura su Viento, con 1 carga', () => {
     const r = seeds.map((s) => flee(s, true));
     const closeIn = median(r.map((f) => f.closeIn));
+    const still = seeds.map((s) => flee(s, true, true));
+    console.log(`AC-286 fila 9 desde parado (dato, sin cota): entra en sus 80 m a los ${median(still.map((f) => f.closeIn)).toFixed(2)} s (mediana; máx. ${Math.max(...still.map((f) => f.closeIn)).toFixed(2)})`);
     console.log(`AC-286 fila 9: entra en sus 80 m a los ${closeIn.toFixed(2)} s de la primera andanada (mediana; máx. ${Math.max(...r.map((f) => f.closeIn)).toFixed(2)}); sigue a tiro hasta el fin del Viento en ${r.filter((f) => f.heldUntilWindEnds).length}/1000; Viento gastado ${Math.max(...r.map((f) => f.wind))}`);
-    expect(closeIn).toBeLessThanOrEqual(7);
+    expect(r.filter((f) => f.closeIn > 7).map((f) => f.closeIn)).toEqual([]);
     expect(r.filter((f) => !f.heldUntilWindEnds)).toHaveLength(0);
     expect(r.map((f) => f.wind)).toEqual(r.map(() => 1));
   });
@@ -444,5 +450,27 @@ describe('E21 — AC-286 (b): la tabla de DPS de GDD §7b, recalculada con la f�
       [48, 54],
       [0, 0]
     ]);
+  });
+});
+
+// ---- AC-232 (d) (P1 de la 1.4; producto, 2026-11-29; absorbe O-177 y O-178): los 5 duelos de AC-163, fijados al decimal ----
+// Las bandas de AC-163 no ven un cambio de cifras que deje la mediana dentro de la banda; esto sí. Los valores salen de este
+// mismo bloque corrido sobre el árbol de la 1.3 (581bced; el código de juego es el de ea19143). Los ticks de AC-60 están en
+// ac60-pinned-curve.test.ts. Si un cambio de balance los mueve a propósito, se actualizan con la decisión que lo pide
+describe('AC-232 (d): los 5 duelos de AC-163, al decimal de la 1.3', () => {
+  const duels = (r: DuelResult[]) => `${median(r.map((d) => d.time)).toFixed(2)} s, ${pct(median(r.map((d) => d.hpLost)))}, ${r.filter((d) => d.died).length} muertes`;
+  const kites = (r: KiteResult[]) =>
+    `${r.filter((k) => k.time < Infinity).length}/20 hundidas, ${Math.min(...r.map((k) => k.time)).toFixed(2)}–${Math.max(...r.map((k) => k.time)).toFixed(2)} s (mediana ${median(r.map((k) => k.time)).toFixed(2)}), ${pct(Math.max(...r.map((k) => k.hpLost)))}, ${r.reduce((a, k) => a + k.volleys, 0)} andanadas, ${Math.min(...r.map((k) => k.minD)).toFixed(2)}–${Math.max(...r.map((k) => k.maxD)).toFixed(2)} m`;
+  const pvp = (r: DuelResult[]) => `gana ${pct(r.filter((d) => d.time < Infinity).length / r.length)}, ${r.filter((d) => d.died).length} derrotas, ${pct(median(r.map((d) => d.hpLost)))}, ${median(r.map((d) => d.time)).toFixed(2)} s`;
+  test.each<[string, () => string, string]>([
+    ['Goleta N1 vs Pirata', () => duels(seeds.map((s) => duelNpc(s, { classId: 'schooner', upgrades: N1 }, 'pirate'))), '20.35 s, 22.0 %, 0 muertes'],
+    ['Goleta (cañones N2) vs Cañonera', () => duels(seeds.map((s) => duelNpc(s, { classId: 'schooner', upgrades: { cannons: 2, hull: 1, sails: 1 } }, 'gunboat'))), '24.75 s, 32.7 %, 0 muertes'],
+    ['Goleta (cañones N2) vs Cañonera a 66–70 m (20 semillas)', () => kites(seeds.slice(0, 20).map((s) => kite(s))), '20/20 hundidas, 21.60–32.10 s (mediana 25.10), 0.0 %, 0 andanadas, 67.80–68.84 m'],
+    ['Navío N3 vs Capitán', () => duels(seeds.map((s) => duelNpc(s, { classId: 'line', upgrades: N3 }, 'captain'))), '12.40 s, 10.0 %, 0 muertes'],
+    ['Navío N3 vs Fragata N3 (PvP)', () => pvp(seeds.map((s) => duelPvp(s, { classId: 'line', upgrades: N3 }, { classId: 'frigate', upgrades: N3 }))), 'gana 100.0 %, 0 derrotas, 58.9 %, 24.25 s']
+  ])('%s', (label, measure, pinned) => {
+    const got = measure();
+    console.log(`AC-232 (d) ${label}: ${got}`);
+    expect(got).toBe(pinned);
   });
 });
