@@ -252,18 +252,22 @@ test.describe('Navegación y zona segura', () => {
     const mt = band.reduce((a, x) => a + x.t, 0) / n;
     const mv = band.reduce((a, x) => a + x.v, 0) / n;
     const slope = band.reduce((a, x) => a + (x.t - mt) * (x.v - mv), 0) / band.reduce((a, x) => a + (x.t - mt) ** 2, 0);
-    // Lo visible, por frame: tras llegar a 0, ningún frame vuelve a subir
-    const rises = stoppedAt >= 0 ? samples.slice(stoppedAt).filter((s) => s.v > 0).length : 0;
+    // Lo visible, por frame: desde que la velocidad pintada empieza a bajar (con 100 ms de interpolación, los primeros frames
+    // tras S pueden seguir acelerando), no sube en ningún frame (0,05 m/s de holgura por el redondeo de las instantáneas). Un
+    // stop que no borra el destino frena y vuelve a acelerar, y puede no llegar a pintar 0 exacto: por eso se mira en todos
+    // los frames y antes que «llega a 0»
+    const slowing = Math.max(0, samples.findIndex((s, i) => i > 0 && s.v < samples[i - 1].v - 0.05));
+    const rises = samples.filter((s, i) => i > slowing && s.v > samples[i - 1].v + 0.05).length;
     const brake = sloop.brake;
-    console.log(`AC-19: ${JSON.stringify(intentNames(net))} · instantáneas: v_antes ${vBefore.toFixed(1)} m/s (máx. de la clase ${sloop.maxSpeed}), ${n} en el tramo 1 < v < ${(vBefore - 1).toFixed(1)}, frenada ${(-slope).toFixed(2)} m/s² (clase: ${brake}) · por frame: a 0 en ${stopped?.t.toFixed(0)} ms, ${rises} frames por encima de 0 después · a ${Math.hypot(later.x - dest!.x, later.z - dest!.z).toFixed(1)} m del destino`);
+    console.log(`AC-19: ${JSON.stringify(intentNames(net))} · instantáneas: v_antes ${vBefore.toFixed(1)} m/s (máx. de la clase ${sloop.maxSpeed}), ${n} en el tramo 1 < v < ${(vBefore - 1).toFixed(1)}, frenada ${(-slope).toFixed(2)} m/s² (clase: ${brake}) · por frame: a 0 en ${stopped?.t.toFixed(0)} ms, ${rises} frames en los que sube · a ${Math.hypot(later.x - dest!.x, later.z - dest!.z).toFixed(1)} m del destino`);
     expect(intentNames(net)).toEqual(['stop']);
     expect(vBefore, 'v_antes ≥ 90 % de la máxima de la clase').toBeGreaterThanOrEqual(0.9 * sloop.maxSpeed);
     expect(n, 'al menos 3 instantáneas en el tramo de la frenada').toBeGreaterThanOrEqual(3);
     expect(-slope).toBeGreaterThan(brake * 0.85);
     expect(-slope).toBeLessThan(brake * 1.15);
+    // El destino se borró: no retoma la marcha, llega a 0, sigue lejos del destino y el marcador desaparece
+    expect(rises, 'no retoma la marcha: la velocidad pintada no sube en ningún frame desde que empieza a bajar').toBe(0);
     expect(stopped, 'la velocidad llega a 0').toBeTruthy();
-    // El destino se borró: no retoma la marcha, sigue lejos del destino y el marcador desaparece
-    expect(rises, 'no retoma la marcha: la velocidad pintada no vuelve a subir tras llegar a 0').toBe(0);
     expect(Math.hypot(later.x - end.x, later.z - end.z), 'no retoma la marcha: misma posición 1,5 s después').toBeLessThan(0.05);
     expect(Math.hypot(later.x - dest!.x, later.z - dest!.z)).toBeGreaterThan(20);
     expect(marker).toBeNull();
