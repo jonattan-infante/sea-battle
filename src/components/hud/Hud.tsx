@@ -24,7 +24,7 @@ import {
   xpProgress,
   zoneSlotOf
 } from '../../client/hud-logic';
-import { MeHud, Relation, TargetHud, useHud } from '../../client/hud-store';
+import { dismissPwWelcome, MeHud, openPwWelcome, Relation, TargetHud, useHud } from '../../client/hud-store';
 import { ammoButton, ammoSlot, loadedAmmo, powerFacts, powerSlot, PW_KEYS, PW_SHORT, PwKind, SlotView } from '../../client/pertrechos';
 import { isArrowCode } from '../../client/key-bindings';
 import { useOptions } from '../../client/options-store';
@@ -497,9 +497,19 @@ function usePwPainter(kind: StockId, client: GameClient, refs: PwRefs) {
   }, [kind, client, refs]);
 }
 
+// D143: mientras se ve la bienvenida, las ranuras (o los botones) nuevas llevan el anillo de oro. Por ref, como el resto de
+// clases de estado de la ranura, para que un render no las pise
+function useNewRing(ref: React.RefObject<HTMLElement | null>) {
+  const open = useHud((s) => s.pwWelcome === 'open');
+  useLayoutEffect(() => {
+    ref.current?.classList.toggle('is-new', open);
+  }, [open, ref]);
+}
+
 function PwSlot({ client, kind, alive, onPress }: { client: GameClient; kind: StockId; alive: boolean; onPress: () => void }) {
   const refs = useRef<PwRefs>({ root: React.createRef(), stock: React.createRef(), count: React.createRef(), sweep: React.createRef() }).current;
   usePwPainter(kind, client, refs);
+  useNewRing(refs.root);
   return (
     <button
       type="button"
@@ -524,6 +534,7 @@ function PwSlot({ client, kind, alive, onPress }: { client: GameClient; kind: St
 function MobilePower({ client, power, alive, onPress }: { client: GameClient; power: PowerId; alive: boolean; onPress: () => void }) {
   const refs = useRef<PwRefs>({ root: React.createRef(), stock: React.createRef(), count: React.createRef() }).current;
   usePwPainter(power, client, refs);
+  useNewRing(refs.root);
   return (
     <button
       type="button"
@@ -552,6 +563,7 @@ function MobileAmmo({ client, alive, onPress }: { client: GameClient; alive: boo
   const root = useRef<HTMLButtonElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const stock = useRef<HTMLSpanElement>(null);
+  useNewRing(root);
   useLayoutEffect(() => {
     let key = '';
     const paint = (now: number) => {
@@ -873,6 +885,41 @@ function Compass16() {
   return <Target size={16} />;
 }
 
+// ---------- Bienvenida a los pertrechos (1.4; D143, AC-261 f, PT-10) ----------
+// Un panel del HUD sin modal: sale cuando no queda ninguna pista de primera sesión (usan el mismo hueco) y se cierra con ✕,
+// con el primer uso de un pertrecho, al abrir el puerto o a los 20 s (hud-store). Es un bloque del HUD: las placas que tapa
+// se ocultan (D39). El texto de escritorio lleva las teclas; el de táctil es más corto (pertrechos.css)
+const WELCOME_KEYS: readonly [string, StockId][] = [['1', 'wind'], ['2', 'powder'], ['3', 'calibrated'], ['4', 'light']];
+
+function PwWelcome() {
+  const state = useHud((s) => s.pwWelcome);
+  const hint = useHud((s) => s.hint);
+  useEffect(() => {
+    if (state === 'waiting' && hint === null) openPwWelcome();
+  }, [state, hint]);
+  const open = state === 'open';
+  useLayoutEffect(() => {
+    window.dispatchEvent(new Event(HUD_BLOCKS_EVENT));
+  }, [open]);
+  if (!open) return null;
+  return (
+    <aside className="pw-welcome pw-welcome--down" role="status" data-testid="pw-welcome" data-hud-block="">
+      <div className="pw-welcome__title"><PwIcon kind="powder" size={16} /> Pertrechos nuevos</div>
+      <div className="pw-welcome__text pw-welcome__text--wide">Te regalamos 1 carga de cada poder y 20 andanadas de cada munición especial. Hay más en el puerto.</div>
+      <div className="pw-welcome__text pw-welcome__text--touch">1 carga de cada poder y 20 andanadas de cada munición, de regalo. Hay más en el puerto.</div>
+      <div className="pw-welcome__keys">
+        {WELCOME_KEYS.map(([key, kind]) => (
+          <span key={kind} className={`pw-welcome__key pw-${kind}`}>
+            <kbd>{key}</kbd>
+            <span style={{ color: 'var(--pw)', lineHeight: 0 }}><PwIcon kind={kind} size={16} /></span>
+          </span>
+        ))}
+      </div>
+      <button type="button" className="pw-welcome__close" aria-label="Cerrar" onClick={dismissPwWelcome}><Close size={16} /></button>
+    </aside>
+  );
+}
+
 // ---------- Raíz ----------
 
 export default function Hud({
@@ -906,6 +953,7 @@ export default function Hud({
         <MobileButtons client={client} actions={actions} />
         <RecenterButton onRecenter={onRecenter} />
         <Hint />
+        <PwWelcome />
       </div>
       {shopOpen && <Shop actions={actions} />}
       <OptionsPanel />
