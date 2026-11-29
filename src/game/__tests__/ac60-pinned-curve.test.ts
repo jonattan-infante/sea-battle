@@ -5,7 +5,9 @@
 // Los valores salen de `simulateShipFirst` en `ea19143` (economy-bot.ts no cambia entre `ea19143` y `4b6ed5d`, que solo
 // añade `line`). Si un cambio de balance los mueve a propósito, se actualizan aquí con la decisión de producto que lo pide
 import { MAP_1_1, TICK_RATE } from '../constants';
-import { simulateShipFirst } from './economy-bot';
+import { OUTSIDE_PAUSES, simulateShipFirst, tOutside } from './economy-bot';
+import { median } from './helpers';
+import { T_FUERA } from './t-fuera';
 
 const SEEDS = [1, 2, 3, 4, 5];
 // [500 de oro, Bergantín, Fragata con sus 6 mejoras] en ticks, por semilla
@@ -23,4 +25,13 @@ test.each(PINNED)('AC-287 (b): %s, semillas 1–5: 500 de oro, Bergantín y Frag
   const got = runs.map((r) => [tick(r.t500), tick(r.tBrig), tick(r.tAll)]);
   console.log(`AC-287 (b) ${_label}: Fragata con sus 6 en ${got.map((g) => (g[2] / TICK_RATE / 60).toFixed(1)).join(' / ')} min`);
   expect(got).toEqual(pinned);
+  // AC-287 (a): T_fuera por clase y semilla, con la pausa de UNDER_FIRE_WINDOW; ninguna mediana baja de la constante del
+  // sumidero, y ningún tramo de combate cruza un cambio de barco (el puerto está cerrado bajo fuego). Pausas de 8 y 20 s, al log
+  const classes = ['sloop', 'brig', 'frigate'] as const;
+  for (const pause of OUTSIDE_PAUSES) {
+    const medians = classes.map((k) => median(runs.map((r) => tOutside(r.outside, k, pause))));
+    console.log(`AC-287 (a) T_fuera con pausa de ${pause} s: ${classes.map((k, i) => `${k} ${runs.map((r) => tOutside(r.outside, k, pause).toFixed(2)).join(' / ')} (mediana ${medians[i].toFixed(3)})`).join(' · ')} → menor ${Math.min(...medians).toFixed(3)} s (constante ${T_FUERA} s)`);
+    if (pause === OUTSIDE_PAUSES[0]) expect(medians.filter((m) => m < T_FUERA)).toEqual([]);
+  }
+  expect(runs.map((r) => r.outside.crossings[OUTSIDE_PAUSES[0]])).toEqual(runs.map(() => 0));
 });
