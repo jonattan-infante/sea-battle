@@ -305,7 +305,7 @@ async function compareProgress(url: string, lastMe: Map<string, PlayerView | nul
     let matched = 0;
     for (const [userId, me] of lastMe) {
       const row = byUser.get(userId);
-      const want = me && progressOf({ gold: me.gold, xp: me.xp, ships: me.ships, activeShip: me.activeShip, families: me.families, family: me.family });
+      const want = me && progressOf({ gold: me.gold, xp: me.xp, ships: me.ships, activeShip: me.activeShip, families: me.families, family: me.family, stock: me.stock });
       if (row && want && progressKey(row) === progressKey(want)) matched++;
       else mismatches.push(`${userId}: BD ${row ? `${row.gold} de oro, ${row.activeShip}` : 'sin fila'} frente a frame ${want ? `${want.gold} de oro, ${want.activeShip}` : 'sin frame'}`);
     }

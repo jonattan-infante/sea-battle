@@ -17,7 +17,7 @@ import { createGameServer, GameServer, GameServerOptions, SNAPSHOT_KEYS } from '
 import { createPgStore, ProgressStore } from '../persistence';
 import { SavedProgress } from '../progress';
 import { joinGame, Joined, sleep, waitFor } from './fixtures/game-socket';
-import { rowV3 } from './fixtures/progress-rows';
+import { rowV3, rowV4, Played, STARTER } from './fixtures/progress-rows';
 import { createTestDb, TestDb } from './pg/test-db';
 
 const testAuth = async (auth: unknown) => {
@@ -117,12 +117,13 @@ const world = () => game!.world;
 const texts = (j: Joined) => j.notices().map((n) => n.text);
 const errors = (j: Joined) => j.notices().filter((n) => n.kind === 'error').map((n) => n.text);
 const N1 = { cannons: 1, hull: 1, sails: 1 };
-const fresh = (over: Partial<SavedProgress> = {}): SavedProgress => ({ gold: 0, xp: 0, ships: { sloop: { ...N1 } }, activeShip: 'sloop', families: [], family: 'none', ...over });
+const fresh = (over: Partial<Played> = {}): Played => ({ gold: 0, xp: 0, ships: { sloop: { ...N1 } }, activeShip: 'sloop', families: [], family: 'none', ...over });
 
-async function seed(userId: string, progress: SavedProgress): Promise<void> {
+async function seed(userId: string, progress: Played): Promise<void> {
   await db.admin.query('INSERT INTO player_progress (user_id, state) VALUES ($1, $2)', [userId, rowV3(progress)]);
 }
 
+// La fila que escribe la 1.4 es v: 4 con los pertrechos de bienvenida (AC-282 a, AC-261 c; cambiado a propósito desde la v: 3)
 async function stateOf(userId: string): Promise<Record<string, unknown>> {
   return (await db.admin.query('SELECT state FROM player_progress WHERE user_id = $1', [userId])).rows[0].state;
 }
@@ -162,7 +163,7 @@ describe('AC-222: comprar una familia por el socket', () => {
     expect([world().players.get('u-ana')!.family, a.me().family, a.me().gold]).toEqual(['none', 'none', 4500]);
     spy.release();
     await waitFor(() => texts(a).includes('Compra realizada'), 3000, 'la confirmación');
-    expect(await stateOf('u-ana')).toEqual(rowV3(fresh({ gold: 500, families: ['gb'], family: 'gb' })));
+    expect(await stateOf('u-ana')).toEqual(rowV4(fresh({ gold: 500, families: ['gb'], family: 'gb' }), STARTER()));
     await waitFor(() => a.me().family === 'gb', 3000, 'la vista con la británica');
     expect([a.me().gold, a.me().families]).toEqual([500, ['gb']]);
     await waitFor(() => faOf(b, a.welcome.shipId).length === 2, 3000, 'el cambio de A en el cliente de B');
@@ -214,7 +215,7 @@ describe('AC-223: cambiar de aspecto por el socket', () => {
     expect(world().players.get('u-cam')!.family).toBe('gb');
     spy.release();
     await waitFor(() => a.me().family === 'none', 3000, 'el cambio a «sin familia»');
-    expect(await stateOf('u-cam')).toEqual(rowV3(fresh({ families: ['gb', 'es'], family: 'none' })));
+    expect(await stateOf('u-cam')).toEqual(rowV4(fresh({ families: ['gb', 'es'], family: 'none' }), STARTER()));
     await waitFor(() => faOf(b, a.welcome.shipId).at(-1) === 'none', 3000, 'el cambio en el cliente de B');
 
     const saves = spy.calls.save;
@@ -267,7 +268,7 @@ describe('AC-213: una mejora para cualquier barco propio, por el socket', () => 
     a.c.emit(C2S.buy, { itemId: 'cannons:2', ship: 'sloop' });
     await waitFor(() => world().players.get('u-eli')!.ships.sloop?.cannons === 2, 3000, 'la mejora aplicada');
     expect(JSON.stringify({ pos: ship.pos, heading: ship.heading, destination: ship.destination, path: ship.path, hp: ship.hp, maxHp: ship.maxHp, classId: ship.classId })).toBe(before);
-    expect(await stateOf('u-eli')).toEqual(rowV3(fresh({ gold: 2000 - upgradePrice('sloop', 'cannons', 2), ships: { sloop: { cannons: 2, hull: 1, sails: 1 }, brig: { ...N1 } }, activeShip: 'brig' })));
+    expect(await stateOf('u-eli')).toEqual(rowV4(fresh({ gold: 2000 - upgradePrice('sloop', 'cannons', 2), ships: { sloop: { cannons: 2, hull: 1, sails: 1 }, brig: { ...N1 } }, activeShip: 'brig' }), STARTER()));
     expect(world().players.get('u-eli')!.activeShip).toBe('brig');
   });
 
@@ -312,7 +313,7 @@ describe('AC-212 y AC-215 por el socket: los niveles son del barco al cambiar, a
     game!.tick();
     game!.tick();
     await waitFor(() => lastOwn(a, 'mhp') === 1960, 3000, 'la vida máxima del Bergantín con Casco N3');
-    expect(await stateOf('u-gil')).toEqual(rowV3(fresh({ ships, activeShip: 'brig' })));
+    expect(await stateOf('u-gil')).toEqual(rowV4(fresh({ ships, activeShip: 'brig' }), STARTER()));
 
     // Se hunde fuera del puerto y zarpa
     const own = shipOfPlayer(world(), 'u-gil')!;
@@ -344,7 +345,7 @@ describe('AC-212 y AC-215 por el socket: los niveles son del barco al cambiar, a
     expect(a.me().ships).toEqual({ sloop: N1, brig: N3, frigate: N1 });
     await waitFor(() => lastOwn(a, 'mhp') === 2200, 3000, 'la vida máxima de la Fragata a nivel 1');
     expect(lastOwn(a, 'hp')).toBe(2200);
-    expect(await stateOf('u-hal')).toEqual(rowV3(fresh({ gold: 0, ships: { sloop: N1, brig: N3, frigate: N1 }, activeShip: 'frigate' })));
+    expect(await stateOf('u-hal')).toEqual(rowV4(fresh({ gold: 0, ships: { sloop: N1, brig: N3, frigate: N1 }, activeShip: 'frigate' }), STARTER()));
   });
 });
 
