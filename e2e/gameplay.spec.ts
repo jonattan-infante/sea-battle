@@ -12,7 +12,7 @@ import { OwnServer, startOwnServer } from './own-server';
 const OPEN_WATER = { x: 0, z: 80 };
 
 test.describe('Landing', () => {
-  test('AC-10: con AUTH_BYPASS aparece "Jugar como invitado"; sin él no existe en el DOM', async ({ page }) => {
+  test('AC-10: con AUTH_BYPASS aparece "Jugar como invitado"; sin él no existe en el DOM @clerk', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('cta-play')).toHaveText('Zarpar');
     await expect(page.getByTestId('cta-guest')).toHaveText('Jugar como invitado');
