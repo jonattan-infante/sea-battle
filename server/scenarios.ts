@@ -50,6 +50,9 @@ export const ENDURANCE_VISITORS = [
   { classId: 'brig', start: 'es', post: { x: 75, z: -185 }, port: { x: 40, z: -95 }, far: { x: 0, z: 107 } },
   { classId: 'frigate', start: 'none', post: { x: -60, z: -145 }, port: { x: -15, z: -100 }, far: { x: 20, z: 104 } }
 ] as const;
+// 1.4 (AC-281 e): cargas para que el jugador del soak active los 2 poderes en cuanto puede (uno por minuto: 15 s activo y 45 de
+// enfriamiento) y cargue la munición especial, durante los 10 min. Más que los topes de compra (5 y 100), que no son del formato
+export const ENDURANCE_STOCK = { wind: 12, powder: 12, calibrated: 300, light: 300 } as const;
 export const ENDURANCE_FAMILY_CYCLE = ['gb', 'es', 'none'] as const; // el orden en que cada bot cambia de familia
 
 // Legibilidad (AC-72, D57): un pirata quieto, un mercante sin IA y los puestos de los dos jugadores alrededor del punto de
@@ -244,7 +247,7 @@ export const PERTRECHOS = {
   merchant: { x: TARGET_FAN[1].x, z: TARGET_FAN[1].z }, // (−90, 150)
   hp: 100_000,
   progress: { gold: 250, ships: { frigate: { cannons: 3, hull: 3, sails: 3 } }, activeShip: 'frigate', families: [], family: 'none' },
-  stock: { wind: 3, powder: 1, calibrated: 13, light: 20 },
+  stock: { wind: 3, powder: 2, calibrated: 13, light: 20 }, // la Pólvora queda en ×1 tras usarla, como en la lámina C
   stockOut: { wind: 0, powder: 1, calibrated: 1, light: 0 }
 } as const;
 
@@ -359,7 +362,7 @@ function placeScenario(world: World, name: ScenarioName): void {
     // Cañones N2 y N3 de la Balandra, con la que se entra sin familia (1.3: precio por barco). El Bergantín, la Fragata y las 2
     // familias son para los barcos con familia (ENDURANCE_VISITORS); el jugador del soak no los usa
     const base = { cannons: 1, hull: 1, sails: 1 };
-    world.startingProgress = { gold: SLOOP_CANNONS_2_3, ships: { sloop: { ...base }, brig: { ...base }, frigate: { ...base } }, activeShip: 'sloop', families: ['gb', 'es'], family: 'none' };
+    world.startingProgress = { gold: SLOOP_CANNONS_2_3, ships: { sloop: { ...base }, brig: { ...base }, frigate: { ...base } }, activeShip: 'sloop', families: ['gb', 'es'], family: 'none', stock: { ...ENDURANCE_STOCK } };
     for (let i = 0; i < ENDURANCE_MERCHANTS; i++) {
       const a = (2 * Math.PI * i) / ENDURANCE_MERCHANTS;
       const m = spawnMerchant(world);

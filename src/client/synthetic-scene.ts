@@ -181,6 +181,17 @@ export class SyntheticSource implements RenderSource {
     for (const d of this.duels) if (d.shooter === shooterId) d.next = this.time;
   }
 
+  // La munición y la Pólvora de las andanadas de un barco (1.4; las capturas de la lámina B, D135)
+  setVolley(shooterId: string, am?: 'c' | 'l', pf = false): void {
+    for (const d of this.duels) {
+      if (d.shooter !== shooterId) continue;
+      if (am) d.am = am;
+      else delete d.am;
+      if (pf) d.pf = true;
+      else delete d.pf;
+    }
+  }
+
   private volley(d: Duel, t: number): void {
     const shooter = this.byId.get(d.shooter);
     const target = this.byId.get(d.target);
@@ -362,22 +373,28 @@ export function standardScene(view: SceneView, options: { i2?: boolean; islands?
 // caracteres, un pirata seleccionado fuera de alcance (anillo de objetivo al 40 % sin giro), un mercante
 // navegando (estela) y una balandra. El encuadre (x de −220 a −20) contiene las líneas x = −150 y x = −50, donde
 // la rejilla de sectores dibujaba líneas falsas.
-export function showcaseScene(): SceneSpec {
+// powers (1.4; las capturas de las láminas A y B, D130 y D135): el propio con los 2 poderes, la Capitana Morgana con el Viento
+// en ciclos (la captura espera a su fase apagada de los últimos 3 s, D133), la Balandra con la Pólvora, y una andanada del propio
+// al pirata que solo sale cuando la prueba la fuerza (fire y setVolley)
+export function showcaseScene(options: { powers?: boolean } = {}): SceneSpec {
   const fx = -120;
   const fz = 260;
+  const pw = (powers: NonNullable<SceneShip['powers']>) => (options.powers ? { powers } : {});
   return {
     name: 'showcase',
     focus: { x: fx, z: fz },
     seed: 11,
     myShipId: 'me',
     ships: [
-      { id: 'me', kind: 'player', classId: 'frigate', name: 'Invitado', x: fx - 10, z: fz + 12, heading: Math.PI / 2, hp: 1, speed: 0, orbit: 0, targetId: 'pirate', protectedFor: 600 },
-      { id: 'ally', kind: 'player', classId: 'brig', name: 'Capitana Morgana', x: fx - 55, z: fz - 25, heading: -Math.PI / 2, hp: 0.8, speed: 0, orbit: 0, protectedFor: 600 },
+      { id: 'me', kind: 'player', classId: 'frigate', name: 'Invitado', x: fx - 10, z: fz + 12, heading: Math.PI / 2, hp: 1, speed: 0, orbit: 0, targetId: 'pirate', protectedFor: 600, ...pw({ w: true, p: true, fixed: true }) },
+      { id: 'ally', kind: 'player', classId: 'brig', name: 'Capitana Morgana', x: fx - 55, z: fz - 25, heading: -Math.PI / 2, hp: 0.8, speed: 0, orbit: 0, protectedFor: 600, ...pw({ w: true }) },
       { id: 'pirate', kind: 'pirate', classId: 'pirate', name: 'Pirata', x: fx + 70, z: fz - 40, heading: Math.PI, hp: 0.45, speed: 0, orbit: 0 },
-      { id: 'merchant', kind: 'merchant', classId: 'merchant', name: 'Mercante', x: fx - 60, z: fz + 45, heading: Math.PI / 2 + 0.25, hp: 1, speed: 6, orbit: 0 },
-      { id: 'sloop', kind: 'player', classId: 'sloop', name: 'Balandra', x: fx + 45, z: fz + 40, heading: 0, hp: 0.25, speed: 0, orbit: 0 }
+      // Con los poderes, el mercante quieto: la captura espera hasta 20 s a la fase de la Capitana Morgana y navegando acabaría
+      // bajo el barco propio
+      { id: 'merchant', kind: 'merchant', classId: 'merchant', name: 'Mercante', x: fx - 60, z: fz + 45, heading: Math.PI / 2 + 0.25, hp: 1, speed: options.powers ? 0 : 6, orbit: 0 },
+      { id: 'sloop', kind: 'player', classId: 'sloop', name: 'Balandra', x: fx + 45, z: fz + 40, heading: 0, hp: 0.25, speed: 0, orbit: 0, ...pw({ p: true, fixed: true }) }
     ],
-    duels: []
+    duels: options.powers ? [{ shooter: 'me', target: 'pirate', period: 1e6, offset: 1e6, accuracy: 0.75 }] : []
   };
 }
 

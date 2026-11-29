@@ -8,6 +8,9 @@
 // el Bergantín y la Fragata cambian de familia en el puerto y vienen a la vista del jugador; una vuelta de cada dos salen del
 // área de interés. La carga exige ver en pantalla la británica, la española y «sin familia», cambios de familia y salidas del
 // área en la ventana medida; la deriva añade que cada GLB y cada KTX2 se piden una sola vez.
+// Con los pertrechos (1.4, AC-281 e): el jugador activa el Viento y la Pólvora en cuanto puede (1 por minuto cada uno: 15 s activo
+// y 45 de enfriamiento) y lleva cargada la munición especial, alternando calibrada y ligera; el escenario le da las cargas
+// (ENDURANCE_STOCK). La carga exige activaciones de los 2 poderes y andanadas especiales en la ventana medida.
 import { CDPSession, expect, Page, test } from '@playwright/test';
 import { ENDURANCE_MERCHANTS, ENDURANCE_POINT } from '../server/scenarios';
 import type { GameEvent, ServerFrame } from '../src/game/types';
@@ -26,6 +29,7 @@ const MB = 1024 * 1024;
 const WARMUP_TIMEOUT_MS = 300_000;
 const FAMILY_CHANGES_REQUIRED = Math.max(3, Math.floor((6 * MINUTES) / 10)); // los vistos por el cliente en la ventana medida
 const FAMILY_SCAN_MS = 5000;
+const POWERS_REQUIRED = Math.max(1, Math.floor(MINUTES / 2)); // activaciones de cada poder en la ventana medida (≈ 1 por minuto)
 
 interface Sample {
   minute: number; // minutos reales desde el inicio de la carga
@@ -61,11 +65,24 @@ function trackLoad(page: Page) {
     gone: new Set<string>(),
     familyChanges: 0,
     exits: 0,
-    reentries: 0
+    reentries: 0,
+    // 1.4: activaciones de cada poder propio (un `pw` con un fin posterior al anterior; hundirse lo adelanta y no cuenta) y
+    // andanadas propias con munición especial y con la Pólvora
+    powers: { w: 0, p: 0 },
+    lastPw: { w: 0, p: 0 },
+    specialVolleys: 0,
+    powderVolleys: 0
   };
   const onShips = (f: ServerFrame) => {
     if (!load.myId) return;
     for (const s of f.s ?? []) {
+      if (s.id === load.myId && s.pw) {
+        for (const k of ['w', 'p'] as const) {
+          const end = s.pw[k] ?? 0;
+          if (end > load.lastPw[k]) load.powers[k]++;
+          load.lastPw[k] = end;
+        }
+      }
       if (s.k === 'player' && s.id !== load.myId) {
         // Entrada completa (k solo viaja en ellas): al aparecer o al volver al área de interés
         const prev = load.others.get(s.id);
@@ -85,7 +102,11 @@ function trackLoad(page: Page) {
     }
   };
   const onEvent = (e: GameEvent) => {
-    if (e.type === 'volley' && e.shipId === load.myId) load.volleys++;
+    if (e.type === 'volley' && e.shipId === load.myId) {
+      load.volleys++;
+      if (e.am) load.specialVolleys++;
+      if (e.pf) load.powderVolleys++;
+    }
     else if (e.type === 'impact' && e.shipId === load.myId) load.damageTaken += e.damage;
     else if (e.type === 'sunk' && load.merchants.has(e.shipId)) {
       load.sunk.add(e.shipId);
@@ -98,7 +119,7 @@ function trackLoad(page: Page) {
   page.on('websocket', (ws) => {
     ws.on('framereceived', (f) => {
       const p = String(f.payload);
-      if (!p.startsWith('42["frame"') || !(p.includes('"e":') || p.includes('"k":"player"') || p.includes('"fa":') || p.includes('"r":'))) return;
+      if (!p.startsWith('42["frame"') || !(p.includes('"e":') || p.includes('"k":"player"') || p.includes('"fa":') || p.includes('"r":') || p.includes('"pw":'))) return;
       const frame = JSON.parse(p.slice(2))[1] as ServerFrame;
       for (const e of frame.e ?? []) onEvent(e);
       onShips(frame);
@@ -209,6 +230,27 @@ test.describe('Corrida larga @soak', () => {
       let deaths = 0;
       let wasRepairing = false;
 
+      // Los pertrechos (AC-281 e), con las teclas del jugador: cada poder en cuanto su ranura está lista, y la munición especial
+      // siempre cargada (con la rasa, la siguiente con cargas). El estado se lee de las ranuras de la barra (D137)
+      let nextAmmo: '3' | '4' = '3';
+      const usePertrechos = async () => {
+        const slots = await page.evaluate(() =>
+          Object.fromEntries(
+            ['wind', 'powder', 'calibrated', 'light'].map((k) => {
+              const el = document.querySelector<HTMLElement>(`[data-testid="btn-${k}"]`);
+              return [k, { ready: !!el && el.getAttribute('aria-disabled') !== 'true' && el.dataset.powerState !== 'active', loaded: el?.getAttribute('aria-pressed') === 'true', stock: Number(el?.dataset.stock ?? 0) }];
+            })
+          )
+        );
+        if (slots.wind.ready && slots.wind.stock > 0) await page.keyboard.press('1');
+        if (slots.powder.ready && slots.powder.stock > 0) await page.keyboard.press('2');
+        if (!slots.calibrated.loaded && !slots.light.loaded) {
+          const pick = slots[nextAmmo === '3' ? 'calibrated' : 'light'].stock > 0 ? nextAmmo : nextAmmo === '3' ? '4' : '3';
+          if (slots[pick === '3' ? 'calibrated' : 'light'].stock > 0) await page.keyboard.press(pick);
+          nextAmmo = pick === '3' ? '4' : '3';
+        }
+      };
+
       // Un paso de la política: repara al bajar de REPAIR_BELOW y vuelve a atacar al pasar de RESUME_ABOVE. La banda
       // es estrecha y cruza el 50 % (humo del barco propio) para que cada minuto tenga la misma mezcla de ataque y
       // reparación: los commits de React dependen de esa mezcla
@@ -261,6 +303,7 @@ test.describe('Corrida larga @soak', () => {
             }
           }
         }
+        await usePertrechos();
         if (measuring && Date.now() >= nextScan) {
           nextScan = Date.now() + FAMILY_SCAN_MS;
           for (const v of await familiesOnScreen(page)) {
@@ -278,7 +321,7 @@ test.describe('Corrida larga @soak', () => {
         await drive();
       }
       console.log(`AC-91: calentamiento de ${((Date.now() - warmStart) / 1000).toFixed(0)} s (${load.cycles} ciclos, ${repairs} reparación)`);
-      const warm = { cycles: load.cycles, cyclesOffScreen: load.cyclesOffScreen, volleys: load.volleys, damageTaken: load.damageTaken, repairs, deaths, familyChanges: load.familyChanges, exits: load.exits, reentries: load.reentries };
+      const warm = { cycles: load.cycles, cyclesOffScreen: load.cyclesOffScreen, volleys: load.volleys, damageTaken: load.damageTaken, repairs, deaths, familyChanges: load.familyChanges, exits: load.exits, reentries: load.reentries, powers: { ...load.powers }, specialVolleys: load.specialVolleys, powderVolleys: load.powderVolleys };
       measuring = true;
 
       const cdp = await page.context().newCDPSession(page);
@@ -307,7 +350,10 @@ test.describe('Corrida larga @soak', () => {
         deaths: deaths - warm.deaths,
         familyChanges: load.familyChanges - warm.familyChanges,
         exits: load.exits - warm.exits,
-        reentries: load.reentries - warm.reentries
+        reentries: load.reentries - warm.reentries,
+        powers: { w: load.powers.w - warm.powers.w, p: load.powers.p - warm.powers.p, required: POWERS_REQUIRED },
+        specialVolleys: load.specialVolleys - warm.specialVolleys,
+        powderVolleys: load.powderVolleys - warm.powderVolleys
       };
       const repeated = [...modelRequests].filter(([, n]) => n > 1);
 
@@ -380,7 +426,12 @@ test.describe('Corrida larga @soak', () => {
         // Las familias (AC-197 c): sin ellas en pantalla, cambiando y saliendo del área, la corrida no mide lo que pide el AC
         ...['gb', 'es', 'none'].filter((f) => !seenOnScreen.has(f)).map((f) => `ningún barco «${f}» en pantalla`),
         measured.familyChanges < FAMILY_CHANGES_REQUIRED && `${measured.familyChanges} cambios de familia < ${FAMILY_CHANGES_REQUIRED}`,
-        measured.exits === 0 && '0 salidas del área de interés de los barcos con familia'
+        measured.exits === 0 && '0 salidas del área de interés de los barcos con familia',
+        // Los pertrechos (AC-281 e): poderes que se activan y acaban, y andanadas especiales
+        measured.powers.w < POWERS_REQUIRED && `${measured.powers.w} activaciones del Viento < ${POWERS_REQUIRED}`,
+        measured.powers.p < POWERS_REQUIRED && `${measured.powers.p} activaciones de la Pólvora < ${POWERS_REQUIRED}`,
+        measured.specialVolleys === 0 && '0 andanadas con munición especial',
+        measured.powderVolleys === 0 && '0 andanadas con la Pólvora'
       ].filter(Boolean);
       if (shortfall.length > 0) {
         if (test.info().errors.length > errorsBeforeDrift) console.log(`AC-91: la deriva falla (RECHAZADO) y además falta carga: ${shortfall.join('; ')}`);
