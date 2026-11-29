@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { UNDER_FIRE } from '../server/scenarios';
-import { commits, DebugShip, enterGame, hud, installCommitCounter, me, renderInfo, ships, trackSocket, waitFor } from './helpers';
+import { closePwWelcome, commits, DebugShip, enterGame, hud, installCommitCounter, me, renderInfo, ships, trackSocket, waitFor } from './helpers';
 import { startOwnServer } from './own-server';
 
 const EMPTY = `http://localhost:${PORTS.empty}`;
@@ -23,6 +23,45 @@ test.describe('Rendimiento @perf', () => {
     console.log(`AC-83: ${c1 - c0} commits en 5 s · AC-86: ${socket.sent.length} mensajes enviados en 10 s`);
     expect(c1 - c0).toBe(0);
     expect(socket.sent).toEqual([]);
+  });
+
+  // AC-280 (a) y AC-281 (b) (E21): con los pertrechos y el Viento activo, la cuenta atrás de la ranura se pinta por ref (≤ 1
+  // commit/s; se espera 0) y el cliente no envía nada en 10 s, con el fin del poder dentro de la ventana: acabar no envía nada.
+  // Servidor propio con el escenario "pertrechos" (la Fragata con 3 cargas de Viento), sin NPC más que el mercante anclado
+  test('AC-280 (a) y AC-281 (b): con el Viento activo, la cuenta atrás añade ≤ 1 commit/s y el cliente envía 0 mensajes en 10 s, también al acabar el poder', async ({ page }) => {
+    test.setTimeout(120_000);
+    const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'pertrechos' });
+    try {
+      await installCommitCounter(page);
+      const socket = trackSocket(page);
+      await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3')); // pistas vistas
+      await enterGame(page, server.url);
+      await closePwWelcome(page);
+      await page.mouse.move(5, 450); // fuera del HUD y sin hover sobre barcos
+      await page.keyboard.press('1');
+      const end = (await waitFor(
+        () => page.evaluate(() => (window.__SEA_BATTLE__!.runtime() as unknown as { client: { ownPowers(): { w?: number } | undefined } }).client.ownPowers()?.w ?? 0),
+        (w) => w > 0,
+        5000,
+        50
+      ))!;
+      await page.waitForTimeout(6000); // el commit del uso y la entrada se asientan
+      const t0 = await page.evaluate(() => window.__SEA_BATTLE__!.serverTime());
+      const c0 = await commits(page);
+      socket.reset();
+      await page.waitForTimeout(10_000);
+      const t1 = await page.evaluate(() => window.__SEA_BATTLE__!.serverTime());
+      const added = (await commits(page)) - c0;
+      const block = await page.getByTestId('btn-wind').getAttribute('data-power-block');
+      console.log(`AC-281 (b): ${added} commits en ${(t1 - t0).toFixed(1)} s con el Viento activo (fin en t ${end.toFixed(1)}, ventana ${t0.toFixed(1)}–${t1.toFixed(1)}; al cerrar, la ranura en «${block}») · AC-280 (a): ${socket.sent.length} mensajes enviados, ${socket.received.length} recibidos`);
+      expect(t0).toBeLessThan(end);
+      expect(t1).toBeGreaterThan(end); // el poder acaba dentro de la ventana
+      expect(block).toBe('cooldown');
+      expect(added / (t1 - t0)).toBeLessThanOrEqual(1);
+      expect(socket.sent).toEqual([]);
+    } finally {
+      await server.kill();
+    }
   });
 
   test('AC-87: dos jugadores quietos sin NPC reciben 0 frames en 10 s', async ({ browser }) => {
