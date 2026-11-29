@@ -353,6 +353,12 @@ export class VfxDirector {
     }
   }
 
+  // QA (VFX-30, e2e con 3 contextos): las balas en vuelo de un tirador, con su munición, su Pólvora y si llevan la estela
+  // especial. Solo se llama desde las pruebas; no corre por frame
+  flightKinds(shooterId: string): { am: Flight['am']; pf: boolean; special: boolean }[] {
+    return this.flights.filter((f) => f.active && f.shooterId === shooterId).map((f) => ({ am: f.am, pf: f.pf, special: f.special }));
+  }
+
   private oldestFlight(): Flight {
     let oldest = this.flights[0];
     for (const f of this.flights) if (f.start < oldest.start) oldest = f;
@@ -1348,6 +1354,11 @@ export class GameRuntime implements OverlayHost, ChipHost {
       ...this.effects.liveCounts(), floating: this.floating?.active ?? 0, ships: this.views.size, ppm: this.ppm, ppm0: this.ppm0,
       splashes: this.vfxCounters.splashes, hits: this.vfxCounters.hits, frameRange: this.frameRange
     };
+  }
+
+  // QA (VFX-30): las balas en vuelo de un tirador en este cliente, con su tipo (VfxDirector.flightKinds)
+  flightKinds(shooterId: string): ReturnType<VfxDirector['flightKinds']> {
+    return this.director.flightKinds(shooterId);
   }
 
   resetCounters(): void {
