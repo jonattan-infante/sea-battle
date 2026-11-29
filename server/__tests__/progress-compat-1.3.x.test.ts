@@ -4,7 +4,7 @@
 // d9c64e8 del PR #100), que con una v: 4 juega sin pertrechos y vuelve a escribir el `stock` tal como lo leyó (`carry`).
 // Las mismas comprobaciones con Postgres y el servidor de la 1.4, en e21-persistence.test.ts
 import { GOLD_CAP, PLAYER_SHIP_ORDER, PlayerShipClass, SHIP_FAMILIES, STOCK_IDS, XP_CAP } from '../../src/game/constants';
-import { parseRow, SavedProgress, serializeProgress } from '../progress';
+import { parseRow, progressKey, SavedProgress, serializeProgress, writtenKey } from '../progress';
 import { parseRow as parseBridge, SavedProgress as BridgeProgress, serializeProgress as serializeBridge } from './fixtures/progress-1.3.x';
 import { AC282C, STOCK, V4 } from './fixtures/progress-v4-rows';
 
@@ -143,6 +143,29 @@ describe('AC-284 y AC-285: una partida de la 1.4 va al puente y vuelve sin perde
     }
     console.log(`O-199: 3 000 filas releídas por las dos, ${overCap} con más de 16 claves si se escribieran las 4 conocidas, ${lossless} sin perder ninguna carga`);
     expect(overCap).toBeGreaterThan(600);
+  });
+
+  // O-216 (QA-89; AC-282 g 4): la huella de O-42 (b) tiene que reconocer la fila propia al releerla. Con el `stock` recortado,
+  // la fila no lleva las claves omitidas y la progressKey de la memoria no es la de la fila releída; writtenKey sí lo es. Las
+  // mismas 3 000 filas que la prueba de arriba (la misma semilla y el mismo generador)
+  test('O-216: en las mismas 3 000 filas jugadas, la fila releída da la writtenKey de la memoria, también con el stock recortado', () => {
+    const r = rng(199);
+    let trimmedOut = 0;
+    for (let i = 0; i < 3000; i++) {
+      const stock: Record<string, number> = {};
+      for (const id of STOCK_IDS) if (r() < 0.6) stock[id] = Math.floor(r() * 6);
+      const room = 16 - Object.keys(stock).length;
+      const unknown = r() < 0.4 ? room : Math.floor(r() * (room + 1));
+      for (let j = 0; j < unknown; j++) stock[`q${j}`] = Math.floor(r() * 3);
+      const read = parseRow({ ...V4, stock })!;
+      const played: SavedProgress = { ...read.progress, stock: { ...read.progress.stock } };
+      for (const id of STOCK_IDS) if (r() < 0.5) played.stock[id] = Math.floor(r() * 101);
+      const back = parseRow(roundTrip(serializeProgress(played)))!.progress;
+      expect({ i, key: writtenKey(back) }).toEqual({ i, key: writtenKey(played) });
+      if (progressKey(back) !== progressKey(played)) trimmedOut++; // la fila omitió una clave desconocida
+    }
+    console.log(`O-216: 3 000 filas, ${trimmedOut} en las que la fila releída ya no da la progressKey de la memoria (y sí su writtenKey)`);
+    expect(trimmedOut).toBeGreaterThan(100);
   });
 
   test.each(AC282C.map(([label, row]) => [label, row]))('%s: las dos la rechazan', (_label, row) => {

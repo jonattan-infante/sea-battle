@@ -12,7 +12,7 @@ import { shipOfPlayer } from '../../src/game/world';
 import { createPool } from '../db/pool';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
 import { createPersistence, createPgStore, ProgressStore, StoredProgress } from '../persistence';
-import { SavedProgress } from '../progress';
+import { parseRow, SavedProgress, serializeProgress } from '../progress';
 import { PgProxy, startPgProxy } from './fixtures/pg-proxy';
 import { connectGame, joinGame, Joined, sleep, waitFor } from './fixtures/game-socket';
 import { LegacyProgress, migrated, rowV1 } from './fixtures/progress-rows';
@@ -728,6 +728,106 @@ describe('O-42: tres resultados por escritura, y un intento vencido pero aplicad
     for (const userId of ['guarda', 'falla', 'choca']) p.track(userId, { progress: SLOOP, revision: 1 });
     expect(await p.flush()).toEqual({ failed: 1, conflicts: 1 });
     expect(p.unsaved()).toBe(1);
+    p.close();
+  });
+});
+
+// O-216 (QA-89; AC-282 g 4): con el `stock` recortado (rowStock, O-199 y O-215), la fila no tiene las claves que se omitieron,
+// así que la fila releída no da la huella del progreso en memoria. Un intento nuestro que venció pero se aplicó se tiene que
+// adoptar igual (O-42 b), sin soltar al jugador. El almacén guarda lo que Postgres releería: la fila escrita, con las claves
+// en el orden de jsonb (las cortas primero) y leída con parseRow
+describe('O-216 (AC-282 g 4): con el stock recortado, un intento vencido que se aplicó se adopta', () => {
+  const jsonbOrder = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(jsonbOrder);
+    if (!value || typeof value !== 'object') return value;
+    const keys = Object.keys(value).sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+    return Object.fromEntries(keys.map((key) => [key, jsonbOrder((value as Record<string, unknown>)[key])]));
+  };
+  const reread = (progress: SavedProgress): SavedProgress => parseRow(jsonbOrder(JSON.parse(JSON.stringify(serializeProgress(progress)))))!.progress;
+  // La fila en r1 con ese stock, leída como la lee la 1.4; con appliedTimeout, el próximo intento se aplica y vence en el cliente
+  const rereadRow = (stock: Record<string, number>) => {
+    const start = parseRow({ ...serializeProgress(SLOOP), stock })!.progress;
+    const state = { row: { progress: start, revision: 1 } as StoredProgress, appliedTimeout: true, failNext: false };
+    const store: ProgressStore = {
+      load: async () => state.row,
+      save: async (_userId, progress, revision) => {
+        if (state.failNext) {
+          state.failNext = false;
+          throw new Error('Query read timeout'); // vence sin aplicarse
+        }
+        if (revision !== state.row.revision) return null;
+        state.row = { progress: reread(progress), revision: state.row.revision + 1 };
+        if (state.appliedTimeout) {
+          state.appliedTimeout = false;
+          throw new Error('Query read timeout'); // se aplicó, pero el plazo venció en el cliente
+        }
+        return state.row.revision;
+      },
+      ping: async () => {}
+    };
+    return { start, state, store };
+  };
+  const charged = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, 1]));
+
+  // Los controles no recortan una clave desconocida: con 12, caben las 4 conocidas; con 16, solo salen las conocidas a 0
+  test.each([
+    ['control: 12 desconocidas con carga', charged(12)],
+    ['control: 16 desconocidas con carga', charged(16)],
+    ['(c) 15 desconocidas con carga y 1 a 0, que la fila no lleva', { ...charged(15), p15: 0 }]
+  ])('%s: el guardado periódico vence pero se aplica, y el sondeo lo adopta, sin conflicto', async (_label, stock) => {
+    const { start, state, store } = rereadRow(stock);
+    let gold = start.gold;
+    const conflicts: string[] = [];
+    const p = createPersistence({ store, read: () => ({ ...start, gold }), onConflict: (userId) => conflicts.push(userId), saveIntervalMs: 20, probeIntervalMs: 50 });
+    p.track('u', { progress: start, revision: 1 });
+    gold += 50;
+    await waitFor(() => p.isDegraded(), 1000, 'el guardado que vence (y se aplica)');
+    expect(state.row.revision).toBe(2);
+    await waitFor(() => conflicts.length > 0 || !p.isDegraded(), 2000, 'el sondeo');
+    expect({ conflicts, saved: p.saveState('u'), gold: state.row.progress.gold }).toEqual({ conflicts: [], saved: 'saved', gold: start.gold + 50 });
+    p.close();
+  });
+
+  // (4) y (c4) de O-42 con el recorte: la compra de una conocida que faltaba lleva a 17 cargas y la fila sale sin p9 (O-215)
+  test('(d) 16 desconocidas con carga y la compra de una conocida que vence pero se aplica: el sondeo la adopta y la deshace en la fila, sin conflicto', async () => {
+    const { start, state, store } = rereadRow(charged(16));
+    const conflicts: string[] = [];
+    const p = createPersistence({ store, read: () => start, onConflict: (userId) => conflicts.push(userId), saveIntervalMs: 20, probeIntervalMs: 50 });
+    p.track('u', { progress: start, revision: 1 });
+    let applied = false;
+    const bought: SavedProgress = { ...start, gold: start.gold - 10, stock: { ...start.stock, calibrated: 20 } };
+    expect(await p.commit('u', bought, () => (applied = true))).toBe(false); // venció: el jugador la ve rechazada...
+    expect([state.row.revision, state.row.progress.stock.calibrated, state.row.progress.stock.p9]).toEqual([2, 20, undefined]); // ...pero se aplicó, recortada
+    await waitFor(() => conflicts.length > 0 || !p.isDegraded(), 2000, 'el sondeo');
+    expect({ conflicts, applied, saved: p.saveState('u'), revision: state.row.revision, calibrated: state.row.progress.stock.calibrated, p9: state.row.progress.stock.p9 }).toEqual({
+      conflicts: [],
+      applied: false,
+      saved: 'saved',
+      revision: 3,
+      calibrated: 0,
+      p9: 1
+    });
+    p.close();
+  });
+
+  // La huella de la fila no adopta lo que escribió otro proceso: con el mismo recorte, otro estado en r+1 sigue siendo conflicto,
+  // también si solo cambia el `stock` (la huella lo lleva: gastar cargas se escribe como el oro, AC-282 b)
+  test.each([
+    ['otro oro', (s: SavedProgress): SavedProgress => ({ ...s, gold: 999 })],
+    ['el mismo progreso con otro stock', (s: SavedProgress): SavedProgress => ({ ...s, stock: { ...s.stock, p0: 2 } })]
+  ])('(c) con el stock recortado, tras un intento que no se aplicó, otro proceso escribe en r+1 %s: conflicto, y su fila no se pisa', async (_label, other) => {
+    const { start, state, store } = rereadRow({ ...charged(15), p15: 0 });
+    state.appliedTimeout = false;
+    state.failNext = true;
+    const attempt: SavedProgress = { ...start, gold: 150 };
+    const conflicts: string[] = [];
+    const p = createPersistence({ store, read: () => attempt, onConflict: (userId) => conflicts.push(userId), saveIntervalMs: 20, probeIntervalMs: 50 });
+    p.track('u', { progress: start, revision: 1 });
+    await waitFor(() => p.isDegraded(), 1000, 'el intento que vence sin aplicarse');
+    const theirs = reread(other(attempt));
+    state.row = { progress: theirs, revision: 2 }; // otro proceso
+    await waitFor(() => conflicts.length > 0 || !p.isDegraded(), 2000, 'el sondeo');
+    expect({ conflicts, row: state.row }).toEqual({ conflicts: ['u'], row: { progress: theirs, revision: 2 } });
     p.close();
   });
 });
