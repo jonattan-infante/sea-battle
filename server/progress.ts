@@ -150,8 +150,7 @@ export function serializeProgress(p: SavedProgress): ProgressRowV4 {
 
 // Huella para saber si cambió algo desde la última escritura (cero escrituras en reposo). No depende del orden de las
 // claves; lleva la XP (la de un coatacante que gana XP sin oro también se escribe), los niveles de cada barco, las familias y,
-// desde la 1.4, las cargas (gastarlas se escribe como el oro, en ≤ 5 s y al desconectarse: AC-282 b). Con la fila escrita
-// solo desde el progreso, también es la huella de la fila (O-42 b)
+// desde la 1.4, las cargas (gastarlas se escribe como el oro, en ≤ 5 s y al desconectarse: AC-282 b)
 export function progressKey(p: SavedProgress): string {
   const ships = ROW_SHIPS.map((c) => {
     const levels = p.ships[c];
@@ -159,6 +158,13 @@ export function progressKey(p: SavedProgress): string {
   });
   const stock = Object.entries(orderedStock(p.stock)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return JSON.stringify([p.gold, p.xp, ships, p.activeShip, SHIP_FAMILIES.map((f) => p.families.includes(f)), p.family, stock]);
+}
+
+// La huella de la fila tal como se escribe (O-42 b y O-216): la de progressKey con el `stock` que deja rowStock. Con el
+// `stock` recortado, la fila no lleva las claves omitidas y la fila releída no da la progressKey de la memoria, pero sí esta:
+// releída, vuelve a dar el mismo `stock` escrito (las conocidas que faltan cuentan como 0)
+export function writtenKey(p: SavedProgress): string {
+  return progressKey({ ...p, stock: orderedStock(rowStock(p.stock)) });
 }
 
 // Acepta exactamente las filas v: 1 de la 1.0, las v: 2 de la 1.1, las v: 3 de la 1.3 y las v: 4 de la 1.4, y rechaza las
