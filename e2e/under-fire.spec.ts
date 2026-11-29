@@ -39,6 +39,7 @@ const EXPIRY_MS = 200; // AC-254 y AC-255: el aviso cambia ≤ 200 ms después d
 interface Sample {
   p: number; // el inicio del frame (la marca de tiempo de requestAnimationFrame), en ms
   t: number; // serverTime() en ese instante: el mismo con el que decide el ticker del HUD (Hud.tsx, ZoneSlot)
+  now: number; // serverTime() al terminar la muestra, después de leer el DOM (O-252: el frame es ambiguo si uf cae entre t y now)
   uf: number;
   r: number; // distancia del barco propio al puerto
   slot: 'none' | 'pill' | 'protected' | 'under-fire';
@@ -81,7 +82,8 @@ function sample(page: Page, ms: number, mobile: boolean): Promise<Sample[]> {
             portCount: port?.querySelector('.slot__count')?.textContent ?? null,
             portFlame: !!port?.querySelector('.slot__fire svg'),
             portDisabled: port?.getAttribute('aria-disabled') ?? null,
-            shop: !!document.querySelector('[data-testid="shop"]')
+            shop: !!document.querySelector('[data-testid="shop"]'),
+            now: dbg.runtime().client.serverTime() // la última: después de leer el DOM
           });
           if (performance.now() < end) requestAnimationFrame(frame);
           else resolve(out);
@@ -91,6 +93,16 @@ function sample(page: Page, ms: number, mobile: boolean): Promise<Sample[]> {
     [ms, mobile] as const
   );
 }
+
+// O-252 (BACKLOG, «O-252, con la traza leída»; CI del run 46278437556): la muestra corre después del inicio del frame, y el
+// sync de 10 Hz del HUD (GameApp.tsx) puede quitar la marca, ya caducada, entre el inicio del frame y la muestra. Si uf cae
+// entre la hora del frame (t) y la de la muestra (now), ese frame vale con el estado de antes o con el de después. Solo ese
+// frame: la regla (a) sigue exigiendo el estado nuevo en el primer frame con t ≥ uf
+const ambiguous = (s: Pick<Sample, 't' | 'now'>, uf: number) => s.t < uf && uf <= s.now;
+const logAmbiguous = (label: string, samples: Sample[], uf: (s: Sample) => number) =>
+  samples.forEach((s, i) => {
+    if (ambiguous(s, uf(s))) console.log(`${label}: frame ${i} ambiguo (O-252): hora del frame ${s.t.toFixed(4)}, de la muestra ${s.now.toFixed(4)}, uf ${uf(s).toFixed(4)}; enseña «${s.slot}», Puerto ${s.port ?? '—'}`);
+  });
 
 // Lo que el hueco debe enseñar en un frame (D120)
 const expected = (s: Pick<Sample, 't' | 'uf' | 'r'>): Sample['slot'] => {
@@ -104,9 +116,11 @@ const expected = (s: Pick<Sample, 't' | 'uf' | 'r'>): Sample['slot'] => {
 // al llegar la marca o al empezar la muestra, el que da syncDue (b). Con la marca, el número es ceil(uf − t) ± 1, está en
 // el texto con «Bajo fuego» y «N s», y sin marca no hay ninguno
 function checkFrames(samples: Sample[], label: string): void {
+  logAmbiguous(label, samples, (s) => s.uf);
   let due = syncDue(samples, 0);
   samples.forEach((s, i) => {
     const want = expected(s);
+    const also = ambiguous(s, s.uf) ? expected({ ...s, t: s.now }) : want; // O-252: el de después, en el frame ambiguo
     const prev = samples[i - 1];
     if (prev && expected(prev) !== want) {
       const crossed = prev.r <= SAFE_R !== s.r <= SAFE_R;
@@ -115,7 +129,7 @@ function checkFrames(samples: Sample[], label: string): void {
     }
     expect(s.holders, `${label}: un solo [data-under-fire-seconds]`).toBeLessThanOrEqual(1);
     expect(s.both, `${label}: la píldora y el aviso a la vez`).toBe(false);
-    if (i >= due) expect(s.slot, `${label}: estado en el frame ${i} (t = ${s.t.toFixed(3)}, uf ${s.uf.toFixed(2)}, r ${s.r.toFixed(1)}), debido desde el frame ${due}`).toBe(want);
+    if (i >= due) expect([want, also], `${label}: estado en el frame ${i} (t = ${s.t.toFixed(3)}, muestra ${s.now.toFixed(3)}, uf ${s.uf.toFixed(2)}, r ${s.r.toFixed(1)}), debido desde el frame ${due}`).toContain(s.slot);
     if (s.slot === 'pill' || s.slot === 'under-fire') {
       expect(s.holders).toBe(1);
       const n = s.n!;
@@ -140,7 +154,7 @@ function expiryDelay(samples: Sample[], before: Sample['slot'], after: Sample['s
   expect(late.length, 'frames tras uf').toBeGreaterThan(0);
   expect(late[0].slot, `el primer frame tras uf (t = ${late[0].t.toFixed(3)}, uf ${uf.toFixed(3)})`).toBe(after);
   expect(late.filter((s) => s.slot === before).map((s) => s.t.toFixed(3)), `frames tras uf con «${before}»`).toEqual([]);
-  const prior = [...samples].reverse().find((s) => s.t < uf - 0.05);
+  const prior = [...samples].reverse().find((s) => s.t < uf - 0.05 && !ambiguous(s, uf));
   if (prior) expect(prior.slot).not.toBe(after);
   return (late[0].t - uf) * 1000;
 }
@@ -307,6 +321,7 @@ for (const mobile of [false, true]) {
     const uf = (await me(page))!.underFireUntil;
     const rest = await sample(page, Math.max(0, (uf - (await page.evaluate(() => window.__SEA_BATTLE__!.serverTime()))) * 1000) + 1000, mobile);
     // (a) Lo vuelve el ticker del hueco de aviso al caducar: en el primer frame tras uf, y ninguno después lo enseña bajo fuego
+    logAmbiguous(`AC-253 (${tag.trim()}): Puerto`, rest, () => uf);
     const lateRest = rest.filter((s) => s.t >= uf);
     expect(lateRest.length, 'frames tras uf').toBeGreaterThan(0);
     const back = lateRest[0];
@@ -314,7 +329,7 @@ for (const mobile of [false, true]) {
     expect(lateRest.filter((s) => s.port !== null).map((s) => s.t.toFixed(3)), 'frames tras uf con Puerto desactivado').toEqual([]);
     console.log(`AC-253 (${tag.trim()}): Puerto vuelve en el primer frame tras uf, ${((back.t - uf) * 1000).toFixed(0)} ms después`);
     msBound(`AC-253 (${tag.trim()}): Puerto vuelve tras uf`, (back.t - uf) * 1000, EXPIRY_MS, cadence(rest));
-    expect(rest.filter((s) => s.t < uf - 0.05).every((s) => s.port === 'under-fire')).toBe(true);
+    expect(rest.filter((s) => s.t < uf - 0.05 && !ambiguous(s, uf)).every((s) => s.port === 'under-fire')).toBe(true);
     await pressPort(page, mobile);
     await expect(page.getByTestId('shop')).toBeVisible();
   });
