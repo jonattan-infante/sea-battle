@@ -4074,3 +4074,35 @@ Así que el respaldo a WebGL 2 es obligatorio durante un tiempo. `WebGPURenderer
 - **De paso:** si se toca `captain.spec.ts`, `checkVisibility({ visibilityProperty: true })` cierra sin coste el hueco que QA-96 §4.4 describe sin abrir hallazgo.
 
 **Nota para O-258:** su PR relee la frase de la fila «Bienvenida» de `TECH-ARCHITECTURE.md` («los 20 s cuentan desde el primer frame visible»), que será exacta cuando entre O-258 (QA-96 §4.9).
+
+## O-264: la frenada de AC-19 se mide en las instantáneas del servidor
+*Lo decide producto el 2026-11-29, a pregunta del lead. La base es la lectura de dev de las trazas de los runs 46304503959 y 46288430158 (`mobile-robustness.spec.ts:174`), sin QA. Id puesto por producto, a continuación de O-263; `O-264` no sale en ningún doc del proyecto. Sustituye el flaky de AC-19 de la tabla de QA-96 y la parte de AC-19 de la fila 9 de `:2189`. Va al final del archivo, sin notas en otras líneas.*
+
+**Lo que pasa:** el fallo es del test, no del juego. Los 2 fallos son `expect(-slope).toBeGreaterThan(5.1)` con «Received: NaN». El juego frena a 5,93-5,99 m/s², frente a los 6 de la clase y una cota de 5,1 a 6,9, y las demás aserciones se cumplían. La causa, por 5 Whys: con frames de 450 a 650 ms en llvmpipe, el tramo 1 < v < v0 − 1 se queda con 1 muestra (0/0), y v0 ya se toma con el barco frenando. Es la familia de O-157: una tasa calculada con muestras por frame, sin un mínimo de puntos.
+
+**Decisión: la opción A de dev. O-264 es P2 de la 1.4,** como la fila que sustituye, porque ensucia la CI del PR de la versión.
+- **La tasa sale de la simulación, que es lo que fija AC-19** («frena hasta 0 con su tasa de frenado», `:910`). La simulación vive en el servidor (regla 1 de `CLAUDE.md`), y sus instantáneas llevan su propio reloj (`f.t`). Una pausa de la página retrasa cuándo llegan, pero no su hora. Así, la medida no depende del ritmo de frames del cliente.
+- **B se descarta:** en la CI, con frames de 450 a 650 ms, el tramo casi nunca tendría 3 muestras. La tasa quedaría NO VERIFICADA en casi todas las corridas, y la CI dejaría de comprobarla.
+- **Lo que ve el jugador sigue por frame,** que es la otra mitad del e2e.
+
+**Criterio de aceptación de O-264:**
+1. **La tasa,** con `client.onFrame`: la velocidad del barco propio en cada instantánea, con su `f.t`.
+   - `v_antes` es la velocidad de la última instantánea antes de que empiece a bajar tras el `stop`, y tiene que ser ≥ el 90 % de la máxima de la clase. Si no, el test navega más antes de pulsar `S`.
+   - Se hace una regresión lineal en el tramo 1 < v < `v_antes` − 1, con ≥ 3 instantáneas, y la tasa cae entre 0,85 y 1,15 veces la de la clase (de 5,1 a 6,9 con 6).
+   - **Menos de 3 instantáneas en el tramo es un rojo, no un NO VERIFICADO:** a 10 Hz y 6 m/s², el tramo dura más de 1 s, y las instantáneas no dependen de los frames del cliente.
+2. **Lo visible, por frame:**
+   - la velocidad pintada llega a 0 y no vuelve a subir;
+   - 1,5 s después, el barco sigue en la misma posición;
+   - se envía un solo `stop`;
+   - `clickMarker` es `null`;
+   - el barco queda lejos del destino.
+3. **Mutantes de control** (la regla de los mutantes, sobre una copia `git archive`):
+   - (M1) la frenada de la clase al 70 % (4,2 m/s² con 6) cae por aserción en la regresión;
+   - (M2) una frenada instantánea, con la velocidad a 0 en 1 tick, cae por la condición de ≥ 3 instantáneas;
+   - (M3) un `stop` que no borra el destino cae en «no retoma la marcha».
+4. **Robustez:**
+   - el `git diff` solo toca `e2e/` y no quita ninguna aserción de lo visible;
+   - en local, `mobile-robustness.spec.ts:174` sale 10 de 10 con `--retries=0`, y en verde con `E2E_MIN_FRAME_MS=700`;
+   - en la CI del PR, sale en verde a la primera.
+
+**Quién y cuándo:** dev, en el PR de tests de O-262 y O-263 sobre la v2, antes del PR de la versión 1.4. QA ejecuta los 3 mutantes, o lee su log si dev lo guarda: el de QA-96 no existía. El resto del barrido de la familia de H-2 (fila 9 de `:2189`) sigue como estaba.
