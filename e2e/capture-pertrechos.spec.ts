@@ -1,11 +1,14 @@
 // Capturas de los pertrechos (1.4; ART-DIRECTION «Pertrechos (1.4)», PT-11) para comparar con las láminas en qa-artifacts/:
 // A (D130) el barco potenciado y B (D135) las 4 andanadas en 3 instantes, con el escaparate sintético del runtime; C (D136) el
-// estado de AC-276 y el de la ligera, D (D141) el mismo en móvil, E (D142) la pestaña Pertrechos y F (D143) la bienvenida, con
-// un servidor propio y el escenario "pertrechos". Lo que no se puede reproducir igual va al log de cada captura.
+// estado de AC-276, el de la ligera y «Se acabó la Bala calibrada» (AC-271, "pertrechos-out"), D (D141) el estado de AC-276 en
+// móvil y E (D142) la pestaña Pertrechos, con un servidor propio y el escenario "pertrechos"; F (D143) la bienvenida, con los
+// pertrechos de bienvenida que nombra su texto ("pertrechos-starter", STARTER_STOCK; O-228). Lo que no se puede reproducir
+// igual va al log de cada captura.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Browser, expect, Page, test } from '@playwright/test';
 import { PERTRECHOS } from '../server/scenarios';
+import { STARTER_STOCK, StockId } from '../src/game/constants';
 import { closePwWelcome, enterGame, me, ships, waitFor } from './helpers';
 import { sailTo } from './net';
 import { OwnServer, startOwnServer } from './own-server';
@@ -50,24 +53,48 @@ const thaw = (page: Page) => page.evaluate(() => (window as unknown as { __thaw:
 
 test.describe('Capturas de pertrechos @capture', () => {
   let server: OwnServer;
+  let starter: OwnServer;
   test.beforeAll(async () => {
     fs.mkdirSync(OUT, { recursive: true });
     server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'pertrechos' });
+    starter = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'pertrechos-starter' });
   });
   test.afterAll(async () => {
     await server?.kill();
+    await starter?.kill();
   });
 
+  // Las cargas de las ranuras de una captura, para el log
+  const stockLog = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('[data-pertrecho][data-stock]')].filter((e) => e.offsetParent).map((e) => `${e.dataset.pertrecho} ${e.dataset.stock}`).join(' · ')
+    );
+
   for (const vp of SIZES) {
-    // F (D143) y E (D142): la bienvenida al entrar y la pestaña con las cifras de la Fragata con todo a N3 y 250 de oro
-    test(`F y E: la bienvenida y la pestaña Pertrechos en ${vp.name} (${vp.width}×${vp.height})`, async ({ browser }) => {
+    // F (D143): la bienvenida al entrar, con las ranuras en los pertrechos de bienvenida (1 carga de cada poder y 20 andanadas)
+    test(`F: la bienvenida en ${vp.name} (${vp.width}×${vp.height})`, async ({ browser }) => {
+      test.setTimeout(120_000);
+      const page = await newPage(browser, vp);
+      try {
+        await enterGame(page, starter.url);
+        await expect(page.getByTestId('pw-welcome')).toBeVisible();
+        await page.waitForTimeout(500); // el fundido de entrada (200 ms) y el primer latido del anillo de oro
+        console.log(`F ${vp.name}: ranuras ${await stockLog(page)}`);
+        // Las ranuras dicen lo mismo que el texto: 1 carga de cada poder y 20 andanadas de cada munición (STARTER_STOCK)
+        const ids = vp.mobile ? (['m-wind', 'm-powder'] as const) : (['btn-wind', 'btn-powder', 'btn-calibrated', 'btn-light'] as const);
+        for (const id of ids) await expect(page.getByTestId(id)).toHaveAttribute('data-stock', String(STARTER_STOCK[id.replace(/^(m|btn)-/, '') as StockId]));
+        await shot(page, vp, 'F-bienvenida');
+      } finally {
+        await page.context().close();
+      }
+    });
+
+    // E (D142): la pestaña con las cifras de la Fragata con todo a N3 y 250 de oro
+    test(`E: la pestaña Pertrechos en ${vp.name} (${vp.width}×${vp.height})`, async ({ browser }) => {
       test.setTimeout(120_000);
       const page = await newPage(browser, vp);
       try {
         await enterGame(page, server.url);
-        await expect(page.getByTestId('pw-welcome')).toBeVisible();
-        await page.waitForTimeout(500); // el fundido de entrada (200 ms) y el primer latido del anillo de oro
-        await shot(page, vp, 'F-bienvenida');
         await closePwWelcome(page);
         if (vp.mobile) await page.getByTestId('m-port').tap();
         else await page.keyboard.press('p');
@@ -84,8 +111,8 @@ test.describe('Capturas de pertrechos @capture', () => {
     // C (D136) en escritorio y D (D141) en móvil: Viento activo 9 s con 2 cargas, Pólvora en enfriamiento (27 s) con 1 y la
     // calibrada cargada con 13, en el puesto y con el mercante seleccionado (la lámina tiene una Cañonera: el escenario no lleva
     // NPC con IA). Después, la de la ligera: la ligera cargada, su círculo de 95 m con el fantasma de 80 y su icono en el panel
-    // del objetivo, y el Viento en sus últimos 3 s. «Se acabó la Bala calibrada» no sale aquí (pide gastar las 13): lo prueba
-    // AC-271 en e2e/pertrechos.spec.ts
+    // del objetivo, y el Viento en sus últimos 3 s. «Se acabó la Bala calibrada» no sale aquí (pide gastar las 13): tiene su
+    // captura aparte, «C-se-acabo», con el escenario "pertrechos-out"
     test(`C y D: el estado de AC-276 y el de la ligera en ${vp.name} (${vp.width}×${vp.height})`, async ({ browser }) => {
       test.setTimeout(180_000);
       const page = await newPage(browser, vp);
@@ -126,6 +153,40 @@ test.describe('Capturas de pertrechos @capture', () => {
       }
     });
   }
+
+  // C (D136), AC-271: «Se acabó la Bala calibrada: vuelve la bala rasa» con la última andanada de calibrada, a 70 m del
+  // mercante (dentro de los 80 m de la calibrada). El escenario "pertrechos-out" trae 1 sola andanada. La lámina enseña además
+  // la ligera cargada y el Viento en sus últimos 3 s: aquí el Viento y la ligera están a 0 (lo que exige el escenario)
+  test('C: «Se acabó la Bala calibrada» en desktop (1440×900)', async ({ browser }) => {
+    test.setTimeout(150_000);
+    const out = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'pertrechos-out' });
+    const vp = SIZES[0];
+    const page = await newPage(browser, vp);
+    try {
+      await enterGame(page, out.url);
+      await closePwWelcome(page);
+      const at = { x: PERTRECHOS.merchant.x + 70, z: PERTRECHOS.merchant.z };
+      await sailTo(page, at.x, at.z);
+      await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - at.x, s.z - at.z) < 3, 60_000, 250);
+      await page.waitForTimeout(1500); // el barco termina de frenar
+      const merchant = (await ships(page)).find((s) => s.kind === 'merchant')!;
+      await page.evaluate((id) => window.__SEA_BATTLE__!.select(id), merchant.id);
+      await page.keyboard.press('3');
+      await page.waitForTimeout(300);
+      await page.keyboard.press('Space');
+      const toast = page.locator('[data-toast-key="ammo-out"]');
+      await expect(toast).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(250); // el fundido de entrada del aviso
+      await freeze(page);
+      const slot = await page.getByTestId('btn-calibrated').evaluate((e) => `${e.getAttribute('data-power-block')} ×${e.getAttribute('data-stock')}`);
+      console.log(`C-se-acabo: aviso «${await toast.innerText()}» · calibrada ${slot}`);
+      await shot(page, vp, 'C-se-acabo');
+      await thaw(page);
+    } finally {
+      await page.context().close();
+      await out.kill();
+    }
+  });
 
   // A (D130) y B (D135): el escaparate sintético con los poderes. A: el propio con los 2 poderes, la Capitana Morgana con el
   // Viento en la fase apagada de sus últimos 3 s y la Balandra con la Pólvora (la lámina usa otras clases y familias: lo que se

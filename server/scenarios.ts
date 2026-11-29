@@ -1,6 +1,6 @@
 // Escenarios deterministas para capturas de QA y UX (ART-DIRECTION §18). Solo se aplican con el modo
 // invitado permitido (nunca en Railway); en producción el mundo es siempre el del GDD.
-import { CAPTAIN_CLASS, CAPTAIN_KILLS_TO_SPAWN, GUNBOAT_CLASS, LEVEL_XP, SHIP_CLASSES, STARTING_GOLD, STARTING_SHIP, WRECK_LIFETIME, navClearance, upgradePrice } from '../src/game/constants';
+import { CAPTAIN_CLASS, CAPTAIN_KILLS_TO_SPAWN, GUNBOAT_CLASS, LEVEL_XP, SHIP_CLASSES, STARTER_STOCK, STARTING_GOLD, STARTING_SHIP, WRECK_LIFETIME, navClearance, upgradePrice } from '../src/game/constants';
 import { Ship, World } from '../src/game/types';
 import { headingTo } from '../src/game/vec';
 import { navigatorOf, spawnCaptain, spawnGunboat, spawnMerchant, spawnPirate } from '../src/game/world';
@@ -241,17 +241,19 @@ export const NAVIO_13 = {
 // AC-262: precisión 80 %, alcance 80 m, daño 48 y 12 m/s) y 250 de oro, y un mercante quieto, sin IA y que no se hunde en el
 // puesto de 90 m de TARGET_FAN, a 90 m de `post` (fuera de la zona segura): fuera del alcance de la rasa (80 m) y dentro del de
 // la Bala ligera (95 m; AC-279). "pertrechos" lleva las cargas de la lámina C (AC-276: 13 de calibrada); "pertrechos-out", el
-// Viento y la Bala ligera a 0 y 1 sola andanada de calibrada (AC-271 y AC-273 c)
+// Viento y la Bala ligera a 0 y 1 sola andanada de calibrada (AC-271 y AC-273 c); "pertrechos-starter", los de bienvenida
+// (STARTER_STOCK), los que dice el texto de la bienvenida de la lámina F (D143; O-228)
 export const PERTRECHOS = {
   post: { x: TARGET_FAN[0].x - TARGET_FAN[0].d, z: TARGET_FAN[0].z }, // TARGETS_POINT: (0, 150)
   merchant: { x: TARGET_FAN[1].x, z: TARGET_FAN[1].z }, // (−90, 150)
   hp: 100_000,
   progress: { gold: 250, ships: { frigate: { cannons: 3, hull: 3, sails: 3 } }, activeShip: 'frigate', families: [], family: 'none' },
   stock: { wind: 3, powder: 2, calibrated: 13, light: 20 }, // la Pólvora queda en ×1 tras usarla, como en la lámina C
-  stockOut: { wind: 0, powder: 1, calibrated: 1, light: 0 }
+  stockOut: { wind: 0, powder: 1, calibrated: 1, light: 0 },
+  stockStarter: STARTER_STOCK
 } as const;
 
-export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-13', 'xp-12', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire', 'pertrechos', 'pertrechos-out'] as const;
+export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-13', 'xp-12', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire', 'pertrechos', 'pertrechos-out', 'pertrechos-starter'] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 // Escenarios con NPC del I2: con el I2 apagado no existen (AC-187), así que no arrancan con SEA_BATTLE_I2=0
 export const I2_SCENARIOS: readonly ScenarioName[] = ['captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'combat-i2'];
@@ -333,9 +335,10 @@ function placeScenario(world: World, name: ScenarioName): void {
     m.respawnPos = { ...m.pos };
     return;
   }
-  if (name === 'pertrechos' || name === 'pertrechos-out') {
+  if (name === 'pertrechos' || name === 'pertrechos-out' || name === 'pertrechos-starter') {
     const p = PERTRECHOS.progress;
-    world.startingProgress = { gold: p.gold, ships: JSON.parse(JSON.stringify(p.ships)), activeShip: p.activeShip, families: [], family: p.family, stock: { ...(name === 'pertrechos' ? PERTRECHOS.stock : PERTRECHOS.stockOut) } };
+    const stock = name === 'pertrechos' ? PERTRECHOS.stock : name === 'pertrechos-out' ? PERTRECHOS.stockOut : PERTRECHOS.stockStarter;
+    world.startingProgress = { gold: p.gold, ships: JSON.parse(JSON.stringify(p.ships)), activeShip: p.activeShip, families: [], family: p.family, stock: { ...stock } };
     const m = spawnMerchant(world);
     m.pos = { ...PERTRECHOS.merchant };
     m.heading = 0;

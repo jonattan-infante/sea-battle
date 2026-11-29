@@ -7,7 +7,8 @@
 // las del mapa del juego, las de la bienvenida del cliente conectado o GAME_MAP sin ella (sceneIslands): la estándar es la de
 // AC-89 y AC-200 (b), y sus capturas no pueden enseñar barcos sobre los lóbulos de la 1.1. La portada (hero) sigue en la 1.2
 // con las de la 1.0 (ISLANDS), como en 4cd8c45. islandsForScene las reparte; el runtime las pinta
-import { CANNON_LEVELS, CANNONBALL_SPEED, FamilyChoice, GAME_MAP, ISLANDS, IslandDef, navClearance, PLAYER_SHIP_ORDER, SHIP_CLASSES, ShipKind } from '../game/constants';
+import { AmmoId, CANNON_LEVELS, CANNONBALL_SPEED, FamilyChoice, GAME_MAP, ISLANDS, IslandDef, navClearance, NORMAL_AMMO, PLAYER_SHIP_ORDER, SHIP_CLASSES, ShipKind } from '../game/constants';
+import { volleyDamage } from '../game/stats';
 import { GameEvent, PlayerView, Welcome, WreckView } from '../game/types';
 import { createRng } from '../game/vec';
 import type { RenderShip } from './game-client';
@@ -203,7 +204,9 @@ export class SyntheticSource implements RenderSource {
     for (let i = 0; i < cannons; i++) if (this.rng() < d.accuracy) hits++;
     const distance = Math.hypot(target.x - shooter.x, target.z - shooter.z);
     const duration = distance / CANNONBALL_SPEED;
-    const damage = (stats.cannon ?? CANNON_LEVELS[CANNON_LEVELS.length - 1]).damage;
+    // El daño por bala con la munición y la Pólvora, como el servidor (volleyDamage; O-228, lámina B)
+    const ammo: AmmoId = d.am === 'c' ? 'calibrated' : d.am === 'l' ? 'light' : NORMAL_AMMO;
+    const damage = volleyDamage((stats.cannon ?? CANNON_LEVELS[CANNON_LEVELS.length - 1]).damage, ammo, d.pf === true);
     const volley: GameEvent = { type: 'volley', shipId: shooter.id, targetId: target.id, from: { x: shooter.x, z: shooter.z }, to: { x: target.x, z: target.z }, duration, hits, cannons };
     if (d.am) volley.am = d.am;
     if (d.pf) volley.pf = true;
