@@ -60,6 +60,12 @@ export interface Measured {
   load: { pvpSinkings: number; npcSinkings: number; purchases: number; minFiringMinutes: number; roleSwap: boolean };
 }
 
+// AC-280 (d), O-217: los avisos de rechazo que los bots no saben leer, sumados de todos los bots y de todos los textos (cada
+// bot los cuenta por texto en Bot.unknownRejections). Es Measured.unknownRejections, que la cota avisos-desconocidos quiere en 0
+export function sumUnknownRejections(bots: readonly { unknownRejections: Readonly<Record<string, number>> }[]): number {
+  return bots.reduce((total, b) => total + Object.values(b.unknownRejections).reduce((x, n) => x + n, 0), 0);
+}
+
 export interface Check {
   id: string;
   label: string;
