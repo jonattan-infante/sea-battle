@@ -1,9 +1,14 @@
-import { FamilyChoice, IslandDef, Mooring, PirateSectorId, PlayerShipClass, ShipFamily, ShipKind, UpgradeId } from './constants';
+import { AmmoId, FamilyChoice, IslandDef, Mooring, PirateSectorId, PlayerShipClass, PowerId, ShipFamily, ShipKind, StockId, UpgradeId } from './constants';
 import { Vec2 } from './vec';
 
 export type Upgrades = Record<UpgradeId, number>; // nivel 1..3
 // Los barcos del jugador, cada uno con sus niveles (1.3; GDD §11, Q34): tener un barco es tener su clave
 export type ShipLevels = Partial<Record<PlayerShipClass, Upgrades>>;
+// Las cargas de cada pertrecho (1.4; GDD §7b y §13): las 4 del catálogo y, de una fila v: 4, las claves que este juego no
+// conoce, que se conservan al escribir y no se enseñan (GDD §13, «Formato de la fila (1.4)»)
+export type Stock = Record<StockId, number> & { [key: string]: number };
+// Instante (s de mundo) de cada poder: en `pw`, cuándo acaba el efecto; en `cd`, cuándo termina el enfriamiento
+export type PowerTimes = Partial<Record<PowerId, number>>;
 
 export type ShipState = 'alive' | 'sinking' | 'dead';
 
@@ -86,6 +91,12 @@ export interface Player {
   deaths: number;
   death: DeathInfo | null;
   xp: number; // experiencia total (§10b); el nivel se calcula de ella y no se guarda aparte
+  // Pertrechos (1.4; GDD §7b): son del jugador, no del barco. Las cargas se guardan; la munición cargada, los poderes
+  // activos y los enfriamientos son de la partida, como la vida y la posición (GDD §13)
+  stock: Stock;
+  ammo: AmmoId; // la munición cargada: vale para las andanadas siguientes
+  powerEnd: PowerTimes; // fin del efecto de cada poder activado (activación + 15 s, o el instante del hundimiento)
+  cooldownEnd: PowerTimes; // fin del enfriamiento de cada poder (activación + 45 s)
 }
 
 // Pareja atacante → víctima con hundimientos con XP en su ventana: desde cuándo y cuántos lleva (1 o 2)
@@ -121,7 +132,8 @@ export interface Wreck {
 export type Island = IslandDef;
 
 export type GameEvent =
-  | { type: 'volley'; shipId: string; targetId: string; from: Vec2; to: Vec2; duration: number; hits: number; cannons: number }
+  // am: munición especial de la andanada (c: calibrada, l: ligera; sin campo, la rasa); pf: lanzada con la Pólvora fina (1.4)
+  | { type: 'volley'; shipId: string; targetId: string; from: Vec2; to: Vec2; duration: number; hits: number; cannons: number; am?: 'c' | 'l'; pf?: true }
   | { type: 'impact'; shipId: string; byShipId: string; damage: number; hits: number; misses: number; pos: Vec2 }
   | { type: 'sunk'; shipId: string; byShipId: string | null; pos: Vec2 }
   | { type: 'loot'; playerId: string; gold: number; pos: Vec2; source: 'kill' | 'wreck' | 'pvp' }
@@ -154,7 +166,7 @@ export interface World {
   startingHull?: number; // solo escenarios de prueba: fracción de la vida máxima con la que entra un jugador; por defecto 1
   // solo escenarios de prueba (la tienda de la 1.3): los barcos con sus niveles, el activo y las familias de quien entra sin
   // progreso guardado. El oro, si lo trae, gana a startingGold
-  startingProgress?: { gold?: number; ships: ShipLevels; activeShip: PlayerShipClass; families: ShipFamily[]; family: FamilyChoice };
+  startingProgress?: { gold?: number; ships: ShipLevels; activeShip: PlayerShipClass; families: ShipFamily[]; family: FamilyChoice; stock?: Record<StockId, number> };
 }
 
 // ---- Red (servidor → cliente) ----
@@ -178,6 +190,9 @@ export interface ShipSnapshot {
   lv?: number; // nivel del jugador (§10b), solo en barcos de jugador: cambia al subir de nivel
   uf?: number; // fin de la marca de bajo fuego en tiempo de servidor (0 = sin marca), solo en barcos de jugador (§11, 1.3): cambia como mucho una vez por andanada
   fa?: FamilyChoice; // familia del jugador (1.3; GDD §6), solo en barcos de jugador y también «none»: viaja al entrar y al cambiar
+  // Poderes (1.4; GDD §7b y §13): el instante en que acaba cada poder activado (w: Viento, p: Pólvora), en tiempo de servidor.
+  // Cambia al activarse y al cortarse (al hundirse), nunca al acabar solo: el cliente lo apaga con su reloj, como `uf`
+  pw?: { w?: number; p?: number };
 }
 
 // Al entrar en el área de interés se envía el barco completo; después, solo los campos que cambiaron
@@ -221,6 +236,11 @@ export interface PlayerView {
   deaths: number;
   death: { by: string | null; goldLost: number; respawnAt: number } | null; // respawnAt en tiempo de servidor
   xp: number; // el nivel y la insignia se calculan con levelOf y rankOf (src/game/xp.ts)
+  // Pertrechos propios (1.4; GDD §13): las cargas de los 4 (sin las claves que el juego no conoce), el fin del enfriamiento
+  // de cada poder y la munición cargada. Viajan al entrar y al cambiar: compra, activación, andanada especial y munición
+  stock: Record<StockId, number>;
+  cd: PowerTimes;
+  am: AmmoId;
   unsaved?: boolean; // AC-132: la BD no guarda (solo jugadores con cuenta); al volver a false, la escritura está confirmada
 }
 
@@ -234,4 +254,7 @@ export interface Welcome {
   snapshotRate: number;
   interestRadius: number;
   npcClasses: string[]; // las clases de NPC que pueden salir (world.ts, npcClasses): el cliente solo precarga sus modelos
+  // 1.4 (AC-261 f): entró con los pertrechos de bienvenida (jugador nuevo, fila v: 1 a v: 3 o invitado en una sesión nueva).
+  // El cliente enseña el aviso de bienvenida de GDD §7b, punto 9, una vez por entrada
+  starter?: true;
 }

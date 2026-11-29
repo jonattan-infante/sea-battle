@@ -402,6 +402,35 @@ export const NO_FAMILY = 'none';
 export type FamilyChoice = ShipFamily | typeof NO_FAMILY; // la que usa el jugador: una familia que tiene o «sin familia»
 export const FAMILY_PRICE = 4000;
 
+// ---- Pertrechos: poderes y munición especial (1.4; GDD §7b, Q41 a Q45) ----
+// 2 poderes de 15 s y 2 municiones especiales, que se compran con oro en el puerto y se gastan al usarlos; la bala rasa
+// sigue infinita. Las cifras las decidió Jonattan el 2026-11-28 (Q41 a Q45): se cambian con producto, no aquí
+export const POWER_IDS = ['wind', 'powder'] as const; // Viento a favor (velocidad) y Pólvora fina (daño)
+export type PowerId = (typeof POWER_IDS)[number];
+export const SPECIAL_AMMO_IDS = ['calibrated', 'light'] as const; // Bala calibrada (precisión) y Bala ligera (alcance)
+export type SpecialAmmoId = (typeof SPECIAL_AMMO_IDS)[number];
+export const NORMAL_AMMO = 'normal'; // la bala rasa, infinita
+export type AmmoId = typeof NORMAL_AMMO | SpecialAmmoId;
+// Los ids de la fila (GDD §13, `stock`), en el orden del catálogo de §7b
+export const STOCK_IDS = [...POWER_IDS, ...SPECIAL_AMMO_IDS] as const;
+export type StockId = PowerId | SpecialAmmoId;
+export const POWER_DURATION = 15; // s: el efecto vale mientras world.time < activación + 15
+export const POWER_COOLDOWN = 45; // s desde la activación hasta poder activar ese mismo poder otra vez
+export const WIND_SPEED_FACTOR = 1.25; // sobre la velocidad máxima con Velas; giro, aceleración y frenado no cambian
+export const POWDER_DAMAGE_FACTOR = 1.25; // sobre el daño por bala, con un solo redondeo al final
+export const CALIBRATED_ACCURACY_BONUS = 0.15;
+export const ACCURACY_CAP = 0.95; // siempre un 5 % de fallo por bala con la Bala calibrada
+export const LIGHT_RANGE_BONUS = 15; // m
+export const LIGHT_DAMAGE_FACTOR = 0.8;
+export const POWER_PRICE = 100; // oro por lote
+export const POWER_LOT = 1; // cargas por lote
+export const POWER_STOCK_MAX = 5;
+export const AMMO_PRICE = 300;
+export const AMMO_LOT = 20; // andanadas por lote
+export const AMMO_STOCK_MAX = 100;
+// Pertrechos de bienvenida: los jugadores nuevos, el invitado en cada sesión y las filas v: 1 a v: 3 al entrar en la 1.4
+export const STARTER_STOCK: Readonly<Record<StockId, number>> = Object.freeze({ wind: 1, powder: 1, calibrated: 20, light: 20 });
+
 // ---- Muerte y reaparición (§12) ----
 export const SINKING_TIME = 3;
 export const DEATH_COUNTDOWN = 8;
