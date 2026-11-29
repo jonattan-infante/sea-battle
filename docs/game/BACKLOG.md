@@ -4045,3 +4045,96 @@ Así que el respaldo a WebGL 2 es obligatorio durante un tiempo. `WebGPURenderer
 - **Acelera el código de la CPU, no la GPU,** y ya se usa donde compensa: el transcodificador de KTX2 (`public/basis/dc5e5d6a/basis_transcoder.wasm`) y `MeshoptDecoder` (`src/client/models/ship-glb.ts`).
 - **No hay ningún dato de que el JS del cliente sea el cuello de botella.** Los presupuestos medidos son las draw calls y los commits de React (AC-89, AC-83 y AC-85), y la simulación corre en el servidor (regla 1 de `CLAUDE.md`).
 - **Solo se reabre** si un perfil muestra que el JS del cliente, y no el render ni React, se lleva la mayor parte del frame.
+
+## Aceptación y triaje de QA-96
+*Lo decide producto el 2026-11-29, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-29-96.md` (PR #130, `a24060e` sobre `feat/release-1-4-v2`; sin commitear, en la rama `docs/qa-96`, desde `0a4a499`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el PR #130 se acepta y puede fusionarse ya en `feat/release-1-4-v2`.** El flaky de su CI no es del PR, y se aplica el precedente de C13. Los logs locales de dev bastan para fusionar. Lo único que falta, y que no frena la fusión, es correr los mutantes de O-252 con log, antes del PR de la versión 1.4. O-262 y O-263 van juntos a un PR de tests.
+
+### 1. Lo que se acepta
+- **O-255 (salida 1), O-240, O-254, O-252 (1) y O-261,** con el alcance declarado y sin ningún test debilitado más de lo decidido (QA-96, 13 criterios APROBADOS). Los tests del PR pasan a la primera en la CI 46314719194 (§3).
+- **El flaky del e2e: se aplica el precedente de C13** (decisión 5 de «QA-90, QA-91 y QA-92»). `[desktop] e2e/pertrechos.spec.ts:138` no lo toca el PR, que en `src/` solo cambia 1 comentario. La traza demuestra que falla la medida y no el juego (O-262), y esa aserción había pasado a la primera en los 7 runs anteriores. Relanzar para conseguir un verde limpio no dice nada nuevo del PR. **Queda como regla:** en la CI de un PR, un flaky cuenta contra el «verde a la primera» de ese PR solo si cae en un test que el PR toca o en código que el PR cambia. Si no, se abre como hallazgo con su triaje (AC-204), siempre que se cumplan 3 cosas: QA atribuye la causa con la traza, los tests del propio PR pasan a la primera y el diff no toca lo que ejercita el flaky. Sin la traza leída, el PR espera a que QA la lea.
+- **Las pasadas locales de dev: bastan para fusionar.** QA cotejó los 5 logs con lo que declara el PR, y las cifras coinciden (QA-96 §4.16). El SHA de los logs difiere del de la cabeza solo en docs (§1). Los tests corrieron además en la CI y pasaron a la primera. Si alguno vuelve a salir flaky, la vigilancia de cada hallazgo lo saca.
+- **Los mutantes de control: falta su ejecución, y no frena la fusión.** El diseño cubre los modos de fallo reales (QA-96 §4.10), pero no hay log. **QA los corre** con los scripts de dev (`apply-mutants.py` y `make-specs.py`, que dev deja donde QA los alcance) sobre una copia `git archive` de la rama fusionada, con la regla de los mutantes. Lo hace cuando la RAM lo permita, después de la prueba de estrés del #129, y antes del PR de la versión 1.4. Pasa si `early` y `late` caen por aserción en `under-fire.spec.ts` y el de O-255 cae en `captain.spec.ts`. **Si uno sobrevive,** su hallazgo (O-252 u O-255) se reabre en P2.
+- **Las 2 notas del log local** (3 frames ambiguos, los 3 con el estado de antes, y la cota de AC-253 NO VERIFICADA por O-157): aceptadas, sin backlog, como dice QA-96 §4.14 y §4.15.
+
+### 2. Hallazgos
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-262 | P3 | P3; **P2 si vuelve a salir flaky antes del arreglo** | **Se acepta lo que propone QA** (a, b y c de QA-96 §7): el test observa el barril desde antes de pulsar 4, sin sondeos más espaciados que la vida del número. **Toda la familia, de una vez** (la lección de O-255): dev busca en `e2e/` los `expect.poll` sobre elementos que viven menos que el intervalo del sondeo (números flotantes y avisos) y los arregla igual en el mismo PR, o dice por qué no hace falta | dev, en un PR de tests sobre la v2, antes del PR de la versión 1.4, junto con O-263 | (a) La aserción de ≥ 1 barril visible en los 15 s de la Pólvora. (b) El mutante con `powder` siempre en `false` en `FloatingTextLayer.spawn` cae por aserción. (c) `pertrechos.spec.ts:138` sale 20 de 20 en local con `--retries=0`, y en verde a la primera en la CI del PR. Y la lista de la familia, en el PR |
+| O-263 | P3 | P3 | **Un retraso de AC-111 por encima de 5 s se lee según la cadencia** (abajo). Esto cambia cómo se leen la rama 2 y el punto 4 de O-255 | dev, en el mismo PR que O-262. QA apunta el retraso de AC-111 y su cadencia en cada informe hasta el PR de la versión 1.4 | El log y la regla de abajo. Un control con la página frenada (`E2E_MIN_FRAME_MS=700`) da NO VERIFICADA en los ms y verde en frames, y uno sin el aviso sigue cayendo |
+| Flaky de AC-19 (`mobile-robustness.spec.ts:174`, fila 9 de `:2189`) | Fuera del alcance de QA-96 | **Sube a P2 de la 1.4** | Sale en 2 runs de la línea de la 1.4 (46288430158 y 46304503959; QA-96 §8), y se repite como O-240 y O-255. La cuenta de AC-204 que nombraba la fila ya no se lleva | dev lee la traza de cualquiera de los 2 runs, si su artefacto sigue vivo; si no, la del próximo que caiga. Antes del PR de la versión 1.4 | Con su causa, vuelve a producto con el criterio, como la familia de H-2 |
+
+**O-263: cómo se lee un retraso de más de 5 s** (decidido antes de medir):
+- **El log de AC-111** da, por página, la cadencia entre la llegada del evento y la entrada del aviso: la mediana entre frames y el frame más largo, con `requestAnimationFrame`.
+- **Con la página a ≥ 30 fps** (mediana ≤ 34 ms, la vara de O-157), los ≤ 5 s se asertan. Un retraso de más de 5 s es la rama 2 de O-255: un defecto del juego, P1.
+- **Con la página por debajo de 30 fps,** los ms van al log como NO VERIFICADA y la CI aserta en frames. El aviso entra, como mucho, en el frame siguiente al primero que empiece más de 100 ms después del frame en que el cliente reproduce el evento: la regla (b) de O-157 con el margen de O-158. Cómo se fecha la reproducción del evento lo decide dev (`game-client.ts`). Si la regla en frames también falla, no es la cadencia: es un rojo de verdad, P2, y dev busca la causa con 5 Whys antes de llamarlo defecto del juego.
+- **Lo que no cambia:** el texto exacto, que se observa desde antes de hundir el 10.º pirata, y el tope de 15 s para un aviso que no llega nunca.
+- **De paso:** si se toca `captain.spec.ts`, `checkVisibility({ visibilityProperty: true })` cierra sin coste el hueco que QA-96 §4.4 describe sin abrir hallazgo.
+
+**Nota para O-258:** su PR relee la frase de la fila «Bienvenida» de `TECH-ARCHITECTURE.md` («los 20 s cuentan desde el primer frame visible»), que será exacta cuando entre O-258 (QA-96 §4.9).
+
+## O-264: la frenada de AC-19 se mide en las instantáneas del servidor
+*Lo decide producto el 2026-11-29, a pregunta del lead. La base es la lectura de dev de las trazas de los runs 46304503959 y 46288430158 (`mobile-robustness.spec.ts:174`), sin QA. Id puesto por producto, a continuación de O-263; `O-264` no sale en ningún doc del proyecto. Sustituye el flaky de AC-19 de la tabla de QA-96 y la parte de AC-19 de la fila 9 de `:2189`. Va al final del archivo, sin notas en otras líneas.*
+
+**Lo que pasa:** el fallo es del test, no del juego. Los 2 fallos son `expect(-slope).toBeGreaterThan(5.1)` con «Received: NaN». El juego frena a 5,93-5,99 m/s², frente a los 6 de la clase y una cota de 5,1 a 6,9, y las demás aserciones se cumplían. La causa, por 5 Whys: con frames de 450 a 650 ms en llvmpipe, el tramo 1 < v < v0 − 1 se queda con 1 muestra (0/0), y v0 ya se toma con el barco frenando. Es la familia de O-157: una tasa calculada con muestras por frame, sin un mínimo de puntos.
+
+**Decisión: la opción A de dev. O-264 es P2 de la 1.4,** como la fila que sustituye, porque ensucia la CI del PR de la versión.
+- **La tasa sale de la simulación, que es lo que fija AC-19** («frena hasta 0 con su tasa de frenado», `:910`). La simulación vive en el servidor (regla 1 de `CLAUDE.md`), y sus instantáneas llevan su propio reloj (`f.t`). Una pausa de la página retrasa cuándo llegan, pero no su hora. Así, la medida no depende del ritmo de frames del cliente.
+- **B se descarta:** en la CI, con frames de 450 a 650 ms, el tramo casi nunca tendría 3 muestras. La tasa quedaría NO VERIFICADA en casi todas las corridas, y la CI dejaría de comprobarla.
+- **Lo que ve el jugador sigue por frame,** que es la otra mitad del e2e.
+
+**Criterio de aceptación de O-264:**
+1. **La tasa,** con `client.onFrame`: la velocidad del barco propio en cada instantánea, con su `f.t`.
+   - `v_antes` es la velocidad de la última instantánea antes de que empiece a bajar tras el `stop`, y tiene que ser ≥ el 90 % de la máxima de la clase. Si no, el test navega más antes de pulsar `S`.
+   - Se hace una regresión lineal en el tramo 1 < v < `v_antes` − 1, con ≥ 3 instantáneas, y la tasa cae entre 0,85 y 1,15 veces la de la clase (de 5,1 a 6,9 con 6).
+   - **Menos de 3 instantáneas en el tramo es un rojo, no un NO VERIFICADO:** a 10 Hz y 6 m/s², el tramo dura más de 1 s, y las instantáneas no dependen de los frames del cliente.
+2. **Lo visible, por frame:**
+   - la velocidad pintada llega a 0 y no vuelve a subir;
+   - 1,5 s después, el barco sigue en la misma posición;
+   - se envía un solo `stop`;
+   - `clickMarker` es `null`;
+   - el barco queda lejos del destino.
+3. **Mutantes de control** (la regla de los mutantes, sobre una copia `git archive`):
+   - (M1) la frenada de la clase al 70 % (4,2 m/s² con 6) cae por aserción en la regresión;
+   - (M2) una frenada instantánea, con la velocidad a 0 en 1 tick, cae por la condición de ≥ 3 instantáneas;
+   - (M3) un `stop` que no borra el destino cae en «no retoma la marcha».
+4. **Robustez:**
+   - el `git diff` solo toca `e2e/` y no quita ninguna aserción de lo visible;
+   - en local, `mobile-robustness.spec.ts:174` sale 10 de 10 con `--retries=0`, y en verde con `E2E_MIN_FRAME_MS=700`;
+   - en la CI del PR, sale en verde a la primera.
+
+**Quién y cuándo:** dev, en el PR de tests de O-262 y O-263 sobre la v2, antes del PR de la versión 1.4. QA ejecuta los 3 mutantes, o lee su log si dev lo guarda: el de QA-96 no existía. El resto del barrido de la familia de H-2 (fila 9 de `:2189`) sigue como estaba.
+
+## AC-142: la corrida oficial de `test:stress`, en un runner de la CI
+*Lo decide producto el 2026-11-29, a pregunta del lead. Dato del lead: desde las 21:00Z, el script oficial del PR #129 espera a tener 5 GB libres, y esta máquina tiene 3,7 GB, con el swap casi lleno por la sesión de otro proyecto. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: sí, y siempre.** Desde hoy, la corrida oficial de AC-142 se hace en un runner Linux de GitHub. Eso incluye los veredictos de AC-280 (d), O-257 y O-259, y la de cada versión.
+- **Por qué siempre, y no solo cuando falte RAM:** un solo entorno hace comparables las corridas entre versiones, y cumple «No debemos depender de un equipo puntual» (Jonattan, 2026-11-17).
+- **Además, se parece más a prod:** prod corre en vCPU de la nube (8 vCPU y 8 GB, dato del lead en AC-143), no en un portátil.
+- **Las corridas en local siguen valiendo como humo o diagnóstico de dev,** pero no dan el veredicto.
+- **«En local» se lee** como «servidor y bots en la misma máquina, sin navegador», que es lo que protegía la letra de AC-142 (`:1241`). Lo que tenía que ir a staging sigue siendo AC-143.
+
+**Las cotas valen tal cual.** Todas miden el proceso del servidor por hilo (tick, event loop, utilización), la red por cliente, la memoria, los errores, el progreso o la carga mínima del «dado». Ninguna depende de cuántos núcleos tiene la máquina. Un rojo con la carga dentro de la regla sigue siendo RECHAZADO.
+
+**Lo único que depende de los núcleos es la regla de ruido.** Su letra fija «≤ 6 antes de arrancar y ≤ 10 en cada minuto medido: por debajo de los 12 núcleos del M4 Pro, siempre queda uno libre para el servidor» (`:1289`), y en 4 vCPU eso no deja ninguno. Pasa a depender de N, los núcleos que dé `nproc` en la máquina de la corrida:
+- **N tiene que ser ≥ 4:** el servidor, los bots, Postgres con el sistema, y uno libre. Con menos, la corrida es NO VERIFICADA por máquina. Según la [documentación de GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), `ubuntu-latest` da 4 CPU y 16 GB en un repo público, y 2 CPU y 8 GB en uno privado. Si sale 2, el job lo dice, y vuelve al lead y a producto.
+- **La carga media de 1 min** tiene que ser ≤ N/2 antes de arrancar el servidor y los bots, y ≤ mín(10, N − 1) en cada minuto medido. Con 12 núcleos queda como hoy (6 y 10); con 4, da 2 y 3. Si se pasa, NO VERIFICADO y se relanza, nunca RECHAZADO.
+- **El control previo** de 60 s con un bot quieto (p99 del event loop ≤ 5 ms) no cambia.
+- **El log** da el SHA, `node -v`, N, el modelo de CPU, la memoria total, la imagen del runner y la carga de cada minuto.
+- **Si la regla da NO VERIFICADO 2 veces seguidas por carga** en el runner, vuelve a producto con los logs. No se afloja de antemano.
+
+**El job** (los detalles son de dev):
+- Corre solo por `workflow_dispatch`, con un input, por ejemplo `stress=official`, y nunca en cada PR.
+- Usa el Postgres 16 de la CI y Node 24, con el mismo comando que en local: el build que pida `npm run test:stress` y la corrida, sin variables `STRESS_*`, con `AUTH_BYPASS=1`, 20 bots `testUser`, 10 min medidos y sin navegador.
+- Comprueba al empezar que el árbol es el del SHA pedido.
+- Sube el log y `qa-artifacts/stress/` como artefacto, con 7 días de vida (AC-204 c).
+- En el primer dispatch, dev confirma que GitHub acepta el input nuevo desde la rama. Si exige tenerlo en la rama por defecto, vuelve al lead.
+
+**Antes de que el primer veredicto cuente, un control del entorno.** 1 dispatch con el mutante obligatorio de AC-142 (la fuga de 256 B por frame) tiene que salir RECHAZADO por la cota de memoria externa. Las cotas de memoria dependen de cómo trabaja el GC de V8, y eso cambia con la memoria de la máquina, así que hay que ver una vez que en el runner también cazan la fuga. Puede ir en paralelo con la corrida oficial: el veredicto cuenta cuando están las 2.
+
+**Quién y cuándo:**
+- **dev-sync-131 lo hace en un PR pequeño y aparte, contra `feat/release-1-4-v2`.** No va en el #129: el job es infraestructura y vale para cualquier versión, y así el QA del #129 se queda en el arnés.
+- **QA de ese PR:** lee el job en `ci.yml` y un dispatch de humo, con el log que exige la regla de ruido.
+- **Después:** el #129 se rebasa encima, y su corrida oficial y el control del mutante se lanzan sobre la cabeza del #129. QA lee los 2 artefactos y da el veredicto de AC-280 (d), O-257 y O-259.
