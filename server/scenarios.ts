@@ -234,7 +234,21 @@ export const NAVIO_13 = {
   progress: { gold: 0, ships: { line: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'line', families: ['es'], family: 'es' }
 } as const;
 
-export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-13', 'xp-12', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire'] as const;
+// Pertrechos (1.4; E21, e2e/pertrechos.spec.ts y las capturas de las láminas C a F): la Fragata con todo a N3 (el ejemplo de
+// AC-262: precisión 80 %, alcance 80 m, daño 48 y 12 m/s) y 250 de oro, y un mercante quieto, sin IA y que no se hunde en el
+// puesto de 90 m de TARGET_FAN, a 90 m de `post` (fuera de la zona segura): fuera del alcance de la rasa (80 m) y dentro del de
+// la Bala ligera (95 m; AC-279). "pertrechos" lleva las cargas de la lámina C (AC-276: 13 de calibrada); "pertrechos-out", el
+// Viento y la Bala ligera a 0 y 1 sola andanada de calibrada (AC-271 y AC-273 c)
+export const PERTRECHOS = {
+  post: { x: TARGET_FAN[0].x - TARGET_FAN[0].d, z: TARGET_FAN[0].z }, // TARGETS_POINT: (0, 150)
+  merchant: { x: TARGET_FAN[1].x, z: TARGET_FAN[1].z }, // (−90, 150)
+  hp: 100_000,
+  progress: { gold: 250, ships: { frigate: { cannons: 3, hull: 3, sails: 3 } }, activeShip: 'frigate', families: [], family: 'none' },
+  stock: { wind: 3, powder: 1, calibrated: 13, light: 20 },
+  stockOut: { wind: 0, powder: 1, calibrated: 1, light: 0 }
+} as const;
+
+export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-13', 'xp-12', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire', 'pertrechos', 'pertrechos-out'] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 // Escenarios con NPC del I2: con el I2 apagado no existen (AC-187), así que no arrancan con SEA_BATTLE_I2=0
 export const I2_SCENARIOS: readonly ScenarioName[] = ['captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'combat-i2'];
@@ -313,6 +327,19 @@ function placeScenario(world: World, name: ScenarioName): void {
     m.destination = null;
     m.path = [];
     m.hp = m.maxHp = UNDER_FIRE.hp;
+    m.respawnPos = { ...m.pos };
+    return;
+  }
+  if (name === 'pertrechos' || name === 'pertrechos-out') {
+    const p = PERTRECHOS.progress;
+    world.startingProgress = { gold: p.gold, ships: JSON.parse(JSON.stringify(p.ships)), activeShip: p.activeShip, families: [], family: p.family, stock: { ...(name === 'pertrechos' ? PERTRECHOS.stock : PERTRECHOS.stockOut) } };
+    const m = spawnMerchant(world);
+    m.pos = { ...PERTRECHOS.merchant };
+    m.heading = 0;
+    m.ai = null;
+    m.destination = null;
+    m.path = [];
+    m.hp = m.maxHp = PERTRECHOS.hp;
     m.respawnPos = { ...m.pos };
     return;
   }
