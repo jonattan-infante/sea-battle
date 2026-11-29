@@ -57,6 +57,9 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v5.1.0
+        with:
+          # El commit de prueba de la fusión y su 1.er padre, la base: los compara el paso de AC-232 (c)
+          fetch-depth: 2
       - uses: actions/setup-node@v5.0.0
         with:
           # La misma versión mayor que Railway (DT-14): .nvmrc y engines.node de package.json
@@ -71,6 +74,42 @@ jobs:
         run: npm run test:scripts
       - name: Build (Next + servidor)
         run: npm run build
+      # AC-232 (c), la puerta: un PR que toca el balance no se fusiona sin AC-232 (a), los duelos de AC-163 en npm test, y
+      # (b), las curvas de src/game/__map11__/ (AC-164 y AC-173 b) en npm run test:map11, que pasa de 60 s. Va dentro de
+      # verify, el único check obligatorio del ruleset de main (O-175), en 2 pasos sin if (H-29): este decide y el
+      # siguiente corre test:map11 o no. En un PR hacia otra rama, corre si el PR cambia src/game/ (las cifras, el combate y
+      # la economía, y lo que world.ts importa: stats, xp, nav, vec…; también el bot de AC-60 y sus helpers),
+      # package.json, package-lock.json o este workflow (O-176). Compara el commit de prueba de la fusión con su 1.er
+      # padre, la base: los archivos del PR entero, como el filtro de docs. En el PR de la versión (hacia main), en un push
+      # (HEAD^1 solo cubre el último commit) y a mano, corre siempre. Ante la duda (git no puede comparar), corre
+      - name: ¿Toca el balance? (AC-232 c)
+        id: map11
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ] && [ "$BASE_REF" != main ]; then
+            balance=(src/game package.json package-lock.json .github/workflows/ci.yml)
+            set +e
+            git diff --name-only --no-renames HEAD^1 HEAD -- "${balance[@]}"
+            git diff --quiet --no-renames HEAD^1 HEAD -- "${balance[@]}"
+            code=$?
+            set -e
+            # 0: no toca ninguna; 1: toca alguna; otro (git no pudo comparar): corre
+            if [ "$code" -eq 0 ]; then run=false; fi
+            echo "git diff --quiet: ${code}"
+          fi
+          echo "${EVENT} hacia ${BASE_REF:-(sin base)}: run=${run}"
+          echo "run=${run}" >> "$GITHUB_OUTPUT"
+      # Corre salvo que la detección diga false: si no llegó a escribir nada, también
+      - name: AC-232 (b) y AC-173 (b), si el PR toca el balance (npm run test:map11)
+        env:
+          RUN: ${{ steps.map11.outputs.run }}
+        run: |
+          if [ "$RUN" = false ]; then echo 'El PR no toca el balance: test:map11 no corre (AC-232 c)'; exit 0; fi
+          npm run test:map11 -- --ci --maxWorkers=2
 
   # ¿El PR solo trae documentación? (scripts/ci/docs_only.py: todo lo de docs/ y los .md fuera de public/). Entonces se salta
   # el e2e; verify corre siempre (H-29). Compara el commit de prueba de la fusión (lo que el checkout trae en un PR) con su
