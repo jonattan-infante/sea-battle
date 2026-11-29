@@ -4106,3 +4106,35 @@ Así que el respaldo a WebGL 2 es obligatorio durante un tiempo. `WebGPURenderer
    - en la CI del PR, sale en verde a la primera.
 
 **Quién y cuándo:** dev, en el PR de tests de O-262 y O-263 sobre la v2, antes del PR de la versión 1.4. QA ejecuta los 3 mutantes, o lee su log si dev lo guarda: el de QA-96 no existía. El resto del barrido de la familia de H-2 (fila 9 de `:2189`) sigue como estaba.
+
+## AC-142: la corrida oficial de `test:stress`, en un runner de la CI
+*Lo decide producto el 2026-11-29, a pregunta del lead. Dato del lead: desde las 21:00Z, el script oficial del PR #129 espera a tener 5 GB libres, y esta máquina tiene 3,7 GB, con el swap casi lleno por la sesión de otro proyecto. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: sí, y siempre.** Desde hoy, la corrida oficial de AC-142 se hace en un runner Linux de GitHub. Eso incluye los veredictos de AC-280 (d), O-257 y O-259, y la de cada versión.
+- **Por qué siempre, y no solo cuando falte RAM:** un solo entorno hace comparables las corridas entre versiones, y cumple «No debemos depender de un equipo puntual» (Jonattan, 2026-11-17).
+- **Además, se parece más a prod:** prod corre en vCPU de la nube (8 vCPU y 8 GB, dato del lead en AC-143), no en un portátil.
+- **Las corridas en local siguen valiendo como humo o diagnóstico de dev,** pero no dan el veredicto.
+- **«En local» se lee** como «servidor y bots en la misma máquina, sin navegador», que es lo que protegía la letra de AC-142 (`:1241`). Lo que tenía que ir a staging sigue siendo AC-143.
+
+**Las cotas valen tal cual.** Todas miden el proceso del servidor por hilo (tick, event loop, utilización), la red por cliente, la memoria, los errores, el progreso o la carga mínima del «dado». Ninguna depende de cuántos núcleos tiene la máquina. Un rojo con la carga dentro de la regla sigue siendo RECHAZADO.
+
+**Lo único que depende de los núcleos es la regla de ruido.** Su letra fija «≤ 6 antes de arrancar y ≤ 10 en cada minuto medido: por debajo de los 12 núcleos del M4 Pro, siempre queda uno libre para el servidor» (`:1289`), y en 4 vCPU eso no deja ninguno. Pasa a depender de N, los núcleos que dé `nproc` en la máquina de la corrida:
+- **N tiene que ser ≥ 4:** el servidor, los bots, Postgres con el sistema, y uno libre. Con menos, la corrida es NO VERIFICADA por máquina. Según la [documentación de GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), `ubuntu-latest` da 4 CPU y 16 GB en un repo público, y 2 CPU y 8 GB en uno privado. Si sale 2, el job lo dice, y vuelve al lead y a producto.
+- **La carga media de 1 min** tiene que ser ≤ N/2 antes de arrancar el servidor y los bots, y ≤ mín(10, N − 1) en cada minuto medido. Con 12 núcleos queda como hoy (6 y 10); con 4, da 2 y 3. Si se pasa, NO VERIFICADO y se relanza, nunca RECHAZADO.
+- **El control previo** de 60 s con un bot quieto (p99 del event loop ≤ 5 ms) no cambia.
+- **El log** da el SHA, `node -v`, N, el modelo de CPU, la memoria total, la imagen del runner y la carga de cada minuto.
+- **Si la regla da NO VERIFICADO 2 veces seguidas por carga** en el runner, vuelve a producto con los logs. No se afloja de antemano.
+
+**El job** (los detalles son de dev):
+- Corre solo por `workflow_dispatch`, con un input, por ejemplo `stress=official`, y nunca en cada PR.
+- Usa el Postgres 16 de la CI y Node 24, con el mismo comando que en local: el build que pida `npm run test:stress` y la corrida, sin variables `STRESS_*`, con `AUTH_BYPASS=1`, 20 bots `testUser`, 10 min medidos y sin navegador.
+- Comprueba al empezar que el árbol es el del SHA pedido.
+- Sube el log y `qa-artifacts/stress/` como artefacto, con 7 días de vida (AC-204 c).
+- En el primer dispatch, dev confirma que GitHub acepta el input nuevo desde la rama. Si exige tenerlo en la rama por defecto, vuelve al lead.
+
+**Antes de que el primer veredicto cuente, un control del entorno.** 1 dispatch con el mutante obligatorio de AC-142 (la fuga de 256 B por frame) tiene que salir RECHAZADO por la cota de memoria externa. Las cotas de memoria dependen de cómo trabaja el GC de V8, y eso cambia con la memoria de la máquina, así que hay que ver una vez que en el runner también cazan la fuga. Puede ir en paralelo con la corrida oficial: el veredicto cuenta cuando están las 2.
+
+**Quién y cuándo:**
+- **dev-sync-131 lo hace en un PR pequeño y aparte, contra `feat/release-1-4-v2`.** No va en el #129: el job es infraestructura y vale para cualquier versión, y así el QA del #129 se queda en el arnés.
+- **QA de ese PR:** lee el job en `ci.yml` y un dispatch de humo, con el log que exige la regla de ruido.
+- **Después:** el #129 se rebasa encima, y su corrida oficial y el control del mutante se lanzan sobre la cabeza del #129. QA lee los 2 artefactos y da el veredicto de AC-280 (d), O-257 y O-259.
