@@ -47,9 +47,11 @@ export const chrome = {
   launchOptions: { args: [...GPU_ARGS, ...CLERK_FAPI_BLOCK] }
 };
 
-// AC-234: E2E_TRACE=network guarda la traza de cada test (no solo de los que fallan), sin capturas ni snapshots del DOM:
-// lo que se mira es su red (scripts/ci/clerk_fapi.py). Pesa: guarda los cuerpos de las respuestas, salvo los scripts
-const TRACE = process.env.E2E_TRACE === 'network' ? ({ mode: 'on', screenshots: false, snapshots: false, sources: false } as const) : ('retain-on-failure' as const);
+// AC-234: E2E_TRACE=network guarda la traza de cada test (no solo de los que fallan), sin capturas de pantalla: lo que se
+// mira es su red (scripts/ci/clerk_fapi.py). Con snapshots: Playwright 1.56 solo graba la red de la traza si los graba
+// (playwright-core/lib/server/trace/recorder/tracing.js, `if (options.snapshots) this._harTracer.start(…)`). Pesa: guarda
+// los cuerpos de las respuestas, salvo los scripts
+const TRACE = process.env.E2E_TRACE === 'network' ? ({ mode: 'on', screenshots: false, snapshots: true, sources: false } as const) : ('retain-on-failure' as const);
 
 export default defineConfig({
   testDir: './e2e',
