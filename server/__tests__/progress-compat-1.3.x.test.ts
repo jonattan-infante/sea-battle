@@ -113,6 +113,38 @@ describe('AC-284 y AC-285: una partida de la 1.4 va al puente y vuelve sin perde
     expect(accepted).toBeLessThan(2900);
   });
 
+  // O-199 (QA-87): la prueba de arriba no relee lo que escribe la 1.4. Aquí, filas v: 4 aceptadas con 0 a 16 claves en
+  // `stock`, a veces sin alguna conocida o con cargas a 0, que la 1.4 juega (gasta y compra) y vuelve a escribir
+  test('O-199: 3 000 filas v: 4 aceptadas, de 0 a 16 claves, jugadas en la 1.4: lo que escribe lo vuelven a leer la 1.4 y el puente, sin perder ninguna carga conocida', () => {
+    const r = rng(199);
+    let overCap = 0;
+    let lossless = 0;
+    for (let i = 0; i < 3000; i++) {
+      const stock: Record<string, number> = {};
+      for (const id of STOCK_IDS) if (r() < 0.6) stock[id] = Math.floor(r() * 6);
+      const room = 16 - Object.keys(stock).length;
+      const unknown = r() < 0.4 ? room : Math.floor(r() * (room + 1));
+      for (let j = 0; j < unknown; j++) stock[`q${j}`] = Math.floor(r() * 3);
+      const read = parseRow({ ...V4, stock });
+      expect(read).not.toBeNull();
+      const played: SavedProgress = { ...read!.progress, stock: { ...read!.progress.stock } };
+      for (const id of STOCK_IDS) if (r() < 0.5) played.stock[id] = Math.floor(r() * 101);
+      if (STOCK_IDS.length + unknown > 16) overCap++;
+      const row = roundTrip(serializeProgress(played));
+      const back = parseRow(row);
+      expect({ i, row, live: back !== null, bridge: parseBridge(row) !== null }).toEqual({ i, row, live: true, bridge: true });
+      for (const id of STOCK_IDS) expect(back!.progress.stock[id]).toBe(played.stock[id]);
+      // y si las cargas distintas de 0 caben en 16 claves, vuelven todas, también las que no conoce
+      const charged = Object.entries(played.stock).filter(([, n]) => n > 0);
+      if (charged.length <= 16) {
+        lossless++;
+        for (const [key, n] of charged) expect([key, back!.progress.stock[key]]).toEqual([key, n]);
+      }
+    }
+    console.log(`O-199: 3 000 filas releídas por las dos, ${overCap} con más de 16 claves si se escribieran las 4 conocidas, ${lossless} sin perder ninguna carga`);
+    expect(overCap).toBeGreaterThan(600);
+  });
+
   test.each(AC282C.map(([label, row]) => [label, row]))('%s: las dos la rechazan', (_label, row) => {
     expect([parseRow(row), parseBridge(row)]).toEqual([null, null]);
   });
