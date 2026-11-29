@@ -117,18 +117,32 @@ function orderedStock(stock: Partial<RowStock>): Stock {
   return out;
 }
 
+// El `stock` que se escribe (O-199): el de orderedStock mientras quepa en las 16 claves del formato (GDD §13, (b)). No cabe
+// con una v: 4 de 13 o más claves que este juego no conoce y sin alguna de las 4. Entonces se omiten las claves a 0, que no
+// pierden nada porque una clave que falta cuenta como 0 (GDD §13, (c)). Si aun así no cabe, salen las que no conoce, desde
+// la última de la fila. Eso solo pasa con más de 16 cargas distintas de 0: 16 en la fila y la compra de una conocida que
+// faltaba. Las 4 conocidas nunca salen. Así, lo que escribe la 1.4 lo vuelven a leer la 1.4 y el puente
+function rowStock(stock: Partial<RowStock>): RowStock {
+  const all = orderedStock(stock);
+  const keys = Object.keys(all);
+  if (keys.length <= STOCK_MAX_KEYS) return all;
+  const known = STOCK_IDS.filter((id) => all[id] > 0);
+  const unknown = keys.filter((key) => !(STOCK_IDS as readonly string[]).includes(key) && all[key] > 0).slice(0, STOCK_MAX_KEYS - known.length);
+  return Object.fromEntries([...known, ...unknown].map((key) => [key, all[key]]));
+}
+
 // Copia del progreso de un jugador (Player o PlayerView), sin referencias compartidas
 export function progressOf(p: SavedProgress): SavedProgress {
   return { gold: p.gold, xp: p.xp, ships: orderedShips(p.ships), activeShip: p.activeShip, families: [...p.families], family: p.family, stock: orderedStock(p.stock) };
 }
 
 // Lo que se escribe en la columna state (jsonb): siempre v: 4 (AC-282 a), con `families` en el orden de §6 y el `stock` con
-// las 4 del catálogo y las claves que no conoce (AC-282 d). Las claves de `ships` van en el orden de la tabla de ids, aunque
-// Postgres guarde las de un objeto en el suyo (GDD §13)
+// las 4 del catálogo y las claves que no conoce (AC-282 d), en como mucho 16 claves (rowStock, O-199). Las claves de `ships`
+// van en el orden de la tabla de ids, aunque Postgres guarde las de un objeto en el suyo (GDD §13)
 export function serializeProgress(p: SavedProgress): ProgressRowV4 {
   const ships: Record<string, Upgrades> = {};
   for (const [classId, levels] of Object.entries(orderedShips(p.ships))) ships[classId] = levels;
-  return { v: 4, gold: p.gold, xp: p.xp, ships, activeShip: p.activeShip, families: SHIP_FAMILIES.filter((f) => p.families.includes(f)), family: p.family, stock: orderedStock(p.stock) };
+  return { v: 4, gold: p.gold, xp: p.xp, ships, activeShip: p.activeShip, families: SHIP_FAMILIES.filter((f) => p.families.includes(f)), family: p.family, stock: rowStock(p.stock) };
 }
 
 // Huella para saber si cambió algo desde la última escritura (cero escrituras en reposo). No depende del orden de las
