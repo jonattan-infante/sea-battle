@@ -262,6 +262,23 @@ describe('AC-282 (b), (d) y AC-266 (c): las cargas gastadas se escriben', () => 
     await waitTicking(() => texts(s).includes('Compra realizada'), 3000, 'la compra');
     expect(await stockOf('u-shield')).toEqual({ ...STARTER, light: 40, shield: 3 });
   });
+
+  // O-215 (QA-89, la sonda QA89-pg; AC-282 g): jsonb no conserva el orden de las claves y guarda primero las cortas, así que
+  // «la última de la fila» que lee la 1.4 de Postgres es `aaa`, y en memoria sería otra. La regla quita la última en orden
+  // ASCII de la clave, `zz`, venga de donde venga la fila
+  test('(g) 16 desconocidas de 2 y 3 letras y la compra de una conocida: sale la última en orden ASCII (zz), no la última de jsonb (aaa)', async () => {
+    const unknown: Record<string, number> = { aaa: 1, zz: 1 };
+    for (const key of ['b0', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'c0', 'c1', 'c2', 'c3']) unknown[key] = 1;
+    await seed('u-ascii', rowV4(BASE, unknown));
+    // La premisa: con Postgres, el orden de la fila no es el ASCII (si lo fuera, la sonda no distinguiría las 2 reglas)
+    expect(Object.keys((await stockOf('u-ascii')) as object).slice(-2)).toEqual(['zz', 'aaa']);
+    await startServer();
+    const s = await join('u-ascii');
+    s.c.emit(C2S.buy, { itemId: 'ammo:calibrated' });
+    await waitTicking(() => texts(s).includes('Compra realizada'), 3000, 'la compra');
+    const { zz: _out, ...kept } = unknown;
+    expect(await stockOf('u-ascii')).toEqual({ calibrated: 20, ...kept });
+  });
 });
 
 describe('AC-283 — Con la BD caída', () => {
