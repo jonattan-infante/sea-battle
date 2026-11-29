@@ -5,6 +5,11 @@
 // - Reparan por debajo del 40 % de vida hasta el 80 % (el de PvP, nunca mientras pelea contra un jugador). Hundidos,
 //   zarpan al acabar la cuenta atrás. Con ≥ 300 de oro vuelven al puerto y compran lo más barato que puedan pagar.
 // - Una parada medida por minuto: stop, espera a velocidad 0 y moveTo (el único moveTo con observable, AC-14 b).
+// - Pertrechos (1.4, O-259): en combate usan un poder en cuanto tienen una carga y no está en enfriamiento y, si no, cargan la
+//   calibrada o la ligera; en el puerto compran un lote de lo que gastaron, y como mucho 1 vez por minuto mandan a propósito
+//   un usePower en enfriamiento, para que llegue un rechazo de D146.
+// - Fin (O-257): sueltan el objetivo y esperan en la zona, parados, a que caduque su marca de bajo fuego; solo entonces dan
+//   su último frame (lastMe), porque el barco sigue 10 s en el mundo tras desconectarse (AC-96).
 // Cada orden medida (attack, repair, respawn, buy y el moveTo de la parada) va sola en vuelo y se cierra con el primer
 // frame que la refleja (respondida), con un aviso del servidor (rechazada por una regla) o, pasado 1 s, como perdida. Un
 // attack sin reflejo queda anulado solo si el primer frame tras el envío ya muestra una condición con la que una regla lo
@@ -13,9 +18,9 @@
 // serían culpa del bot, no del servidor
 import { performance } from 'perf_hooks';
 import { io, Socket } from 'socket.io-client';
-import { ATTACK_MAX_DISTANCE, INTENT_BURST, INTENT_RATE_PER_SECOND, MAX_UPGRADE_LEVEL, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, SAFE_ZONE_RADIUS, SHIP_CLASSES, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
-import { activeLevels, levelsOf } from '../../src/game/stats';
-import { C2S, S2C } from '../../src/game/protocol';
+import { ATTACK_MAX_DISTANCE, INTENT_BURST, INTENT_RATE_PER_SECOND, MAX_UPGRADE_LEVEL, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, POWER_COOLDOWN, POWER_DURATION, POWER_IDS, POWER_PRICE, SAFE_ZONE_RADIUS, SHIP_CLASSES, StockId, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
+import { activeLevels, levelsOf, stockPrice } from '../../src/game/stats';
+import { C2S, S2C, shopItemId } from '../../src/game/protocol';
 import type { Notice, PlayerView, ServerFrame, ShipSnapshot, Welcome } from '../../src/game/types';
 import { createRng, distance, headingTo, Vec2 } from '../../src/game/vec';
 import { RefusalKey, refusalOf } from '../../src/game/pertrechos-texts';
@@ -56,7 +61,17 @@ const CHASE_OUTSIDE_ZONE = SAFE_ZONE_RADIUS + 15; // contra un jugador se persig
 const REPAIR_BELOW = 0.4;
 const REPAIR_UNTIL = 0.8;
 const BUY_FROM_GOLD = 300;
-const STORES_EVERY_MS = 5000; // 1.4: en combate, un poder o la calibrada cada 5 s si le quedan cargas (AC-280 c y d)
+const RESTOCK_FROM_GOLD = POWER_IDS.length * POWER_PRICE; // O-259: sin cargas de un poder, al puerto si le alcanza para los 2 lotes
+const STORES_EVERY_MS = 5000; // 1.4: en combate, un poder o una munición especial cada 5 s si le quedan cargas (AC-280 c y d)
+const FORCED_EVERY_MS = 60_000; // O-259: como mucho un usePower en enfriamiento a propósito por minuto
+// O-259: el usePower a propósito sale con el poder ya inactivo y en enfriamiento, con margen para la hora estimada del servidor
+// (serverNow va detrás de la del servidor por la latencia mínima): desde 1 s tras acabar el efecto hasta 2 s antes del final
+const FORCED_AFTER_ACTIVE_S = 1;
+const FORCED_BEFORE_READY_S = 2;
+const HOME_RADIUS = SAFE_ZONE_RADIUS - 20; // en el puerto, a ≥ 20 m del borde de la zona
+const READY_HOLD_MS = 1000; // O-257: listo un segundo seguido antes de dar lastMe (cubre un frame en vuelo)
+// O-259: lo que compra cuando lo gasta, en este orden (los poderes, más baratos, antes que las municiones)
+const SPENT_ORDER: readonly StockId[] = ['powder', 'wind', 'calibrated', 'light'];
 const PORT: Vec2 = PORT_POSITION;
 // Protegido por la zona segura: dentro y sin la marca de bajo fuego (`uf`), como isZoneProtected en world.ts (GDD §11, 1.3)
 const zoneProtected = (s: ShipSnapshot, t: number) => distance(s, PORT) <= SAFE_ZONE_RADIUS && (s.uf ?? 0) <= t;
@@ -107,8 +122,44 @@ interface Pending {
   cancelReason?: string | null; // attack: lo que mostró el primer frame tras el envío (undefined: aún no llegó)
 }
 
-// Una mejora lleva su barco (1.3; GDD §13): el bot mejora el que navega
-type ShopChoice = { itemId: string; price: number; ship?: PlayerShipClass };
+// Una mejora lleva su barco (1.3; GDD §13): el bot mejora el que navega. Un lote de pertrechos lleva sus cargas de antes, para
+// ver en el frame que llegó
+type ShopChoice = { itemId: string; price: number; ship?: PlayerShipClass; stock?: { id: StockId; before: number } };
+
+// O-259: una intención de pertrechos enviada (usePower, a propósito o no; selectAmmo; buy de un lote) y un rechazo de los
+// pertrechos reconocido con refusalOf (D146), sin «Tu barco no está a flote», que no es solo de los pertrechos
+export interface StoreIntent {
+  at: number;
+  kind: 'usePower' | 'selectAmmo' | 'buy';
+  id: StockId;
+  forced: boolean;
+}
+export interface StoreRefusal {
+  at: number;
+  key: Exclude<RefusalKey, 'not-afloat'>;
+  text: string;
+}
+
+// O-257: lo que el bot tenía al guardar su último frame, para el log (la hora la pone el orquestador)
+export interface ExitState {
+  ready: boolean;
+  serverT: number; // la hora estimada del servidor (s)
+  uf: number | null; // la marca de bajo fuego (s, hora del servidor); null sin barco
+  target: string | null;
+  distance: number | null; // al puerto (m)
+  speed: number | null;
+  state: ShipSnapshot['st'] | null;
+}
+
+// O-259: el lote del primer pertrecho que gastó (0 cargas) y puede pagar; null si ninguno. Los 4 empiezan con cargas
+// (STARTER_STOCK), así que 0 es que las gastó
+export function spentLot(me: Pick<PlayerView, 'gold' | 'stock'>): ShopChoice | null {
+  for (const id of SPENT_ORDER) {
+    const price = stockPrice(id);
+    if ((me.stock[id] ?? 0) === 0 && price <= me.gold) return { itemId: shopItemId({ kind: 'stock', id }), price, stock: { id, before: 0 } };
+  }
+  return null;
+}
 
 // Lo más barato que puede pagar (mejoras del barco activo al nivel siguiente, con su precio por barco, y barcos que no tiene)
 export function cheapestAffordable(me: Pick<PlayerView, 'gold' | 'ships' | 'activeShip'>): ShopChoice | null {
@@ -123,7 +174,8 @@ export function cheapestAffordable(me: Pick<PlayerView, 'gold' | 'ships' | 'acti
   return affordable[0] ?? null;
 }
 
-export function hasItem(me: Pick<PlayerView, 'ships'>, choice: ShopChoice): boolean {
+export function hasItem(me: Pick<PlayerView, 'ships' | 'stock'>, choice: ShopChoice): boolean {
+  if (choice.stock) return (me.stock[choice.stock.id] ?? 0) > choice.stock.before;
   const [kind, value] = choice.itemId.split(':');
   if (kind === 'ship') return !!me.ships[value as PlayerShipClass];
   return !!choice.ship && !!me.ships[choice.ship] && levelsOf(me, choice.ship)[kind as UpgradeId] >= Number(value);
@@ -147,6 +199,9 @@ export class Bot {
   private stopStartedAt = 0;
   private roamTarget: Vec2 | null = null;
   private nextStoresAt = 0;
+  private nextForcedAt = 0;
+  private nextCancelAt = 0;
+  private readySince: number | null = null;
   private buying: ShopChoice | null = null;
   homing = false;
   quiet = false; // control de ruido (AC-142): conectado y quieto en el puerto, sin enviar nada
@@ -166,6 +221,8 @@ export class Bot {
   readonly ruleRejections: Record<string, number> = {}; // avisos de órdenes de carga (objetivo protegido, etc.)
   readonly unknownRejections: Record<string, number> = {}; // avisos que el bot no sabe leer (AC-280 d): tienen que ser 0
   readonly connectErrors: string[] = [];
+  readonly storesSent: StoreIntent[] = []; // O-259
+  readonly storesRefusals: StoreRefusal[] = []; // O-259
   overBucket = 0;
   readonly sentAt: number[] = []; // cada orden emitida, medida o de carga
   joinMs: number | null = null;
@@ -189,10 +246,39 @@ export class Bot {
     return this.welcome !== null;
   }
 
-  // En el puerto y parado: listo para comparar su fila de la BD con el último frame
-  get home(): boolean {
+  // O-257: listo para dar su último frame. En el puerto, parado, sin objetivo y sin marca de bajo fuego, un segundo seguido:
+  // así está protegido por la zona (E20) y los NPC no entran (H-2003), y su estado no puede cambiar en los 10 s de AC-96
+  get ready(): boolean {
+    this.checkReady(performance.now());
+    return this.readySince !== null && performance.now() - this.readySince >= READY_HOLD_MS;
+  }
+
+  // O-257: el último frame que se compara con la BD (AC-142), solo si está listo; si no, null
+  lastMe(): PlayerView | null {
+    return this.ready && this.me ? { ...this.me } : null;
+  }
+
+  exitState(): ExitState {
     const own = this.own();
-    return !!own && own.st === 'alive' && distance(own, PORT) <= SAFE_ZONE_RADIUS - 20 && own.s === 0;
+    return {
+      ready: this.ready,
+      serverT: this.serverNow(),
+      uf: own ? (own.uf ?? 0) : null,
+      target: own?.t ?? null,
+      distance: own ? Math.round(distance(own, PORT) * 10) / 10 : null,
+      speed: own ? own.s : null,
+      state: own?.st ?? null
+    };
+  }
+
+  private settledNow(now: number): boolean {
+    const own = this.own();
+    return !!own && own.st === 'alive' && distance(own, PORT) <= HOME_RADIUS && own.s === 0 && !own.t && (own.uf ?? 0) <= this.serverNow(now);
+  }
+
+  private checkReady(now: number): void {
+    if (!this.settledNow(now)) this.readySince = null;
+    else this.readySince ??= now;
   }
 
   private since(now = performance.now()): number {
@@ -287,6 +373,7 @@ export class Bot {
       if (f.me.unsaved) this.unsavedAt.push(at);
     }
     this.resolve(now, prev, this.own(), f);
+    this.checkReady(now);
     for (const n of f.n ?? []) if (n.kind === 'error') this.onError(n);
   }
 
@@ -328,6 +415,8 @@ export class Bot {
 
   // Con una sola orden medida en vuelo, el aviso es suyo si es de su tipo; si no, es de una orden de carga
   private onError(n: Notice): void {
+    const refusal = refusalOf(n.text);
+    if (refusal && refusal.key !== 'not-afloat') this.storesRefusals.push({ at: this.since(), key: refusal.key, text: n.text });
     const kinds = rejectedKinds(n.text);
     if (this.pending && kinds.includes(this.pending.kind)) {
       const kind = this.pending.kind;
@@ -413,6 +502,7 @@ export class Bot {
     if (!own || own.st !== 'alive') return;
     if (this.homing) return this.goHome(own, now);
     if (this.measuredStop(own, now)) return;
+    if (this.forceCooldownRefusal(now)) return; // también reparando o de camino al puerto: la ventana dura 29 s
 
     const hp = own.hp / own.mhp;
     const target = this.pickTarget(own, now);
@@ -428,11 +518,24 @@ export class Bot {
       if (!this.pending) this.emit(C2S.repair, { on: true }, { kind: 'repair', repairWas: own.r });
       return;
     }
-    // Compras: con ≥ 300 de oro y sin un objetivo atacado, al puerto
-    if (!this.buying && this.me && this.me.gold >= BUY_FROM_GOLD && !own.t) this.buying = cheapestAffordable(this.me);
+    // Compras, sin un objetivo atacado: con ≥ 300 de oro, al puerto, a por el lote de lo que gastó (O-259) o, si no, lo más
+    // barato. Sin cargas de un poder (O-259), al puerto si le sobra oro para los 2 lotes de poderes; y ya en el puerto (al
+    // zarpar o tras otra compra), el lote de lo que gastó con el oro que tenga. Compra con el puerto abierto: con la marca de
+    // bajo fuego (E20) espera a que caduque, en vez de repetir un buy que el servidor rechaza
+    const inPort = distance(own, PORT) <= SAFE_ZONE_RADIUS - 10;
+    if (!this.buying && this.me && !own.t) {
+      const lot = spentLot(this.me);
+      const powerSpent = POWER_IDS.some((p) => this.me!.stock[p] === 0);
+      if (this.me.gold >= BUY_FROM_GOLD) this.buying = lot ?? cheapestAffordable(this.me);
+      else if (lot && (inPort || (powerSpent && this.me.gold >= RESTOCK_FROM_GOLD))) this.buying = lot;
+    }
     if (this.buying) {
-      if (distance(own, PORT) <= SAFE_ZONE_RADIUS - 10) {
-        if (!this.pending) this.emit(C2S.buy, this.buying.ship ? { itemId: this.buying.itemId, ship: this.buying.ship } : { itemId: this.buying.itemId }, { kind: 'buy', item: this.buying });
+      if (inPort) {
+        if (!this.pending && zoneProtected(own, this.serverNow(now))) {
+          const b = this.buying;
+          this.emit(C2S.buy, b.ship ? { itemId: b.itemId, ship: b.ship } : { itemId: b.itemId }, { kind: 'buy', item: b });
+          if (b.stock) this.storeIntent('buy', b.stock.id, false);
+        }
         return;
       }
       if (now >= this.nextMoveAt) this.moveTo(towards(PORT, own, 60));
@@ -448,7 +551,7 @@ export class Bot {
   }
 
   // Pertrechos (1.4; GDD §7b): en combate, cada 5 s, un poder que tenga cargas y no esté en enfriamiento o, si no, la Bala
-  // calibrada mientras le queden cargas. Órdenes de carga, sin medir: true si envió una
+  // calibrada mientras le queden cargas y después la ligera (O-259). Órdenes de carga, sin medir: true si envió una
   private useStores(now: number): boolean {
     if (!this.me || now < this.nextStoresAt) return false;
     this.nextStoresAt = now + STORES_EVERY_MS;
@@ -456,14 +559,39 @@ export class Bot {
     for (const power of ['powder', 'wind'] as const) {
       if (this.me.stock[power] >= 1 && (this.me.cd[power] ?? 0) <= t) {
         this.emit(C2S.usePower, { power }, null);
+        this.storeIntent('usePower', power, false);
         return true;
       }
     }
-    if (this.me.am === 'normal' && this.me.stock.calibrated >= 1) {
-      this.emit(C2S.selectAmmo, { ammo: 'calibrated' }, null);
+    if (this.me.am !== 'normal') return false;
+    for (const ammo of ['calibrated', 'light'] as const) {
+      if (this.me.stock[ammo] >= 1) {
+        this.emit(C2S.selectAmmo, { ammo }, null);
+        this.storeIntent('selectAmmo', ammo, false);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // O-259: como mucho 1 vez por minuto, un usePower de un poder ya inactivo y en enfriamiento, a propósito: el servidor lo
+  // rechaza con el texto de D146 (powerCooldownText) y el bot lo tiene que reconocer. true si envió uno
+  private forceCooldownRefusal(now: number): boolean {
+    if (!this.me || now < this.nextForcedAt) return false;
+    const t = this.serverNow(now);
+    for (const power of ['powder', 'wind'] as const) {
+      const end = this.me.cd[power];
+      if (end === undefined || t < end - (POWER_COOLDOWN - POWER_DURATION) + FORCED_AFTER_ACTIVE_S || t > end - FORCED_BEFORE_READY_S) continue;
+      this.nextForcedAt = now + FORCED_EVERY_MS;
+      this.emit(C2S.usePower, { power }, null);
+      this.storeIntent('usePower', power, true);
       return true;
     }
     return false;
+  }
+
+  private storeIntent(kind: StoreIntent['kind'], id: StockId, forced: boolean): void {
+    this.storesSent.push({ at: this.since(), kind, id, forced });
   }
 
   // Con un attack medido en vuelo no se repite: un duplicado que llegase taparía la pérdida del primero (el mutante M2 del
@@ -537,9 +665,17 @@ export class Bot {
     return false;
   }
 
-  // Fin de la corrida: todos al puerto (en la zona segura nadie les ataca) para comparar la BD con el último frame
+  // Fin de la corrida (O-257): todos al puerto, sin objetivo y parados, para comparar la BD con el último frame. La zona solo
+  // protege a quien no está bajo fuego (E20): el bot suelta su objetivo (un ataque en curso sigue disparando, también desde
+  // la zona) y espera a que caduque su marca; hasta entonces, a él le pueden seguir disparando y él puede hundirse
   private goHome(own: ShipSnapshot, now: number): void {
-    if (distance(own, PORT) <= SAFE_ZONE_RADIUS - 20) {
+    this.checkReady(now);
+    if (own.t && now >= this.nextCancelAt) {
+      this.emit(C2S.cancelAttack, undefined, null);
+      this.nextCancelAt = now + 1000;
+      return;
+    }
+    if (distance(own, PORT) <= HOME_RADIUS) {
       if (own.s > 0 && now >= this.nextMoveAt) {
         this.emit(C2S.stop, undefined, null);
         this.nextMoveAt = now + 2000;
