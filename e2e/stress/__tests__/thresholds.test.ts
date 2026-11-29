@@ -31,7 +31,7 @@ const ok = (): Measured => ({
   unsavedFrames: 0,
   unknownRejections: 0,
   progress: { matched: 20, ready: 20, total: 20 },
-  load: { pvpSinkings: 25, npcSinkings: 60, purchases: 14, minFiringMinutes: 9, roleSwap: true, minStoresIntents: 12, minStoresRefusals: 2 }
+  load: { pvpSinkings: 25, npcSinkings: 60, purchases: 14, minFiringMinutes: 9, roleSwap: true, minStoresUse: 12, minSpecialVolleys: 3, storesRefusals: 60, storesRefusalKeys: 2 }
 });
 
 const failed = (r: ReturnType<typeof evaluate>) => [...r.noise, ...r.checks, ...r.load].filter((c) => !c.pass).map((c) => c.id);
@@ -124,8 +124,10 @@ describe('veredicto de AC-142', () => {
     ['carga-disparos', (m: Measured) => (m.load.minFiringMinutes = 7)],
     ['carga-roles', (m: Measured) => (m.load.roleSwap = false)],
     ['carga-cliente-21', (m: Measured) => (m.client21 = { tried: false, full: false })],
-    ['carga-pertrechos', (m: Measured) => (m.load.minStoresIntents = 9)], // O-259: ≥ 10 intenciones de pertrechos por bot
-    ['carga-rechazos-pertrechos', (m: Measured) => (m.load.minStoresRefusals = 0)], // O-259: ≥ 1 rechazo de D146 por bot
+    ['carga-pertrechos', (m: Measured) => (m.load.minStoresUse = 9)], // O-259: ≥ 10 intenciones de uso por bot
+    ['carga-andanadas-especiales', (m: Measured) => (m.load.minSpecialVolleys = 0)], // O-259: ≥ 1 andanada especial por bot
+    ['carga-rechazos-pertrechos', (m: Measured) => (m.load.storesRefusals = 19)], // O-259: ≥ 20 rechazos de D146 en total
+    ['carga-claves-rechazos', (m: Measured) => (m.load.storesRefusalKeys = 1)], // O-259: de ≥ 2 claves distintas
     ['listos', (m: Measured) => (m.progress = { matched: 19, ready: 19, total: 20 })] // O-257: un bot sin dar su último frame
   ])('todo en verde con la carga incompleta (%s): NO VERIFICADO', (id, breakIt) => {
     const m = ok();
