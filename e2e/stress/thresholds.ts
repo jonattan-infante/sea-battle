@@ -1,14 +1,13 @@
 // Cotas de AC-142 (docs/game/BACKLOG.md, H-904) y reglas del veredicto:
-// 1. Ruido de la máquina (carga de 1 min > 6 al empezar o > 10 en algún minuto medido, o el control de 60 s con un bot
-//    quieto en el puerto con el event loop en p99 > 5 ms): NO VERIFICADO, nunca RECHAZADO; la corrida se repite.
+// 1. Ruido de la máquina (menos de 4 núcleos; carga de 1 min > N/2 al empezar o > mín(10, N − 1) en algún minuto medido, con N
+//    los núcleos de nproc; o el control de 60 s con un bot quieto en el puerto con el event loop en p99 > 5 ms): NO VERIFICADO,
+//    nunca RECHAZADO; la corrida se repite.
 // 2. Con el ruido dentro, cualquier cota roja es RECHAZADO, aunque falte carga: menos carga solo puede esconder un fallo.
 // 3. Todo en verde pero la carga incompleta (los mínimos del «dado»): NO VERIFICADO por carga insuficiente.
 // 4. Todo en verde y la carga completa: APROBADO.
 import { slope } from './stats';
 
 export const AC142 = {
-  startLoadMax: 6,
-  minuteLoadMax: 10,
   controlEldP99Ms: 5,
   responseP95Ms: 150,
   responseMaxMs: 300,
@@ -30,6 +29,14 @@ export const AC142 = {
 };
 export type Bounds = typeof AC142;
 
+// AC-142 en un runner de la CI (producto, 2026-11-29): la regla de ruido depende de N, los núcleos de la máquina de la corrida
+// (nproc). La letra de antes, «≤ 6 antes de arrancar y ≤ 10 en cada minuto», era para los 12 del M4 Pro y siempre dejaba uno
+// libre al servidor; en 4 vCPU no deja ninguno. Hacen falta ≥ 4: el servidor, los bots, Postgres con el sistema, y uno libre
+export const MIN_CORES = 4;
+export function noiseBounds(cores: number): { startLoadMax: number; minuteLoadMax: number } {
+  return { startLoadMax: cores / 2, minuteLoadMax: Math.min(10, cores - 1) };
+}
+
 // Una línea «📈 Métricas» del servidor (server/metrics.ts) por minuto medido
 export interface ServerMinute {
   lostTicks: number;
@@ -45,7 +52,7 @@ export interface ServerMinute {
 }
 
 export interface Measured {
-  noise: { startLoad: number; minuteLoads: number[]; controlEldP99: number };
+  noise: { cores: number; startLoad: number; minuteLoads: number[]; controlEldP99: number }; // cores: N, de nproc
   response: { n: number; p95: number; max: number } | null; // órdenes medidas de los 20 bots
   lostOrders: number;
   disconnects: number;
@@ -84,13 +91,18 @@ const eq = (id: string, label: string, value: number, limit: number): Check => (
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 
 export function evaluate(m: Measured, b: Bounds): { verdict: Verdict; reason: string; noise: Check[]; checks: Check[]; load: Check[] } {
+  const nb = noiseBounds(m.noise.cores);
   const noise = [
-    le('ruido-arranque', 'Carga de 1 min al empezar', m.noise.startLoad, b.startLoadMax),
-    le('ruido-minuto', 'Carga de 1 min, peor minuto medido', Math.max(0, ...m.noise.minuteLoads), b.minuteLoadMax),
+    ge('ruido-nucleos', 'Núcleos de la máquina (nproc)', m.noise.cores, MIN_CORES),
+    le('ruido-arranque', 'Carga de 1 min al empezar (N/2)', m.noise.startLoad, nb.startLoadMax),
+    le('ruido-minuto', 'Carga de 1 min, peor minuto medido (mín(10, N − 1))', Math.max(0, ...m.noise.minuteLoads), nb.minuteLoadMax),
     le('ruido-control', 'Control con un bot quieto en el puerto: event loop p99 (ms)', m.noise.controlEldP99, b.controlEldP99Ms)
   ];
   const noisy = noise.filter((c) => !c.pass);
-  const noisyReason = `ruido de la máquina (${noisy.map((c) => c.id).join(', ')}): la corrida no cuenta y se repite`;
+  const noisyReason =
+    m.noise.cores < MIN_CORES
+      ? `máquina con ${m.noise.cores} núcleos (< ${MIN_CORES}): la corrida no cuenta`
+      : `ruido de la máquina (${noisy.map((c) => c.id).join(', ')}): la corrida no cuenta y se repite`;
   if (!m.response || m.minutes.length === 0) {
     if (noisy.length) return { verdict: 'NO VERIFICADO', reason: noisyReason, noise, checks: [], load: [] };
     const why = !m.response ? 'sin órdenes medidas' : 'sin minutos del servidor';
