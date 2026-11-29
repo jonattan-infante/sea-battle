@@ -44,6 +44,31 @@ export function noiseBounds(cores: number): { startLoadMax: number; minuteLoadMa
   return { startLoadMax: cores / 2, minuteLoadMax: Math.min(10, cores - 1) };
 }
 
+// O-266 (QA-97; producto): antes de la comprobación «antes de arrancar el servidor», la carga de 1 min se lee cada ≤ 5 s hasta
+// que es ≤ N/2, con un tope de 180 s. Esperar no es aflojar: la cota y el punto de la comprobación no cambian, y a 3 s del
+// build la media de 1 min aún medía el build y no la máquina. Si a los 180 s sigue alta, la comprobación da NO VERIFICADO
+export const START_WAIT_MAX_MS = 180_000;
+export const START_WAIT_EVERY_MS = 5_000;
+export interface LoadWait {
+  firstLoad: number; // al empezar a esperar
+  waitedS: number;
+  load: number; // con la que arranca (o la de los 180 s)
+  quiet: boolean;
+  reads: number;
+}
+export async function waitForQuietLoad(max: number, io: { load(): number; now(): number; sleep(ms: number): Promise<unknown> }): Promise<LoadWait> {
+  const t0 = io.now();
+  const firstLoad = io.load();
+  let load = firstLoad;
+  let reads = 1;
+  while (load > max && io.now() - t0 < START_WAIT_MAX_MS) {
+    await io.sleep(Math.min(START_WAIT_EVERY_MS, START_WAIT_MAX_MS - (io.now() - t0)));
+    load = io.load();
+    reads++;
+  }
+  return { firstLoad, waitedS: Math.round((io.now() - t0) / 1000), load, quiet: load <= max, reads };
+}
+
 // Una línea «📈 Métricas» del servidor (server/metrics.ts) por minuto medido
 export interface ServerMinute {
   lostTicks: number;
