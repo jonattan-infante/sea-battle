@@ -1,10 +1,10 @@
 // Bot "barco primero" de AC-60 (§10), compartido por economy.test.ts (mapa de la 1.0, en `npm test`), por el arnés de
 // AC-173 (b) con el mapa de la 1.1 y 20 semillas (src/game/__map11__, `npm run test:map11`; producto, r11 d2814e1) y, con
 // `line`, por el de AC-164 (AC-232 b)
-import { CAPTAIN_CLASS, GUNBOAT_CLASS, MAP_1_0, MapDef, MAX_UPGRADE_LEVEL, PORT_POSITION, SHIP_MIN_LEVEL, TICK_RATE } from '../constants';
+import { CAPTAIN_CLASS, GUNBOAT_CLASS, MAP_1_0, PlayerShipClass, UNDER_FIRE_WINDOW, MapDef, MAX_UPGRADE_LEVEL, PORT_POSITION, SHIP_MIN_LEVEL, TICK_RATE } from '../constants';
 import { Player, Ship } from '../types';
 import { distance } from '../vec';
-import { addPlayer, attack, buy, cannonOf, createWorld, isInSafeZone, itemPrice, moveTo, PORT_UNDER_FIRE_TEXT, respawn, setRepair, shipOfPlayer, ShopItem } from '../world';
+import { addPlayer, attack, buy, cannonOf, createWorld, isInSafeZone, itemPrice, moveTo, PORT_UNDER_FIRE_TEXT, respawn, selectAmmo, setRepair, shipOfPlayer, ShopItem } from '../world';
 import { levelOf } from '../xp';
 import { DT, run } from './helpers';
 
@@ -16,7 +16,40 @@ import { DT, run } from './helpers';
 // Cañonera (H-306): no la ataca mientras su cañón tenga menos alcance que ella (65 m), es decir, hasta Cañones N2.
 // Con `line` (AC-164 en la 1.3, AC-232 b) sigue después de ese hito: compra el Navío en cuanto tiene el nivel 9 y 12 000 de
 // oro, pasa a él y compra sus 6 mejoras, lo más barato primero, hasta 200 min. Hasta la Fragata con sus 6 mejoras hace lo
-// mismo que sin `line`, así que esa columna es la de AC-60, semilla a semilla (el test de AC-164 lo comprueba)
+// mismo que sin `line`, así que esa columna es la de AC-60, semilla a semilla (el test de AC-164 lo comprueba).
+// Con `spend` (AC-288, 1.4; política de producto del 2026-11-29): carga la Bala calibrada en cada combate mientras le queden
+// cargas y, cuando se queda sin ellas, su siguiente compra es un lote de calibrada, antes que la mejora o el barco que tocaba.
+// Sin `spend` no cambia nada: ac60-pinned-curve.test.ts lo fija al tick.
+// T_fuera (AC-287 a, 1.4; producto, 2026-11-29, «cómo se cuenta T_fuera»): por clase, los segundos jugados con ella menos
+// los de combate, entre los NPC hundidos con ella. Combate: los tramos de fuego contra cada NPC que acaba hundido por el bot,
+// todos, cortados por una pausa de ≥ UNDER_FIRE_WINDOW (la ventana «bajo fuego» del juego, importada) sin dispararle; cada
+// tramo va de su primera andanada a la última (el último, al hundimiento), es de la clase que disparó, y los de una clase se
+// unen en el tiempo (el bot dispara a varios NPC a la vez). El fuego contra un NPC que no acaba hundido es tiempo fuera.
+// Solo observa: no cambia ninguna decisión del bot. `frigateN3` es la Fragata desde que tiene sus 6 mejoras (el hito de
+// AC-60) hasta el Navío, que solo juega el bot con `line` (AC-164). Las pausas de 8 y 20 s van al log, sin cota
+export type OutsideKey = PlayerShipClass | 'frigateN3';
+export const OUTSIDE_PAUSES = [UNDER_FIRE_WINDOW, 8, 20] as const;
+export interface Outside {
+  played: Partial<Record<OutsideKey, number>>; // s jugados con cada clase
+  sunk: Partial<Record<OutsideKey, number>>; // NPC hundidos por el bot con cada clase
+  spans: Record<number, Partial<Record<OutsideKey, [number, number][]>>>; // por pausa, los tramos de combate de cada clase
+  crossings: Record<number, number>; // por pausa, tramos con andanadas de 2 clases (un cambio de barco dentro)
+}
+export function unionLength(spans: [number, number][]): number {
+  let total = 0;
+  let end = -Infinity;
+  for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
+    if (b <= end) continue;
+    total += b - Math.max(a, end);
+    end = b;
+  }
+  return total;
+}
+export function tOutside(o: Outside, key: OutsideKey, pause: number = UNDER_FIRE_WINDOW): number {
+  const sunk = o.sunk[key] ?? 0;
+  return sunk > 0 ? ((o.played[key] ?? 0) - unionLength(o.spans[pause][key] ?? [])) / sunk : Infinity;
+}
+export const AC60_MINUTES = 90; // el tope de la corrida sin `line`
 const LAIR_AVOID = 200;
 const DUEL_DISTANCE = 40; // el bot se mantiene a ≤ 40 m de su objetivo
 const BOT_SHIPS = ['brig', 'frigate'] as const;
@@ -39,7 +72,7 @@ function canBuy(p: Player, item: ShopItem): boolean {
   return p.gold >= itemPrice(item) && (minLevel === undefined || levelOf(p.xp) >= minLevel);
 }
 
-export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1_0, { line = false }: { line?: boolean } = {}) {
+export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1_0, { line = false, spend = false }: { line?: boolean; spend?: boolean } = {}) {
   const world = createWorld({ seed, i2, map });
   addPlayer(world, 'g', 'Bot');
   const p = world.players.get('g')!;
@@ -55,8 +88,14 @@ export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1
   let captains = 0;
   let fled = 0;
   let minLair = Infinity;
+  let lots = 0; // AC-288: lotes de calibrada comprados
+  let volleysSpent = 0; // AC-288: andanadas de calibrada lanzadas
+  // AC-287 (a): T_fuera por clase
+  const outside: Outside = { played: {}, sunk: {}, spans: Object.fromEntries(OUTSIDE_PAUSES.map((q) => [q, {}])), crossings: Object.fromEntries(OUTSIDE_PAUSES.map((q) => [q, 0])) };
+  const fire = new Map<string, [number, OutsideKey][]>(); // NPC → las andanadas del bot contra él, con su clase
+  let lastBuy = 'nada'; // AC-288: el último hito (barco o mejora) comprado, para la semilla que no llega
   const seen = new Set<string>();
-  const minutes = line ? 200 : 90;
+  const minutes = line ? 200 : AC60_MINUTES;
   for (let tick = 1; tick <= minutes * 60 * TICK_RATE && (line ? tLineAll : tAll) === Infinity; tick++) {
     const t = tick * DT;
     if (tLevel9 === Infinity && levelOf(p.xp) >= SHIP_MIN_LEVEL.line!) tLevel9 = t;
@@ -78,12 +117,14 @@ export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1
         if (s.repairing) setRepair(world, 'g', false);
         if (!s.destination || distance(s.destination, PORT_POSITION) > 5) moveTo(world, 'g', PORT_POSITION);
       } else if (s.state === 'alive' && !s.repairing) {
-        const item = nextItem(p, line);
+        const item: ShopItem | null = spend && p.stock.calibrated < 1 ? { kind: 'stock', id: 'calibrated' } : nextItem(p, line);
         if (s.hp / s.maxHp < 0.4) setRepair(world, 'g', true);
         else if (item && canBuy(p, item)) {
           if (isInSafeZone(s.pos)) {
             const bought = buy(world, 'g', item);
             if (!bought.ok && bought.reason === PORT_UNDER_FIRE_TEXT) underFire++;
+            if (bought.ok && item.kind === 'stock') lots++;
+            if (bought.ok && (item.kind === 'ship' || item.kind === 'upgrade')) lastBuy = `${item.kind === 'ship' ? item.classId : `${item.ship} ${item.upgrade}:${item.level}`} a los ${(t / 60).toFixed(1)} min`;
             if (item.kind === 'ship' && item.classId === 'brig') {
               tBrig = t;
               earnedAtBrig = earned;
@@ -106,15 +147,43 @@ export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1
           }
           if (best) {
             if (s.attackTargetId !== best.id) attack(world, 'g', best.id);
+            if (spend && p.ammo === 'normal' && p.stock.calibrated >= 1) selectAmmo(world, 'g', 'calibrated');
             if (distance(s.pos, best.pos) > DUEL_DISTANCE) moveTo(world, 'g', best.pos);
           }
         }
       }
     }
+    const key: OutsideKey = p.activeShip === 'frigate' && tAll !== Infinity ? 'frigateN3' : p.activeShip;
+    outside.played[key] = (outside.played[key] ?? 0) + DT;
     for (const e of run(world, DT)) {
       if (e.type === 'loot' && e.playerId === 'g') earned += e.gold;
+      if (e.type === 'volley' && e.am === 'c' && e.shipId === own.id) volleysSpent++;
+      if (e.type === 'volley' && e.shipId === own.id && world.ships.get(e.targetId)?.kind !== 'player') {
+        const list = fire.get(e.targetId) ?? [];
+        list.push([t, key]);
+        fire.set(e.targetId, list);
+      }
+      if (e.type === 'sunk') {
+        const list = fire.get(e.shipId);
+        fire.delete(e.shipId);
+        if (e.byShipId !== own.id || !list) continue;
+        outside.sunk[key] = (outside.sunk[key] ?? 0) + 1;
+        for (const pause of OUTSIDE_PAUSES) {
+          // Tramos: [primera andanada, última] con pausas < pause entre andanadas; el último acaba en el hundimiento
+          let start = 0;
+          for (let i = 1; i <= list.length; i++) {
+            if (i < list.length && list[i][0] - list[i - 1][0] < pause) continue;
+            const stretch = list.slice(start, i);
+            const cls = stretch[0][1];
+            if (stretch.some(([, k]) => k !== cls) || (i === list.length && key !== cls)) outside.crossings[pause]++;
+            const spans = (outside.spans[pause][cls] ??= []);
+            spans.push([stretch[0][0], i === list.length ? t : stretch[stretch.length - 1][0]]);
+            start = i;
+          }
+        }
+      }
     }
     if (t500 === Infinity && earned >= 500) t500 = t;
   }
-  return { t500, tBrig, tAll, tLevel9, tLine, tLineAll, underFire, deaths: p.deaths, n1PerMin: earnedAtBrig / (tBrig / 60), captains, fled, minLair };
+  return { t500, tBrig, tAll, tLevel9, tLine, tLineAll, underFire, deaths: p.deaths, n1PerMin: earnedAtBrig / (tBrig / 60), captains, fled, minLair, lots, volleysSpent, outside, lastBuy };
 }

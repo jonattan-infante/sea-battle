@@ -4,7 +4,7 @@
 // Es la guarda de AC-232 (c): ningún PR que toque las cifras de barcos o cañones, el combate o la economía se fusiona sin
 // este test y el de AC-163 (ships-1-1-duels.test.ts) en verde
 import { MAP_1_1 } from '../constants';
-import { simulateShipFirst } from '../__tests__/economy-bot';
+import { OUTSIDE_PAUSES, simulateShipFirst, tOutside } from '../__tests__/economy-bot'; import { T_FUERA } from '../__tests__/t-fuera';
 import { median } from '../__tests__/helpers';
 
 const SEEDS = [1, 2, 3, 4, 5];
@@ -35,4 +35,12 @@ test('AC-164: con el bot de AC-60 que sigue hasta el Navío, la mediana de las s
     [45290, 96910, 122980],
     [44062, 100730, 126320]
   ]);
+  // AC-287 (a): el T_fuera de la Fragata desde N3 hasta el Navío, con el contador de AC-60; su mediana no baja de la constante
+  // del sumidero (es una de las 4 medianas de las que sale) y ningún tramo cruza un cambio de barco
+  for (const pause of OUTSIDE_PAUSES) {
+    const xs = runs.map((r) => tOutside(r.outside, 'frigateN3', pause));
+    console.log(`AC-287 (a) T_fuera de la Fragata desde N3 con pausa de ${pause} s: ${xs.map((x) => x.toFixed(2)).join(' / ')} → mediana ${median(xs).toFixed(3)} s (constante ${T_FUERA} s)`);
+    if (pause === OUTSIDE_PAUSES[0]) expect(median(xs)).toBeGreaterThanOrEqual(T_FUERA);
+  }
+  expect(runs.map((r) => r.outside.crossings[OUTSIDE_PAUSES[0]])).toEqual(runs.map(() => 0));
 }, 900_000);
