@@ -45,6 +45,11 @@ describe('Avisos del panel (AC-209, lámina D98)', () => {
     ]);
   });
 
+  test('1 a 4 son de los pertrechos (AC-273 g): el aviso los nombra como D139', () => {
+    const fixed = (['wind', 'powder', 'calibrated', 'light'] as const).map((f) => noticeText({ kind: 'fixed', action: 'viewDown', code: 'Digit1', fixed: f, label: '1' }));
+    expect(fixed).toEqual(['Esa tecla es de Viento a favor.', 'Esa tecla es de Pólvora fina.', 'Esa tecla es de Bala calibrada.', 'Esa tecla es de Bala ligera.']);
+  });
+
   test('ningún aviso usa los caracteres de flecha U+2190 a U+2193 (§20.8)', () => {
     const all = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].flatMap((a) => [
       noticeText({ kind: 'swap', action: 'viewUp', code: a, other: 'stop', otherCode: a }),
