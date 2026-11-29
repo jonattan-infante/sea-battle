@@ -29,6 +29,7 @@ const ok = (): Measured => ({
   kbPerSecond: 6,
   errorLines: 0,
   unsavedFrames: 0,
+  unknownRejections: 0,
   progress: { matched: 20, total: 20 },
   load: { pvpSinkings: 25, npcSinkings: 60, purchases: 14, minFiringMinutes: 9, roleSwap: true }
 });
@@ -58,6 +59,7 @@ describe('veredicto de AC-142', () => {
     ['heap-crecimiento', (m: Measured) => (m.minutes[0] = minute({ heapMinMb: 39 }))], // 60 − 39 = 21 MB, sin tocar la pendiente 5–10
     ['errores', (m: Measured) => (m.errorLines = 1)],
     ['unsaved', (m: Measured) => (m.unsavedFrames = 3)],
+    ['avisos-desconocidos', (m: Measured) => (m.unknownRejections = 1)], // AC-280 d (O-202): un aviso que el bot no sabe leer
     ['progreso', (m: Measured) => (m.progress = { matched: 19, total: 20 })]
   ])('una cota roja (%s) con la carga dentro de los límites: RECHAZADO', (id, breakIt) => {
     const m = ok();
