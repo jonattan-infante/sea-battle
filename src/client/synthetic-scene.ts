@@ -116,7 +116,8 @@ export class SyntheticSource implements RenderSource {
         x: s.x, z: s.z, heading: s.heading, speed: s.speed, hp: Math.round(maxHp * s.hp), maxHp, state: 'alive',
         targetId: s.targetId ?? targets.get(s.id) ?? null, repairing: false, protectedUntil: s.protectedFor ?? 0, underFireUntil: 0, sinkingSince: 0,
         level: s.kind === 'player' ? s.level ?? 1 : null,
-        family: s.kind === 'player' ? s.family ?? 'none' : null
+        family: s.kind === 'player' ? s.family ?? 'none' : null,
+        powers: null
       };
       this.ships.push(ship);
       this.byId.set(s.id, ship);

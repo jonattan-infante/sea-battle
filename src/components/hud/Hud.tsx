@@ -2,7 +2,7 @@
 // HUD (ART-DIRECTION §12). React solo pinta cuando cambian los datos del store; lo que avanza con el reloj
 // (recarga, protección, cuenta atrás) se actualiza por ref desde un único requestAnimationFrame.
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { FamilyChoice, PlayerShipClass, REPAIR_RATE, REPAIR_RATE_UNDER_FIRE, ShipFamily } from '../../game/constants';
+import { FamilyChoice, PlayerShipClass, PowerId, REPAIR_RATE, REPAIR_RATE_UNDER_FIRE, ShipFamily, SpecialAmmoId } from '../../game/constants';
 import { rankLabel, rankOf } from '../../game/xp';
 import type { GameClient } from '../../client/game-client';
 import { HINTS } from '../../client/hints';
@@ -30,7 +30,7 @@ import { useOptions } from '../../client/options-store';
 import { HUD_BLOCKS_EVENT } from '../../client/overlays';
 import { RankBadge } from './badges';
 import FeedText from './FeedText';
-import { Alert, Close, CloudOff, Coins, Crosshair, Flame, Recenter, Sailboat, Shield, ShieldOff, Stop, Store, Swords, Target, Wrench } from './icons';
+import { Alert, Close, CloudOff, Coins, Crosshair, Flame, PwIcon, Recenter, Sailboat, Shield, ShieldOff, Stop, Store, Swords, Target, Wrench } from './icons';
 import Minimap, { ViewRect } from './Minimap';
 import { KeyCap, OptionsButton, OptionsPanel, useKeyText } from './OptionsPanel';
 import { useHudLayout } from './layout';
@@ -50,6 +50,11 @@ export interface HudActions {
   selectShip: (classId: PlayerShipClass) => void;
   buyFamily: (family: ShipFamily) => void; // 1.3 (AC-222, AC-225): el botón espera la respuesta (D101)
   selectFamily: (family: FamilyChoice) => void; // 1.3 (AC-223)
+  // Pertrechos (1.4; AC-273 y AC-274): las teclas 1 a 4, las ranuras de la barra y los botones táctiles. Sin cargas, en
+  // enfriamiento o ya activo no envían nada: el aviso dice por qué (D139)
+  usePower: (power: PowerId) => void;
+  pressAmmo: (ammo: SpecialAmmoId) => void; // 3 y 4: la carga, o con ella ya cargada vuelve la rasa
+  cycleAmmo: () => void; // el botón Munición: la siguiente con cargas
   retry: () => void;
   retryLoad: () => Promise<boolean>; // AC-131: true si entra al mundo con su progreso; un solo intento a la vez
   exit: () => Promise<boolean>; // false si el servidor no responde en 2 s (AC-126): no se sale de la partida
@@ -368,10 +373,17 @@ function Toasts({ client }: { client: GameClient }) {
       {/* El aviso de subida de nivel (AC-151) lleva la insignia de 24 px en lugar del icono (§12.9); el del puerto bajo
           fuego, la llama (D125) */}
       {toasts.map((t) => (
-        <div key={t.id} className={`toast toast--${t.kind} ${t.fire ? 'is-fire' : ''}`} data-hud-block="" data-toast-key={t.key}>
+        <div
+          key={t.id}
+          className={`toast toast--${t.kind} ${t.fire ? 'is-fire' : ''} ${t.pw ? `toast--ammo pw-${t.pw}` : ''}`}
+          data-hud-block=""
+          data-toast-key={t.key}
+          data-pertrecho={t.pw}
+        >
           {t.rank && <RankBadge rank={t.rank} size={24} />}
           {t.fire && <Flame size={16} />}
-          {t.text}
+          {t.pw && <PwIcon kind={t.pw} size={16} />}
+          {t.pw ? <span className="toast__text">{t.text}</span> : t.text}
         </div>
       ))}
       {/* En móvil el feed no tiene caja propia: sus líneas van como toasts (§12.2). En escritorio miden 0 × 0 y no cuentan */}
