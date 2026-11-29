@@ -14,7 +14,7 @@ import { Attack, AttackerTracker } from './edge-chips';
 import { FreeView, OwnWatch, ViewMode } from './free-view';
 import type { GameClient, RenderShip } from './game-client';
 import { canAttackClient } from './hud-logic';
-import { useHud } from './hud-store';
+import { entryCoverGone, useHud } from './hud-store';
 import { buildBuoyGeometry, buildIslands, buildLootGeometry, buildPalmGeometry, buoyInstances, PropInstance } from './models/island-geometry';
 import { createOceanGeometry, createOceanMaterial, disposeOceanMaterial } from './models/ocean-material';
 import { IslandGlbStore, PORT_GLB, PORT_ROOTS, sameCircles, serverShapes, shapeOf } from './models/island-glb';
@@ -351,6 +351,12 @@ export class VfxDirector {
         f.oy = 0;
       }
     }
+  }
+
+  // QA (VFX-30, e2e con 3 contextos): las balas en vuelo de un tirador, con su munición, su Pólvora y si llevan la estela
+  // especial. Solo se llama desde las pruebas; no corre por frame
+  flightKinds(shooterId: string): { am: Flight['am']; pf: boolean; special: boolean }[] {
+    return this.flights.filter((f) => f.active && f.shooterId === shooterId).map((f) => ({ am: f.am, pf: f.pf, special: f.special }));
   }
 
   private oldestFlight(): Flight {
@@ -1305,14 +1311,21 @@ export class GameRuntime implements OverlayHost, ChipHost {
   // oculta el frame en que se abre la entrada (o al conectarla, si ya se abrió)
   attachEntryCover(el: HTMLElement | null): void {
     this.entryCover = el;
-    if (el && (this.entry.shownAt || this.noRenderer || !this.shipGlb.waiting(null))) el.hidden = true;
+    if (el && (this.entry.shownAt || this.noRenderer || !this.shipGlb.waiting(null))) this.hideEntryCover();
+  }
+
+  // Quita la portada y se lo dice al HUD: la bienvenida a los pertrechos espera a esto para abrirse y contar sus 20 s
+  // (AC-261 f)
+  private hideEntryCover(): void {
+    if (this.entryCover) this.entryCover.hidden = true;
+    entryCoverGone();
   }
 
   // Sin WebGL no hay frames que abran la entrada: se quita la portada y se ve lo de la 1.0.3, el canvas vacío con el HUD
   // (AC-193 c). Lo llama GameCanvas si three no puede crear el renderer
   rendererFailed(): void {
     this.noRenderer = true;
-    if (this.entryCover) this.entryCover.hidden = true;
+    this.hideEntryCover();
   }
 
   // La portada tapa el juego (O-54): mientras tanto, el teclado no hace nada. Sin manifiesto o sin WebGL ya está oculta
@@ -1348,6 +1361,11 @@ export class GameRuntime implements OverlayHost, ChipHost {
       ...this.effects.liveCounts(), floating: this.floating?.active ?? 0, ships: this.views.size, ppm: this.ppm, ppm0: this.ppm0,
       splashes: this.vfxCounters.splashes, hits: this.vfxCounters.hits, frameRange: this.frameRange
     };
+  }
+
+  // QA (VFX-30): las balas en vuelo de un tirador en este cliente, con su tipo (VfxDirector.flightKinds)
+  flightKinds(shooterId: string): ReturnType<VfxDirector['flightKinds']> {
+    return this.director.flightKinds(shooterId);
   }
 
   resetCounters(): void {
@@ -1554,7 +1572,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
     const mine = this.src.myShipId ? this.views.get(this.src.myShipId) : undefined;
     const key = mine ? modelKey(mine.ship) : null;
     const opened = this.entry.update(now, this.shipGlb.waiting(key), key !== null && this.shipGlb.loaded(key), this.portGlb.waiting);
-    if (opened && this.entryCover) this.entryCover.hidden = true;
+    if (opened) this.hideEntryCover();
   }
 
   private currentZoomFactor(now: number): number {
