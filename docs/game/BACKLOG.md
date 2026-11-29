@@ -3955,3 +3955,18 @@ Jonattan, 2026-11-29: «Ya no tenemos el mac». La CI tiene el runner `macos-15`
 | O-261 | P3 | P3 | **Se acepta:** la fila «Bienvenida» de `TECH-ARCHITECTURE.md` (con `entryShown` y la portada), la lista de tests de `pertrechos.spec.ts` y el comentario de `runtime.ts:356` (2 contextos) | dev, en el siguiente PR que toque esos archivos; como tarde, antes del PR de la versión | QA lee las 3 |
 
 **E21 tras QA-95.** A lo hecho en «QA-90, QA-91 y QA-92» (§1) se suman AC-262 y AC-261 (f), con la regla del §7. Siguen abiertos: AC-277, AC-280 (d) (O-257 y O-259), AC-281 (c) a (e), AC-285 y AC-289.
+
+**O-259, con los humos de dev** (producto, 2026-11-29, más tarde; 2 corridas de humo no oficiales con 20 bots, dato de dev sin QA): **opción A, con la opción C para el rechazo forzado, y el criterio de los rechazos pasa a contarse en la corrida entera. Sustituye la columna «Se cierra con» de O-259 en la tabla de arriba.**
+- **El dato.** O-257 funciona en los 2 humos: los 20 bots dan su último frame listos y las 20 filas salen iguales. O-259 se queda corto por el oro. Cada carga de poder cuesta 100 y los bots acaban con entre 1 y 178 de oro. En 4 min salen de 1 a 14 intenciones por bot (1,45 por bot y minuto de media), con 4 bots en 1 o 2. Los rechazos de D146 van de 0 a 3 por bot.
+- **A, sí:** el bot carga la especial al empezar cada combate y vuelve a la rasa al acabar, sin gastar oro. Es lo que hace un jugador, reparte las andanadas especiales entre más combates y ejercita `am`, el `stock` propio y las andanadas especiales en el tick (AC-281 d), que es la carga que importa.
+- **C, solo para el rechazo forzado:** si no hay ningún poder en enfriamiento, el `usePower` forzado va a uno sin cargas y vuelve «Sin cargas de…», también un texto de D146. Sigue siendo como mucho 1 por minuto y **no cuenta como uso**.
+- **B, no:** el calentamiento no es la ventana medida, y contarlo inflaría la cifra sin cambiar la carga de los 10 minutos.
+- **D, no por ahora:** sin A todavía no hay medida, y bajar el mínimo de antemano sería elegir el resultado.
+- **Los rechazos se cuentan en la corrida, no por bot.** El código que reconoce los avisos es el mismo en los 20 bots (`refusalOf`). La lección de AC-233 se prueba con que lleguen textos de D146 de varias claves y ninguno quede sin reconocer, no con que cada bot reciba uno.
+
+**El criterio final de O-259**, en los 10 minutos medidos de la corrida oficial:
+1. Cada bot da ≥ 10 intenciones de pertrechos de uso, `usePower` y `selectAmmo` (sin contar la forzada), y lanza ≥ 1 andanada especial.
+2. En toda la corrida llegan ≥ 20 rechazos de D146 reconocidos, de ≥ 2 claves distintas (por ejemplo, `power-cooldown` y `no-charges`), con `unknownRejections` en 0 en cada bot.
+3. El informe da las 2 cosas por bot y en total. Si no se cumplen, la corrida es NO VERIFICADA por carga, como con el dado de disparos.
+
+**Antes de la corrida oficial:** un humo de dev con A, de 10 minutos medidos. Si algún bot queda por debajo de 10 intenciones, vuelve a producto con las cifras de cada bot, antes de gastar la corrida oficial. El arreglo del `buy` repetido cada 250 ms en el puerto bajo fuego entra en el mismo PR; QA lo lee en el diff.
