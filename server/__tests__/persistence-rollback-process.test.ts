@@ -9,10 +9,7 @@
 // vez de 2), y la BD va detrás de un proxy que retrasa 400 ms lo que le llega. La fila se lee cuando el cliente ve la
 // desconexión: el apagado escribe y solo después cierra las conexiones; sin él, la única otra escritura es la de la
 // desconexión (saveNow), que sale cuando el cliente ya está desconectado y llega a la BD 400 ms después
-import { Pool } from 'pg';
 import { Socket as ClientSocket } from 'socket.io-client';
-import { migrate } from '../db/migrate';
-import { createPool } from '../db/pool';
 import { GameChild, startGameChild } from './fixtures/game-child';
 import { joinGame } from './fixtures/game-socket';
 import { PgProxy, startPgProxy } from './fixtures/pg-proxy';
@@ -27,9 +24,7 @@ const sockets: ClientSocket[] = [];
 
 beforeAll(async () => {
   db = await createTestDb();
-  const pool: Pool = createPool(db.url);
-  await migrate(pool);
-  await pool.end();
+  await db.migrate(); // O-195: con su propio plazo, no el de 3 s del pool de producción
 });
 
 afterAll(async () => {

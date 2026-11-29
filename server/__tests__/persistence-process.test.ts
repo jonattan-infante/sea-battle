@@ -1,12 +1,9 @@
 // AC-130 con el servidor en un proceso hijo y Postgres real: kill -9 de verdad. Pérdida máxima si el proceso muere de
 // golpe: el oro de los últimos 5 s, y nunca una compra ni un cambio de barco ya confirmados. AC-155: la XP, igual que el
 // oro, también tras un redeploy (SIGTERM, AC-129)
-import { Pool } from 'pg';
 import { Socket as ClientSocket } from 'socket.io-client';
 import { C2S } from '../../src/game/protocol';
 import { levelOf } from '../../src/game/xp';
-import { migrate } from '../db/migrate';
-import { createPool } from '../db/pool';
 import { GameChild, startGameChild } from './fixtures/game-child';
 import { joinGame, sleep, waitFor } from './fixtures/game-socket';
 import { LegacyProgress, rowV1, rowV2 } from './fixtures/progress-rows';
@@ -20,9 +17,7 @@ const sockets: ClientSocket[] = [];
 
 beforeAll(async () => {
   db = await createTestDb();
-  const pool: Pool = createPool(db.url);
-  await migrate(pool);
-  await pool.end();
+  await db.migrate(); // O-195: con su propio plazo, no el de 3 s del pool de producción
 });
 
 afterAll(async () => {
