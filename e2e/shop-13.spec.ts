@@ -91,7 +91,7 @@ test.describe('La tienda por barco (D103; AC-216, AC-217, AC-162)', () => {
         expect(seen).toEqual([]); // 0 antes de abrir el Astillero
         await openShop(page, touch);
         await expect(page.getByRole('tab', { name: 'Barcos' })).toHaveAttribute('aria-selected', 'true');
-        await expect(page.getByRole('tab')).toHaveText(['Barcos', 'Familia']); // ya no hay pestaña Mejoras
+        await expect(page.getByRole('tab')).toHaveText(['Barcos', 'Familia', 'Pertrechos']); // ya no hay pestaña Mejoras; 1.4: la 3.ª es Pertrechos (D142)
         await waitFor(() => loadedPreviews(page, '[data-testid^="ship-preview-"]'), (ok) => ok, 10_000, 100);
         // (a) las 5, también las que no tiene, con la familia en uso (la británica)
         for (const c of PLAYER_SHIP_ORDER) {
