@@ -1,6 +1,7 @@
 // Simulación autoritativa del mundo (GDD §4–§12). TypeScript puro y determinista: sin React, three.js,
 // sockets, Date ni Math.random (todo el azar sale de world.rng).
 import {
+  AmmoId,
   ARRIVE_DISTANCE,
   ATTACK_MAX_DISTANCE,
   CANNONBALL_SPEED,
@@ -21,6 +22,7 @@ import {
   FAMILY_PRICE,
   FamilyChoice,
   NO_FAMILY,
+  NORMAL_AMMO,
   GOLD_CAP,
   GUNBOATS_PER_SECTOR,
   GUNBOAT_CLASS,
@@ -57,6 +59,10 @@ import {
   PIRATE_SECTORS,
   PLAYER_SHIP_ORDER,
   PORT_POSITION,
+  POWER_COOLDOWN,
+  POWER_DURATION,
+  POWER_IDS,
+  PowerId,
   PVP_ENABLED,
   PVP_XP,
   PlayerShipClass,
@@ -76,6 +82,9 @@ import {
   SPAWN_PROTECTION,
   STARTING_GOLD,
   STARTING_SHIP,
+  STARTER_STOCK,
+  STOCK_IDS,
+  StockId,
   ShipClassStats,
   THREAT_WINDOW,
   TURN_FACTORS,
@@ -83,13 +92,14 @@ import {
   UPGRADE_LEVELS,
   UpgradeId,
   upgradePrice,
+  WIND_SPEED_FACTOR,
   WRECK_LIFETIME,
   WRECK_PICKUP_RADIUS
 } from './constants';
 import { Navigator, routeTo, segmentPointDistance } from './nav';
-import { NpcAi, Player, PlayerView, Ship, ShipSnapshot, World } from './types';
+import { GameEvent, NpcAi, Player, PlayerView, Ship, ShipSnapshot, Stock, World } from './types';
 import { Vec2, angleDelta, createRng, distance, forward, headingTo, normalizeAngle } from './vec';
-import { BASE_LEVELS, levelsOf, maxHpFor } from './stats';
+import { BASE_LEVELS, effectiveRange, levelsOf, maxHpFor, stockLot, stockMax, stockPrice, volleyAccuracy, volleyDamage } from './stats';
 import { creditNpcXp, creditPvpXp, levelOf, levelRequirement, npcXp } from './xp';
 
 export const navigator = new Navigator(MAP_1_0.islands);
@@ -179,10 +189,34 @@ export function cannonOf(world: World, ship: Ship): CannonStats | null {
   return classOf(ship).cannon;
 }
 
+// La velocidad máxima con las Velas del barco y, con el Viento a favor activo, × 1,25 (1.4; GDD §7b). Giro, aceleración y
+// frenado no cambian
 export function maxSpeedOf(world: World, ship: Ship): number {
   const player = playerOf(world, ship);
-  const mult = player ? UPGRADE_LEVELS.sails.multipliers[levelsOf(player, ship.classId).sails - 1] : 1;
+  if (!player) return classOf(ship).maxSpeed;
+  const mult = UPGRADE_LEVELS.sails.multipliers[levelsOf(player, ship.classId).sails - 1] * (isPowerActive(world, player, 'wind') ? WIND_SPEED_FACTOR : 1);
   return classOf(ship).maxSpeed * mult;
+}
+
+// ---------- Pertrechos (1.4; GDD §7b) ----------
+
+// Un poder vale mientras world.time < activación + 15 s. Con épsilon, como la recarga: world.time se acumula en pasos de dt y
+// el tick nominal de t0 + 15 puede caer a una millonésima por debajo
+export function isPowerActive(world: World, player: Player, power: PowerId): boolean {
+  return world.time < (player.powerEnd[power] ?? -Infinity) - EPS;
+}
+
+// La munición con la que sale la próxima andanada: la cargada, si le quedan cargas; si no, la rasa (GDD §7b, «Gasto»)
+export function loadedAmmo(player: Player | undefined): AmmoId {
+  if (!player || player.ammo === NORMAL_AMMO) return NORMAL_AMMO;
+  return (player.stock[player.ammo] ?? 0) >= 1 ? player.ammo : NORMAL_AMMO;
+}
+
+// Las cargas de los 4 pertrechos, con las claves que falten a 0 y las que el juego no conoce aparte (se conservan)
+export function stockWith(stock: Partial<Record<string, number>>): Stock {
+  const out = { ...stock } as Stock;
+  for (const id of STOCK_IDS) out[id] = stock[id] ?? 0;
+  return out;
 }
 
 // La vida máxima con el casco vive en stats.ts, que el cliente puede importar sin el grafo de rutas (AC-189)
@@ -459,8 +493,11 @@ function respawnPoint(world: World, classId: string): { pos: Vec2; heading: numb
   return { pos: { ...RESPAWN_FALLBACK }, heading: 0 };
 }
 
-// Lo que se guarda de un jugador, sin la XP (server/progress.ts): oro, barcos con sus niveles, barco activo y familias
-export type PlayerProgress = Pick<Player, 'gold' | 'ships' | 'activeShip' | 'families' | 'family'>;
+// Lo que se guarda de un jugador, sin la XP (server/progress.ts): oro, barcos con sus niveles, barco activo, familias y,
+// desde la 1.4, las cargas de los pertrechos
+export type PlayerProgress = Pick<Player, 'gold' | 'ships' | 'activeShip' | 'families' | 'family' | 'stock'>;
+// Con lo que entra un jugador: sin `stock`, con los pertrechos de bienvenida (GDD §7b; AC-261)
+export type PlayerSeed = Omit<PlayerProgress, 'stock'> & { stock?: Partial<Record<string, number>>; xp?: number };
 
 // Copia sin referencias compartidas: una compra se aplica primero sobre la copia que se escribe en la BD (AC-130 a)
 export function copyShips(ships: Player['ships']): Player['ships'] {
@@ -473,8 +510,8 @@ export function copyShips(ships: Player['ships']): Player['ships'] {
 }
 
 // initial: el progreso guardado de un usuario de Clerk (server/persistence.ts); sin él, el inicial (100 de oro, la
-// Balandra a nivel 1, sin familia y 0 de XP)
-export function addPlayer(world: World, id: string, name: string, initial?: PlayerProgress & { xp?: number }): Player {
+// Balandra a nivel 1, sin familia, 0 de XP y los pertrechos de bienvenida)
+export function addPlayer(world: World, id: string, name: string, initial?: PlayerSeed): Player {
   const existing = world.players.get(id);
   if (existing) {
     const ship = world.ships.get(existing.shipId);
@@ -498,7 +535,11 @@ export function addPlayer(world: World, id: string, name: string, initial?: Play
     kills: 0,
     deaths: 0,
     death: null,
-    xp: initial?.xp ?? world.startingXp ?? 0
+    xp: initial?.xp ?? world.startingXp ?? 0,
+    stock: stockWith(seed?.stock ?? STARTER_STOCK),
+    ammo: NORMAL_AMMO,
+    powerEnd: {},
+    cooldownEnd: {}
   };
   player.name = name;
   player.death = null;
@@ -632,15 +673,52 @@ export function respawn(world: World, playerId: string): ActionResult {
   return { ok: true };
 }
 
-// Una mejora nombra el barco para el que se compra, el activo o cualquier otro del jugador (1.3; §11, Q34); un barco y una
-// familia van sin él (§13)
+// Motivos de rechazo de los pertrechos (1.4; GDD §7b). Textos provisionales: los finales son de game-ux. Se exportan para
+// que el bot de estrés los reconozca sin copiarlos (AC-280 d, la lección de AC-233)
+export const NOT_AFLOAT_TEXT = 'Tu barco no está a flote';
+export const POWER_ACTIVE_TEXT = 'Ese poder ya está activo';
+export const POWER_COOLDOWN_TEXT = 'Ese poder aún se está recargando';
+export const NO_CHARGES_TEXT = 'No te quedan cargas de ese pertrecho';
+export const STOCK_FULL_TEXT = 'Ya llevas el máximo de ese pertrecho';
+
+// Activar un poder (GDD §7b, «Reglas»): con el barco a flote, ≥ 1 carga, el poder no activo y su enfriamiento terminado.
+// Gasta 1 carga y el efecto vale 15 s desde world.time; el enfriamiento, 45 s. En cualquier punto del mapa, también en la
+// zona segura y con la protección: activar no ataca a nadie, así que no pone bajo fuego ni quita la protección (AC-267)
+export function usePower(world: World, playerId: string, power: PowerId): ActionResult {
+  const player = world.players.get(playerId);
+  const ship = shipOfPlayer(world, playerId);
+  if (!player || !isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
+  if (isPowerActive(world, player, power)) return fail(POWER_ACTIVE_TEXT); // el mismo poder no se apila ni se alarga
+  if (world.time < (player.cooldownEnd[power] ?? -Infinity) - EPS) return fail(POWER_COOLDOWN_TEXT);
+  if ((player.stock[power] ?? 0) < 1) return fail(NO_CHARGES_TEXT);
+  player.stock[power] -= 1;
+  player.powerEnd[power] = world.time + POWER_DURATION;
+  player.cooldownEnd[power] = world.time + POWER_COOLDOWN;
+  return { ok: true };
+}
+
+// Cargar una munición (GDD §7b): la rasa siempre; una especial, con ≥ 1 carga. Vale desde la siguiente andanada lanzada, sin
+// tocar la recarga en curso, y no pone bajo fuego (AC-267 a)
+export function selectAmmo(world: World, playerId: string, ammo: AmmoId): ActionResult {
+  const player = world.players.get(playerId);
+  const ship = shipOfPlayer(world, playerId);
+  if (!player || !isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
+  if (ammo !== NORMAL_AMMO && (player.stock[ammo] ?? 0) < 1) return fail(NO_CHARGES_TEXT);
+  player.ammo = ammo;
+  return { ok: true };
+}
+
+// Una mejora nombra el barco para el que se compra, el activo o cualquier otro del jugador (1.3; §11, Q34); un barco, una
+// familia y un pertrecho (1.4) van sin él (§13)
 export type ShopItem =
   | { kind: 'upgrade'; upgrade: UpgradeId; level: number; ship: PlayerShipClass }
   | { kind: 'ship'; classId: PlayerShipClass }
-  | { kind: 'family'; family: ShipFamily };
+  | { kind: 'family'; family: ShipFamily }
+  | { kind: 'stock'; id: StockId };
 
 export function itemPrice(item: ShopItem): number {
   if (item.kind === 'upgrade') return upgradePrice(item.ship, item.upgrade, item.level);
+  if (item.kind === 'stock') return stockPrice(item.id);
   return item.kind === 'ship' ? SHIP_CLASSES[item.classId].price : FAMILY_PRICE;
 }
 
@@ -680,6 +758,8 @@ function itemRefusal(player: Player, item: ShopItem): string | null {
     return null;
   }
   if (item.kind === 'family') return player.families.includes(item.family) ? 'Ya tienes esa familia' : null;
+  // El tope lo aplica la compra, no el formato de la fila: con más del tope (una fila con wind: 7) tampoco se compra (AC-282 f)
+  if (item.kind === 'stock') return (player.stock[item.id] ?? 0) + stockLot(item.id) > stockMax(item.id) ? STOCK_FULL_TEXT : null;
   if (player.ships[item.classId]) return 'Ya tienes ese barco';
   const minLevel = SHIP_MIN_LEVEL[item.classId];
   if (minLevel !== undefined && levelOf(player.xp) < minLevel) return levelRequirement(minLevel);
@@ -689,12 +769,19 @@ function itemRefusal(player: Player, item: ShopItem): string | null {
 // La compra sobre el progreso (el jugador o una copia que se escribe en la BD). Limitación conocida (P3): entre planBuy
 // y applyBuy pasa la escritura (~20 ms); si en ese rato el jugador pierde oro (muerte), el precio se descuenta con suelo
 // 0 y puede pagar de menos. La compra ya está escrita y confirmada, así que se entrega igualmente
-export function applyPurchase(progress: PlayerProgress, item: ShopItem, price: number): void {
+// Hasta que el progreso guardado lleve las cargas (server/progress.ts, H-2107), un pertrecho comprado solo cambia el oro de
+// la copia que se escribe; applyBuy lo suma al jugador
+export function applyPurchase(progress: Omit<PlayerProgress, 'stock'> & { stock?: Stock }, item: ShopItem, price: number): void {
   progress.gold = Math.max(0, progress.gold - price);
   if (item.kind === 'upgrade') {
     // La mejora queda en el barco elegido; el barco activo no cambia (§11, «Mejorar el barco que no se navega»)
     const levels = progress.ships[item.ship];
     if (levels) progress.ships = { ...progress.ships, [item.ship]: { ...levels, [item.upgrade]: item.level } };
+    return;
+  }
+  if (item.kind === 'stock') {
+    // Un lote más de cargas (GDD §7b); las claves que el juego no conoce se conservan
+    if (progress.stock) progress.stock = { ...progress.stock, [item.id]: (progress.stock[item.id] ?? 0) + stockLot(item.id) };
     return;
   }
   if (item.kind === 'family') {
@@ -874,6 +961,12 @@ function moveShip(world: World, ship: Ship, dt: number): void {
     // cuando el último waypoint intermedio queda pegado a él (AC-20)
     let remaining = dist;
     for (let i = 1; i < ship.path.length; i++) remaining += distance(ship.path[i - 1], ship.path[i]);
+    // Con el Viento a favor (1.4), el barco va hasta un 25 % más rápido que con sus Velas, y cada waypoint intermedio que se
+    // salta a skipRadius acorta de golpe la distancia que queda: a 18 m/s, el Bergantín con Velas N3 llegaba al destino a
+    // 4,7 m/s, se pasaba ~3 m y pivotaba con el casco 0,13 m dentro de I1 (AC-263 c, ruta 684 de AC-20). Con el poder activo,
+    // la curva de frenado descuenta ese salto por cada waypoint intermedio. Sin el poder, nada cambia (AC-287 b)
+    const owner = ship.kind === 'player' ? playerOf(world, ship) : undefined;
+    if (owner && isPowerActive(world, owner, 'wind')) remaining = Math.max(dist, remaining - skipRadius * (ship.path.length - 1));
 
     // Llegada: frena dentro de los 2 m; el destino se cumple cuando la velocidad llega a 0 (AC-15)
     arrived = final && dist <= ARRIVE_DISTANCE;
@@ -966,11 +1059,16 @@ function updateCombat(world: World, ship: Ship, dt: number): void {
   }
   const cannon = cannonOf(world, ship)!;
   const dist = distance(ship.pos, target.pos);
+  // Los pertrechos (1.4; GDD §7b) cuentan en el instante del lanzamiento: con qué munición sale, si la Pólvora la potencia y
+  // si está a tiro con el alcance efectivo. Los NPC no los usan
+  const player = ship.kind === 'player' ? playerOf(world, ship) : undefined;
+  const ammo = loadedAmmo(player);
   // Épsilon: restar dt en coma flotante deja residuos que alargarían la recarga un tick
-  if (ship.reload > EPS || dist > cannon.range) return;
+  if (ship.reload > EPS || dist > effectiveRange(cannon.range, ammo)) return;
 
+  const powder = !!player && isPowerActive(world, player, 'powder');
   const cannons = classOf(ship).cannonsPerSide;
-  const hits = rollHits(world.rng, cannons, ship.accuracyOverride ?? cannon.accuracy);
+  const hits = rollHits(world.rng, cannons, ship.accuracyOverride ?? volleyAccuracy(cannon.accuracy, ammo));
   const duration = dist / CANNONBALL_SPEED;
   world.projectiles.push({
     id: world.nextId++,
@@ -978,16 +1076,24 @@ function updateCombat(world: World, ship: Ship, dt: number): void {
     targetShipId: target.id,
     hits,
     misses: cannons - hits,
-    damagePerBall: cannon.damage,
+    damagePerBall: volleyDamage(cannon.damage, ammo, powder), // la andanada en vuelo llega como salió
     elapsed: 0,
     duration
   });
+  // 1 carga por andanada lanzada, acierte o no; con la última, la rasa vuelve sola y el ataque sigue (AC-269 y AC-271)
+  if (player && ammo !== NORMAL_AMMO) {
+    player.stock[ammo] -= 1;
+    if (player.stock[ammo] < 1) player.ammo = NORMAL_AMMO;
+  }
   ship.reload = cannon.reload;
   if (ship.kind === 'player') ship.protectedUntil = 0;
   // Bajo fuego desde el lanzamiento, no desde el impacto: la andanada en vuelo siempre llega (§11, AC-240 y AC-244)
   markUnderFire(world, ship);
   markUnderFire(world, target);
-  world.events.push({ type: 'volley', shipId: ship.id, targetId: target.id, from: { ...ship.pos }, to: { ...target.pos }, duration, hits, cannons });
+  const volley: GameEvent = { type: 'volley', shipId: ship.id, targetId: target.id, from: { ...ship.pos }, to: { ...target.pos }, duration, hits, cannons };
+  if (ammo !== NORMAL_AMMO) volley.am = ammo === 'calibrated' ? 'c' : 'l';
+  if (powder) volley.pf = true;
+  world.events.push(volley);
 }
 
 function updateProjectiles(world: World, dt: number): void {
@@ -1106,6 +1212,9 @@ function sinkShip(world: World, ship: Ship, killer: Ship | null): void {
 
   const victim = playerOf(world, ship);
   if (victim) {
+    // El poder activo termina al hundirse (`pw` viaja en ese delta); las cargas se conservan y los enfriamientos siguen
+    // corriendo (GDD §7b, AC-266 a)
+    for (const power of POWER_IDS) if (isPowerActive(world, victim, power)) victim.powerEnd[power] = world.time;
     const goldLost = deathPenalty(victim.gold);
     victim.gold -= goldLost;
     victim.deaths += 1;
@@ -1474,6 +1583,14 @@ export function shipSnapshot(world: World, s: Ship): ShipSnapshot {
     snap.lv = levelOf(player.xp); // la placa lleva la insignia del jugador; los NPC no (§10b, §14)
     snap.uf = Math.max(0, s.underFireUntil); // la marca de bajo fuego (§11, 1.3); −∞ viaja como 0
     snap.fa = player.family; // también «none», explícito (GDD §6): los NPC no tienen familia
+    // Los poderes activados (1.4): el instante en que acaba cada uno. Se queda con su valor al acabar, así que acabar solo no
+    // cambia el snapshot ni envía nada (AC-280 a)
+    const { wind, powder } = player.powerEnd;
+    if (wind !== undefined || powder !== undefined) {
+      snap.pw = {};
+      if (wind !== undefined) snap.pw.w = wind;
+      if (powder !== undefined) snap.pw.p = powder;
+    }
   }
   return snap;
 }
@@ -1493,6 +1610,9 @@ export function playerView(world: World, playerId: string): PlayerView | null {
     kills: p.kills,
     deaths: p.deaths,
     death: p.death ? { by: p.death.by, goldLost: p.death.goldLost, respawnAt: p.death.at + DEATH_COUNTDOWN } : null,
-    xp: p.xp
+    xp: p.xp,
+    stock: Object.fromEntries(STOCK_IDS.map((id) => [id, p.stock[id]])) as Record<StockId, number>, // sin las claves que no conoce
+    cd: { ...p.cooldownEnd },
+    am: p.ammo
   };
 }

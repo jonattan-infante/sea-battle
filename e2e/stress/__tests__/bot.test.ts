@@ -210,7 +210,7 @@ test('E20: el aviso del puerto bajo fuego, con los segundos del servidor y con o
 test('E20: un buy medido en el puerto que recibe el aviso de bajo fuego queda rechazado con él, no perdido', () => {
   const r = botPve();
   bot = r.bot;
-  const me = { id: 'u1', name: 'Bot 01', shipId: 'me', gold: 500, ships: { sloop: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'sloop', families: [], family: 'none', kills: 0, deaths: 0, death: null, xp: 0 } as PlayerView;
+  const me = { id: 'u1', name: 'Bot 01', shipId: 'me', gold: 500, ships: { sloop: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'sloop', families: [], family: 'none', kills: 0, deaths: 0, death: null, xp: 0, stock: { wind: 1, powder: 1, calibrated: 20, light: 20 }, cd: {}, am: 'normal' } as PlayerView;
   r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 50, uf: 110 })], me });
   decideNow(bot);
   expect(r.socket.sent.filter(([e]) => e === C2S.buy)).toHaveLength(1);
