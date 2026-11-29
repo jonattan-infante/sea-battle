@@ -117,17 +117,20 @@ function orderedStock(stock: Partial<RowStock>): Stock {
   return out;
 }
 
-// El `stock` que se escribe (O-199): el de orderedStock mientras quepa en las 16 claves del formato (GDD §13, (b)). No cabe
-// con una v: 4 de 13 o más claves que este juego no conoce y sin alguna de las 4. Entonces se omiten las claves a 0, que no
-// pierden nada porque una clave que falta cuenta como 0 (GDD §13, (c)). Si aun así no cabe, salen las que no conoce, desde
-// la última de la fila. Eso solo pasa con más de 16 cargas distintas de 0: 16 en la fila y la compra de una conocida que
-// faltaba. Las 4 conocidas nunca salen. Así, lo que escribe la 1.4 lo vuelven a leer la 1.4 y el puente
+// El `stock` que se escribe (O-199 y O-215): el de orderedStock mientras quepa en las 16 claves del formato (GDD §13, (b)). No
+// cabe con una v: 4 de 13 o más claves que este juego no conoce y sin alguna de las 4. Entonces se omiten todas las claves a 0,
+// conocidas o no, que no pierden nada porque una clave que falta cuenta como 0 (GDD §13, (c)). Si aun así no cabe, salen las
+// que no conoce, desde la última en orden ASCII de la clave (por bytes: p0, p1, p10 … p15, p2 … p9), no desde la última de la
+// fila: jsonb no conserva el orden de las claves, y así la fila escrita depende solo de las claves y sus valores (GDD §13, (d)).
+// Eso solo pasa con más de 16 cargas distintas de 0: 16 en la fila y la compra de una conocida que faltaba. Las 4 conocidas
+// nunca salen. Así, lo que escribe la 1.4 lo vuelven a leer la 1.4 y el puente
 function rowStock(stock: Partial<RowStock>): RowStock {
   const all = orderedStock(stock);
   const keys = Object.keys(all);
   if (keys.length <= STOCK_MAX_KEYS) return all;
   const known = STOCK_IDS.filter((id) => all[id] > 0);
-  const unknown = keys.filter((key) => !(STOCK_IDS as readonly string[]).includes(key) && all[key] > 0).slice(0, STOCK_MAX_KEYS - known.length);
+  // sort() sin comparador ordena por unidades UTF-16, que para estas claves (ASCII, STOCK_KEY) es el orden por bytes
+  const unknown = keys.filter((key) => !(STOCK_IDS as readonly string[]).includes(key) && all[key] > 0).sort().slice(0, STOCK_MAX_KEYS - known.length);
   return Object.fromEntries([...known, ...unknown].map((key) => [key, all[key]]));
 }
 
