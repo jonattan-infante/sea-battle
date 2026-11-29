@@ -158,8 +158,8 @@ export class Bot {
   readonly purchasesAt: number[] = [];
   readonly unsavedAt: number[] = [];
   readonly disconnects: { at: number; reason: string }[] = [];
-  readonly ruleRejections: Record<string, number> = {};
-  readonly unknownRejections: Record<string, number> = {}; // avisos que el bot no sabe leer (AC-280 d): tienen que ser 0 // avisos de órdenes de carga (objetivo protegido, etc.)
+  readonly ruleRejections: Record<string, number> = {}; // avisos de órdenes de carga (objetivo protegido, etc.)
+  readonly unknownRejections: Record<string, number> = {}; // avisos que el bot no sabe leer (AC-280 d): tienen que ser 0
   readonly connectErrors: string[] = [];
   overBucket = 0;
   readonly sentAt: number[] = []; // cada orden emitida, medida o de carga
