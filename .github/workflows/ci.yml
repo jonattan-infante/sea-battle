@@ -19,9 +19,9 @@ on:
         options: ['no', traces, clerk-blocked]
         default: 'no'
       mac:
-        description: 'AC-235: no, probe (solo la sonda de GPU, a), all (a, b y f) o entry (a y e contra el commit que sirva staging, para probar el job: el veredicto de e es el del PR de la versión)'
+        description: 'AC-235: no, probe (solo la sonda de GPU, a), all (a, b, d y f), entry (a y e contra el commit que sirva staging, para probar el job: el veredicto de e es el del PR de la versión) o gpu (solo d, los @gpu en macOS)'
         type: choice
-        options: ['no', probe, all, entry]
+        options: ['no', probe, all, entry, gpu]
         default: 'no'
       baseline:
         description: 'AC-235 (b): el tag de la versión anterior (vacío: el último v* que no es el de package.json)'
@@ -426,9 +426,10 @@ jobs:
   # AC-235: lo que medía el Mac, en runners hospedados de GitHub, sin ningún equipo concreto (BACKLOG, «Triaje de QA-80»
   # §8, punto 2). Corre en el PR de una versión (hacia main, desde este repo y con la etiqueta «staging», al ponerla o en
   # un push posterior, como deploy-staging) y a mano; no en cada PR. El repo es público: los runners estándar no se
-  # cobran. Este job solo decide qué corre: probe, la sonda (a); all, además (b) y (f); staging, (e): en el PR de la
+  # cobran. Este job solo decide qué corre: probe, la sonda (a); all, además (b), (d) y (f); staging, (e): en el PR de la
   # versión, contra staging con el SHA del PR (el veredicto); a mano con mac=entry, contra el commit que sirva staging,
-  # para probar el job antes del PR de la versión (decisión 2 de «QA-90, QA-91 y QA-92»)
+  # para probar el job antes del PR de la versión (decisión 2 de «QA-90, QA-91 y QA-92»); gpu, solo (d), sin la sonda,
+  # para su run de prueba (decisión 4)
   ac235:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.mac != 'no')
@@ -443,6 +444,8 @@ jobs:
     outputs:
       all: ${{ steps.which.outputs.all }}
       staging: ${{ steps.which.outputs.staging }}
+      gpu: ${{ steps.which.outputs.gpu }}
+      probe: ${{ steps.which.outputs.probe }}
     steps:
       - name: Qué corre
         id: which
@@ -450,10 +453,12 @@ jobs:
           EVENT: ${{ github.event_name }}
           MAC: ${{ inputs.mac }}
         run: |
-          if [ "$EVENT" = pull_request ]; then all=true; staging=true; else [ "$MAC" = all ] && all=true || all=false; [ "$MAC" = entry ] && staging=true || staging=false; fi
+          if [ "$EVENT" = pull_request ]; then all=true; staging=true; gpu=true; probe=true; else [ "$MAC" = all ] && all=true || all=false; [ "$MAC" = entry ] && staging=true || staging=false; case "$MAC" in all|gpu) gpu=true ;; *) gpu=false ;; esac; [ "$MAC" = gpu ] && probe=false || probe=true; fi
           echo "all=${all}" >> "$GITHUB_OUTPUT"
           echo "staging=${staging}" >> "$GITHUB_OUTPUT"
-          echo "AC-235: (a) sí, (b) y (f) ${all}, (e) ${staging}"
+          echo "gpu=${gpu}" >> "$GITHUB_OUTPUT"
+          echo "probe=${probe}" >> "$GITHUB_OUTPUT"
+          echo "AC-235: (a) ${probe}, (b) y (f) ${all}, (d) ${gpu}, (e) ${staging}"
 
   # AC-235 (a): ¿da GPU real el runner macOS arm64 de GitHub? Chromium con los 3 flags de Metal de AC-204 (d)
   # (playwright.config.ts) registra UNMASKED_RENDERER_WEBGL, con el Chrome del sistema y con el Chromium de Playwright. Vale
@@ -462,6 +467,7 @@ jobs:
   # 46223449245): no es GPU real, así que (c) y (d) no tienen job; si un runner la diera, se añaden detrás de este
   gpu-probe:
     needs: ac235
+    if: needs.ac235.outputs.probe == 'true'
     runs-on: macos-15
     timeout-minutes: 15
     permissions:
@@ -490,6 +496,67 @@ jobs:
         run: |
           npx tsx scripts/ci/gpu-probe.ts | tee "$RUNNER_TEMP/gpu.jsonl"
           python3 -B scripts/ci/gpu_probe.py < "$RUNNER_TEMP/gpu.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # AC-235 (d): los @gpu en el runner macOS de (a) (decisión 4 de «QA-90, QA-91 y QA-92»: sin el Mac, es donde corren), con
+  # los 3 flags de Metal de AC-204 (d) (GPU_ARGS de playwright.config.ts en darwin) y aunque la sonda dé paravirtual: no
+  # depende de gpu-probe. Cada test escribe en el log la mediana entre frames de su corrida (e2e/gpu-cadence.ts, con el
+  # registro de rAF de e2e/cadence.ts), y gpu-verdict.ts da el veredicto de cada uno: verde; rojo con la mediana > 34 ms,
+  # NO VERIFICADO por cadencia (no tumba el job); rojo con la cadencia buena, rojo de verdad (lo tumba). No es puerta de la
+  # versión: sin medida, (d) sigue NO VERIFICADO (AC-289, paso 5). Sin reintentos, para que cada veredicto sea el de su
+  # corrida. Sin secretos: los @gpu son de invitado y el build lleva la clave de Clerk ficticia. En el PR de la versión, y
+  # a mano con mac=gpu (solo este job, su run de prueba) o mac=all. Si pasa de 30 min, vuelve a producto
+  gpu-tests:
+    needs: ac235
+    if: needs.ac235.outputs.gpu == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Hora de inicio
+        run: echo "GPU_T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # El Chrome del runner con los 3 flags de Metal y su WebGL, al log y al resumen. Paravirtual no para el job
+      - name: Chrome, flags de Metal y WebGL del runner
+        shell: bash
+        run: |
+          npx tsx scripts/ci/webgl-renderer.ts | tee "$RUNNER_TEMP/webgl.txt"
+          for flag in --use-angle=metal --enable-gpu-rasterization --ignore-gpu-blocklist; do grep -q -- "$flag" "$RUNNER_TEMP/webgl.txt"; done
+          { echo '### WebGL del runner'; echo; cat "$RUNNER_TEMP/webgl.txt"; echo; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build de e2e
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
+          CLERK_SECRET_KEY: sk_test_solo_para_compilar
+        run: npm run build:e2e
+      # El código de Playwright no decide: un rojo con la cadencia mala no tumba el job. Lo decide el paso siguiente, con el
+      # informe JSON (sin informe, o sin ningún @gpu en él, también cae)
+      - name: Los @gpu (AC-235 d)
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: sk_live_dummy
+          PLAYWRIGHT_JSON_OUTPUT_FILE: gpu-report.json
+        run: npx playwright test --grep @gpu --retries=0 --reporter=list,json || echo "Playwright salió con $?; el veredicto, en el paso siguiente"
+      - name: Veredicto por test (AC-235 d)
+        shell: bash
+        run: npx tsx scripts/ci/gpu-verdict.ts gpu-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      # Sin datos de Clerk: invitado y clave ficticia. Las trazas y capturas son las de los que caen (retain-on-failure)
+      - name: Informe y trazas
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: gpu-tests-macos-15
+          path: |
+            gpu-report.json
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   # AC-235 (b): AC-90 relativo. El candidato (B, lo que trae el checkout) frente a la última versión publicada (A, el tag
   # anterior: el último v* que no es el de package.json, o el de la entrada baseline), en la misma máquina y el mismo job,
@@ -675,7 +742,7 @@ jobs:
           test "$commit" = "$SHA"
           echo "STAGING_SHA=${SHA}" >> "$GITHUB_ENV"
       # La salida pasa por redact_clerk.py: el log es público. La sesión de .auth/ no se sube nunca. Con el brazo B a menos
-      # de 30 fps (NO VERIFICADO por cadencia, e2e/remote/cadence.ts) se relanza una vez; si se repite, el job cae con el log
+      # de 30 fps (NO VERIFICADO por cadencia, e2e/cadence.ts) se relanza una vez; si se repite, el job cae con el log
       - name: La entrada contra staging (AC-235 e)
         shell: bash
         env:
