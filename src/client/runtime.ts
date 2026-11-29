@@ -3,9 +3,9 @@
 // sin estado de React por frame (CLAUDE.md, regla 3). Fuentes: ART-DIRECTION, ASSET-SPEC y VFX-SPEC.
 import * as THREE from 'three';
 import type { RootState } from '@react-three/fiber';
-import { CANNON_LEVELS, INTERPOLATION_DELAY_MS, MAX_CANNON_RANGE, IslandDef, ISLANDS, navClearance, PORT_POSITION, SHIP_CLASSES, SINKING_TIME } from '../game/constants';
+import { AmmoId, CANNON_LEVELS, INTERPOLATION_DELAY_MS, NORMAL_AMMO, MAX_CANNON_RANGE, IslandDef, ISLANDS, navClearance, PORT_POSITION, SHIP_CLASSES, SINKING_TIME } from '../game/constants';
 import { Navigator } from '../game/nav';
-import { activeLevels } from '../game/stats';
+import { activeLevels, effectiveRange } from '../game/stats';
 import { GameEvent, PlayerView, Welcome, WreckView } from '../game/types';
 import { CAMERA, computePpm0, DAMAGE_TEXT, DamageTextKind, frameRangeM, LABEL, LIGHTING, MOBILE_MAX_WIDTH, RING_COLORS, ZOOM } from './art';
 import { markerDestination } from './click-marker';
@@ -68,6 +68,7 @@ export interface RenderSource {
   onMembership(l: (list: RenderShip[]) => void): () => void;
   onWrecks(l: (list: WreckView[]) => void): () => void;
   onEvent(l: (e: GameEvent) => void): () => void;
+  myAmmo?(): AmmoId; // 1.4: la munición cargada con la intención pendiente (GameClient); sin ella, la del jugador
 }
 
 export type CameraPreset = 'game' | 'presentation';
@@ -718,6 +719,8 @@ export class GameRuntime implements OverlayHost, ChipHost {
   private frameRange = 0;
   private frameFromPlayer = false;
   private sceneCannonLevel = 1;
+  private sceneAmmo: AmmoId = NORMAL_AMMO; // la munición de una escena sintética (las capturas de la lámina C, D140)
+  private sceneAmmoStock = 20;
   private ppm0From = 5;
   private ppm0To = 5;
   private ppm0Start = -Infinity;
@@ -1048,6 +1051,14 @@ export class GameRuntime implements OverlayHost, ChipHost {
     return this.attackTracker.active(now);
   }
 
+  // D138: la munición especial cargada y sus andanadas, para la pastilla de la placa propia. En una escena sintética, la que
+  // fije la prueba con sus andanadas
+  ownAmmo(): { ammo: AmmoId; stock: number } {
+    const ammo = this.loadedAmmo();
+    const player = this.src.player;
+    return { ammo, stock: ammo === NORMAL_AMMO ? 0 : player ? player.stock[ammo] : this.sceneAmmoStock };
+  }
+
   reload(): ReloadState {
     return this.reloadState;
   }
@@ -1265,8 +1276,11 @@ export class GameRuntime implements OverlayHost, ChipHost {
   // cualquier nivel: rellenar la pantalla con el ppm de N1 juntaría los barcos un 19 % (Q23, D31).
   // i2: la escena estándar con la población del I2 (AC-89, la variante de producto). families: en la estándar, el peor caso
   // de AC-197, con los 20 jugadores en Navío y la mitad de cada familia (AC-227 b); en la galería, las 15 combinaciones
-  startScene(name: SceneName, options: { myShipId?: string; cannonLevel?: number; i2?: boolean; families?: boolean } = {}): SyntheticSource {
+  // ammo (1.4): la munición cargada de la escena, para el círculo de alcance de la lámina C (D140)
+  startScene(name: SceneName, options: { myShipId?: string; cannonLevel?: number; i2?: boolean; families?: boolean; ammo?: AmmoId; ammoStock?: number } = {}): SyntheticSource {
     this.sceneCannonLevel = options.cannonLevel ?? 1;
+    this.sceneAmmo = options.ammo ?? NORMAL_AMMO;
+    this.sceneAmmoStock = options.ammoStock ?? 20;
     const view = name === 'standard'
       ? { w: 1440, h: 900, ppm: computePpm0(1440, 900, MAX_CANNON_RANGE), sinT: this.sinT }
       : { w: this.viewW, h: this.viewH, ppm: this.targetPpm(), sinT: this.sinT };
@@ -1280,6 +1294,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
 
   stopScene(): void {
     this.sceneCannonLevel = 1;
+    this.sceneAmmo = NORMAL_AMMO;
     if (this.src !== this.client) this.setSource(this.client);
   }
 
@@ -1688,7 +1703,10 @@ export class GameRuntime implements OverlayHost, ChipHost {
 
     const focusId = this.focusId();
     const target = this.views.get(focusId ?? '');
-    const range = this.cannonRange();
+    // El círculo y «en alcance», con el alcance efectivo de la munición cargada (AC-279); el encuadre, con el del cañón
+    // (frameRangeTarget, AC-272 d)
+    const baseRange = this.cannonRange();
+    const range = this.effectiveRangeM();
     if (target && target.id !== myId) {
       const s = target.ship;
       const sinkK = s.state === 'sinking' ? clamp01((now - s.sinkingSince) / 300) : s.state === 'dead' ? 1 : 0;
@@ -1703,6 +1721,8 @@ export class GameRuntime implements OverlayHost, ChipHost {
       if (me && me.ship.state === 'alive' && s.state === 'alive') {
         if (inRange) this.pushRing(me.ship.x, me.ship.z, range, 1.5, RING_COLORS.rangeIn, 0.45, -4, 0.5);
         else this.pushRing(me.ship.x, me.ship.z, range, 1.5, RING_COLORS.rangeOut, 0.25, -8, 0.25);
+        // Con la Bala ligera (D140, VFX-32): el anillo fantasma en el alcance sin munición especial, 1 px continuo a α 0,30
+        if (range > baseRange) this.pushRing(me.ship.x, me.ship.z, baseRange, 1, RING_COLORS.rangeGhost, 0.3);
       }
     }
 
@@ -1785,6 +1805,19 @@ export class GameRuntime implements OverlayHost, ChipHost {
   private cannonRange(): number {
     const level = this.cannonLevel();
     return CANNON_LEVELS[Math.max(0, Math.min(CANNON_LEVELS.length - 1, level - 1))].range;
+  }
+
+  // La munición con la que saldría la próxima andanada (1.4): la cargada si le quedan cargas; si no, la rasa. En una escena
+  // sintética, la que fije la prueba
+  private loadedAmmo(): AmmoId {
+    const player = this.src.player;
+    const am = this.src.myAmmo ? this.src.myAmmo() : player?.am ?? this.sceneAmmo;
+    if (am === NORMAL_AMMO || (player && player.stock[am] < 1)) return NORMAL_AMMO;
+    return am;
+  }
+
+  effectiveRangeM(): number {
+    return effectiveRange(this.cannonRange(), this.loadedAmmo());
   }
 
   private reloadMs(): number {

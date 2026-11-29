@@ -2,7 +2,7 @@
 // Se posicionan por frame con transform, por ref y sin estado de React (CLAUDE.md, regla 3; AC-83). El
 // contenido y el declutter se recalculan a 10 Hz y solo se escribe en el DOM lo que cambia. Los estilos
 // estáticos (clases wo-*) viven en src/styles/world-overlays.css.
-import { CAPTAIN_CLASS, GUNBOAT_CLASS } from '../game/constants';
+import { AmmoId, CAPTAIN_CLASS, GUNBOAT_CLASS, NORMAL_AMMO } from '../game/constants';
 import { rankOf } from '../game/xp';
 import { DAMAGE_TEXT, DamageTextKind, LABEL, Relation, RELATIONS, relationOf } from './art';
 import { rankBadgeSvg } from './badges';
@@ -27,7 +27,12 @@ const ICONS = {
   swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/>',
   alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   crown: '<path d="M4 18 2 7l5 5 5-8 5 8 5-5-2 11Z"/><path d="M5 21h14"/>',
-  bomb: '<circle cx="11" cy="13" r="9"/><path d="M14.35 4.65 16.3 2.7a2.41 2.41 0 0 1 3.4 0l1.6 1.6a2.4 2.4 0 0 1 0 3.4l-1.95 1.95"/><path d="m22 2-1.5 1.5"/>'
+  bomb: '<circle cx="11" cy="13" r="9"/><path d="M14.35 4.65 16.3 2.7a2.41 2.41 0 0 1 3.4 0l1.6 1.6a2.4 2.4 0 0 1 0 3.4l-1.95 1.95"/><path d="m22 2-1.5 1.5"/>',
+  // Pertrechos (1.4; D144, ASSET-SPEC §10): los mismos trazos que icons.tsx y que las láminas (scripts/ux/pertrechos/comun.py)
+  wind: '<path d="M3 7h8a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12h14a3 3 0 1 1-3 3"/><path d="M3 17h7"/>',
+  powder: '<path d="M6 8.5h9c.9 1.3 1.3 2.7 1.3 4.25S15.9 15.7 15 17H6c-.9-1.3-1.3-2.7-1.3-4.25S5.1 9.8 6 8.5Z"/><path d="M4.8 12.75h11.4"/><path d="M19.5 2.5v5M17 5h5"/>',
+  calibrated: '<circle cx="12" cy="12" r="4.5"/><path d="M4 4.5v15M20 4.5v15"/>',
+  light: '<circle cx="16.5" cy="7.5" r="3.5"/><path d="M13.6 10.4 4 20M11 7.5 6.5 12M16.5 13 12 17.5"/>'
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -91,6 +96,21 @@ export interface OverlayHost {
   focusId(): string | null; // objetivo: seleccionado o atacado
   serverTime(): number;
   reload(): ReloadState;
+  ownAmmo(): { ammo: AmmoId; stock: number }; // 1.4 (D138): la munición cargada del barco propio y sus andanadas
+}
+
+// D134: la fila de poderes de la placa nombra cada poder con palabra («Viento», «Pólvora»), en el orden de las teclas 1 y 2
+const PLATE_POWERS = [
+  { key: 'w', power: 'wind', word: 'Viento' },
+  { key: 'p', power: 'powder', word: 'Pólvora' }
+] as const;
+// D133: los últimos 3 s parpadean a 2 Hz (world-overlays.css y pertrechos.css, 500 ms con steps(2, jump-none): apagado de 125 a
+// 375 ms de cada ciclo). Con este retraso, la fase queda atada al instante en que acaba, igual en todos los clientes: apagado
+// mientras fract(2 · (fin − serverTime)) < 0,5 (VFX-SPEC §17.0)
+export function endingDelayMs(end: number, serverTime: number): number {
+  const r = (((end - serverTime) % 0.5) + 0.5) % 0.5; // s hasta el próximo múltiplo de 0,5 s antes del fin
+  const tau = (((0.375 - r) % 0.5) + 0.5) % 0.5;
+  return -Math.round(tau * 1000);
 }
 
 type PlateMode = 'full' | 'compact' | 'hidden';
@@ -109,6 +129,11 @@ interface Plate {
   trail: HTMLDivElement;
   fill: HTMLDivElement;
   reload: HTMLDivElement | null;
+  powers: HTMLDivElement; // 1.4 (D134): la 3.ª fila, con un poder activo
+  ammo: HTMLDivElement | null; // 1.4 (D138): la pastilla de la munición especial, solo en la propia
+  powersKey: string;
+  ammoKey: string;
+  ammoW: number;
   // estado escrito (para no tocar el DOM si no cambia)
   relation: Relation | null;
   rank: number; // insignia escrita: 1–5, 0 sin insignia (NPC) y −1 sin escribir
@@ -180,6 +205,7 @@ export class LabelLayer {
     root.style.setProperty('--reload-gap', `${LABEL.reloadGapPx}px`);
     root.style.setProperty('--reload-top', `${LABEL.reloadTopPx}px`);
     root.style.setProperty('--hud-fade', `${LABEL.hudFadeMs}ms`);
+    root.style.setProperty('--pw-indent', mobile ? '0px' : '15px'); // D134: en móvil, sin la sangría del nombre
     const body = el('div', 'wo-plate__body', root);
     const row = el('div', 'wo-plate__row', body);
     const icon = el('span', 'wo-plate__icon', row);
@@ -192,11 +218,12 @@ export class LabelLayer {
     const status = el('span', 'wo-plate__status', meter);
     const trail = el('div', 'wo-plate__trail', bar);
     const fill = el('div', 'wo-plate__fill', bar);
+    const powers = el('div', 'wo-plate__powers', body);
     // Caja estimada hasta la primera medida en modo completo (world-overlays.css): ancho mínimo + borde, y alto de
     // las 2 filas (16 + 1 + 12) + padding 2 × 2 + borde 2
     const w = barW + 2 * LABEL.padX + 2;
     return {
-      id: '', target: null, root, body, row, icon, name, status, badge, bar, trail, fill, reload: null,
+      id: '', target: null, root, body, row, icon, name, status, badge, bar, trail, fill, reload: null, powers, ammo: null, powersKey: '', ammoKey: '', ammoW: 0,
       relation: null, rank: -1, iconKey: '', nameText: '', statusKey: '', fillPx: -1, low: false, attacker: false,
       mode: 'full', display: false, dy: 0, sx: NaN, sy: NaN, opacity: 1, w, h: 35, sizeDirty: true,
       bx: -w / 2, bw: w, bh: 35, slot: -1, hud: false, entering: false, enterUntil: 0,
@@ -225,6 +252,8 @@ export class LabelLayer {
       free.nameText = '';
       free.statusKey = '';
       free.fillPx = -1;
+      free.powersKey = '';
+      free.ammoKey = '';
       free.sx = NaN;
       free.sizeDirty = true;
       this.byId.set(t.ship.id, free);
@@ -321,6 +350,27 @@ export class LabelLayer {
         plate.status.innerHTML = html;
         plate.sizeDirty = true;
       }
+      // Poderes (1.4; D134, D133): el fin de cada uno viaja en `pw` y se apaga con el reloj del servidor del cliente
+      const pw = ship.powers;
+      let powersKey = '';
+      for (const p of PLATE_POWERS) {
+        const end = pw?.[p.key] ?? 0;
+        powersKey += end > serverTime ? (end - serverTime <= 3 ? '2' : '1') : '0';
+      }
+      if (powersKey !== plate.powersKey) {
+        plate.powersKey = powersKey;
+        plate.root.classList.toggle('has-power', powersKey !== '00');
+        let html = '';
+        PLATE_POWERS.forEach((p, i) => {
+          if (powersKey[i] === '0') return;
+          const ending = powersKey[i] === '2';
+          const delay = ending ? ` style="animation-delay:${endingDelayMs(pw![p.key]!, serverTime)}ms"` : '';
+          html += `<span class="wo-pw pw-${p.power}${ending ? ' is-ending' : ''}" data-power="${p.power}"${delay}>${iconSvg(p.power, 12)}${p.word}</span>`;
+        });
+        plate.powers.innerHTML = html;
+        plate.sizeDirty = true;
+      }
+      if (plate.ammo) this.writeAmmo(plate);
       if (attacker !== plate.attacker) {
         plate.attacker = attacker;
         plate.root.classList.toggle('is-attacker', attacker);
@@ -332,13 +382,37 @@ export class LabelLayer {
     }
   }
 
+  // D138: la munición especial cargada, a la derecha de la placa propia, y la recarga del color de la munición
+  private writeAmmo(plate: Plate): void {
+    const { ammo, stock } = this.host.ownAmmo();
+    const special = ammo !== NORMAL_AMMO;
+    const key = special ? `${ammo}|${stock}` : '';
+    if (key === plate.ammoKey) return;
+    plate.ammoKey = key;
+    const chip = plate.ammo!;
+    if (special) plate.root.dataset.ammo = ammo;
+    else delete plate.root.dataset.ammo;
+    chip.className = `wo-ammo${special ? ` is-visible pw-${ammo}` : ''}`;
+    if (special) chip.dataset.ammo = ammo;
+    else delete chip.dataset.ammo;
+    chip.innerHTML = special ? `${iconSvg(ammo, 12)}<span>${stock}</span>` : '';
+    plate.sizeDirty = true;
+  }
+
   private ensureReload(plate: Plate, own: boolean): void {
     if (own && !plate.reload) {
       plate.reload = el('div', 'wo-reload', plate.root);
       plate.reload.dataset.reload = '';
+      plate.ammo = el('div', 'wo-ammo', plate.root);
+      plate.ammo.dataset.testid = 'ammo-chip';
+      plate.ammoKey = '-';
+      plate.ammoW = 0;
     } else if (!own && plate.reload) {
       plate.reload.remove();
       plate.reload = null;
+      plate.ammo?.remove();
+      plate.ammo = null;
+      delete plate.root.dataset.ammo;
     } else return;
     // Nodo nuevo o retirado: el estado escrito era del anterior (si no, un indicador nuevo nunca se mostraría)
     plate.reloadP = -1;
@@ -398,6 +472,7 @@ export class LabelLayer {
       if (plate.display && plate.sizeDirty && plate.mode === 'full') {
         plate.w = plate.body.offsetWidth;
         plate.h = plate.body.offsetHeight;
+        plate.ammoW = plate.ammo && plate.ammoKey ? plate.ammo.offsetWidth : 0;
         plate.sizeDirty = false;
       }
     }
@@ -423,8 +498,10 @@ export class LabelLayer {
       // AC-107: la caja de la placa propia incluye el indicador de recarga, siempre (aunque esté oculto) para que
       // las placas vecinas no salten cada vez que aparece o desaparece
       const lead = plate.reload ? LABEL.reloadPx + LABEL.reloadGapPx : 0;
+      // D138: la pastilla de la munición especial, a la derecha de la propia, también ocupa sitio
+      const trail = plate.ammoW > 0 ? plate.ammoW + LABEL.reloadGapPx : 0;
       const x = plate.sx - plate.w / 2 - lead;
-      const w = plate.w + lead;
+      const w = plate.w + lead + trail;
       const h = plate.reload ? Math.max(plate.h, LABEL.reloadTopPx + LABEL.reloadPx) : plate.h;
       let done = false;
       for (const dy of DY_STEPS) {

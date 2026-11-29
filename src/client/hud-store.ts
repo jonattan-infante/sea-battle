@@ -47,6 +47,7 @@ export interface TargetHud {
   attackable: boolean;
   level: number | null; // nivel de un jugador (1.1, AC-153); null en los NPC
   danger: boolean; // marca de peligro de un NPC a flote (AC-189): cambia con el barco, las mejoras, el objetivo o su hundimiento, nunca con la vida
+  rangeAmmo: 'light' | null; // 1.4 (D140): la Bala ligera cargada alarga el alcance, y su icono va tras la distancia
 }
 
 // achievement: el aviso de subida de nivel (ART-DIRECTION §12.9, «logro»), con la insignia del rango en lugar del icono.
