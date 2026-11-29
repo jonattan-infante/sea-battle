@@ -101,6 +101,7 @@ import { GameEvent, NpcAi, Player, PlayerView, Ship, ShipSnapshot, Stock, World 
 import { Vec2, angleDelta, createRng, distance, forward, headingTo, normalizeAngle } from './vec';
 import { BASE_LEVELS, effectiveRange, levelsOf, maxHpFor, stockLot, stockMax, stockPrice, volleyAccuracy, volleyDamage } from './stats';
 import { creditNpcXp, creditPvpXp, levelOf, levelRequirement, npcXp } from './xp';
+import { noChargesText, NOT_AFLOAT_TEXT, powerActiveText, powerCooldownText, powerSeconds, stockFullText } from './pertrechos-texts';
 
 export const navigator = new Navigator(MAP_1_0.islands);
 const navigators = new WeakMap<IslandDef[], Navigator>([[MAP_1_0.islands, navigator]]);
@@ -601,7 +602,7 @@ function setDestination(world: World, ship: Ship, target: Vec2): void {
 
 export function moveTo(world: World, playerId: string, target: Vec2): ActionResult {
   const ship = shipOfPlayer(world, playerId);
-  if (!isAlive(ship)) return fail('Tu barco no está a flote');
+  if (!isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
   ship.repairing = false;
   setDestination(world, ship, target);
   return { ok: true };
@@ -609,7 +610,7 @@ export function moveTo(world: World, playerId: string, target: Vec2): ActionResu
 
 export function stop(world: World, playerId: string): ActionResult {
   const ship = shipOfPlayer(world, playerId);
-  if (!isAlive(ship)) return fail('Tu barco no está a flote');
+  if (!isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
   ship.destination = null;
   ship.path = [];
   return { ok: true };
@@ -618,7 +619,7 @@ export function stop(world: World, playerId: string): ActionResult {
 export function attack(world: World, playerId: string, targetId: string): ActionResult {
   const ship = shipOfPlayer(world, playerId);
   const target = world.ships.get(targetId);
-  if (!isAlive(ship)) return fail('Tu barco no está a flote');
+  if (!isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
   if (!target || !canAttack(world, ship, target)) return fail('No puedes atacar ese objetivo');
   ship.attackTargetId = targetId;
   ship.repairing = false;
@@ -635,7 +636,7 @@ export function cancelAttack(world: World, playerId: string): ActionResult {
 
 export function setRepair(world: World, playerId: string, on: boolean): ActionResult {
   const ship = shipOfPlayer(world, playerId);
-  if (!isAlive(ship)) return fail('Tu barco no está a flote');
+  if (!isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
   if (!on) {
     ship.repairing = false;
     return { ok: true };
@@ -673,24 +674,19 @@ export function respawn(world: World, playerId: string): ActionResult {
   return { ok: true };
 }
 
-// Motivos de rechazo de los pertrechos (1.4; GDD §7b). Textos provisionales: los finales son de game-ux. Se exportan para
-// que el bot de estrés los reconozca sin copiarlos (AC-280 d, la lección de AC-233)
-export const NOT_AFLOAT_TEXT = 'Tu barco no está a flote';
-export const POWER_ACTIVE_TEXT = 'Ese poder ya está activo';
-export const POWER_COOLDOWN_TEXT = 'Ese poder aún se está recargando';
-export const NO_CHARGES_TEXT = 'No te quedan cargas de ese pertrecho';
-export const STOCK_FULL_TEXT = 'Ya llevas el máximo de ese pertrecho';
-
 // Activar un poder (GDD §7b, «Reglas»): con el barco a flote, ≥ 1 carga, el poder no activo y su enfriamiento terminado.
 // Gasta 1 carga y el efecto vale 15 s desde world.time; el enfriamiento, 45 s. En cualquier punto del mapa, también en la
-// zona segura y con la protección: activar no ataca a nadie, así que no pone bajo fuego ni quita la protección (AC-267)
+// zona segura y con la protección: activar no ataca a nadie, así que no pone bajo fuego ni quita la protección (AC-267). Los
+// motivos de rechazo son los textos finales de D146 (pertrechos-texts.ts), que el cliente y el bot comparten
 export function usePower(world: World, playerId: string, power: PowerId): ActionResult {
   const player = world.players.get(playerId);
   const ship = shipOfPlayer(world, playerId);
   if (!player || !isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
-  if (isPowerActive(world, player, power)) return fail(POWER_ACTIVE_TEXT); // el mismo poder no se apila ni se alarga
-  if (world.time < (player.cooldownEnd[power] ?? -Infinity) - EPS) return fail(POWER_COOLDOWN_TEXT);
-  if ((player.stock[power] ?? 0) < 1) return fail(NO_CHARGES_TEXT);
+  if (isPowerActive(world, player, power)) return fail(powerActiveText(power)); // el mismo poder no se apila ni se alarga
+  const cooldownEnd = player.cooldownEnd[power] ?? -Infinity;
+  // Los segundos, con la regla de PT-3 sobre world.time: el mismo texto que pinta el cliente antes de enviar (D146)
+  if (world.time < cooldownEnd - EPS) return fail(powerCooldownText(power, powerSeconds(cooldownEnd, world.time, POWER_COOLDOWN)));
+  if ((player.stock[power] ?? 0) < 1) return fail(noChargesText(power));
   player.stock[power] -= 1;
   player.powerEnd[power] = world.time + POWER_DURATION;
   player.cooldownEnd[power] = world.time + POWER_COOLDOWN;
@@ -703,7 +699,7 @@ export function selectAmmo(world: World, playerId: string, ammo: AmmoId): Action
   const player = world.players.get(playerId);
   const ship = shipOfPlayer(world, playerId);
   if (!player || !isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
-  if (ammo !== NORMAL_AMMO && (player.stock[ammo] ?? 0) < 1) return fail(NO_CHARGES_TEXT);
+  if (ammo !== NORMAL_AMMO && (player.stock[ammo] ?? 0) < 1) return fail(noChargesText(ammo));
   player.ammo = ammo;
   return { ok: true };
 }
@@ -740,7 +736,7 @@ export type BuyPlan = { ok: true; price: number } | { ok: false; reason: string 
 export function planBuy(world: World, playerId: string, item: ShopItem): BuyPlan {
   const player = world.players.get(playerId);
   const ship = shipOfPlayer(world, playerId);
-  if (!player || !isAlive(ship)) return fail('Tu barco no está a flote');
+  if (!player || !isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
   if (!canUsePort(world, ship)) return fail(portClosedReason(ship, 'El astillero solo abre en el puerto'));
   const price = itemPrice(item);
   const reason = itemRefusal(player, item);
@@ -759,7 +755,7 @@ function itemRefusal(player: Player, item: ShopItem): string | null {
   }
   if (item.kind === 'family') return player.families.includes(item.family) ? 'Ya tienes esa familia' : null;
   // El tope lo aplica la compra, no el formato de la fila: con más del tope (una fila con wind: 7) tampoco se compra (AC-282 f)
-  if (item.kind === 'stock') return (player.stock[item.id] ?? 0) + stockLot(item.id) > stockMax(item.id) ? STOCK_FULL_TEXT : null;
+  if (item.kind === 'stock') return (player.stock[item.id] ?? 0) + stockLot(item.id) > stockMax(item.id) ? stockFullText(item.id) : null;
   if (player.ships[item.classId]) return 'Ya tienes ese barco';
   const minLevel = SHIP_MIN_LEVEL[item.classId];
   if (minLevel !== undefined && levelOf(player.xp) < minLevel) return levelRequirement(minLevel);
@@ -821,7 +817,7 @@ export function buy(world: World, playerId: string, item: ShopItem): ActionResul
 export function planSelectShip(world: World, playerId: string, classId: PlayerShipClass): ActionResult {
   const player = world.players.get(playerId);
   const ship = shipOfPlayer(world, playerId);
-  if (!player || !isAlive(ship)) return fail('Tu barco no está a flote');
+  if (!player || !isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
   if (!player.ships[classId]) return fail('No tienes ese barco');
   if (!canUsePort(world, ship)) return fail(portClosedReason(ship, 'Solo puedes cambiar de barco en el puerto'));
   return { ok: true };
@@ -852,7 +848,7 @@ export function selectShip(world: World, playerId: string, classId: PlayerShipCl
 export function planSelectFamily(world: World, playerId: string, family: FamilyChoice): ActionResult {
   const player = world.players.get(playerId);
   const ship = shipOfPlayer(world, playerId);
-  if (!player || !isAlive(ship)) return fail('Tu barco no está a flote');
+  if (!player || !isAlive(ship)) return fail(NOT_AFLOAT_TEXT);
   if (family !== NO_FAMILY && !player.families.includes(family)) return fail('No tienes esa familia');
   // E20 (zona segura bajo fuego) cambia esta comprobación, como la de planBuy y planSelectShip, por la suya del puerto
   if (!canUsePort(world, ship)) return fail(portClosedReason(ship, 'Solo puedes cambiar de familia en el puerto'));

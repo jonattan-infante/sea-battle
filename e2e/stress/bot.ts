@@ -18,7 +18,8 @@ import { activeLevels, levelsOf } from '../../src/game/stats';
 import { C2S, S2C } from '../../src/game/protocol';
 import type { Notice, PlayerView, ServerFrame, ShipSnapshot, Welcome } from '../../src/game/types';
 import { createRng, distance, headingTo, Vec2 } from '../../src/game/vec';
-import { NO_CHARGES_TEXT, NOT_AFLOAT_TEXT, PORT_UNDER_FIRE_TEXT, POWER_ACTIVE_TEXT, POWER_COOLDOWN_TEXT, STOCK_FULL_TEXT } from '../../src/game/world';
+import { RefusalKey, refusalOf } from '../../src/game/pertrechos-texts';
+import { PORT_UNDER_FIRE_TEXT } from '../../src/game/world';
 
 export type Role = 'pvp' | 'pve';
 export type MeasuredKind = 'attack' | 'repair' | 'respawn' | 'buy' | 'moveTo';
@@ -65,31 +66,35 @@ const zoneProtected = (s: ShipSnapshot, t: number) => distance(s, PORT) <= SAFE_
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const PORT_UNDER_FIRE = new RegExp(`^${escapeRegExp(PORT_UNDER_FIRE_TEXT).replace(/\d+/, '\\d+')}$`);
 
-const exactly = (text: string) => new RegExp(`^${escapeRegExp(text)}$`);
-
-// Avisos de error del servidor (src/game/world.ts, server/game-server.ts) y a qué órdenes medidas responden. Los de los
-// pertrechos (1.4) se importan de la simulación, no se copian (AC-280 d, la lección de AC-233): usePower y selectAmmo son
-// órdenes de carga, sin medir, así que sus rechazos no responden a ninguna; el tope de la tienda responde a buy
+// Avisos de error del servidor (src/game/world.ts, server/game-server.ts) y a qué órdenes medidas responden
 const REJECTIONS: [RegExp, MeasuredKind[]][] = [
-  [exactly(NOT_AFLOAT_TEXT), ['attack', 'repair', 'buy', 'moveTo']],
   [/^No puedes atacar ese objetivo$/, ['attack']],
   [/^El casco ya está intacto$/, ['repair']],
   [/^Aún no puedes zarpar$|^Tu barco está a flote$|^Jugador desconocido$/, ['respawn']],
   [/^El astillero solo abre en el puerto$|^Primero necesitas el nivel anterior$|^Ya tienes ese barco$|^Necesitas \d+ de oro$|^Compra en curso$|^La tienda no está disponible/, ['buy']],
-  [PORT_UNDER_FIRE, ['buy']],
-  [exactly(STOCK_FULL_TEXT), ['buy']],
-  [exactly(POWER_ACTIVE_TEXT), []],
-  [exactly(POWER_COOLDOWN_TEXT), []],
-  [exactly(NO_CHARGES_TEXT), []]
+  [PORT_UNDER_FIRE, ['buy']]
 ];
+
+// Los de los pertrechos (1.4) y «Tu barco no está a flote» se reconocen con la inversa de sus textos, que vive junto a ellos en
+// src/game/pertrechos-texts.ts (D146): el bot no copia ninguna cadena (AC-280 d, la lección de AC-233). usePower y selectAmmo
+// son órdenes de carga, sin medir, así que sus rechazos no responden a ninguna; el tope de la tienda responde a buy
+const REFUSAL_KINDS: Record<RefusalKey, MeasuredKind[]> = {
+  'not-afloat': ['attack', 'repair', 'buy', 'moveTo'],
+  'stock-full': ['buy'],
+  'power-active': [],
+  'power-cooldown': [],
+  'no-charges': []
+};
 
 // ¿Es un aviso que el bot conoce? Uno que no conoce es un texto nuevo del servidor que el arnés no sabe leer
 export function knownRejection(text: string): boolean {
-  return REJECTIONS.some(([re]) => re.test(text));
+  return refusalOf(text) !== null || REJECTIONS.some(([re]) => re.test(text));
 }
 
 // Las órdenes medidas a las que responde un aviso de error; [] si a ninguna (es de una orden de carga)
 export function rejectedKinds(text: string): MeasuredKind[] {
+  const refusal = refusalOf(text);
+  if (refusal) return REFUSAL_KINDS[refusal.key];
   return REJECTIONS.find(([re]) => re.test(text))?.[1] ?? [];
 }
 

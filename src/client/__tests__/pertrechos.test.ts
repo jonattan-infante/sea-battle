@@ -1,19 +1,19 @@
 // Pertrechos en el cliente (1.4; BACKLOG AC-271, AC-273, AC-274 y AC-276; ART-DIRECTION «Pertrechos (1.4)», D137 a D141):
 // qué hace cada tecla y cada botón, el estado de cada ranura y sus textos
 import { STARTER_STOCK, StockId } from '../../game/constants';
+import { NOT_AFLOAT_TEXT, noChargesText, powerActiveText, powerCooldownText, powerSeconds, stockFullText } from '../../game/pertrechos-texts';
 import {
   ammoButton,
   ammoForKey,
   ammoOutText,
   ammoRanOut,
   ammoSlot,
-  emptyText,
   nextAmmo,
   powerBlock,
   powerRefusal,
-  powerSeconds,
   powerSlot,
-  pwCards
+  pwCards,
+  serverPwRefusal
 } from '../pertrechos';
 
 const stock = (s: Partial<Record<StockId, number>>): Record<StockId, number> => ({ wind: 0, powder: 0, calibrated: 0, light: 0, ...s });
@@ -37,18 +37,27 @@ describe('AC-273 a y c: por qué un poder no se activa, en el orden del servidor
   });
 });
 
-describe('D139: los textos de los rechazos', () => {
-  test('poder activo, en enfriamiento y sin cargas', () => {
+describe('D139 y D146: los textos de los rechazos', () => {
+  test('poder activo, en enfriamiento y sin cargas, con el género de cada poder (O-226)', () => {
     expect(powerRefusal('wind', 'active', 0)).toBe('Viento a favor ya está activo');
     expect(powerRefusal('powder', 'active', 0)).toBe('Pólvora fina ya está activa');
     expect(powerRefusal('wind', 'cooldown', 27)).toBe('Viento a favor: listo en 27 s');
+    expect(powerRefusal('powder', 'cooldown', 27)).toBe('Pólvora fina: lista en 27 s');
     expect(powerRefusal('wind', 'empty', 0)).toBe('Sin cargas de Viento: cómpralas en el puerto');
     expect(powerRefusal('powder', 'empty', 0)).toBe('Sin cargas de Pólvora: cómpralas en el puerto');
   });
   test('munición sin cargas y «se acabó»', () => {
-    expect(emptyText('calibrated')).toBe('Sin Bala calibrada: cómprala en el puerto');
-    expect(emptyText('light')).toBe('Sin Bala ligera: cómprala en el puerto');
+    expect(ammoSlot('calibrated', 0, 'normal').title).toBe('Sin Bala calibrada: cómprala en el puerto');
+    expect(ammoSlot('light', 0, 'normal').title).toBe('Sin Bala ligera: cómprala en el puerto');
     expect(ammoOutText('calibrated')).toBe('Se acabó la Bala calibrada: vuelve la bala rasa');
+  });
+  test('un rechazo de un pertrecho que llega del servidor se pinta como el del cliente; «no está a flote» y el tope, no', () => {
+    expect(serverPwRefusal(powerActiveText('powder'))).toBe('powder');
+    expect(serverPwRefusal(powerCooldownText('wind', 3))).toBe('wind');
+    expect(serverPwRefusal(noChargesText('light'))).toBe('light');
+    expect(serverPwRefusal(NOT_AFLOAT_TEXT)).toBeNull();
+    expect(serverPwRefusal(stockFullText('wind'))).toBeNull();
+    expect(serverPwRefusal('No puedes atacar ese objetivo')).toBeNull();
   });
 });
 
@@ -96,7 +105,7 @@ describe('AC-271: se acabó la munición', () => {
 describe('AC-276 y D137: lo que enseña cada ranura', () => {
   test('el estado de la lámina C: Viento activo 9 s con 2 cargas, Pólvora en enfriamiento 27 s, calibrada cargada con 13', () => {
     expect(powerSlot('wind', facts({ stock: 2, end: 108.4, cooldownEnd: 138.4 }))).toMatchObject({ state: 'active', stock: 2, seconds: 9, ending: false, title: 'Viento a favor: quedan 9 s' });
-    expect(powerSlot('powder', facts({ stock: 1, end: 87, cooldownEnd: 126.2 }))).toMatchObject({ state: 'cooldown', stock: 1, seconds: 27, title: 'Pólvora fina: listo en 27 s' });
+    expect(powerSlot('powder', facts({ stock: 1, end: 87, cooldownEnd: 126.2 }))).toMatchObject({ state: 'cooldown', stock: 1, seconds: 27, title: 'Pólvora fina: lista en 27 s' });
     expect(ammoSlot('calibrated', 13, 'calibrated')).toMatchObject({ state: 'loaded', stock: 13, title: 'Bala calibrada cargada: 13 andanadas. Pulsa 3 para volver a la rasa' });
     expect(ammoSlot('light', 20, 'calibrated')).toMatchObject({ state: 'ready', title: 'Bala ligera (4): 20 andanadas' });
   });

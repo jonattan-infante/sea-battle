@@ -16,21 +16,12 @@ import {
   UPGRADE_LEVELS,
   WIND_SPEED_FACTOR
 } from '../game/constants';
+import { noChargesText, powerActiveText, powerCooldownText, powerSeconds, PW_NAMES, PW_SHORT, refusalOf } from '../game/pertrechos-texts';
 import { effectiveRange, isPower, levelsOf, stockLot, stockMax, stockPrice, volleyAccuracy, volleyDamage } from '../game/stats';
 import type { PlayerView, ShipSnapshot } from '../game/types';
 
-// Lo que se pinta con su color y su icono: los 4 pertrechos y la bala rasa (el botón Munición con la rasa, D141)
-export type PwKind = StockId | typeof NORMAL_AMMO;
-
-// Los nombres de D139 y del marcado de las láminas (scripts/ux/pertrechos/comun.py, NAMES y SHORT)
-export const PW_NAMES: Record<PwKind, string> = {
-  wind: 'Viento a favor',
-  powder: 'Pólvora fina',
-  calibrated: 'Bala calibrada',
-  light: 'Bala ligera',
-  normal: 'Bala rasa'
-};
-export const PW_SHORT: Record<PwKind, string> = { wind: 'Viento', powder: 'Pólvora', calibrated: 'Calibrada', light: 'Ligera', normal: 'Rasa' };
+// Los nombres (D139), los textos de los rechazos y la regla de los segundos (PT-3) viven en src/game/pertrechos-texts.ts, que
+// comparten el servidor, el cliente y el bot de estrés (D146)
 
 // Las teclas fijas de cada pertrecho (AC-273; FIXED_KEYS de key-bindings.ts), en el orden de la barra (D136)
 export const PW_KEYS: Record<StockId, string> = { wind: '1', powder: '2', calibrated: '3', light: '4' };
@@ -67,27 +58,24 @@ export function powerFacts(power: PowerId, player: PlayerView | null, pw: ShipSn
   return { alive: alive && !!player, stock: player?.stock[power] ?? 0, end: powerEnd(pw, power), cooldownEnd: player?.cd[power] ?? 0, serverTime };
 }
 
-// Segundos enteros que se enseñan (PT-3): ceil(fin − serverTime), nunca 0 ni más que el total
-export const powerSeconds = (end: number, serverTime: number, total = POWER_DURATION) => Math.max(1, Math.min(total, Math.ceil(end - serverTime)));
+// ---- Textos (D139 y D146) ----
 
-// ---- Textos (D139 y la tabla de atributos de ART-DIRECTION «Pertrechos (1.4)») ----
-
-// El aviso de una pulsación que no hace nada, con la causa y qué hacer (D139). «listo en N s», como el `title` de la ranura
-// del marcado de las láminas (scripts/ux/pertrechos/hud.py), también para la Pólvora
+// El aviso de una pulsación que no hace nada, con la causa y qué hacer (D139): el mismo texto que daría el servidor (D146)
 export function powerRefusal(power: PowerId, block: Exclude<PowerBlock, 'dead'>, seconds: number): string {
-  if (block === 'active') return `${PW_NAMES[power]} ya está ${power === 'wind' ? 'activo' : 'activa'}`;
-  if (block === 'cooldown') return `${PW_NAMES[power]}: listo en ${seconds} s`;
-  return emptyText(power);
+  if (block === 'active') return powerActiveText(power);
+  if (block === 'cooldown') return powerCooldownText(power, seconds);
+  return noChargesText(power);
 }
 
-export function emptyText(id: StockId): string {
-  return id === 'wind' || id === 'powder' ? `Sin cargas de ${PW_SHORT[id]}: cómpralas en el puerto` : `Sin ${PW_NAMES[id]}: cómprala en el puerto`;
+// Un rechazo de un pertrecho que llega del servidor (una carrera: el estado del cliente iba un tick por detrás) se pinta como el
+// del cliente, con el icono del pertrecho y la clave de los pertrechos (D146, punto 3 del contrato). «Tu barco no está a flote»
+// y el tope de la tienda siguen su camino: el aviso de error y la línea de la tienda
+export function serverPwRefusal(text: string): StockId | null {
+  const refusal = refusalOf(text);
+  return refusal?.id && refusal.key !== 'stock-full' ? refusal.id : null;
 }
 
-// Sin ninguna munición especial, el botón Munición no tiene a qué pasar (AC-274 c). Texto de dev: D139 no lo trae
-export const NO_SPECIAL_AMMO_TEXT = 'Sin munición especial: cómprala en el puerto';
-
-// AC-271 y D139: el aviso de «se acabó la munición»
+// AC-271 y D139: el aviso de «se acabó la munición». No es un rechazo: solo lo genera el cliente
 export const ammoOutText = (ammo: SpecialAmmoId) => `Se acabó la ${PW_NAMES[ammo]}: vuelve la bala rasa`;
 
 // ---- Munición ----
@@ -141,15 +129,15 @@ export function powerSlot(power: PowerId, f: PowerFacts): SlotView {
   }
   if (block === 'cooldown') {
     const seconds = powerSeconds(f.cooldownEnd, f.serverTime, POWER_COOLDOWN);
-    return { state: 'cooldown', stock: f.stock, seconds, ending: false, sweep: clamp01(1 - (f.cooldownEnd - f.serverTime) / POWER_COOLDOWN), title: `${PW_NAMES[power]}: listo en ${seconds} s` };
+    return { state: 'cooldown', stock: f.stock, seconds, ending: false, sweep: clamp01(1 - (f.cooldownEnd - f.serverTime) / POWER_COOLDOWN), title: powerCooldownText(power, seconds) };
   }
-  if (block === 'empty') return { state: 'empty', stock: f.stock, seconds: 0, ending: false, sweep: 0, title: emptyText(power) };
+  if (block === 'empty') return { state: 'empty', stock: f.stock, seconds: 0, ending: false, sweep: 0, title: noChargesText(power) };
   return { state: 'ready', stock: f.stock, seconds: 0, ending: false, sweep: 0, title: `${PW_NAMES[power]} (${key})` };
 }
 
 export function ammoSlot(ammo: SpecialAmmoId, stock: number, loaded: AmmoId): SlotView {
   const key = PW_KEYS[ammo];
-  if (stock < 1) return { state: 'empty', stock: 0, seconds: 0, ending: false, sweep: 0, title: emptyText(ammo) };
+  if (stock < 1) return { state: 'empty', stock: 0, seconds: 0, ending: false, sweep: 0, title: noChargesText(ammo) };
   if (loaded === ammo) return { state: 'loaded', stock, seconds: 0, ending: false, sweep: 0, title: `${PW_NAMES[ammo]} cargada: ${stock} andanadas. Pulsa ${key} para volver a la rasa` };
   return { state: 'ready', stock, seconds: 0, ending: false, sweep: 0, title: `${PW_NAMES[ammo]} (${key}): ${stock} andanadas` };
 }

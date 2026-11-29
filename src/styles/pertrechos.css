@@ -64,6 +64,9 @@
 
 /* D139: el aviso de «se acabó la munición», un aviso de tipo aviso con el icono de la munición en su color */
 .toast--ammo svg { flex: none; color: var(--pw); }
+/* D146: en 844×390 (texto de 248 px) 5 de estos avisos van en 2 líneas; balance las iguala y el corte cae junto a los dos
+   puntos, sin una palabra sola abajo. En 1440 y 390 caben en 1 línea y no cambia nada */
+.toast--ammo .toast__text { text-wrap: balance; }
 
 /* D143: la bienvenida, sin modal. Panel del HUD con borde izquierdo de 4 px en oro y una flecha hacia los pertrechos */
 .pw-welcome {

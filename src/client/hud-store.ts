@@ -6,7 +6,7 @@ import { PlayerView, ShipState } from '../game/types';
 import type { Rank } from '../game/xp';
 import type { ConnectionState } from './game-client';
 import { SHOP_UNAVAILABLE, type Reward } from './hud-logic';
-import type { PwKind } from './pertrechos';
+import type { PwKind } from '../game/pertrechos-texts';
 import { familyDoneText, familyResolved, FAMILY_BUY_FAILED, FAMILY_SELECT_FAILED, FAMILY_TIMEOUT_MS, FamilyIntent, routeNotice } from './shop-logic';
 import type { Notice } from '../game/types';
 
