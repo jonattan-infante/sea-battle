@@ -19,7 +19,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Límites conocidos
 
-- **Los fps con tarjeta gráfica real y las 21 pruebas que la necesitan no se verifican en esta versión.** Los runners de macOS de GitHub no tienen GPU real. Sí se mide el rendimiento frente a la versión anterior en la misma máquina y el presupuesto de lo que se dibuja.
+- **Los fps con tarjeta gráfica real y las 21 pruebas que la necesitan no se verifican en esta versión.** Los runners de macOS de GitHub no tienen GPU real. La comparación de rendimiento con la versión anterior en esa misma máquina se mide, pero todavía no da veredicto, porque su medida no es estable; sí se comprueba el presupuesto de lo que se dibuja.
 
 ## [1.3.0] - 2026-11-17
 
