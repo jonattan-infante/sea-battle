@@ -11,7 +11,6 @@ import { DEATH_COUNTDOWN, DISCONNECT_GRACE, TICK_RATE, upgradePrice } from '../.
 import { C2S } from '../../src/game/protocol';
 import { ShipSnapshot } from '../../src/game/types';
 import { attack, shipOfPlayer } from '../../src/game/world';
-import { migrate } from '../db/migrate';
 import { createPool } from '../db/pool';
 import { createGameServer, GameServer, GameServerOptions, SNAPSHOT_KEYS } from '../game-server';
 import { createPgStore, ProgressStore } from '../persistence';
@@ -37,8 +36,8 @@ const spies: { release: () => void }[] = [];
 
 beforeAll(async () => {
   db = await createTestDb();
+  await db.migrate(); // O-195: con su propio plazo, no el de 3 s del pool de producción
   pool = createPool(db.url);
-  await migrate(pool);
 });
 
 afterAll(async () => {

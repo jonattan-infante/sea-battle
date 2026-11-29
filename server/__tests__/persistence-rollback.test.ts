@@ -17,7 +17,6 @@ import { C2S, S2C } from '../../src/game/protocol';
 import { Notice, PlayerView, ShipSnapshot, Welcome } from '../../src/game/types';
 import { shipOfPlayer } from '../../src/game/world';
 import { FAMILY_PRICE, upgradePrice } from '../../src/game/constants';
-import { migrate } from '../db/migrate';
 import { createPool } from '../db/pool';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
 import { createPgStore } from '../persistence';
@@ -43,8 +42,8 @@ const sockets: ClientSocket[] = [];
 
 beforeAll(async () => {
   db = await createTestDb();
+  await db.migrate(); // O-195: con su propio plazo, no el de 3 s del pool de producción
   pool = createPool(db.url);
-  await migrate(pool);
 });
 
 afterAll(async () => {

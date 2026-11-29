@@ -3,10 +3,7 @@
 // retrasa lo que le llega: si el servidor cerrara antes de escribir, el cliente vería la desconexión con la fila aún vieja
 import { execFileSync } from 'child_process';
 import net from 'net';
-import { Pool } from 'pg';
 import { Socket as ClientSocket } from 'socket.io-client';
-import { migrate } from '../db/migrate';
-import { createPool } from '../db/pool';
 import { C2S, S2C } from '../../src/game/protocol';
 import type { GameServer } from '../game-server';
 import type { FlushResult } from '../persistence';
@@ -26,9 +23,7 @@ const sockets: ClientSocket[] = [];
 
 beforeAll(async () => {
   db = await createTestDb();
-  const pool: Pool = createPool(db.url);
-  await migrate(pool);
-  await pool.end();
+  await db.migrate(); // O-195: con su propio plazo, no el de 3 s del pool de producción
 });
 
 afterAll(async () => {
