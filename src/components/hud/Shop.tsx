@@ -12,6 +12,8 @@ import {
   MAX_UPGRADE_LEVEL,
   PLAYER_SHIP_ORDER,
   PlayerShipClass,
+  POWER_COOLDOWN,
+  POWER_DURATION,
   SHIP_CLASSES,
   ShipFamily,
   UNDER_FIRE_WINDOW,
@@ -357,7 +359,7 @@ function PwCardView({ card, locked, flash, onBuy }: { card: PwCard; locked: bool
         </div>
         <div className="card__stats" data-testid={`pw-use-${card.id}`}>
           {card.power ? (
-            <>Dura <b>15 s</b> · otra vez a los <b>45 s</b></>
+            <>Dura <b>{POWER_DURATION} s</b> · otra vez a los <b>{POWER_COOLDOWN} s</b></>
           ) : (
             <><b>1 carga por andanada</b>, acierte o no</>
           )}

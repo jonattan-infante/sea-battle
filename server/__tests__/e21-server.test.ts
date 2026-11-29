@@ -9,7 +9,8 @@ import { io as ioClient, Socket as ClientSocket } from 'socket.io-client';
 import { MAX_PLAYERS, POWER_COOLDOWN, POWER_DURATION, STOCK_IDS, TICK_RATE, UNDER_FIRE_WINDOW } from '../../src/game/constants';
 import { C2S, S2C } from '../../src/game/protocol';
 import { GameEvent, Notice, PlayerView, ServerFrame, ShipDelta, Welcome } from '../../src/game/types';
-import { NO_CHARGES_TEXT, NOT_AFLOAT_TEXT, PORT_UNDER_FIRE_TEXT, POWER_ACTIVE_TEXT, POWER_COOLDOWN_TEXT, shipOfPlayer, spawnCaptain, spawnMerchant, STOCK_FULL_TEXT } from '../../src/game/world';
+import { noChargesText, NOT_AFLOAT_TEXT, stockFullText } from '../../src/game/pertrechos-texts';
+import { PORT_UNDER_FIRE_TEXT, shipOfPlayer, spawnCaptain, spawnMerchant } from '../../src/game/world';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
 
 const testAuth = async (auth: unknown) => {
@@ -146,7 +147,7 @@ describe('AC-260 sin progreso guardado: la intención real', () => {
     openSea('a');
     await send(a, C2S.buy, { itemId: 'ammo:light' });
     await advance(0.2);
-    expect(errorsOf(a)).toEqual([STOCK_FULL_TEXT, 'El astillero solo abre en el puerto']);
+    expect(errorsOf(a)).toEqual([stockFullText('wind'), 'El astillero solo abre en el puerto']);
     expect([a.me().gold, a.me().stock.light]).toEqual([600, 20]);
   });
 });
@@ -182,7 +183,8 @@ describe('AC-265 (a) y (c) por el socket: los rechazos no cambian el stock ni el
     await send(a, C2S.selectAmmo, { ammo: 'light' });
     await send(a, C2S.usePower, { power: 'shield' }); // AC-05: no llega al servidor
     await advance(0.1);
-    expect(errorsOf(a)).toEqual([POWER_ACTIVE_TEXT, POWER_COOLDOWN_TEXT, NO_CHARGES_TEXT, NOT_AFLOAT_TEXT, NOT_AFLOAT_TEXT]);
+    // D146: el texto final con su pertrecho y, el del enfriamiento, con los segundos del servidor (t0 + 44,1: falta 0,9 s)
+    expect(errorsOf(a)).toEqual(['Viento a favor ya está activo', 'Viento a favor: listo en 1 s', noChargesText('powder'), NOT_AFLOAT_TEXT, NOT_AFLOAT_TEXT]);
     expect(a.me().stock).toEqual({ wind: 3, powder: 0, calibrated: 20, light: 20 });
   });
 });
@@ -213,7 +215,7 @@ describe('AC-267 (d) y AC-268 por el socket', () => {
     await send(a, C2S.selectAmmo, { ammo: 'chain' });
     await send(a, C2S.selectAmmo, { ammo: 'normal', extra: 1 });
     await advance(0.1);
-    expect([a.me().am, errorsOf(a)]).toEqual(['calibrated', [NO_CHARGES_TEXT]]);
+    expect([a.me().am, errorsOf(a)]).toEqual(['calibrated', ['Sin Bala ligera: cómprala en el puerto']]);
     await send(a, C2S.selectAmmo, { ammo: 'normal' });
     await advance(0.1);
     expect(a.me().am).toBe('normal');

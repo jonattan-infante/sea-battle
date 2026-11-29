@@ -133,16 +133,24 @@ export async function enterGame(page: Page, base = ''): Promise<void> {
 
 // La bienvenida a los pertrechos (1.4; D143, AC-261 f) sale en cada entrada del invitado en cuanto no queda ninguna pista de
 // primera sesión, así que con `sea-battle-hints` = 3 sale al entrar. Las capturas y los tests que miden el HUD la cierran como
-// el jugador, con ✕. Devuelve si estaba
-export async function closePwWelcome(page: Page, timeout = 1500): Promise<boolean> {
+// el jugador, con ✕. Devuelve si estaba.
+// Se va sola a los 20 s (PW_WELCOME_MS), que cuentan desde que llega el Welcome, también bajo la portada de la entrada. En la
+// CI, la 2.ª página de un test tarda hasta ~20 s en entrar (VFX-30, CI 46285754855): la bienvenida se fue entre «visible y
+// estable» y el clic, y el clic esperaba para siempre a un botón que ya no existía. Si se va sola mientras se pulsa, ya está
+// cerrada: el clic tiene plazo y se espera a la primera de las 2 cosas. Desde AC-261 (f) del 2026-11-29 se abre al quitarse la
+// portada, unos commits de React después de ready(): de ahí los 3 s de espera
+export async function closePwWelcome(page: Page, timeout = 3000): Promise<boolean> {
   const welcome = page.getByTestId('pw-welcome');
   try {
     await welcome.waitFor({ state: 'visible', timeout });
   } catch {
     return false;
   }
-  await welcome.getByRole('button', { name: 'Cerrar' }).click();
-  await welcome.waitFor({ state: 'hidden' });
+  const hidden = welcome.waitFor({ state: 'hidden' });
+  const clicked = welcome.getByRole('button', { name: 'Cerrar' }).click({ timeout: 30_000 }).catch((e: Error) => e);
+  const first = await Promise.race([hidden.then(() => null), clicked]);
+  if (first instanceof Error && (await welcome.isVisible())) throw first;
+  await hidden;
   return true;
 }
 

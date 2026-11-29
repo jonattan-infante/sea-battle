@@ -3,7 +3,8 @@
 import { AMMO_PRICE, POWER_PRICE, UNDER_FIRE_WINDOW } from '../constants';
 import { buyPayload, parseBuy, parseShopItem, shopItemId } from '../protocol';
 import { Player, Ship, World } from '../types';
-import { applyBuy, PORT_UNDER_FIRE_TEXT, planBuy, ShopItem, STOCK_FULL_TEXT } from '../world';
+import { NOT_AFLOAT_TEXT, stockFullText } from '../pertrechos-texts';
+import { applyBuy, PORT_UNDER_FIRE_TEXT, planBuy, ShopItem } from '../world';
 import { emptyWorld, placePlayer, run } from './helpers';
 
 const WIND: ShopItem = { kind: 'stock', id: 'wind' };
@@ -48,7 +49,7 @@ describe('AC-260 — Comprar', () => {
     const { world, player } = inPort();
     player.stock.wind = 5;
     const before = unchanged(player);
-    expect(buyNow(world, WIND)).toEqual({ ok: false, reason: STOCK_FULL_TEXT });
+    expect(buyNow(world, WIND)).toEqual({ ok: false, reason: stockFullText('wind') });
     expect(unchanged(player)).toBe(before);
     player.stock.wind = 4;
     expect(buyNow(world, WIND).ok).toBe(true);
@@ -59,7 +60,7 @@ describe('AC-260 — Comprar', () => {
     const { world, player } = inPort();
     player.stock.calibrated = 81;
     const before = unchanged(player);
-    expect(buyNow(world, CALIBRATED)).toEqual({ ok: false, reason: STOCK_FULL_TEXT });
+    expect(buyNow(world, CALIBRATED)).toEqual({ ok: false, reason: 'Lleno: tope de 100 andanadas de Bala calibrada' });
     expect(unchanged(player)).toBe(before);
     player.stock.calibrated = 80;
     expect(buyNow(world, CALIBRATED).ok).toBe(true);
@@ -98,7 +99,7 @@ describe('AC-260 — Comprar', () => {
     for (const state of ['sinking', 'dead'] as const) {
       ship.state = state;
       const before = unchanged(player);
-      expect(buyNow(world, WIND)).toEqual({ ok: false, reason: 'Tu barco no está a flote' });
+      expect(buyNow(world, WIND)).toEqual({ ok: false, reason: NOT_AFLOAT_TEXT });
       expect(unchanged(player)).toBe(before);
     }
   });
@@ -132,7 +133,7 @@ describe('AC-282 (f) — los topes son de la compra, no de la fila', () => {
   test('con wind: 7 juega con 7 cargas y no deja comprar wind hasta bajar de 5', () => {
     const { world, player } = inPort();
     player.stock.wind = 7;
-    expect(buyNow(world, WIND)).toEqual({ ok: false, reason: STOCK_FULL_TEXT });
+    expect(buyNow(world, WIND)).toEqual({ ok: false, reason: stockFullText('wind') });
     player.stock.wind = 5;
     expect(buyNow(world, WIND).ok).toBe(false);
     player.stock.wind = 4;

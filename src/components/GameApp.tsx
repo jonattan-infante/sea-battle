@@ -39,7 +39,8 @@ import { dismissPwWelcome, familyArrived, MeHud, noticeArrived, pwWelcomeArrived
 import { actionOf, isArrowCode, routeKey, ViewAction } from '../client/key-bindings';
 import { closeOnOtherWindows, useOptions } from '../client/options-store';
 import { predictedShip, rememberShip } from '../client/own-ship-memory';
-import { ammoForKey, ammoOutText, ammoRanOut, emptyText, loadedAmmo, nextAmmo, NO_SPECIAL_AMMO_TEXT, powerBlock, powerFacts, powerRefusal, powerSeconds } from '../client/pertrechos';
+import { ammoForKey, ammoOutText, ammoRanOut, loadedAmmo, nextAmmo, powerBlock, powerFacts, powerRefusal, serverPwRefusal } from '../client/pertrechos';
+import { NO_SPECIAL_AMMO_TEXT, noChargesText, powerSeconds } from '../game/pertrechos-texts';
 import { glbKey } from '../client/models/ship-glb';
 import { attachOverlays, createRuntime, disposeRuntime, GameRuntime } from '../client/runtime';
 import GameCanvas from './game/GameCanvas';
@@ -352,10 +353,14 @@ export default function GameApp({ guest }: { guest: boolean }) {
       client.onPlayer(familyArrived), // después de guardar el estado: el cambio de familia se resuelve con él (D101)
       // Con el Astillero abierto, los avisos salen dentro (O-48); la compra de una familia, con su propio aviso (D101). El rechazo
       // del servidor bajo fuego es el aviso del puerto, con la llama, y sustituye al de la pulsación en lugar de apilarse (D125):
-      // va a la columna del HUD porque bajo fuego el Astillero se cierra (AC-253), y al cerrarse se olvida la familia en curso
-      client.onNotice((n) =>
-        isPortUnderFireText(n.text) ? hud.pushToast('danger', n.text, undefined, { key: PORT_FIRE_TOAST_KEY, fire: true }) : noticeArrived(n)
-      ),
+      // va a la columna del HUD porque bajo fuego el Astillero se cierra (AC-253), y al cerrarse se olvida la familia en curso.
+      // El rechazo de un pertrecho (una carrera) se pinta como el del cliente: aviso con su icono que sustituye al anterior (D146)
+      client.onNotice((n) => {
+        const pw = n.kind === 'error' ? serverPwRefusal(n.text) : null;
+        if (pw) hud.pushToast('warn', n.text, undefined, { key: PW_TOAST_KEY, pw });
+        else if (isPortUnderFireText(n.text)) hud.pushToast('danger', n.text, undefined, { key: PORT_FIRE_TOAST_KEY, fire: true });
+        else noticeArrived(n);
+      }),
       client.onEvent(onEvent),
       client.onWelcome((w) => {
         setWelcome(w);
@@ -506,7 +511,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
         if (!me || me.state !== 'alive' || !player) return;
         const next = ammoForKey(ammo, client.myAmmo());
         if (next !== 'normal' && player.stock[next] < 1) {
-          useHud.getState().pushToast('warn', emptyText(next), undefined, { key: PW_TOAST_KEY, pw: next });
+          useHud.getState().pushToast('warn', noChargesText(next), undefined, { key: PW_TOAST_KEY, pw: next });
           return;
         }
         client.selectAmmo(next);

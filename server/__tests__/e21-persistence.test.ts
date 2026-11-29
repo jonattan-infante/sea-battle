@@ -10,7 +10,8 @@ import { Server } from 'socket.io';
 import { Socket as ClientSocket } from 'socket.io-client';
 import { AMMO_PRICE, POWER_PRICE, TICK_RATE, UNDER_FIRE_WINDOW } from '../../src/game/constants';
 import { C2S } from '../../src/game/protocol';
-import { shipOfPlayer, spawnMerchant, STOCK_FULL_TEXT } from '../../src/game/world';
+import { NOT_AFLOAT_TEXT, stockFullText } from '../../src/game/pertrechos-texts';
+import { shipOfPlayer, spawnMerchant } from '../../src/game/world';
 import { createPool } from '../db/pool';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
 import { createPgStore } from '../persistence';
@@ -159,12 +160,12 @@ describe('AC-260 con progreso guardado: la intención real', () => {
     const player = world().players.get('u-ana')!;
     const ship = shipOfPlayer(world(), 'u-ana')!;
     const cases: [string, () => void, string, unknown][] = [
-      ['(c) 5 de wind', () => (player.stock.wind = 5), STOCK_FULL_TEXT, { itemId: 'power:wind' }],
-      ['(d) 81 de calibrated', () => ((player.stock.wind = 2), (player.stock.calibrated = 81)), STOCK_FULL_TEXT, { itemId: 'ammo:calibrated' }],
+      ['(c) 5 de wind', () => (player.stock.wind = 5), stockFullText('wind'), { itemId: 'power:wind' }],
+      ['(d) 81 de calibrated', () => ((player.stock.wind = 2), (player.stock.calibrated = 81)), stockFullText('calibrated'), { itemId: 'ammo:calibrated' }],
       ['(e) sin oro', () => ((player.stock.calibrated = 40), (player.gold = 99)), `Necesitas ${POWER_PRICE} de oro`, { itemId: 'power:powder' }],
       ['(f) fuera de la zona', () => ((player.gold = 600), (ship.pos = { x: 200, z: -380 })), 'El astillero solo abre en el puerto', { itemId: 'ammo:light' }],
       ['(g) bajo fuego en la zona', () => ((ship.pos = { x: 60, z: 40 }), (ship.underFireUntil = world().time + UNDER_FIRE_WINDOW)), 'Bajo fuego: el puerto abre tras 10 s sin disparos', { itemId: 'ammo:light' }],
-      ['(h) hundido', () => ((ship.underFireUntil = -Infinity), (ship.state = 'sinking')), 'Tu barco no está a flote', { itemId: 'power:wind' }]
+      ['(h) hundido', () => ((ship.underFireUntil = -Infinity), (ship.state = 'sinking')), NOT_AFLOAT_TEXT, { itemId: 'power:wind' }]
     ];
     for (const [label, arrange, reason, payload] of cases) {
       arrange();
