@@ -1,0 +1,191 @@
+// Capturas de los pertrechos (1.4; ART-DIRECTION «Pertrechos (1.4)», PT-11) para comparar con las láminas en qa-artifacts/:
+// A (D130) el barco potenciado y B (D135) las 4 andanadas en 3 instantes, con el escaparate sintético del runtime; C (D136) el
+// estado de AC-276 y el de la ligera, D (D141) el mismo en móvil, E (D142) la pestaña Pertrechos y F (D143) la bienvenida, con
+// un servidor propio y el escenario "pertrechos". Lo que no se puede reproducir igual va al log de cada captura.
+import fs from 'node:fs';
+import path from 'node:path';
+import { Browser, expect, Page, test } from '@playwright/test';
+import { PERTRECHOS } from '../server/scenarios';
+import { closePwWelcome, enterGame, me, ships, waitFor } from './helpers';
+import { sailTo } from './net';
+import { OwnServer, startOwnServer } from './own-server';
+
+const OUT = path.join(__dirname, '..', 'qa-artifacts');
+const SIZES = [
+  { name: 'desktop', width: 1440, height: 900, mobile: false },
+  { name: 'mobile', width: 390, height: 844, mobile: true },
+  { name: 'mobile-landscape', width: 844, height: 390, mobile: true }
+] as const;
+type Size = (typeof SIZES)[number];
+
+async function newPage(browser: Browser, vp: Size): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.mobile, hasTouch: vp.mobile, deviceScaleFactor: vp.mobile ? 2 : 1 });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3')); // pistas vistas
+  // Un invitado nuevo en cada carga: entra con los pertrechos de bienvenida y con la bienvenida
+  await page.addInitScript(() => localStorage.setItem('sea-battle-guest-id', `cap${Math.random().toString(36).slice(2, 10)}`));
+  return page;
+}
+
+const shot = (page: Page, vp: Size, name: string) => page.screenshot({ path: path.join(OUT, `${vp.name}-pertrechos-${name}.png`) });
+
+// Congela el bucle de frames (como en capture.spec): el lienzo, el HUD y las placas quedan en el último frame pintado
+const freeze = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const raf = window.requestAnimationFrame.bind(window);
+        raf(() => {
+          const queued: FrameRequestCallback[] = [];
+          window.requestAnimationFrame = (cb) => (queued.push(cb), 0);
+          (window as unknown as { __thaw: () => void }).__thaw = () => {
+            window.requestAnimationFrame = raf;
+            queued.splice(0).forEach((cb) => raf(cb));
+          };
+          raf(() => raf(() => resolve()));
+        });
+      })
+  );
+const thaw = (page: Page) => page.evaluate(() => (window as unknown as { __thaw: () => void }).__thaw());
+
+test.describe('Capturas de pertrechos @capture', () => {
+  let server: OwnServer;
+  test.beforeAll(async () => {
+    fs.mkdirSync(OUT, { recursive: true });
+    server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'pertrechos' });
+  });
+  test.afterAll(async () => {
+    await server?.kill();
+  });
+
+  for (const vp of SIZES) {
+    // F (D143) y E (D142): la bienvenida al entrar y la pestaña con las cifras de la Fragata con todo a N3 y 250 de oro
+    test(`F y E: la bienvenida y la pestaña Pertrechos en ${vp.name} (${vp.width}×${vp.height})`, async ({ browser }) => {
+      test.setTimeout(120_000);
+      const page = await newPage(browser, vp);
+      try {
+        await enterGame(page, server.url);
+        await expect(page.getByTestId('pw-welcome')).toBeVisible();
+        await page.waitForTimeout(500); // el fundido de entrada (200 ms) y el primer latido del anillo de oro
+        await shot(page, vp, 'F-bienvenida');
+        await closePwWelcome(page);
+        if (vp.mobile) await page.getByTestId('m-port').tap();
+        else await page.keyboard.press('p');
+        await expect(page.getByTestId('shop')).toBeVisible();
+        await page.getByTestId('tab-pertrechos').click();
+        await expect(page.getByTestId('pw-tab')).toBeVisible();
+        await page.waitForTimeout(300);
+        await shot(page, vp, 'E-tienda');
+      } finally {
+        await page.context().close();
+      }
+    });
+
+    // C (D136) en escritorio y D (D141) en móvil: Viento activo 9 s con 2 cargas, Pólvora en enfriamiento (27 s) con 1 y la
+    // calibrada cargada con 13, en el puesto y con el mercante seleccionado (la lámina tiene una Cañonera: el escenario no lleva
+    // NPC con IA). Después, la de la ligera: la ligera cargada, su círculo de 95 m con el fantasma de 80 y su icono en el panel
+    // del objetivo, y el Viento en sus últimos 3 s. «Se acabó la Bala calibrada» no sale aquí (pide gastar las 13): lo prueba
+    // AC-271 en e2e/pertrechos.spec.ts
+    test(`C y D: el estado de AC-276 y el de la ligera en ${vp.name} (${vp.width}×${vp.height})`, async ({ browser }) => {
+      test.setTimeout(180_000);
+      const page = await newPage(browser, vp);
+      try {
+        await enterGame(page, server.url);
+        await closePwWelcome(page);
+        const post = PERTRECHOS.post;
+        await sailTo(page, post.x, post.z);
+        await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - post.x, s.z - post.z) < 3, 60_000, 250);
+        await page.waitForTimeout(1500); // el barco termina de frenar
+        const merchant = (await ships(page)).find((s) => s.kind === 'merchant')!;
+        await page.evaluate((id) => window.__SEA_BATTLE__!.select(id), merchant.id);
+        await page.keyboard.press('3');
+        // El enfriamiento cuenta desde la activación (45 s): la Pólvora 18 s antes de la captura deja 27 s; el Viento, 6 s antes, 9
+        await page.keyboard.press('2');
+        await page.waitForTimeout(12_000);
+        await page.keyboard.press('1');
+        await page.waitForTimeout(6_000);
+        await freeze(page);
+        const state = await page.evaluate(() =>
+          ['wind', 'powder', 'calibrated'].map((k) => {
+            const el = document.querySelector<HTMLElement>(`[data-testid="btn-${k}"]`)!;
+            return `${k} ${el.dataset.powerState ?? el.dataset.powerBlock ?? (el.getAttribute('aria-pressed') === 'true' ? 'cargada' : 'lista')} ${el.dataset.powerSeconds ?? ''} ×${el.dataset.stock}`;
+          })
+        );
+        console.log(`C/D ${vp.name}: ${state.join(' · ')}`);
+        await shot(page, vp, vp.mobile ? 'D-movil' : 'C-hud');
+        await thaw(page);
+        // La de la ligera, con el Viento en sus últimos 3 s
+        await page.keyboard.press('4');
+        await page.waitForTimeout(6_500);
+        await freeze(page);
+        console.log(`C-ligera ${vp.name}: Viento ${await page.getByTestId('btn-wind').getAttribute('data-power-seconds')} s, círculo ${await page.evaluate(() => (window.__SEA_BATTLE__!.runtime() as unknown as { effectiveRangeM(): number }).effectiveRangeM())} m`);
+        await shot(page, vp, vp.mobile ? 'D-movil-ligera' : 'C-ligera');
+        await thaw(page);
+      } finally {
+        await page.context().close();
+      }
+    });
+  }
+
+  // A (D130) y B (D135): el escaparate sintético con los poderes. A: el propio con los 2 poderes, la Capitana Morgana con el
+  // Viento en la fase apagada de sus últimos 3 s y la Balandra con la Pólvora (la lámina usa otras clases y familias: lo que se
+  // compara es la regla de cada estado, VFX-27 a VFX-29). B: la andanada del propio al pirata con cada munición, en el fogonazo,
+  // en vuelo y en el impacto
+  for (const vp of SIZES.slice(0, 2)) {
+    test(`A y B: el barco potenciado y las andanadas especiales en ${vp.name} (${vp.width}×${vp.height})`, async ({ browser }) => {
+      test.setTimeout(180_000);
+      const page = await newPage(browser, vp);
+      try {
+        await enterGame(page, server.url);
+        await closePwWelcome(page);
+        await page.evaluate(() => {
+          const rt = window.__SEA_BATTLE__!.runtime();
+          (window as unknown as { __scene: unknown }).__scene = rt.startScene('showcase', { cannonLevel: 3, powers: true });
+        });
+        await page.waitForTimeout(2000);
+        // La fase apagada de los últimos 3 s de la Capitana Morgana (D133): su intensidad a 0,25
+        const level = () => page.evaluate(() => (window.__SEA_BATTLE__!.runtime() as unknown as { view(id: string): { wind: number } | undefined }).view('ally')?.wind ?? -1);
+        // La fase dura 250 ms y congelar tarda 2 frames: si al congelar ya cambió, se espera a la siguiente (cada 500 ms)
+        for (let tries = 0; ; tries++) {
+          await waitFor(level, (w) => w === 0.25, 25_000, 20);
+          await freeze(page);
+          if ((await level()) === 0.25 || tries === 5) break;
+          await thaw(page);
+        }
+        console.log(`A ${vp.name}: la Capitana Morgana a ${await level()} (fase apagada de los últimos 3 s)`);
+        await shot(page, vp, 'A-potenciado');
+        await thaw(page);
+
+        const types = [
+          { name: 'rasa', am: undefined, pf: false },
+          { name: 'calibrada', am: 'c', pf: false },
+          { name: 'ligera', am: 'l', pf: false },
+          { name: 'polvora', am: undefined, pf: true }
+        ] as const;
+        // 95 m a 120 m/s: 0,8 s de vuelo. Los instantes son aproximados (el reloj de la escena avanza con los frames)
+        const instants = [
+          { name: '1-fogonazo', ms: 60 },
+          { name: '2-vuelo', ms: 400 },
+          { name: '3-impacto', ms: 820 }
+        ];
+        for (const t of types) {
+          for (const i of instants) {
+            await page.waitForTimeout(1500); // que acabe lo de la anterior
+            await page.evaluate(([am, pf]) => {
+              const scene = (window as unknown as { __scene: { setVolley(s: string, am?: string, pf?: boolean): void; fire(s: string): void } }).__scene;
+              scene.setVolley('me', (am as string) || undefined, pf as boolean);
+              scene.fire('me');
+            }, [t.am ?? '', t.pf] as const);
+            await page.waitForTimeout(i.ms);
+            await freeze(page);
+            await shot(page, vp, `B-${t.name}-${i.name}`);
+            await thaw(page);
+          }
+        }
+        await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stopScene());
+      } finally {
+        await page.context().close();
+      }
+    });
+  }
+});
