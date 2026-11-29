@@ -605,6 +605,12 @@ jobs:
     if: needs.ac235.outputs.staging == 'true' && needs.deploy-staging.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 240
+    # O-189 (QA-85): una medida de (e) es de un solo SHA. Un push al PR de la versión redespliega staging y lanza otra
+    # entrada con el mismo usuario QA: la nueva cancela la que esté en curso (aquí o en entry-staging-mac, el mismo grupo),
+    # en vez de correr las 2 a la vez (AC-133). El SHA se comprueba al empezar y al terminar
+    concurrency:
+      group: entry-staging
+      cancel-in-progress: true
     permissions:
       contents: read
     env:
@@ -638,6 +644,14 @@ jobs:
           E2E_CLERK_EXTERNAL_ID: sea-battle-qa
           AC227_RUNS: '20'
         run: npx playwright test -c playwright.remote.config.ts entry --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
+      # O-189: si staging cambió de SHA durante la medida, no vale
+      - name: Staging sigue en el SHA del PR
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          commit="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 -H 'Cache-Control: no-store' "$BASE_URL/healthz" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit") or "")')"
+          echo "staging sirve ${commit}; el PR es ${SHA}"
+          test "$commit" = "$SHA"
       - name: Tapar los datos de sesión de Clerk
         if: ${{ !cancelled() }}
         run: python3 scripts/ci/redact_clerk.py redact test-results qa-artifacts
@@ -662,6 +676,12 @@ jobs:
     if: ${{ !cancelled() && needs.entry-staging.result == 'failure' }}
     runs-on: macos-15
     timeout-minutes: 240
+    # O-189 (QA-85): una medida de (e) es de un solo SHA. Un push al PR de la versión redespliega staging y lanza otra
+    # entrada con el mismo usuario QA: la nueva cancela la que esté en curso (aquí o en entry-staging-mac, el mismo grupo),
+    # en vez de correr las 2 a la vez (AC-133). El SHA se comprueba al empezar y al terminar
+    concurrency:
+      group: entry-staging
+      cancel-in-progress: true
     permissions:
       contents: read
     env:
@@ -695,6 +715,14 @@ jobs:
           E2E_CLERK_EXTERNAL_ID: sea-battle-qa
           AC227_RUNS: '20'
         run: npx playwright test -c playwright.remote.config.ts entry --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
+      # O-189: si staging cambió de SHA durante la medida, no vale
+      - name: Staging sigue en el SHA del PR
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          commit="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 -H 'Cache-Control: no-store' "$BASE_URL/healthz" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit") or "")')"
+          echo "staging sirve ${commit}; el PR es ${SHA}"
+          test "$commit" = "$SHA"
       - name: Tapar los datos de sesión de Clerk
         if: ${{ !cancelled() }}
         run: python3 scripts/ci/redact_clerk.py redact test-results qa-artifacts

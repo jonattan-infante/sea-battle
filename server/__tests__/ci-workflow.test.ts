@@ -285,6 +285,10 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     for (const name of JOBS.slice(1, 4)) expect(job(name)).toMatch(/^ {4}needs: ac235$/m);
     for (const name of ['ac90-relative', 'clerk-captures']) expect(job(name)).toContain("if: needs.ac235.outputs.all == 'true'");
     expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all\]\n {8}default: 'no'$/m);
+    // O-186 (QA-85): un solo workflow_dispatch, con e2e (AC-234) primero y después mac y baseline
+    expect(CI.match(/^ {2}workflow_dispatch:$/gm)).toHaveLength(1);
+    const dispatch = CI.slice(CI.indexOf('\n  workflow_dispatch:\n'), CI.indexOf('\npermissions:'));
+    expect([...dispatch.matchAll(/^ {6}([a-z0-9_]+):$/gm)].map((m) => m[1])).toEqual(['e2e', 'mac', 'baseline']);
   });
 
   test('(a) en macos-15, con la clasificación de gpu_probe.py y sin fallar si no hay GPU real', () => {
@@ -321,6 +325,16 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     const mac = job('entry-staging-mac');
     expect(mac).toContain("if: ${{ !cancelled() && needs.entry-staging.result == 'failure' }}");
     expect(mac).toContain('runs-on: macos-15');
+    // O-189 (QA-85): un push durante la medida cancela la que esté en curso, en vez de lanzar otra con el mismo usuario
+    // QA a la vez, y el SHA de staging se comprueba al empezar y al terminar
+    for (const j of [e, mac]) {
+      expect(j).toMatch(/^ {4}concurrency:\n {6}group: entry-staging\n {6}cancel-in-progress: true$/m);
+      const steps = j.split(/\n {6}- /);
+      const measure = steps.findIndex((s) => s.startsWith('name: La entrada contra staging'));
+      expect(steps.findIndex((s) => s.startsWith('name: Staging sirve el SHA del PR'))).toBeLessThan(measure);
+      expect(steps[measure + 1]).toMatch(/^name: Staging sigue en el SHA del PR\n/);
+      expect(steps[measure + 1]).toContain('test "$commit" = "$SHA"');
+    }
     const gate = job('ac235');
     expect(gate).toContain('if [ "$EVENT" = pull_request ]; then all=true; staging=true;'); // a mano, nunca (e)
   });
