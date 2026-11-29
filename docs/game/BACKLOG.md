@@ -3985,3 +3985,63 @@ Jonattan, 2026-11-29: «Ya no tenemos el mac». La CI tiene el runner `macos-15`
 **Deja de estar pendiente de Jonattan:** la pregunta del runner con GPU. Producto solo se la vuelve a plantear en un caso, decidido antes (decisión 1 de «QA-86, QA-87 y QA-88», último recurso): si v3 no pasa su verificación ni con el plan B y (b) queda informativo, la 1.4 saldría sin ninguna medida del coste por frame, y eso cambia la premisa.
 
 **Sigue pendiente de Jonattan:** AC-236 (la credencial de la BD de prod y dónde se guarda el volcado), el visto bueno a la tanda de evaluadores de AC-277 cuando esté lista, y el botón de cada versión.
+
+## SP-01 — Spike: WebGPU · P3, fuera de la 1.4
+*Lo pide Jonattan el 2026-11-29, hacia las 20:40Z, y lo trajo el lead. Literal: «Anotalo como un spike en el proyecto usar webgpu». Lo registra producto. `SP-` es un prefijo nuevo, para los spikes: investigación con un tope de tiempo, cuyo entregable es un informe y no código de producción. Va al final del archivo, sin notas en otras líneas.*
+
+**La pregunta que responde:** ¿mejora WebGPU lo que se ve y el coste por frame frente al WebGL de hoy, y con qué riesgo de compatibilidad? Con la respuesta, producto decide si abre una épica de migración o no.
+
+**Por qué P3 y fuera de la 1.4:**
+- **No hay ningún dato de que el render sea hoy el cuello de botella.** El peor caso de AC-197 con los poderes da 52 draw calls de 100 y 166 303 triángulos de 250 000 (QA-95 §2; AC-281 a).
+- **Es una migración grande.** El manual de three.js dice que `ShaderMaterial`, `RawShaderMaterial` y `onBeforeCompile()` «are not supported in `WebGPURenderer`», y que esa parte «must be ported to node materials and TSL» ([three.js, WebGPURenderer](https://threejs.org/manual/pages/webgpurenderer.html)). En `src/` los usan 8 archivos de producción (`git grep` de producto): `ocean-material.ts`, `sail-visibility.ts`, `ship-geometry.ts`, `ship-shadow.ts`, `runtime.ts` y `vfx/balls.ts`, `particles.ts` y `rings.ts`.
+- **Con la opción A, la CI no tiene GPU real** para medir fps («AC-235 (c) y (d): Jonattan elige la opción A», justo arriba).
+- **three.js sigue recomendando `WebGLRenderer`** para lo que es solo WebGL 2, y avisa de que, según la escena, se pueden encontrar «missing features or a better performance with `WebGLRenderer`» (misma fuente).
+
+**El riesgo de compatibilidad (a noviembre de 2025, [web.dev](https://web.dev/blog/webgpu-supported-major-browsers)):**
+
+| Navegador | WebGPU |
+|---|---|
+| Chrome y Edge de escritorio | Desde la 113, en Windows, macOS y ChromeOS. Linux no figura en la lista |
+| Chrome en Android | Desde la 121, con Android 12 o posterior y GPU Qualcomm o ARM |
+| Firefox | Windows desde la 141; macOS ARM desde la 145. «Support for Linux, Android, and Intel-based Macs is in progress» |
+| Safari | macOS, iOS e iPadOS 26 |
+
+Así que el respaldo a WebGL 2 es obligatorio durante un tiempo. `WebGPURenderer` lo trae: «If a device/browser doesn't support WebGPU, the renderer can automatically fall back to using a WebGL 2 backend» ([three.js](https://threejs.org/manual/pages/webgpurenderer.html)). Que ese respaldo sea más lento que el `WebGLRenderer` de hoy lo dicen hilos del foro de three.js, no la documentación: es HIPÓTESIS, y la prueba la mide. No hay datos de qué navegadores usan los jugadores de Sea Battle. El informe lo dice, sin inventar cuotas.
+
+**Antes de la prueba de concepto, ux define el objetivo visual.** Qué mejora se busca (por ejemplo, el océano, las partículas o la luz) es terreno de `game-ux`. Lo entrega como cualquier diseño: con una imagen en `docs/game/art/` y sus cifras (`CLAUDE.md`), y diciendo si cree que WebGL podría darlo al mismo coste. Sin ese objetivo, la prueba solo mediría el coste, y el informe lo diría así.
+
+**La prueba de concepto, acotada:**
+- **El océano y un barco** con `WebGPURenderer`, frente a la misma escena con el `WebGLRenderer` de hoy. El barco es el Navío español, el GLB más pesado (`ship_line_es`, 117 196 B), con su KTX2 y su sombra. El océano y los materiales del barco se portan a TSL.
+- **Los 3 caminos, en la misma escena y la misma máquina:** (1) el `WebGLRenderer` de hoy; (2) `WebGPURenderer` con WebGPU; (3) `WebGPURenderer` con su respaldo a WebGL 2 (`forceWebGL: true`).
+- **Fuera de la prueba:** las islas, los VFX, el HUD y el multijugador. El informe estima su coste de migración por inventario (los archivos de arriba, React Three Fiber y drei, y los cargadores de KTX2 y meshopt), sin portarlos.
+- **Sin código de producción:** vive en una rama `spike/webgpu` que no se fusiona. Nada entra en `src/` ni en `server/`.
+- **Tope:** lo fija el lead antes de empezar; producto propone 2 jornadas de dev y 1 de QA. Si se agota, el informe sale con lo que haya medido.
+
+**Cómo se mide, con la opción A:**
+
+| Qué | Dónde | Por qué allí |
+|---|---|---|
+| Que los 3 caminos arrancan y pintan la escena, y qué adaptador da `navigator.gpu.requestAdapter()` | CI: el runner `macos-15` y Linux con llvmpipe | Es funcional. Si el runner macOS ofrece WebGPU con su Metal paravirtual es HIPÓTESIS; la sonda de AC-235 (a) lo puede registrar. En Linux, el camino (3) es el que cuenta |
+| Las draw calls y los triángulos (`renderer.info`) | CI | Son contadores de la CPU y no dependen de la GPU |
+| El trabajo por frame del hilo principal, en p95, de los 3 caminos | CI, en el runner `macos-15`, en relativo y con el método de AC-235 (b) (A/A, pares alternos y la misma máquina) | Lo relativo vale sin GPU real, como en (b). Lo absoluto, no |
+| Los fps absolutos, el tiempo de GPU (`timestamp-query`, si está) y la calidad visual frente a la imagen de ux | Un equipo con GPU real. El de QA tiene una AMD Radeon integrada (radeonsi renoir), de la clase de un portátil común (QA-95 §1) | La CI no tiene GPU real. En Chrome para Linux, WebGPU puede pedir flags: el informe dice cuáles. Es un dato de un solo equipo, para decidir, y no una puerta de versión (Jonattan, 2026-11-17: «No debemos depender de un equipo puntual») |
+| Móvil real (Android con Qualcomm o ARM, iOS 26) | Fuera de la prueba | No hay dispositivos en el proyecto. El informe lo deja como riesgo abierto |
+
+**El entregable: un informe** en `docs/game/SPIKE-01-WEBGPU.md` (lo escribe dev y QA coteja las medidas), con:
+1. la tabla de los 3 caminos: draw calls, triángulos, p95 por frame en relativo, fps y tiempo de GPU en el equipo de QA;
+2. las capturas frente a la imagen de ux;
+3. el inventario de migración, con lo que hay que portar a TSL y lo que no funciona con `WebGPURenderer`;
+4. la matriz de compatibilidad, con su fuente y su fecha;
+5. **la recomendación: épica sí o no.**
+
+**Cuándo sale «épica sí»** (decidido antes de medir; si no se cumplen las 3, es «no»):
+- (a) ux ve su objetivo en la captura de WebGPU y dice que con WebGL no se alcanza al mismo coste;
+- (b) el p95 por frame con WebGPU es ≤ 1,00 × el del `WebGLRenderer` de hoy, en el runner y en el equipo de QA;
+- (c) el respaldo a WebGL 2 queda ≤ 1,10 × el `WebGLRenderer` de hoy, la cota de AC-235 (b). Si no, los jugadores sin WebGPU pagarían la migración, y la alternativa sería mantener 2 renderers, que el informe tiene que costear.
+
+**Con un «no»,** el informe dice qué lo haría cambiar; por ejemplo, que Firefox saque WebGPU en Linux y Android, o que un perfil muestre el render como el cuello de botella.
+
+**WebAssembly queda descartado como vía para los gráficos:**
+- **Acelera el código de la CPU, no la GPU,** y ya se usa donde compensa: el transcodificador de KTX2 (`public/basis/dc5e5d6a/basis_transcoder.wasm`) y `MeshoptDecoder` (`src/client/models/ship-glb.ts`).
+- **No hay ningún dato de que el JS del cliente sea el cuello de botella.** Los presupuestos medidos son las draw calls y los commits de React (AC-89, AC-83 y AC-85), y la simulación corre en el servidor (regla 1 de `CLAUDE.md`).
+- **Solo se reabre** si un perfil muestra que el JS del cliente, y no el render ni React, se lleva la mayor parte del frame.
