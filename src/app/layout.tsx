@@ -6,6 +6,7 @@ import { CLERK_APPEARANCE, CLERK_LOCALIZATION } from "../lib/clerk-theme";
 import { SITE } from "./site";
 import "./globals.css";
 import "../styles/world-overlays.css";
+import "../styles/pertrechos.css"; // 1.4 (ART-DIRECTION «Pertrechos (1.4)»): tras globals.css y world-overlays.css
 
 // Tipografía: ART-DIRECTION §13
 const pirata = Pirata_One({ variable: "--font-pirate", weight: "400", subsets: ["latin", "latin-ext"], display: "swap" });

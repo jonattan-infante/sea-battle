@@ -2,7 +2,7 @@
 // HUD (ART-DIRECTION §12). React solo pinta cuando cambian los datos del store; lo que avanza con el reloj
 // (recarga, protección, cuenta atrás) se actualiza por ref desde un único requestAnimationFrame.
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { FamilyChoice, PlayerShipClass, PowerId, REPAIR_RATE, REPAIR_RATE_UNDER_FIRE, ShipFamily, SpecialAmmoId } from '../../game/constants';
+import { FamilyChoice, PlayerShipClass, PowerId, REPAIR_RATE, REPAIR_RATE_UNDER_FIRE, ShipFamily, SpecialAmmoId, StockId } from '../../game/constants';
 import { rankLabel, rankOf } from '../../game/xp';
 import type { GameClient } from '../../client/game-client';
 import { HINTS } from '../../client/hints';
@@ -25,6 +25,7 @@ import {
   zoneSlotOf
 } from '../../client/hud-logic';
 import { MeHud, Relation, TargetHud, useHud } from '../../client/hud-store';
+import { ammoButton, ammoSlot, loadedAmmo, powerFacts, powerSlot, PW_KEYS, PW_SHORT, PwKind, SlotView } from '../../client/pertrechos';
 import { isArrowCode } from '../../client/key-bindings';
 import { useOptions } from '../../client/options-store';
 import { HUD_BLOCKS_EVENT } from '../../client/overlays';
@@ -247,6 +248,12 @@ function TargetPanel({ actions }: { actions: HudActions }) {
           {target.state === 'alive' ? (
             <>
               <span data-testid="target-distance">{target.distance} m</span>
+              {/* D140: con la Bala ligera cargada, su icono va tras la distancia */}
+              {target.rangeAmmo && (
+                <span className="pw-light hud-target__ammo" data-testid="range-ammo" aria-label="Bala ligera cargada" role="img">
+                  <PwIcon kind="light" size={12} />
+                </span>
+              )}
               {target.relation !== 'self' && (
                 <span className={range === '✓ En alcance' ? 'in-range' : 'out-range'} data-testid="target-range">
                   · {range}
@@ -409,6 +416,191 @@ function Feed() {
   );
 }
 
+// ---------- Pertrechos (1.4; ART-DIRECTION «Pertrechos (1.4)», D136, D137 y D141) ----------
+// Las ranuras de la barra y los botones táctiles. React pinta lo fijo (icono, tecla y nombre); el estado, las cargas, los
+// segundos y el barrido los escribe por ref el ticker del HUD, solo cuando cambian: 0 commits de React por segundo con un
+// poder activo (AC-281 b). Los atributos son los de la tabla «Atributos para el e2e»
+const POWERS: readonly PowerId[] = ['wind', 'powder'];
+const AMMOS: readonly SpecialAmmoId[] = ['calibrated', 'light'];
+
+function setAttr(el: HTMLElement, name: string, value: string | null) {
+  if (value === null) el.removeAttribute(name);
+  else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+
+// La vista de un pertrecho ahora mismo: las cargas y el enfriamiento de la vista privada, el fin del poder del último estado
+// del barco propio (sin el retraso de interpolación) y la munición con la intención pendiente
+function pwView(kind: StockId, client: GameClient, now: number): SlotView {
+  const s = useHud.getState();
+  const player = s.player;
+  if (kind === 'wind' || kind === 'powder') return powerSlot(kind, powerFacts(kind, player, client.ownPowers(), s.me?.state === 'alive', client.serverTime(now)));
+  return ammoSlot(kind, player?.stock[kind] ?? 0, loadedAmmo(client.myAmmo(now), player));
+}
+
+interface PwRefs {
+  root: React.RefObject<HTMLButtonElement | null>;
+  stock: React.RefObject<HTMLSpanElement | null>;
+  count: React.RefObject<HTMLSpanElement | null>;
+  sweep?: React.RefObject<HTMLSpanElement | null>;
+}
+
+function usePwPainter(kind: StockId, client: GameClient, refs: PwRefs) {
+  useLayoutEffect(() => {
+    const power = kind === 'wind' || kind === 'powder';
+    let key = '';
+    let sweep = -1;
+    const paint = (now: number) => {
+      const el = refs.root.current;
+      if (!el) return;
+      const v = pwView(kind, client, now);
+      const timed = v.state === 'active' || v.state === 'cooldown';
+      const sw = refs.sweep?.current;
+      if (sw && timed && Math.abs(v.sweep - sweep) > 0.004) {
+        sweep = v.sweep;
+        sw.style.setProperty('--p', v.sweep.toFixed(3));
+      }
+      const k = `${v.state}|${v.seconds}|${v.ending}|${v.stock}|${v.title}`;
+      if (k === key) return;
+      key = k;
+      el.classList.toggle('is-power-active', v.state === 'active');
+      el.classList.toggle('is-ending', v.ending);
+      el.classList.toggle('is-loaded', v.state === 'loaded');
+      el.dataset.stock = String(v.stock);
+      setAttr(el, 'data-power-state', v.state === 'active' ? 'active' : null);
+      setAttr(el, 'data-power-seconds', timed ? String(v.seconds) : null);
+      setAttr(el, 'data-power-ending', v.ending ? '' : null);
+      const blocked = v.state === 'cooldown' || v.state === 'empty';
+      setAttr(el, 'aria-disabled', blocked ? 'true' : null);
+      setAttr(el, 'data-power-block', blocked ? v.state : null);
+      if (!power) {
+        setAttr(el, 'aria-pressed', v.state === 'loaded' ? 'true' : 'false');
+        setAttr(el, 'data-ammo-loaded', v.state === 'loaded' ? '' : null);
+      }
+      el.title = v.title;
+      const stock = refs.stock.current;
+      if (stock) {
+        stock.textContent = power ? `×${v.stock}` : String(v.stock);
+        stock.classList.toggle('is-zero', v.stock === 0);
+      }
+      const count = refs.count.current;
+      if (count) {
+        count.textContent = timed ? String(v.seconds) : '';
+        count.hidden = !timed;
+      }
+      if (!timed && sw) {
+        sweep = -1;
+        sw.style.removeProperty('--p');
+      }
+    };
+    paint(performance.now());
+    return addTicker(paint);
+  }, [kind, client, refs]);
+}
+
+function PwSlot({ client, kind, alive, onPress }: { client: GameClient; kind: StockId; alive: boolean; onPress: () => void }) {
+  const refs = useRef<PwRefs>({ root: React.createRef(), stock: React.createRef(), count: React.createRef(), sweep: React.createRef() }).current;
+  usePwPainter(kind, client, refs);
+  return (
+    <button
+      type="button"
+      ref={refs.root}
+      className={`slot slot--pw pw-${kind}`}
+      disabled={!alive}
+      onClick={onPress}
+      data-testid={`btn-${kind}`}
+      data-pertrecho={kind}
+    >
+      <span className="slot__key">{PW_KEYS[kind]}</span>
+      <span className="slot__icon"><PwIcon kind={kind} size={28} /></span>
+      <span className="slot__label">{PW_SHORT[kind]}</span>
+      <span className="slot__sweep" ref={refs.sweep} />
+      <span className="slot__stock" ref={refs.stock} aria-hidden="true" />
+      <span className="slot__count" ref={refs.count} aria-hidden="true" hidden />
+    </button>
+  );
+}
+
+// Viento y Pólvora en táctil (D141): 52 × 52 con el icono de 22, como los de hoy
+function MobilePower({ client, power, alive, onPress }: { client: GameClient; power: PowerId; alive: boolean; onPress: () => void }) {
+  const refs = useRef<PwRefs>({ root: React.createRef(), stock: React.createRef(), count: React.createRef() }).current;
+  usePwPainter(power, client, refs);
+  return (
+    <button
+      type="button"
+      ref={refs.root}
+      className={`hud-mobile-btn hud-mobile-btn--pw hud-mobile-btn--${power} pw-${power}`}
+      disabled={!alive}
+      onClick={onPress}
+      data-testid={`m-${power}`}
+      data-pertrecho={power}
+      data-hud-block=""
+      aria-label={PW_SHORT[power]}
+    >
+      <PwIcon kind={power} size={22} />
+      <span className="hud-mobile-btn__label">{PW_SHORT[power]}</span>
+      <span className="slot__stock" ref={refs.stock} aria-hidden="true" />
+      <span className="slot__count" ref={refs.count} aria-hidden="true" hidden />
+    </button>
+  );
+}
+
+// El botón Munición (D141; AC-274 c): enseña la cargada (icono, nombre corto y andanadas) y un toque pasa a la siguiente con
+// cargas. Los 3 iconos están montados y se enseña uno: cambiar de munición no pasa por React
+const AMMO_ICONS: readonly PwKind[] = ['normal', 'calibrated', 'light'];
+
+function MobileAmmo({ client, alive, onPress }: { client: GameClient; alive: boolean; onPress: () => void }) {
+  const root = useRef<HTMLButtonElement>(null);
+  const label = useRef<HTMLSpanElement>(null);
+  const stock = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    let key = '';
+    const paint = (now: number) => {
+      const el = root.current;
+      if (!el) return;
+      const player = useHud.getState().player;
+      const stocks = player?.stock ?? { wind: 0, powder: 0, calibrated: 0, light: 0 };
+      const v = ammoButton(loadedAmmo(client.myAmmo(now), player), stocks);
+      const k = `${v.ammo}|${v.stock}`;
+      if (k === key) return;
+      key = k;
+      for (const kind of AMMO_ICONS) el.classList.toggle(`pw-${kind}`, kind === v.ammo);
+      el.classList.toggle('is-loaded', v.ammo !== 'normal');
+      el.dataset.ammo = v.ammo;
+      el.setAttribute('aria-label', v.aria);
+      el.querySelectorAll<SVGElement>('[data-ammo-icon]').forEach((svg) => {
+        svg.style.display = svg.dataset.ammoIcon === v.ammo ? '' : 'none';
+      });
+      if (label.current) label.current.textContent = v.label;
+      if (stock.current) {
+        stock.current.textContent = String(v.stock);
+        stock.current.hidden = v.ammo === 'normal';
+      }
+    };
+    paint(performance.now());
+    return addTicker(paint);
+  }, [client]);
+  return (
+    <button
+      type="button"
+      ref={root}
+      className="hud-mobile-btn hud-mobile-btn--pw hud-mobile-btn--ammo pw-normal"
+      disabled={!alive}
+      onClick={onPress}
+      data-testid="m-ammo"
+      data-hud-block=""
+      aria-label="Munición: Rasa"
+    >
+      {AMMO_ICONS.map((kind) => (
+        <span key={kind} data-ammo-icon={kind} style={{ display: kind === 'normal' ? undefined : 'none', lineHeight: 0 }}>
+          <PwIcon kind={kind} size={22} />
+        </span>
+      ))}
+      <span className="hud-mobile-btn__label" ref={label}>{PW_SHORT.normal}</span>
+      <span className="slot__stock" ref={stock} aria-hidden="true" hidden />
+    </button>
+  );
+}
+
 // ---------- Acciones ----------
 
 interface ActionModel {
@@ -544,6 +736,10 @@ function ActionBar({ client, actions }: { client: GameClient; actions: HudAction
         <span className="slot__label">Puerto</span>
         {fire && <PortFire client={client} until={m.underFireUntil} />}
       </button>
+      {/* D136: un separador de 2 px y las 4 ranuras de los pertrechos, con las teclas 1 a 4 de izquierda a derecha */}
+      <span className="hud-actions__sep" aria-hidden="true" />
+      {POWERS.map((p) => <PwSlot key={p} client={client} kind={p} alive={m.alive} onPress={() => actions.usePower(p)} />)}
+      {AMMOS.map((a) => <PwSlot key={a} client={client} kind={a} alive={m.alive} onPress={() => actions.pressAmmo(a)} />)}
     </nav>
   );
 }
@@ -584,6 +780,8 @@ function MobileButtons({ client, actions }: { client: GameClient; actions: HudAc
         <span className="hud-mobile-btn__label">Puerto</span>
         {fire && <PortFire client={client} until={m.underFireUntil} />}
       </button>
+      {POWERS.map((p) => <MobilePower key={p} client={client} power={p} alive={m.alive} onPress={() => actions.usePower(p)} />)}
+      <MobileAmmo client={client} alive={m.alive} onPress={actions.cycleAmmo} />
     </>
   );
 }

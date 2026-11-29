@@ -263,6 +263,7 @@ export const RING_COLORS = {
   own: '#F2C14E',
   rangeIn: '#3DDC97',
   rangeOut: '#F5F1E6',
+  rangeGhost: '#F5F1E6', // 1.4 (D140, VFX-SPEC §17.6): el alcance sin munición especial, 1 px continuo a α 0,30
   shield: '#BDEBFF',
   click: '#E6F7FF',
   clickCross: '#FF7A7A',

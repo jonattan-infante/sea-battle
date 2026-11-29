@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import { useAuth, useUser } from '@clerk/nextjs';
 import { FamilyChoice, PlayerShipClass, POWER_COOLDOWN, PowerId, ShipFamily, SpecialAmmoId } from '../game/constants';
+import { effectiveRange } from '../game/stats';
 import { GameEvent, Welcome } from '../game/types';
 import { probeServerOnce } from '../client/exit-probe';
 import type { Arrow } from '../client/free-view';
@@ -38,7 +39,7 @@ import { familyArrived, MeHud, noticeArrived, resetSaveWarning, sameShallow, sta
 import { actionOf, isArrowCode, routeKey, ViewAction } from '../client/key-bindings';
 import { closeOnOtherWindows, useOptions } from '../client/options-store';
 import { predictedShip, rememberShip } from '../client/own-ship-memory';
-import { ammoForKey, ammoOutText, ammoRanOut, emptyText, nextAmmo, NO_SPECIAL_AMMO_TEXT, powerBlock, powerFacts, powerRefusal, powerSeconds } from '../client/pertrechos';
+import { ammoForKey, ammoOutText, ammoRanOut, emptyText, loadedAmmo, nextAmmo, NO_SPECIAL_AMMO_TEXT, powerBlock, powerFacts, powerRefusal, powerSeconds } from '../client/pertrechos';
 import { glbKey } from '../client/models/ship-glb';
 import { attachOverlays, createRuntime, disposeRuntime, GameRuntime } from '../client/runtime';
 import GameCanvas from './game/GameCanvas';
@@ -260,13 +261,16 @@ export default function GameApp({ guest }: { guest: boolean }) {
       const player = client.player;
       const cannon = cannonFor(player);
       hudSignals.reloadMs = cannon.reload * 1000;
+      // «En alcance» y «Atacando», con el alcance efectivo de la munición cargada (AC-279; GDD §7b): +15 m con la Bala ligera
+      const ammo = loadedAmmo(client.myAmmo(), player);
+      const range = effectiveRange(cannon.range, ammo);
       let me: MeHud | null = null;
       if (mine) {
         // Atacando / reparando según la última intención del jugador, no el estado interpolado (DT-01)
         const targetId = client.myTargetId();
         const repairing = client.myRepairing();
         const attacked = targetId ? client.getShip(targetId) : undefined;
-        const inRange = !!attacked && inCannonRange(Math.hypot(attacked.x - mine.x, attacked.z - mine.z), cannon.range);
+        const inRange = !!attacked && inCannonRange(Math.hypot(attacked.x - mine.x, attacked.z - mine.z), range);
         me = {
           shipId: mine.id,
           name: mine.name,
@@ -296,7 +300,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
       let target: TargetHud | null = null;
       if (sel && selectedId) {
         // AC-31 (1.1): se compara sin redondear, como el servidor, y se muestra redondeada hacia arriba
-        const range = targetDistance(mine ? Math.hypot(sel.x - mine.x, sel.z - mine.z) : 0, cannon.range);
+        const dist = targetDistance(mine ? Math.hypot(sel.x - mine.x, sel.z - mine.z) : 0, range);
         target = {
           id: sel.id,
           name: sel.name,
@@ -307,11 +311,12 @@ export default function GameApp({ guest }: { guest: boolean }) {
           hp: sel.hp,
           maxHp: sel.maxHp,
           state: sel.state,
-          distance: range.shown,
-          inRange: range.inRange,
+          distance: dist.shown,
+          inRange: dist.inRange,
           attackable: canAttackClient(client, mine, sel),
           level: sel.level,
-          danger: targetDanger(sel, player)
+          danger: targetDanger(sel, player),
+          rangeAmmo: ammo === 'light' ? 'light' : null
         };
       }
 
