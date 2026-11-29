@@ -147,3 +147,9 @@
 .wo-float[data-kind="others"] .wo-float__pf { font-size: 15px; }
 /* El número es un bloque: con el barril delante, los 2 van en una fila (sin barril, la caja es la de siempre) */
 .wo-float__rise { display: flex; align-items: center; }
+/* D143: los 2 textos de la bienvenida (el de escritorio con las teclas; el de táctil, más corto y sin ellas) */
+.pw-welcome__text--touch { display: none; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .pw-welcome__text--wide, .pw-welcome__keys { display: none; }
+  .pw-welcome__text--touch { display: block; }
+}

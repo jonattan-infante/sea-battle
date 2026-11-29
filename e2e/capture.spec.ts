@@ -9,7 +9,7 @@ import { PORTS } from '../playwright.config';
 import { RANKS } from '../src/game/constants';
 import { DANGER, LEGIBILITY, LEGIBILITY_165, LEGIBILITY_165_390, LEGIBILITY_165_HARBOR, LEGIBILITY_I2, LEGIBILITY_I2_90 } from '../server/scenarios';
 import { postFamilyPlayers } from './family-visitors';
-import { enterGame, me, ships, waitFor } from './helpers';
+import { closePwWelcome, enterGame, me, ships, waitFor } from './helpers';
 import { startOwnServer } from './own-server';
 
 const OUT = path.join(__dirname, '..', 'qa-artifacts');
@@ -386,6 +386,7 @@ test.describe('Capturas @capture', () => {
     for (const p of [page, other]) await p.addInitScript(() => localStorage.setItem('sea-battle-hints', '3')); // pistas vistas
     await enterGame(page, url);
     await enterGame(other, url);
+    for (const p of [page, other]) await closePwWelcome(p); // la bienvenida de los pertrechos (D143), como el jugador
     await moveTo(page, self.x, self.z);
     await moveTo(other, otherPost.x, otherPost.z);
     for (const [p, post] of [[page, self], [other, otherPost]] as const)
@@ -432,6 +433,7 @@ test.describe('Capturas @capture', () => {
         try {
           await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3')); // pistas vistas
           await enterGame(page, server.url);
+          await closePwWelcome(page);
           const bots = postFamilyPlayers(server.url, rel.spec.posts.map((p) => ({ classId, family: p.family, harbor: LEGIBILITY_165_HARBOR, via: p.via, post: p.post })));
           others = bots;
           await moveTo(page, LEGIBILITY.self.x, LEGIBILITY.self.z);
@@ -510,6 +512,7 @@ test.describe('Capturas @capture', () => {
   async function galleryCapture(page: Page, url: string, opts: { hud?: boolean; myShipId?: string } = {}) {
     await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3')); // pistas vistas
     await enterGame(page, url);
+    await closePwWelcome(page);
     await moveTo(page, FLEET_WAIT.x, FLEET_WAIT.z);
     await waitFor(
       () => page.evaluate(() => ({ s: window.__SEA_BATTLE__!.me() as { x: number; z: number; protectedUntil: number } | null, t: window.__SEA_BATTLE__!.serverTime() })),

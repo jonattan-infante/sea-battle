@@ -131,6 +131,21 @@ export async function enterGame(page: Page, base = ''): Promise<void> {
   await page.waitForFunction(() => window.__SEA_BATTLE__?.ready() === true, null, { timeout: 120_000 });
 }
 
+// La bienvenida a los pertrechos (1.4; D143, AC-261 f) sale en cada entrada del invitado en cuanto no queda ninguna pista de
+// primera sesión, así que con `sea-battle-hints` = 3 sale al entrar. Las capturas y los tests que miden el HUD la cierran como
+// el jugador, con ✕. Devuelve si estaba
+export async function closePwWelcome(page: Page, timeout = 1500): Promise<boolean> {
+  const welcome = page.getByTestId('pw-welcome');
+  try {
+    await welcome.waitFor({ state: 'visible', timeout });
+  } catch {
+    return false;
+  }
+  await welcome.getByRole('button', { name: 'Cerrar' }).click();
+  await welcome.waitFor({ state: 'hidden' });
+  return true;
+}
+
 // El GLB de la Balandra en el manifiesto antes de entrar (AC-193). GameApp asigna window.__SEA_BATTLE__ en el efecto que
 // sigue a crear el runtime, antes de que llegue la bienvenida y del primer frame: la trampa pone ahí la URL, como si
 // viniera en SHIP_GLB. El barco del invitado es la Balandra
