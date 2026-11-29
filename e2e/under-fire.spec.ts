@@ -14,6 +14,7 @@ import fs from 'fs';
 import path from 'path';
 import { expect, Locator, Page, test, TestInfo } from '@playwright/test';
 import { UNDER_FIRE } from '../server/scenarios';
+import { cadence, msBound, REACT_COMMIT_FRAMES, syncDue } from './frame-rule';
 import { DebugShip, enterGame, hud, me, MIN_FRAME_MS, ships, slowFrames, waitFor } from './helpers';
 import { sailTo } from './net';
 import { OwnServer, startOwnServer } from './own-server';
@@ -32,44 +33,6 @@ test.beforeEach(async ({ context }) => {
 const PORT_TEXT = (n: number) => `Bajo fuego: el puerto abre tras ${n} s sin disparos`;
 const SAFE_R = 110;
 const EXPIRY_MS = 200; // AC-254 y AC-255: el aviso cambia ≤ 200 ms después de uf o del cruce, con la escena a ≥ 30 fps
-const SYNC_MS = 100; // el ciclo del sync del HUD (GameApp.tsx): lo que toma de cada snapshot, lo toma cada 100 ms
-const FPS30_MS = 34; // O-157: los ms solo se asertan con la mediana entre frames ≤ 34 ms (≥ 30 fps)
-
-// O-158 (BACKLOG; CI del PR #90, run 43935027066): con 650 ms entre frames, la tienda salió cerrada en el frame 2 y no en el 1.
-// Producto da 1 frame de margen a todo lo de (b), sea cual sea la causa. HIPÓTESIS del lead, sin traza: el sync cambia el
-// store entre 2 frames, pero el DOM cambia en una tarea posterior de React (la tienda se cierra en un useEffect, Shop.tsx) que
-// cae detrás del rAF del frame siguiente. La regla (a) no lleva margen: allí el cambio lo hace el ticker en el frame
-const REACT_COMMIT_FRAMES = 1;
-
-// (b) El índice del frame en que, como mucho, tiene que verse lo que toma el sync a partir del frame i: el primero que empieza
-// más de 100 ms después, más REACT_COMMIT_FRAMES (o el final de la muestra si no hay tantos)
-function syncDue(frames: { p: number }[], i: number): number {
-  const j = frames.findIndex((f, k) => k > i && f.p - frames[i].p > SYNC_MS);
-  return j < 0 ? frames.length : Math.min(frames.length, j + REACT_COMMIT_FRAMES);
-}
-
-// La cadencia de una muestra: la mediana, el p90 y el máximo entre frames, en ms
-type Cadence = { frames: number; median: number; p90: number; max: number };
-function cadence(frames: { p: number }[]): Cadence {
-  const d = frames.slice(1).map((f, i) => f.p - frames[i].p).sort((a, b) => a - b);
-  const at = (q: number) => (d.length ? d[Math.min(d.length - 1, Math.floor(q * d.length))] : Infinity);
-  return { frames: frames.length, median: at(0.5), p90: at(0.9), max: d.length ? d[d.length - 1] : Infinity };
-}
-const describeCadence = (c: Cadence) => `${c.frames} frames, entre frames mediana ${c.median.toFixed(0)} / p90 ${c.p90.toFixed(0)} / máx. ${c.max.toFixed(0)} ms`;
-
-// La cota en ms de una medida tomada por frame: se aserta solo si esa muestra va a ≥ 30 fps (al menos 6 frames y mediana ≤
-// 34 ms); si no, va al log y a las anotaciones del test como NO VERIFICADA, con la cadencia
-function msBound(label: string, ms: number, bound: number, c: Cadence): void {
-  const cad = describeCadence(c);
-  if (c.frames >= 6 && c.median <= FPS30_MS) {
-    console.log(`${label}: ${ms.toFixed(0)} ms (cota ${bound} ms, asertada) · ${cad}`);
-    expect(ms, `${label} (${cad})`).toBeLessThanOrEqual(bound);
-    return;
-  }
-  const why = `${label}: ${ms.toFixed(0)} ms NO VERIFICADA (la cota de ${bound} ms solo se aserta a ≥ 30 fps) · ${cad}`;
-  console.log(why);
-  test.info().annotations.push({ type: 'NO VERIFICADA', description: why });
-}
 
 // Un frame del HUD: el reloj, la marca del barco propio (interpolado, el que pinta el HUD), el estado del hueco de aviso,
 // el número y los botones
