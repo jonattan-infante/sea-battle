@@ -23,7 +23,7 @@ import { Browser, expect, test } from '@playwright/test';
 import { NO_FAMILY } from '../../src/game/constants';
 import { SHIP_GLB } from '../../src/client/models/ship-glb';
 import { entryOf, waitFor } from '../helpers';
-import { CADENCE_MAX_MS, CADENCE_NOT_VERIFIED, entryFrameGaps } from './cadence';
+import { CADENCE_MAX_MS, CADENCE_NOT_VERIFIED, entryFrameGaps, medianGap, recordFrames } from '../cadence';
 import { baseUrl, notVerified, stateFile } from './env';
 import { health, saveRun, waitForGame } from './game';
 
@@ -79,8 +79,6 @@ const pct = (xs: number[], p: number) => {
   return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)];
 };
 
-const median = (xs: number[]) => (xs.length ? pct(xs, 50) : NaN);
-
 const url = () => baseUrl();
 const newContext = (browser: Browser) => browser.newContext({ baseURL: url().origin, storageState: stateFile(url()), viewport: { width: 1440, height: 900 } });
 
@@ -121,18 +119,14 @@ async function once(browser: Browser, own: Own, profile: Profile, arm: Run['arm'
       const p = new URL(r.url()).pathname;
       if (FILES.includes(p)) encodings.add(`${path.extname(p)}: ${r.headers()['content-encoding'] ?? 'identity'}`);
     });
+    // La cadencia: la hora de cada frame (requestAnimationFrame, la misma base que performance.now) hasta 60 s, con el
+    // registro común de e2e/cadence.ts
+    await page.addInitScript(recordFrames, { untilMs: 60_000 });
     await page.addInitScript(
       ([key, value, hoy]) => {
         localStorage.setItem(key as string, value as string);
-        const w = window as unknown as { __WELCOME_AT__: number; __FRAMES__: number[] };
+        const w = window as unknown as { __WELCOME_AT__: number };
         w.__WELCOME_AT__ = 0;
-        // La cadencia: la hora de cada frame (requestAnimationFrame, la misma base que performance.now) hasta 60 s
-        w.__FRAMES__ = [];
-        const tick = (t: number) => {
-          w.__FRAMES__.push(t);
-          if (t < 60_000) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
         let debug: { runtime(): unknown } | undefined;
         Object.defineProperty(window, '__SEA_BATTLE__', {
           configurable: true,
@@ -161,8 +155,8 @@ async function once(browser: Browser, own: Own, profile: Profile, arm: Run['arm'
       () =>
         page.evaluate((files) => {
           const es = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map((e) => ({ path: new URL(e.name).pathname, end: e.responseEnd, transfer: e.transferSize, encoded: e.encodedBodySize, body: e.decodedBodySize }));
-          const w = window as unknown as { __WELCOME_AT__: number; __FRAMES__: number[] };
-          return { done: files.filter((f) => es.some((e) => e.path === f && e.end > 0)).length, es: es.filter((e) => files.includes(e.path)), welcomeAt: w.__WELCOME_AT__, frames: [...w.__FRAMES__] };
+          const w = window as unknown as { __WELCOME_AT__: number; __SEA_BATTLE_FRAMES__: number[] };
+          return { done: files.filter((f) => es.some((e) => e.path === f && e.end > 0)).length, es: es.filter((e) => files.includes(e.path)), welcomeAt: w.__WELCOME_AT__, frames: [...w.__SEA_BATTLE_FRAMES__] };
         }, FILES),
       (t) => t.done === FILES.length,
       90_000,
@@ -224,7 +218,7 @@ test.describe('AC-235 (e): la entrada de AC-227 (c) contra el despliegue', () =>
         transfer: { min: Math.min(...runs.map((r) => r.transfer)), max: Math.max(...runs.map((r) => r.transfer)) },
         encoded: { min: Math.min(...runs.map((r) => r.encoded)), max: Math.max(...runs.map((r) => r.encoded)) },
         // La mediana de los ms entre frames de todas las corridas del brazo, durante la entrada
-        cadence: { hoy: median(of('hoy').flatMap((r) => r.frameGaps)), B: median(of('B').flatMap((r) => r.frameGaps)), maxB: CADENCE_MAX_MS },
+        cadence: { hoy: medianGap(of('hoy').flatMap((r) => r.frameGaps)), B: medianGap(of('B').flatMap((r) => r.frameGaps)), maxB: CADENCE_MAX_MS },
         encodings: [...new Set(runs.flatMap((r) => r.encodings))],
         onDisk: ON_DISK,
         cota: COTA

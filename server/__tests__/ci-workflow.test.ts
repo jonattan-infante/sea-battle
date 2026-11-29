@@ -268,8 +268,9 @@ describe('AC-234: e2e de invitado sin Clerk', () => {
 // staging, tras deploy-staging; (f) las capturas de Clerk, tapadas. Ningún secreto de Railway, y los de Clerk solo en
 // el paso que los usa
 describe('AC-235: lo que medía el Mac, en la CI', () => {
-  // *Cambiado a propósito con la 1.4 (decisión 2 de «QA-90, QA-91 y QA-92»):* (e) solo en macOS, sin entry-staging-mac
-  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging'];
+  // *Cambiado a propósito con la 1.4 (decisiones 2 y 4 de «QA-90, QA-91 y QA-92»):* (e) solo en macOS, sin
+  // entry-staging-mac, y (d), los @gpu en macOS (gpu-tests)
+  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging', 'gpu-tests'];
   const stepsOf = (name: string) => job(name).split(/\n {6}- /);
 
   test('ac235: el PR de una versión (hacia main, desde este repo, con la etiqueta staging) o a mano; nunca cualquier PR', () => {
@@ -285,7 +286,8 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(gate).toMatch(/permissions: \{\}/);
     for (const name of JOBS.slice(1, 4)) expect(job(name)).toMatch(/^ {4}needs: ac235$/m);
     for (const name of ['ac90-relative', 'clerk-captures']) expect(job(name)).toContain("if: needs.ac235.outputs.all == 'true'");
-    expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all, entry\]\n {8}default: 'no'$/m); // entry: (e) a mano
+    // entry: (e) a mano; gpu: solo (d), para su run de prueba
+    expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all, entry, gpu\]\n {8}default: 'no'$/m);
     // O-186 (QA-85): un solo workflow_dispatch, con e2e (AC-234) primero y después mac y baseline
     expect(CI.match(/^ {2}workflow_dispatch:$/gm)).toHaveLength(1);
     const dispatch = CI.slice(CI.indexOf('\n  workflow_dispatch:\n'), CI.indexOf('\npermissions:'));
@@ -294,6 +296,7 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
 
   test('(a) en macos-15, con la clasificación de gpu_probe.py y sin fallar si no hay GPU real', () => {
     const probe = job('gpu-probe');
+    expect(probe).toContain("if: needs.ac235.outputs.probe == 'true'"); // todo menos mac=gpu
     expect(probe).toContain('runs-on: macos-15');
     expect(probe).toContain('npx tsx scripts/ci/gpu-probe.ts | tee "$RUNNER_TEMP/gpu.jsonl"');
     expect(probe).toContain('python3 -B scripts/ci/gpu_probe.py < "$RUNNER_TEMP/gpu.jsonl"');
@@ -350,6 +353,39 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     const gate = job('ac235');
     expect(gate).toContain('if [ "$EVENT" = pull_request ]; then all=true; staging=true;');
     expect(gate).toContain('[ "$MAC" = entry ] && staging=true || staging=false;'); // a mano, solo con mac=entry
+  });
+
+  // AC-235 (d) (decisión 4): los @gpu en el runner macOS de (a), aunque la sonda dé paravirtual, con la cadencia de cada test
+  // al log y el veredicto de gpu-verdict.ts (un NO VERIFICADO por cadencia no tumba el job; un rojo de verdad, sí)
+  test('(d) los @gpu en macos-15 sin depender de la sonda, sin reintentos, con el veredicto por test y sin secretos', () => {
+    const d = job('gpu-tests');
+    expect(d).toMatch(/^ {4}needs: ac235$/m); // no gpu-probe: corre aunque dé paravirtual
+    expect(d).toContain("if: needs.ac235.outputs.gpu == 'true'");
+    expect(d).toMatch(/^ {4}runs-on: macos-15$/m);
+    // Sin los comentarios del job siguiente, que job() arrastra (el de ac90-relative cita llvmpipe)
+    expect(d.split('\n').filter((l) => !/^ {2}#/.test(l)).join('\n')).not.toMatch(/llvmpipe|ubuntu|EGL_PLATFORM|secrets\./);
+    expect(d).toContain('for flag in --use-angle=metal --enable-gpu-rasterization --ignore-gpu-blocklist; do grep -q -- "$flag" "$RUNNER_TEMP/webgl.txt"; done');
+    expect(d).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk');
+    const steps = stepsOf('gpu-tests');
+    const run = steps.findIndex((x) => x.startsWith('name: Los @gpu (AC-235 d)'));
+    expect(steps[run]).toContain('npx playwright test --grep @gpu --retries=0 --reporter=list,json ||');
+    expect(steps[run]).toContain('PLAYWRIGHT_JSON_OUTPUT_FILE: gpu-report.json');
+    expect(steps[run + 1]).toMatch(/^name: Veredicto por test \(AC-235 d\)\n/);
+    expect(steps[run + 1]).toContain('shell: bash'); // pipefail: el tee no tapa el código de salida
+    expect(steps[run + 1]).toContain('npx tsx scripts/ci/gpu-verdict.ts gpu-report.json | tee -a "$GITHUB_STEP_SUMMARY"');
+    expect(d).toMatch(/retention-days: 7$/m);
+    // La sonda de GPU de los GPU_ARGS de darwin: los 3 flags de Metal de AC-204 (d)
+    const config = fs.readFileSync(path.join(__dirname, '..', '..', 'playwright.config.ts'), 'utf8');
+    expect(config).toContain("? ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist']");
+    const gate = job('ac235');
+    expect(gate).toContain('then all=true; staging=true; gpu=true; probe=true;'); // en el PR de la versión
+    expect(gate).toContain('case "$MAC" in all|gpu) gpu=true ;; *) gpu=false ;; esac; [ "$MAC" = gpu ] && probe=false || probe=true;');
+    // Los specs con @gpu toman test de e2e/gpu-cadence.ts, que deja la cadencia de cada uno
+    const e2e = path.join(__dirname, '..', '..', 'e2e');
+    for (const f of fs.readdirSync(e2e).filter((n) => n.endsWith('.spec.ts'))) {
+      const src = fs.readFileSync(path.join(e2e, f), 'utf8');
+      if (/test\([`'"][^\n]*@gpu/.test(src)) expect([f, src.includes("import { test } from './gpu-cadence';")]).toEqual([f, true]);
+    }
   });
 
   test('los secretos de Clerk solo en el paso que los usa, salida por redact_clerk.py, y nada se sube sin tapar y comprobar', () => {

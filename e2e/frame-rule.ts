@@ -4,9 +4,10 @@
 // ≥ 30 fps en esa misma muestra (mediana entre frames ≤ 34 ms). Si no llega, la medida queda NO VERIFICADA (anotación del
 // test), no en rojo. E2E_MIN_FRAME_MS frena los frames de la página para comprobarlo (e2e/helpers.ts, slowFrames)
 import { expect, test } from '@playwright/test';
+import { CADENCE_MAX_MS } from './cadence';
 
 export const SYNC_MS = 100; // el ciclo del sync del HUD (GameApp.tsx): lo que toma de cada snapshot, lo toma cada 100 ms
-export const FPS30_MS = 34; // O-157: los ms solo se asertan con la mediana entre frames ≤ 34 ms (≥ 30 fps)
+export const FPS30_MS = CADENCE_MAX_MS; // O-157: los ms solo se asertan con la mediana entre frames ≤ 34 ms (≥ 30 fps)
 
 // O-158 (BACKLOG; CI del PR #90, run 43935027066): con 650 ms entre frames, la tienda salió cerrada en el frame 2 y no en el 1.
 // Producto da 1 frame de margen a todo lo de (b), sea cual sea la causa. HIPÓTESIS del lead, sin traza: el sync cambia el
