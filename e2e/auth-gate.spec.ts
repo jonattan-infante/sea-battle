@@ -22,7 +22,7 @@ function staleSession(): string {
   return `__clerk_db_jwt=dvb_e2e; __client_uat=${now}; __session=${token}`;
 }
 
-test.describe('P0: /game con un token que solo el handshake refresca', () => {
+test.describe('P0: /game con un token que solo el handshake refresca @clerk', () => {
   test('RSC: recarga como documento en vez de mandar a /sign-in', async ({ request }) => {
     const res = await request.get(`${BASE}/game`, { headers: { ...RSC, cookie: staleSession() }, maxRedirects: 0 });
     expect(res.headers()['x-clerk-auth-reason']).toBe('session-token-iat-before-client-uat');
@@ -145,7 +145,7 @@ const hasReloadMark = async (context: BrowserContext) => (await context.cookies(
 const summary = (hops: Hop[]) => hops.map((h) => `${h.redirected ? '↪' : ''}${h.kind} ${h.path}${h.reason ? ` (${h.reason})` : ''}`).join(' → ');
 const documentLoads = (hops: Hop[]) => hops.filter((h) => h.kind === 'DOC' && !h.redirected);
 
-test.describe('P0 en el navegador: «Zarpar» con la sesión iniciada', () => {
+test.describe('P0 en el navegador: «Zarpar» con la sesión iniciada @clerk', () => {
   test('con __session más viejo que __client_uat entra con una sola recarga; con cookies sanas, sin ninguna', async ({ page, context }) => {
     test.setTimeout(120_000);
     if (!(await signInQa(page, 'P0 navegador'))) return;

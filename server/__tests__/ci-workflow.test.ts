@@ -129,8 +129,8 @@ describe('e2e de Playwright en los PR', () => {
     expect(e2e).toContain('--retries=1');
   });
 
-  test('solo en PR (no al poner una etiqueta) y con permiso de solo lectura', () => {
-    expect(job('e2e')).toContain("if: github.event_name == 'pull_request' && github.event.action != 'labeled'");
+  test('en PR (no al poner una etiqueta) o a mano, y con permiso de solo lectura', () => {
+    expect(job('e2e')).toContain("if: (github.event_name == 'pull_request' && github.event.action != 'labeled') || (github.event_name == 'workflow_dispatch' && inputs.e2e != 'no')");
     for (const name of ['e2e', 'e2e-report']) expect(job(name)).toMatch(/permissions:\n\s+contents: read\n/);
   });
 
@@ -175,5 +175,65 @@ describe('e2e de Playwright en los PR', () => {
     expect(reportUpload).toBeGreaterThan(reportCheck);
     expect(report[reportUpload]).not.toMatch(/\bif:/); // si la comprobación falla, el paso no corre
     for (const [s] of [...uploads, [report[reportUpload], 0] as const]) expect(s).toMatch(/retention-days: 7$/m);
+  });
+});
+
+// AC-234: los tests de invitado no dependen de la Frontend API de Clerk. 2 builds de e2e: el de invitado, siempre con la
+// clave de producción ficticia de un host .invalid (sin handshake del dev browser, O-160, ni clerk-js de *.clerk.accounts.dev),
+// y el de Clerk, con la de desarrollo, solo para el servidor sin invitado (PORTS.auth), que es el de los tests @clerk.
+// A mano (workflow_dispatch), la traza de red de cada test y el control con la Frontend API bloqueada en el navegador
+describe('AC-234: e2e de invitado sin Clerk', () => {
+  const ROOT = path.join(__dirname, '..', '..');
+  const steps = job('e2e').split(/\n {6}- /);
+  const step = (title: string) => {
+    const found = steps.filter((s) => s.startsWith(`name: ${title}`));
+    expect(found).toHaveLength(1);
+    return found[0];
+  };
+  const FAKE = "'pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk'";
+
+  test('el build de invitado va con la clave ficticia y el de Clerk, con la de desarrollo en .next-e2e-clerk', () => {
+    const guest = step('Build de e2e\n');
+    expect(guest).toContain(`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${FAKE.slice(1, -1)}\n`);
+    expect(guest).toContain('run: npm run build:e2e');
+    const clerk = step('Build de e2e de Clerk');
+    expect(clerk).toContain(`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: \${{ secrets.E2E_CLERK_SECRET_KEY != '' && vars.E2E_CLERK_PUBLISHABLE_KEY != '' && vars.E2E_CLERK_PUBLISHABLE_KEY || ${FAKE} }}`);
+    expect(clerk).toContain('NEXT_DIST_DIR: .next-e2e-clerk');
+    expect(clerk).toContain('CLERK_SECRET_KEY: sk_test_solo_para_compilar'); // la secreta de verdad, solo en el paso de los tests
+    expect(clerk).toContain('run: npx next build');
+    // ninguna clave publicable a nivel de job: cada build lleva la suya
+    expect(job('e2e').split(/\n {4}steps:/)[0]).not.toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY');
+  });
+
+  test('el servidor sin invitado corre el build de Clerk; los demás y los propios de los specs, el de invitado', () => {
+    expect(step('e2e (shard')).toContain('E2E_AUTH_DIST_DIR: .next-e2e-clerk');
+    const config = fs.readFileSync(path.join(ROOT, 'playwright.config.ts'), 'utf8');
+    expect(config).toContain("const AUTH_DIST_DIR = process.env.E2E_AUTH_DIST_DIR || '.next-e2e';");
+    expect(config).toContain("server(PORTS.auth, '', AUTH_DIST_DIR)");
+    expect(config.match(/server\(PORTS\.(game|empty|showcase), '[^']*'\)/g)).toHaveLength(3);
+    expect(fs.readFileSync(path.join(ROOT, 'e2e', 'own-server.ts'), 'utf8')).toContain("NEXT_DIST_DIR: '.next-e2e'");
+  });
+
+  test('trazas de red y Frontend API bloqueada solo a mano; el conteo, solo a mano y con pipefail', () => {
+    const run = step('e2e (shard');
+    expect(run).toContain("E2E_TRACE: ${{ github.event_name == 'workflow_dispatch' && 'network' || '' }}");
+    expect(run).toContain("E2E_BLOCK_CLERK_FAPI: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e == 'clerk-blocked' && '1' || '' }}");
+    const count = step('Peticiones a la Frontend API de Clerk por test (AC-234)');
+    expect(count).toContain("if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}");
+    expect(count).toContain('shell: bash');
+    expect(count).toContain('run: python3 -B scripts/ci/clerk_fapi.py test-results');
+    // antes de taparlas: redact_clerk.py reescribe las trazas
+    expect(steps.indexOf(count)).toBeLessThan(steps.findIndex((s) => s.includes('redact_clerk.py redact blob-report test-results')));
+    expect(CI).toMatch(/^ {2}workflow_dispatch:\n {4}inputs:\n {6}e2e:\n[\s\S]*?options: \['no', traces, clerk-blocked\]\n {8}default: 'no'$/m);
+    const config = fs.readFileSync(path.join(ROOT, 'playwright.config.ts'), 'utf8');
+    expect(config).toContain("process.env.E2E_BLOCK_CLERK_FAPI === '1' ? ['--host-resolver-rules=MAP *.clerk.accounts.dev ~NOTFOUND'] : []");
+    expect(config).toContain("process.env.E2E_TRACE === 'network' ? ({ mode: 'on', screenshots: false, snapshots: false, sources: false } as const) : ('retain-on-failure' as const)");
+  });
+
+  test('un spec que abre el servidor sin invitado (PORTS.auth) marca @clerk sus tests', () => {
+    const specs = fs.readdirSync(path.join(ROOT, 'e2e')).filter((f) => f.endsWith('.spec.ts'));
+    const withAuth = specs.filter((f) => /PORTS\.auth/.test(fs.readFileSync(path.join(ROOT, 'e2e', f), 'utf8')));
+    expect(withAuth.sort()).toEqual(['app-icon.spec.ts', 'auth-gate.spec.ts', 'auth-pages.spec.ts', 'capture.spec.ts', 'gameplay.spec.ts']);
+    for (const f of withAuth) expect(fs.readFileSync(path.join(ROOT, 'e2e', f), 'utf8')).toContain('@clerk');
   });
 });
