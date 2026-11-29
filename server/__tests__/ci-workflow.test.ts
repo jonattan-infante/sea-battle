@@ -177,3 +177,88 @@ describe('e2e de Playwright en los PR', () => {
     for (const [s] of [...uploads, [report[reportUpload], 0] as const]) expect(s).toMatch(/retention-days: 7$/m);
   });
 });
+
+// AC-235: lo que medía el Mac, en runners hospedados de GitHub. Corre en el PR de una versión (como deploy-staging) y a
+// mano, nunca en cada PR; ac235 decide qué. (a) la sonda de GPU del macOS arm64; (b) AC-90 relativo; (e) la entrada contra
+// staging, tras deploy-staging; (f) las capturas de Clerk, tapadas. Ningún secreto de Railway, y los de Clerk solo en
+// el paso que los usa
+describe('AC-235: lo que medía el Mac, en la CI', () => {
+  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging', 'entry-staging-mac'];
+  const stepsOf = (name: string) => job(name).split(/\n {6}- /);
+
+  test('ac235: el PR de una versión (hacia main, desde este repo, con la etiqueta staging) o a mano; nunca cualquier PR', () => {
+    const gate = job('ac235');
+    expect(gate).toContain("(github.event_name == 'workflow_dispatch' && inputs.mac != 'no')");
+    for (const clause of [
+      "github.event.pull_request.base.ref == 'main'",
+      'github.event.pull_request.head.repo.full_name == github.repository',
+      "contains(github.event.pull_request.labels.*.name, 'staging')",
+      "((github.event.action == 'labeled' && github.event.label.name == 'staging') || github.event.action == 'synchronize')"
+    ])
+      expect(gate).toContain(clause);
+    expect(gate).toMatch(/permissions: \{\}/);
+    for (const name of JOBS.slice(1, 4)) expect(job(name)).toMatch(/^ {4}needs: ac235$/m);
+    for (const name of ['ac90-relative', 'clerk-captures']) expect(job(name)).toContain("if: needs.ac235.outputs.all == 'true'");
+    expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all\]\n {8}default: 'no'$/m);
+  });
+
+  test('(a) en macos-15, con la clasificación de gpu_probe.py y sin fallar si no hay GPU real', () => {
+    const probe = job('gpu-probe');
+    expect(probe).toContain('runs-on: macos-15');
+    expect(probe).toContain('npx tsx scripts/ci/gpu-probe.ts | tee "$RUNNER_TEMP/gpu.jsonl"');
+    expect(probe).toContain('python3 -B scripts/ci/gpu_probe.py < "$RUNNER_TEMP/gpu.jsonl"');
+    expect(probe).toContain('gpu_real: ${{ steps.probe.outputs.gpu_real }}');
+  });
+
+  test('(b) frente al tag anterior, en Linux y en el macOS de (a), con el A/A antes del A/B y las trazas subidas', () => {
+    const b = job('ac90-relative');
+    expect(b).toContain('runner: [ubuntu-26.04, macos-15]');
+    expect(b).toContain('fetch-depth: 0');
+    expect(b).toContain(`tag="\${BASELINE:-$(git tag -l 'v*' --sort=-v:refname | grep -vxF "v\${version}" | head -1)}"`);
+    expect(b).toContain('git worktree add --detach "$RUNNER_TEMP/base" "$tag"');
+    expect(b).toContain('AC90_OUT="$RUNNER_TEMP/ac90" npx tsx scripts/ci/ac90-relative.ts');
+    expect(b).toContain('python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90"');
+    expect(b).not.toMatch(/secrets\./);
+    expect(b).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk');
+    const script = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'ci', 'ac90-relative.ts'), 'utf8');
+    expect(script).toContain("['aa', 'A'], ['aa', 'A2'], ['aa', 'A'], ['aa', 'A2'], ['aa', 'A'], ['aa', 'A2'],");
+    expect(script).toContain("['ab', 'A'], ['ab', 'B'], ['ab', 'A'], ['ab', 'B'], ['ab', 'A'], ['ab', 'B']");
+    expect(script).toContain("startScene('standard', { cannonLevel: 3, families: true })");
+  });
+
+  test('(e) tras deploy-staging, con staging en el SHA del PR, Linux primero y el macOS solo si Linux cae', () => {
+    const e = job('entry-staging');
+    expect(e).toMatch(/^ {4}needs: \[ac235, deploy-staging\]$/m);
+    expect(e).toContain("if: needs.ac235.outputs.staging == 'true' && needs.deploy-staging.result == 'success'");
+    expect(e).toContain('test "$commit" = "$SHA"');
+    expect(e).toContain("AC227_RUNS: '20'");
+    expect(e).toContain('REMOTE_STAGING_HOSTS: sea-battle-staging.up.railway.app');
+    const mac = job('entry-staging-mac');
+    expect(mac).toContain("if: ${{ !cancelled() && needs.entry-staging.result == 'failure' }}");
+    expect(mac).toContain('runs-on: macos-15');
+    const gate = job('ac235');
+    expect(gate).toContain('if [ "$EVENT" = pull_request ]; then all=true; staging=true;'); // a mano, nunca (e)
+  });
+
+  test('los secretos de Clerk solo en el paso que los usa, salida por redact_clerk.py, y nada se sube sin tapar y comprobar', () => {
+    for (const name of ['clerk-captures', 'entry-staging', 'entry-staging-mac']) {
+      const steps = stepsOf(name);
+      const withSecret = steps.filter((s) => /secrets\./.test(s));
+      expect(withSecret).toHaveLength(1);
+      expect(withSecret[0]).toContain('CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}');
+      expect(withSecret[0]).toContain('shell: bash');
+      expect(withSecret[0]).toMatch(/2>&1 \| python3 -u scripts\/ci\/redact_clerk\.py stream$/m);
+      const check = steps.findIndex((s) => s.includes('redact_clerk.py check'));
+      expect(steps[check - 1]).toContain('redact_clerk.py redact');
+      const uploads = steps.map((s, i) => [s, i] as const).filter(([s]) => s.includes('actions/upload-artifact'));
+      expect(uploads.length).toBeGreaterThan(0);
+      for (const [s, i] of uploads) {
+        expect(i).toBeGreaterThan(check);
+        expect(s).toContain("steps.clean.outcome == 'success'");
+        expect(s).toMatch(/retention-days: 7$/m);
+        expect(s).not.toContain('.auth');
+      }
+    }
+    for (const name of JOBS) expect(job(name)).not.toMatch(/RAILWAY|contents: write/);
+  });
+});
