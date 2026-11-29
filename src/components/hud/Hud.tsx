@@ -895,9 +895,10 @@ const WELCOME_KEYS: readonly [string, StockId][] = [['1', 'wind'], ['2', 'powder
 function PwWelcome() {
   const state = useHud((s) => s.pwWelcome);
   const hint = useHud((s) => s.hint);
+  const entryShown = useHud((s) => s.entryShown); // sin la portada de la entrada delante (AC-261 f)
   useEffect(() => {
-    if (state === 'waiting' && hint === null) openPwWelcome();
-  }, [state, hint]);
+    if (state === 'waiting' && hint === null && entryShown) openPwWelcome();
+  }, [state, hint, entryShown]);
   const open = state === 'open';
   useLayoutEffect(() => {
     window.dispatchEvent(new Event(HUD_BLOCKS_EVENT));

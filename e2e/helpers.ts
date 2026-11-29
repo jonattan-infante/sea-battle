@@ -137,8 +137,9 @@ export async function enterGame(page: Page, base = ''): Promise<void> {
 // Se va sola a los 20 s (PW_WELCOME_MS), que cuentan desde que llega el Welcome, también bajo la portada de la entrada. En la
 // CI, la 2.ª página de un test tarda hasta ~20 s en entrar (VFX-30, CI 46285754855): la bienvenida se fue entre «visible y
 // estable» y el clic, y el clic esperaba para siempre a un botón que ya no existía. Si se va sola mientras se pulsa, ya está
-// cerrada: el clic tiene plazo y se espera a la primera de las 2 cosas
-export async function closePwWelcome(page: Page, timeout = 1500): Promise<boolean> {
+// cerrada: el clic tiene plazo y se espera a la primera de las 2 cosas. Desde AC-261 (f) del 2026-11-29 se abre al quitarse la
+// portada, unos commits de React después de ready(): de ahí los 3 s de espera
+export async function closePwWelcome(page: Page, timeout = 3000): Promise<boolean> {
   const welcome = page.getByTestId('pw-welcome');
   try {
     await welcome.waitFor({ state: 'visible', timeout });

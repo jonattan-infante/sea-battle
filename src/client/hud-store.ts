@@ -103,6 +103,9 @@ interface HudState {
   // La bienvenida a los pertrechos (1.4; D143, AC-261 f): «waiting» desde la entrada con los de bienvenida hasta que no queda
   // ninguna pista de primera sesión; «open» mientras se ve; «none» sin ella o ya cerrada en esta entrada
   pwWelcome: 'none' | 'waiting' | 'open';
+  // La portada de la entrada (AC-193 c) ya no tapa el juego. La bienvenida no se abre antes: sus 20 s cuentan desde el primer
+  // frame en que se ve (AC-261 f, decisión de producto del 2026-11-29). Cambia 1 vez por página
+  entryShown: boolean;
   select: (id: string | null) => void;
   setShopOpen: (open: boolean) => void;
   setFreeView: (free: boolean) => void;
@@ -144,6 +147,7 @@ export const useHud = create<HudState>((set) => ({
   familyIntent: null,
   freeView: false,
   pwWelcome: 'none',
+  entryShown: false,
   select: (id) => set({ selectedId: id }),
   // Al cerrar el Astillero, su aviso se va con él y no pasa a la columna del HUD, y la familia en espera se olvida (O-48)
   setShopOpen: (open) => {
@@ -282,8 +286,9 @@ export function familyArrived(player: Pick<PlayerView, 'family' | 'families'>): 
 
 // ---- La bienvenida a los pertrechos (1.4; ART-DIRECTION D143, AC-261 f, PT-10) ----
 // Sale una vez por entrada con los pertrechos de bienvenida (Welcome.starter: jugador nuevo, fila v: 1 a v: 3 o invitado),
-// cuando no queda ninguna pista de primera sesión, y se cierra con ✕, con el primer uso de un pertrecho, al abrir el puerto o
-// a los 20 s. Sin modal: no para el juego
+// cuando no queda ninguna pista de primera sesión y la portada de la entrada ya se quitó, y se cierra con ✕, con el primer uso
+// de un pertrecho, al abrir el puerto o a los 20 s desde que se ve (AC-261 f: no desde el Welcome, que llega con la portada
+// puesta; en una entrada lenta, el tiempo se lo comía la portada). Sin modal: no para el juego
 export const PW_WELCOME_MS = 20_000;
 let pwWelcomeTimer: ReturnType<typeof setTimeout> | undefined;
 let pwWelcomeShown = false; // ya salió en esta entrada: una reconexión (otra bienvenida del servidor) no la repite
@@ -293,8 +298,14 @@ export function pwWelcomeArrived(starter: boolean): void {
   if (starter) useHud.setState({ pwWelcome: 'waiting' });
 }
 
+// El runtime la llama al quitar la portada de la entrada (GameRuntime.hideEntryCover)
+export function entryCoverGone(): void {
+  if (!useHud.getState().entryShown) useHud.setState({ entryShown: true });
+}
+
 export function openPwWelcome(): void {
-  if (useHud.getState().pwWelcome !== 'waiting') return;
+  const s = useHud.getState();
+  if (s.pwWelcome !== 'waiting' || !s.entryShown) return;
   pwWelcomeShown = true;
   useHud.setState({ pwWelcome: 'open' });
   clearTimeout(pwWelcomeTimer);
@@ -310,5 +321,5 @@ export function dismissPwWelcome(): void {
 export function resetPwWelcome(): void {
   clearTimeout(pwWelcomeTimer);
   pwWelcomeShown = false;
-  useHud.setState({ pwWelcome: 'none' });
+  useHud.setState({ pwWelcome: 'none', entryShown: false });
 }
