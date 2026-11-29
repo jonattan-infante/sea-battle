@@ -2,7 +2,7 @@
 // - ruido (carga > 6 al empezar o > 10 en un minuto, o control con event loop p99 > 5 ms): NO VERIFICADO, nunca RECHAZADO;
 // - con el ruido dentro, una cota roja es RECHAZADO aunque falte carga (menos carga solo puede esconder un fallo);
 // - todo en verde con la carga incompleta: NO VERIFICADO; todo en verde con la carga completa: APROBADO
-import { AC142, evaluate, Measured, MIN_CORES, noiseBounds, ServerMinute, sumUnknownRejections } from '../thresholds';
+import { AC142, evaluate, Measured, MIN_CORES, noiseBounds, ServerMinute, START_WAIT_EVERY_MS, START_WAIT_MAX_MS, sumUnknownRejections, waitForQuietLoad } from '../thresholds';
 
 const minute = (o: Partial<ServerMinute> = {}): ServerMinute => ({
   lostTicks: 0,
@@ -246,5 +246,50 @@ describe('progreso y bots listos (O-257)', () => {
     const r = evaluate(ok(), AC142);
     expect(r.checks.find((c) => c.id === 'progreso')).toMatchObject({ value: 0, limit: 0, pass: true });
     expect(r.load.find((c) => c.id === 'listos')).toMatchObject({ value: 20, limit: 20, pass: true });
+  });
+});
+
+// O-266 (QA-97): antes de la comprobación «antes de arrancar el servidor», la carga de 1 min se lee cada ≤ 5 s hasta que
+// es ≤ N/2, con un tope de 180 s. La cota y el punto de la comprobación no cambian. Reloj y carga falsos, con N = 4
+describe('O-266: la espera a que baje la carga antes de arrancar', () => {
+  function fakeIo(loads: number[]) {
+    let t = 1_000_000;
+    const t0 = t;
+    const readsAt: number[] = [];
+    return {
+      readsAt,
+      t0,
+      now: () => t,
+      load: () => {
+        readsAt.push(t - t0);
+        return loads[Math.min(readsAt.length - 1, loads.length - 1)];
+      },
+      sleep: async (ms: number) => {
+        expect(ms).toBeLessThanOrEqual(START_WAIT_EVERY_MS);
+        t += ms;
+        if (t - t0 > START_WAIT_MAX_MS + 60_000) throw new Error('la espera no tiene tope');
+      }
+    };
+  }
+
+  test('con 2,6, 2,3 y 1,9 arranca en la 3.ª lectura y apunta la espera', async () => {
+    const io = fakeIo([2.6, 2.3, 1.9]);
+    const w = await waitForQuietLoad(noiseBounds(4).startLoadMax, io);
+    expect(w).toEqual({ firstLoad: 2.6, waitedS: 10, load: 1.9, quiet: true, reads: 3 });
+    expect(io.readsAt).toEqual([0, 5_000, 10_000]);
+  });
+
+  test('con 2,5 fija da la carga alta a los 180 s, ni antes ni después', async () => {
+    const io = fakeIo([2.5]);
+    const w = await waitForQuietLoad(noiseBounds(4).startLoadMax, io);
+    expect(START_WAIT_MAX_MS).toBe(180_000);
+    expect(w).toMatchObject({ firstLoad: 2.5, waitedS: 180, load: 2.5, quiet: false });
+    expect(io.readsAt[io.readsAt.length - 1]).toBe(180_000);
+    expect(io.now() - io.t0).toBe(180_000);
+  });
+
+  test('ya tranquila, no espera', async () => {
+    const io = fakeIo([1.2]);
+    expect(await waitForQuietLoad(2, io)).toEqual({ firstLoad: 1.2, waitedS: 0, load: 1.2, quiet: true, reads: 1 });
   });
 });
