@@ -110,6 +110,15 @@ class Tally(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('NO VERIFICADO', out)
 
+    def test_trazas_sin_red_salen_2_y_no_ok(self):
+        # el run 46222762778 (shard 6) dio «0 peticiones en total» y un OK falso: con snapshots: false no se graba la red
+        write_trace(os.path.join(self.root, 'a'), 'trace.zip', [(GUEST, [], [])], single=True)
+        write_trace(os.path.join(self.root, 'b'), 'trace.zip', [(CLERK, [], [])], single=True)
+        code, out = self.run_main()
+        self.assertEqual(code, 2)
+        self.assertIn('no traen ninguna petición: NO VERIFICADO', out)
+        self.assertNotIn('OK:', out)
+
     def test_contexto_sin_titulo_cuenta_como_invitado(self):
         path = os.path.join(self.root, 'x', 'trace.zip')
         os.makedirs(os.path.dirname(path))
