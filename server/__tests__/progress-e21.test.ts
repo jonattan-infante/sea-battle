@@ -126,11 +126,21 @@ describe('O-199: lo que escribe la 1.4 lo vuelven a leer la 1.4 y el puente (com
     expect(rereadByBoth(row)).toEqual(played);
   });
 
-  test('16 claves con carga y una compra de una conocida que faltaba (17 cargas): la conocida se escribe y sale la última desconocida de la fila', () => {
+  // O-215 (QA-89; AC-282 g 2): sale la última desconocida en orden ASCII de la clave, por bytes (p0, p1, p10 … p15, p2 … p9),
+  // no la última de la fila: jsonb no conserva el orden de las claves, y el mismo contenido tiene que dar la misma fila
+  test('16 claves con carga y una compra de una conocida que faltaba (17 cargas): la conocida se escribe y sale la última desconocida en orden ASCII (p9)', () => {
     const { played, row } = readPlayWrite(stockKeys(16), (s) => (s.calibrated = 20));
-    expect(row.stock).toEqual({ calibrated: 20, ...stockKeys(15) });
+    const { p9: _out, ...first15 } = stockKeys(16);
+    expect(row.stock).toEqual({ calibrated: 20, ...first15 });
     const back = rereadByBoth(row);
     for (const id of STOCK_IDS) expect(back.stock[id]).toBe(played.stock[id]); // las conocidas nunca se pierden
+  });
+
+  test('las mismas 16 claves en orden inverso y la misma compra: la misma fila, byte a byte', () => {
+    const forward = readPlayWrite(stockKeys(16), (s) => (s.calibrated = 20)).row;
+    const reversed = readPlayWrite(Object.fromEntries(Object.entries(stockKeys(16)).reverse()), (s) => (s.calibrated = 20)).row;
+    expect(Object.keys(reversed.stock)).not.toContain('p9');
+    expect(JSON.stringify(reversed)).toBe(JSON.stringify(forward));
   });
 
   test('con 16 claves o menos se escribe como siempre: las 4 conocidas en su orden, también a 0 (AC-282 e)', () => {
