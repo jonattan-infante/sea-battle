@@ -431,14 +431,15 @@ test.describe('Móvil @mobile', () => {
   test('AC-80: botones táctiles de ≥ 48 px (Atacar ≥ 64) sin solaparse', async ({ page }) => {
     await enterGame(page);
     const boxes: Record<string, { x: number; y: number; width: number; height: number }> = {};
-    for (const id of ['m-attack', 'm-target', 'm-repair', 'm-port', 'player-frame', 'minimap']) {
+    // 1.4 (AC-274 a; O-164): Viento, Pólvora y Munición, con las mismas reglas
+    for (const id of ['m-attack', 'm-target', 'm-repair', 'm-port', 'm-wind', 'm-powder', 'm-ammo', 'player-frame', 'minimap']) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box, id).toBeTruthy();
       boxes[id] = box!;
     }
     expect(boxes['m-attack'].width).toBeGreaterThanOrEqual(64);
     expect(boxes['m-attack'].height).toBeGreaterThanOrEqual(64);
-    for (const id of ['m-target', 'm-repair', 'm-port']) {
+    for (const id of ['m-target', 'm-repair', 'm-port', 'm-wind', 'm-powder', 'm-ammo']) {
       expect(boxes[id].width).toBeGreaterThanOrEqual(48);
       expect(boxes[id].height).toBeGreaterThanOrEqual(48);
     }
@@ -463,7 +464,7 @@ test.describe('Móvil @mobile', () => {
       const plate = page.locator('[data-plate][data-relation="self"]');
       await expect(plate).toBeVisible();
       const boxes = { hint: (await hint.boundingBox())!, plate: (await plate.boundingBox())! } as Record<string, { x: number; y: number; width: number; height: number }>;
-      for (const id of ['m-attack', 'm-target', 'm-repair', 'm-port']) boxes[id] = (await page.getByTestId(id).boundingBox())!;
+      for (const id of ['m-attack', 'm-target', 'm-repair', 'm-port', 'm-wind', 'm-powder', 'm-ammo']) boxes[id] = (await page.getByTestId(id).boundingBox())!; // 1.4: AC-274 a
       console.log(`H-06: pista ${JSON.stringify(boxes.hint)} · placa propia ${JSON.stringify(boxes.plate)}`);
       for (const id of Object.keys(boxes).filter((k) => k !== 'hint')) {
         const a = boxes.hint;
