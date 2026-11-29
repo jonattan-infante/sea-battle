@@ -6,19 +6,22 @@
 // no se reintenta ninguna escritura: solo un SELECT 1 por segundo, y cuando responde se escribe todo lo pendiente
 import { createHash } from 'crypto';
 import { Pool } from 'pg';
-import { parseProgress, progressKey, SavedProgress, serializeProgress } from './progress';
+import { NEW_ROW, parseRow, progressKey, RowCarry, rowKey, SavedProgress, serializeProgress } from './progress';
 
 export interface StoredProgress {
   progress: SavedProgress;
+  // Lo que la fila trae y no se juega (el puente 1.3.x, AC-284): en una v: 4, su `stock`, que se vuelve a escribir tal cual.
+  // Sin él, la fila se escribe en v: 3 (NEW_ROW), como en la 1.3.0
+  carry?: RowCarry;
   revision: number;
 }
 
 export interface ProgressStore {
   // null: el usuario aún no tiene fila. Lanza si la BD falla o si el registro no pasa la validación (AC-131)
   load(userId: string): Promise<StoredProgress | null>;
-  // Escribe solo si la fila sigue en `revision` (0: aún no existe), siempre en v: 3 (AC-218). Devuelve la revisión nueva, o
-  // null si otro proceso escribió antes (y entonces la fila no se toca)
-  save(userId: string, progress: SavedProgress, revision: number): Promise<number | null>;
+  // Escribe solo si la fila sigue en `revision` (0: aún no existe), en v: 3 (AC-218) o, con el `carry` de una v: 4, en v: 4
+  // con su `stock` (AC-284). Devuelve la revisión nueva, o null si otro proceso escribió antes (y entonces la fila no se toca)
+  save(userId: string, progress: SavedProgress, revision: number, carry?: RowCarry): Promise<number | null>;
   ping(): Promise<void>; // ¿responde la BD? (solo mientras está degradada, para saber si volvió)
 }
 
@@ -29,12 +32,12 @@ export function createPgStore(pool: Pool): ProgressStore {
     async load(userId) {
       const { rows } = await pool.query('SELECT state, revision FROM player_progress WHERE user_id = $1', [userId]);
       if (rows.length === 0) return null;
-      const progress = parseProgress(rows[0].state);
-      if (!progress) throw new InvalidProgressError(`Registro de progreso no válido (${userId})`);
-      return { progress, revision: Number(rows[0].revision) };
+      const parsed = parseRow(rows[0].state);
+      if (!parsed) throw new InvalidProgressError(`Registro de progreso no válido (${userId})`);
+      return { progress: parsed.progress, carry: parsed.carry, revision: Number(rows[0].revision) };
     },
-    async save(userId, progress, revision) {
-      const state = serializeProgress(progress);
+    async save(userId, progress, revision, carry) {
+      const state = serializeProgress(progress, carry);
       const { rows } =
         revision === 0
           ? await pool.query('INSERT INTO player_progress (user_id, state) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING RETURNING revision', [userId, state])
@@ -73,8 +76,9 @@ export interface FlushResult {
   conflicts: number; // jugadores soltados porque otro proceso escribió antes
 }
 
-// Huella corta del progreso de un intento fallido (O-42 b): basta para reconocerlo en la fila, sin guardar el estado entero
-const fingerprint = (progress: SavedProgress): string => createHash('sha256').update(progressKey(progress)).digest('base64url').slice(0, 16);
+// Huella corta de la fila de un intento fallido (O-42 b): basta para reconocerlo en la BD, sin guardar el estado entero. Es la
+// de la fila y no solo la del progreso: con una v: 4, el `stock` también tiene que ser el que escribió este proceso (AC-284)
+const fingerprint = (progress: SavedProgress, carry: RowCarry): string => createHash('sha256').update(rowKey(progress, carry)).digest('base64url').slice(0, 16);
 
 export interface Persistence {
   load: (userId: string) => Promise<StoredProgress | null>;
@@ -93,6 +97,7 @@ export interface Persistence {
 
 interface Tracked {
   revision: number;
+  carry: RowCarry; // de la fila leída (un usuario nuevo, NEW_ROW); el puente nunca lo cambia, así que vale toda la sesión
   savedKey: string | null; // huella de lo último escrito; null: aún no hay fila
   queue: Promise<void>;
   pending: number;
@@ -121,9 +126,9 @@ export function createPersistence(options: PersistenceOptions): Persistence {
   // pudo llegar a la BD y aplicarse
   async function save(userId: string, t: Tracked, progress: SavedProgress): Promise<number | null> {
     try {
-      return await store.save(userId, progress, t.revision);
+      return await store.save(userId, progress, t.revision, t.carry);
     } catch (err) {
-      t.failed.add(fingerprint(progress));
+      t.failed.add(fingerprint(progress, t.carry));
       t.unverified = true;
       throw err;
     }
@@ -142,7 +147,7 @@ export function createPersistence(options: PersistenceOptions): Persistence {
       if (err instanceof InvalidProgressError) return false; // una fila que no es la nuestra
       throw err;
     }
-    if (!stored || stored.revision !== t.revision + 1 || !t.failed.has(fingerprint(stored.progress))) return false;
+    if (!stored || stored.revision !== t.revision + 1 || !t.failed.has(fingerprint(stored.progress, stored.carry ?? NEW_ROW))) return false;
     t.revision = stored.revision;
     t.savedKey = progressKey(stored.progress);
     t.failed.clear();
@@ -276,7 +281,7 @@ export function createPersistence(options: PersistenceOptions): Persistence {
       return stored;
     },
     track: (userId, stored) => {
-      users.set(userId, { revision: stored?.revision ?? 0, savedKey: stored ? progressKey(stored.progress) : null, queue: Promise.resolve(), pending: 0, lost: false, failed: new Set(), unverified: false });
+      users.set(userId, { revision: stored?.revision ?? 0, carry: stored?.carry ?? NEW_ROW, savedKey: stored ? progressKey(stored.progress) : null, queue: Promise.resolve(), pending: 0, lost: false, failed: new Set(), unverified: false });
     },
     isTracked: (userId) => users.has(userId),
     forget: (userId) => {
