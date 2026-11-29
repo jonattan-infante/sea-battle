@@ -224,3 +224,50 @@ export const ArrowUp = ({ code = 'ArrowUp', ...p }: IconProps & { code?: ArrowCo
     </g>
   </Svg>
 );
+
+// ---- Pertrechos (1.4; D144, ASSET-SPEC §10): dibujos propios, no de Seafight ni de Lucide. Los trazos son los de
+// scripts/ux/pertrechos/comun.py (PATHS), que renderizan las láminas. El color lo pone el CSS (--pw, D145) ----
+export const Wind = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 7h8a2.5 2.5 0 1 0-2.5-2.5" />
+    <path d="M3 12h14a3 3 0 1 1-3 3" />
+    <path d="M3 17h7" />
+  </Svg>
+);
+
+export const Powder = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 8.5h9c.9 1.3 1.3 2.7 1.3 4.25S15.9 15.7 15 17H6c-.9-1.3-1.3-2.7-1.3-4.25S5.1 9.8 6 8.5Z" />
+    <path d="M4.8 12.75h11.4" />
+    <path d="M19.5 2.5v5M17 5h5" />
+  </Svg>
+);
+
+export const CalibratedShot = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="4.5" />
+    <path d="M4 4.5v15M20 4.5v15" />
+  </Svg>
+);
+
+export const LightShot = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="16.5" cy="7.5" r="3.5" />
+    <path d="M13.6 10.4 4 20M11 7.5 6.5 12M16.5 13 12 17.5" />
+  </Svg>
+);
+
+export const RoundShot = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="7" />
+    <path d="M8.6 10.2a3.6 3.6 0 0 1 2.6-2.4" />
+  </Svg>
+);
+
+const PW_ICONS = { wind: Wind, powder: Powder, calibrated: CalibratedShot, light: LightShot, normal: RoundShot } as const;
+export type PwIconKind = keyof typeof PW_ICONS;
+
+export const PwIcon = ({ kind, ...p }: IconProps & { kind: PwIconKind }) => {
+  const Icon = PW_ICONS[kind];
+  return <Icon {...p} />;
+};

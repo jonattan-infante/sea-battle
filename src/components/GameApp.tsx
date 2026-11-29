@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useUser } from '@clerk/nextjs';
-import { FamilyChoice, PlayerShipClass, ShipFamily } from '../game/constants';
+import { FamilyChoice, PlayerShipClass, POWER_COOLDOWN, PowerId, ShipFamily, SpecialAmmoId } from '../game/constants';
 import { GameEvent, Welcome } from '../game/types';
 import { probeServerOnce } from '../client/exit-probe';
 import type { Arrow } from '../client/free-view';
@@ -38,6 +38,7 @@ import { familyArrived, MeHud, noticeArrived, resetSaveWarning, sameShallow, sta
 import { actionOf, isArrowCode, routeKey, ViewAction } from '../client/key-bindings';
 import { closeOnOtherWindows, useOptions } from '../client/options-store';
 import { predictedShip, rememberShip } from '../client/own-ship-memory';
+import { ammoForKey, ammoOutText, ammoRanOut, emptyText, nextAmmo, NO_SPECIAL_AMMO_TEXT, powerBlock, powerFacts, powerRefusal, powerSeconds } from '../client/pertrechos';
 import { glbKey } from '../client/models/ship-glb';
 import { attachOverlays, createRuntime, disposeRuntime, GameRuntime } from '../client/runtime';
 import GameCanvas from './game/GameCanvas';
@@ -50,6 +51,9 @@ const HINT_COUNT = 3;
 const HUD_SYNC_MS = 100; // ≤ 10 Hz
 const UNDER_FIRE_MS = 3000; // GDD §8
 const DESELECT_SUNK_MS = 1200;
+// Los avisos de los pertrechos (D139): un rechazo nuevo sustituye al visible en lugar de apilarse, como el del puerto (D125)
+const PW_TOAST_KEY = 'pertrechos';
+const AMMO_OUT_TOAST_KEY = 'ammo-out';
 // Vista libre (E13, GDD §5): las teclas de la vista (por defecto, las flechas; E18 deja elegirlas) la mueven mientras
 // estén pulsadas (AC-118); no son intenciones
 const VIEW_DIR: Record<ViewAction, Arrow> = { viewUp: 'up', viewDown: 'down', viewLeft: 'left', viewRight: 'right' };
@@ -328,9 +332,14 @@ export default function GameApp({ guest }: { guest: boolean }) {
       client.onPlayer((player) => {
         // AC-151: la subida de nivel sale en el mismo commit que el panel con el nivel nuevo, al llegar el frame que la
         // trae. Un solo aviso con el nivel final aunque el hundimiento dé varios niveles
-        const up = levelUpOf(useHud.getState().player?.xp, player.xp);
+        const before = useHud.getState().player;
+        const up = levelUpOf(before?.xp, player.xp);
+        // AC-271: la munición especial se acabó con la última andanada y vuelve la rasa. El aviso sale en la misma llamada en
+        // que llega el estado, con el HUD ya en la rasa (D139)
+        const ranOut = ammoRanOut(before, player);
         useHud.setState({ player });
         if (up) hud.pushToast('achievement', levelUpText(up), up.rank);
+        if (ranOut) hud.pushToast('warn', ammoOutText(ranOut), undefined, { key: AMMO_OUT_TOAST_KEY, pw: ranOut });
         // AC-132: el aviso llega en el mismo commit que el estado del servidor. Lo decide el servidor (autoritativo): a un
         // invitado nunca le marca unsaved, porque no escribe en la BD; si lo hiciera por error, el e2e lo vería
         syncUnsaved(player.unsaved === true);
@@ -467,6 +476,46 @@ export default function GameApp({ guest }: { guest: boolean }) {
         startFamilyIntent({ kind: 'select', family });
         client.selectFamily(family);
       },
+      usePower: (power: PowerId) => {
+        const me = mine();
+        if (!me || me.state !== 'alive') return;
+        const now = client.serverTime();
+        // Ya va de camino: otra pulsación sería un rechazo seguro del servidor (AC-273 c)
+        const facts = powerFacts(power, client.player, client.ownPowers(), true, now);
+        const block = client.powerPending(power) ? 'active' : powerBlock(facts);
+        if (block === 'dead') return;
+        if (block) {
+          const seconds = block === 'cooldown' ? powerSeconds(facts.cooldownEnd, now, POWER_COOLDOWN) : 0;
+          useHud.getState().pushToast('warn', powerRefusal(power, block, seconds), undefined, { key: PW_TOAST_KEY, pw: power });
+          return;
+        }
+        client.usePower(power);
+      },
+      pressAmmo: (ammo: SpecialAmmoId) => {
+        const me = mine();
+        const player = client.player;
+        if (!me || me.state !== 'alive' || !player) return;
+        const next = ammoForKey(ammo, client.myAmmo());
+        if (next !== 'normal' && player.stock[next] < 1) {
+          useHud.getState().pushToast('warn', emptyText(next), undefined, { key: PW_TOAST_KEY, pw: next });
+          return;
+        }
+        client.selectAmmo(next);
+        syncRef.current();
+      },
+      cycleAmmo: () => {
+        const me = mine();
+        const player = client.player;
+        if (!me || me.state !== 'alive' || !player) return;
+        const current = client.myAmmo();
+        const next = nextAmmo(current, player.stock);
+        if (next === current) {
+          useHud.getState().pushToast('warn', NO_SPECIAL_AMMO_TEXT, undefined, { key: PW_TOAST_KEY, pw: 'normal' });
+          return;
+        }
+        client.selectAmmo(next);
+        syncRef.current();
+      },
       retry: () => client.retry(),
       retryLoad: () => client.retryLoad(),
       // AC-126 (DT-03): con el servidor caído, router.push acabaría en la página de error del navegador; antes se sondea
@@ -572,6 +621,19 @@ export default function GameApp({ guest }: { guest: boolean }) {
           break;
         case 'KeyP':
           actions.togglePort();
+          break;
+        // Pertrechos (1.4; AC-273): teclas fijas, también con la tienda o el panel de Opciones abiertos (AC-205)
+        case 'Digit1':
+          actions.usePower('wind');
+          break;
+        case 'Digit2':
+          actions.usePower('powder');
+          break;
+        case 'Digit3':
+          actions.pressAmmo('calibrated');
+          break;
+        case 'Digit4':
+          actions.pressAmmo('light');
           break;
       }
     };

@@ -1,7 +1,7 @@
 // DT-01 / AC-125: los conmutadores alternan sobre la última intención del jugador, no sobre el estado interpolado
 // (GDD §5, regla de entrada). GameClient real con frames sintéticos; el socket no se conecta y los emit se espían.
 import { C2S, S2C } from '../../game/protocol';
-import { ServerFrame, ShipSnapshot, Welcome } from '../../game/types';
+import { PlayerView, ServerFrame, ShipSnapshot, Welcome } from '../../game/types';
 import { GameClient } from '../game-client';
 
 const ME = 'me';
@@ -225,6 +225,44 @@ describe('DT-01: intención pendiente frente al estado del servidor', () => {
       expect(client.myRepairing()).toBe(false);
       frame({ r: false });
       expect(client.myRepairing()).toBe(false);
+    } finally {
+      done();
+    }
+  });
+});
+
+const view = (): PlayerView => ({ am: 'normal', stock: { wind: 1, powder: 1, calibrated: 20, light: 20 }, cd: {} }) as unknown as PlayerView;
+
+// Pertrechos (1.4; AC-273): la munición alterna sobre la última intención y un poder en camino no se envía otra vez
+describe('AC-273: pertrechos con intención pendiente', () => {
+  test('3, 3 antes de que el servidor confirme: selectAmmo calibrated y luego normal', () => {
+    const { client, sent, payloads, advance, done } = setup();
+    try {
+      client.player = view();
+      for (let i = 0; i < 2; i++) {
+        client.selectAmmo(client.myAmmo() === 'calibrated' ? 'normal' : 'calibrated');
+        advance(60);
+      }
+      expect(sent()).toEqual([C2S.selectAmmo, C2S.selectAmmo]);
+      expect(payloads()).toEqual([{ ammo: 'calibrated' }, { ammo: 'normal' }]);
+      expect(client.myAmmo()).toBe('normal');
+    } finally {
+      done();
+    }
+  });
+
+  test('usePower queda en camino hasta que cambia el cd de la vista privada o vence el plazo', () => {
+    const { client, advance, done } = setup();
+    try {
+      client.player = view();
+      client.usePower('wind');
+      expect(client.powerPending('wind')).toBe(true);
+      expect(client.powerPending('powder')).toBe(false);
+      client.player = { ...view(), cd: { wind: 55 } };
+      expect(client.powerPending('wind')).toBe(false);
+      client.usePower('powder');
+      advance(1600);
+      expect(client.powerPending('powder')).toBe(false);
     } finally {
       done();
     }

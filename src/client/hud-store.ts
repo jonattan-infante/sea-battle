@@ -6,6 +6,7 @@ import { PlayerView, ShipState } from '../game/types';
 import type { Rank } from '../game/xp';
 import type { ConnectionState } from './game-client';
 import { SHOP_UNAVAILABLE, type Reward } from './hud-logic';
+import type { PwKind } from './pertrechos';
 import { familyDoneText, familyResolved, FAMILY_BUY_FAILED, FAMILY_SELECT_FAILED, FAMILY_TIMEOUT_MS, FamilyIntent, routeNotice } from './shop-logic';
 import type { Notice } from '../game/types';
 
@@ -50,7 +51,7 @@ export interface TargetHud {
 
 // achievement: el aviso de subida de nivel (ART-DIRECTION §12.9, «logro»), con la insignia del rango en lugar del icono.
 // key: un aviso nuevo con la misma clave sustituye al visible en lugar de apilarse (D125, el del puerto bajo fuego); fire:
-// lleva la llama delante del texto
+// lleva la llama delante del texto; pw: el icono de un pertrecho en su color (1.4, D139: «se acabó» y los rechazos)
 export interface Toast {
   id: number;
   kind: 'info' | 'ok' | 'warn' | 'danger' | 'achievement';
@@ -58,10 +59,12 @@ export interface Toast {
   rank?: Rank;
   key?: string;
   fire?: true;
+  pw?: PwKind;
 }
 export interface ToastOptions {
   key?: string;
   fire?: boolean;
+  pw?: PwKind;
 }
 
 // reward: las partes de una línea de botín (AC-152), para truncar solo el nombre y pintar la XP en su color
@@ -152,7 +155,8 @@ export const useHud = create<HudState>((set) => ({
     const key = options?.key;
     const same = useHud.getState().toasts.find((t) => (key ? t.key === key : t.text === text));
     if (same) {
-      if (same.kind !== kind || same.text !== text) set((s) => ({ toasts: s.toasts.map((t) => (t.id === same.id ? { ...t, kind, text } : t)) }));
+      const pw = options?.pw;
+      if (same.kind !== kind || same.text !== text || same.pw !== pw) set((s) => ({ toasts: s.toasts.map((t) => (t.id === same.id ? { ...t, kind, text, pw } : t)) }));
       scheduleDismiss(same.id, kind);
       return;
     }
@@ -161,6 +165,7 @@ export const useHud = create<HudState>((set) => ({
     if (rank) toast.rank = rank;
     if (key) toast.key = key;
     if (options?.fire) toast.fire = true;
+    if (options?.pw) toast.pw = options.pw;
     set((s) => ({ toasts: [...s.toasts, toast].slice(-MAX_TOASTS) }));
     scheduleDismiss(id, kind);
   },
