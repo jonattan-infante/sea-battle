@@ -90,7 +90,7 @@ describe('Asignar una tecla (AC-208, AC-209)', () => {
   });
 
   test('las fijas son las de los manejadores de teclado: Espacio, Tab, Enter, R, P y N (reservada para niveles, AC-190)', () => {
-    expect(Object.keys(FIXED_KEYS).sort()).toEqual(['Enter', 'KeyN', 'KeyP', 'KeyR', 'Space', 'Tab']);
+    expect(Object.keys(FIXED_KEYS).sort()).toEqual(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Enter', 'KeyN', 'KeyP', 'KeyR', 'Space', 'Tab']);
   });
 
   test.each(['F5', 'Numpad8', 'ShiftLeft', 'Semicolon', 'NumpadEnter'])('%s no está en la lista: no se asigna y dice que no vale', (code) => {
