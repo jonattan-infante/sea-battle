@@ -55,6 +55,7 @@ export interface Measured {
   kbPerSecond: number;
   errorLines: number; // líneas ❌ del servidor
   unsavedFrames: number; // frames con unsaved (guardado degradado, AC-132)
+  unknownRejections: number; // avisos de rechazo que el bot no sabe leer, de los 20 (AC-280 d): tienen que ser 0
   progress: { matched: number; total: number };
   load: { pvpSinkings: number; npcSinkings: number; purchases: number; minFiringMinutes: number; roleSwap: boolean };
 }
@@ -118,6 +119,7 @@ export function evaluate(m: Measured, b: Bounds): { verdict: Verdict; reason: st
       : []),
     eq('errores', 'Líneas ❌ del servidor', m.errorLines, 0),
     eq('unsaved', 'Frames con unsaved (guardado degradado)', m.unsavedFrames, 0),
+    eq('avisos-desconocidos', 'Avisos de rechazo que el bot no sabe leer (AC-280 d)', m.unknownRejections, 0),
     eq('progreso', 'Filas de la BD iguales al último frame (faltan)', m.progress.total - m.progress.matched, 0)
   ];
   const load = [
