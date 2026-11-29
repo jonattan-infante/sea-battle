@@ -353,7 +353,7 @@ export class VfxDirector {
     }
   }
 
-  // QA (VFX-30, e2e con 3 contextos): las balas en vuelo de un tirador, con su munición, su Pólvora y si llevan la estela
+  // QA (VFX-30, e2e con 2 contextos): las balas en vuelo de un tirador, con su munición, su Pólvora y si llevan la estela
   // especial. Solo se llama desde las pruebas; no corre por frame
   flightKinds(shooterId: string): { am: Flight['am']; pf: boolean; special: boolean }[] {
     return this.flights.filter((f) => f.active && f.shooterId === shooterId).map((f) => ({ am: f.am, pf: f.pf, special: f.special }));
