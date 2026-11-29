@@ -2,7 +2,7 @@
 // Los frames traen solo deltas (GDD §13); aquí se fusionan en muestras completas por entidad y se interpola
 // con un retraso fijo. Si no llega nada, todo se queda quieto en su última muestra (sin extrapolar).
 import { io, Socket } from 'socket.io-client';
-import { FamilyChoice, INTERPOLATION_DELAY_MS, PlayerShipClass } from '../game/constants';
+import { AmmoId, FamilyChoice, INTERPOLATION_DELAY_MS, NORMAL_AMMO, PlayerShipClass, PowerId } from '../game/constants';
 import { C2S, S2C } from '../game/protocol';
 import { GameEvent, Notice, PlayerView, ServerFrame, ShipSnapshot, ShipState, Welcome, WreckView } from '../game/types';
 import { lerp, lerpAngle } from '../game/vec';
@@ -30,6 +30,9 @@ export interface RenderShip {
   sinkingSince: number; // performance.now() en que empezó a hundirse (0 si no)
   level: number | null; // nivel del jugador (1.1, `lv`): la insignia de la placa y del objetivo; null en los NPC
   family: FamilyChoice | null; // familia del jugador (1.3, `fa`): elige el modelo (AC-227); null en los NPC
+  // Poderes (1.4, `pw`): el fin de cada uno en tiempo de servidor (w: Viento, p: Pólvora); null sin activar. Es el objeto del
+  // snapshot, que nunca se modifica: se comparte sin copiar
+  powers: ShipSnapshot['pw'] | null;
 }
 
 interface Sample {
@@ -95,6 +98,8 @@ export class GameClient {
   private pendingEvents: { t: number; event: GameEvent }[] = [];
   private readonly targetIntents: Intent<string | null>[] = [];
   private readonly repairIntents: Intent<boolean>[] = [];
+  private readonly ammoIntents: Intent<AmmoId>[] = []; // 1.4: la munición cargada, con la regla de DT-01 (AC-273 b)
+  private readonly powerSent: Partial<Record<PowerId, { at: number; cd: number }>> = {};
   private loadAttempt: { promise: Promise<boolean>; settle: (ok: boolean) => void } | null = null;
 
   private eventListeners = new Set<Listener<GameEvent>>();
@@ -256,6 +261,34 @@ export class GameClient {
     const samples = this.entities.get(this.myShipId ?? '')?.samples;
     return samples?.[samples.length - 1]?.snap;
   }
+  // ---- Pertrechos (1.4; GDD §7b y §13) ----
+  // Activar un poder: hasta que el servidor lo confirma (cambia `cd` en ese mismo tick, world.ts usePower) o vence el plazo,
+  // cuenta como en camino, y otra pulsación no envía nada (AC-273 a y c)
+  usePower(power: PowerId): void {
+    this.powerSent[power] = { at: performance.now(), cd: this.player?.cd[power] ?? 0 };
+    this.socket.emit(C2S.usePower, { power });
+  }
+  powerPending(power: PowerId, nowMs = performance.now()): boolean {
+    const sent = this.powerSent[power];
+    if (!sent) return false;
+    if (nowMs - sent.at <= INTENT_TTL_MS && (this.player?.cd[power] ?? 0) === sent.cd) return true;
+    delete this.powerSent[power];
+    return false;
+  }
+  // Cargar una munición. «3 otra vez» alterna sobre la última intención, no sobre el `am` viejo del servidor (DT-01)
+  selectAmmo(ammo: AmmoId): void {
+    push(this.ammoIntents, ammo);
+    this.socket.emit(C2S.selectAmmo, { ammo });
+  }
+  myAmmo(nowMs = performance.now()): AmmoId {
+    return settle(this.ammoIntents, this.player?.am ?? NORMAL_AMMO, nowMs);
+  }
+  // Los poderes del barco propio en el último estado recibido, sin el retraso de interpolación: el HUD cuenta los segundos
+  // con el reloj del servidor (AC-276) desde el primer frame que trae `pw`
+  ownPowers(): ShipSnapshot['pw'] | undefined {
+    return this.latestOwn()?.pw;
+  }
+
   // Una mejora nombra su barco (1.3; GDD §13); un barco o una familia, no
   buy(itemId: string, ship?: PlayerShipClass): void {
     this.socket.emit(C2S.buy, ship ? { itemId, ship } : { itemId });
@@ -463,7 +496,8 @@ function toRender(s: ShipSnapshot): RenderShip {
     underFireUntil: s.uf ?? 0,
     sinkingSince: 0,
     level: s.lv ?? null,
-    family: s.fa ?? null
+    family: s.fa ?? null,
+    powers: s.pw ?? null
   };
 }
 
@@ -496,6 +530,7 @@ function interpolate(entity: Entity, renderTime: number, nowMs: number): void {
   render.underFireUntil = s.uf ?? 0;
   render.level = s.lv ?? null;
   render.family = s.fa ?? null;
+  render.powers = s.pw ?? null;
   if (s.st === 'sinking' && render.state !== 'sinking') render.sinkingSince = nowMs;
   if (s.st === 'alive') render.sinkingSince = 0;
   render.state = s.st;
