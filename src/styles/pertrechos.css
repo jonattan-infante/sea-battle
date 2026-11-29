@@ -138,3 +138,12 @@
   .slot.is-ending, .hud-mobile-btn.is-ending { animation: none; }
   .wo-pw.is-ending { animation: none; opacity: 0.5; }
 }
+/* VFX-SPEC §17.4 (VFX-31): el barril de la Pólvora (#FF8A3D) a 0,8 × el cuerpo del número y 2 px antes de él */
+.wo-float__pf { display: inline-block; margin-right: 2px; vertical-align: middle; line-height: 0; color: #ff8a3d; filter: drop-shadow(0 0 1px #07121b) drop-shadow(0 0 1px #07121b); }
+.wo-float__pf svg { width: 0.8em; height: 0.8em; }
+.wo-float[data-kind="dealt"] .wo-float__pf { font-size: 20px; }
+.wo-float[data-kind="heavy"] .wo-float__pf { font-size: 26px; }
+.wo-float[data-kind="taken"] .wo-float__pf { font-size: 22px; }
+.wo-float[data-kind="others"] .wo-float__pf { font-size: 15px; }
+/* El número es un bloque: con el barril delante, los 2 van en una fila (sin barril, la caja es la de siempre) */
+.wo-float__rise { display: flex; align-items: center; }
