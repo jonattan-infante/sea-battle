@@ -130,7 +130,7 @@ const fmt = (a: Analysis) =>
   `${a.w}×${a.h} · alfa mín. ${a.minAlpha} · ΔE76 medio ${a.meanDE.toFixed(2)} · > 10: ${(a.over10 * 100).toFixed(2)} % · opacos máx. ${a.opaqueMaxDE.toFixed(2)} · alfa ±${a.alphaMaxDiff}`;
 
 test.describe('AD-36 · AC-141: icono de Sea Battle', () => {
-  test('(a) las 4 páginas enlazan el ICO, los PNG de 16/32/192/512, el apple-icon y el manifest; nada en SVG; todo se sirve con su tamaño', async ({ page }) => {
+  test('(a) las 4 páginas enlazan el ICO, los PNG de 16/32/192/512, el apple-icon y el manifest; nada en SVG; todo se sirve con su tamaño @clerk', async ({ page }) => {
     test.setTimeout(120_000);
     const perPage: Record<string, HeadLink[]> = {};
     for (const url of [`${GAME}/`, `${AUTH}/sign-in`, `${AUTH}/sign-up`, `${GAME}/game`]) {

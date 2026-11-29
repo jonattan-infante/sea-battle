@@ -129,8 +129,9 @@ describe('e2e de Playwright en los PR', () => {
     expect(e2e).toContain('--retries=1');
   });
 
-  test('solo en PR (no al poner una etiqueta) y con permiso de solo lectura', () => {
-    for (const name of ['changes', 'e2e']) expect(job(name)).toContain("github.event_name == 'pull_request' && github.event.action != 'labeled'");
+  test('en PR (no al poner una etiqueta) o a mano, y con permiso de solo lectura', () => {
+    expect(job('changes')).toContain("if: github.event_name == 'pull_request' && github.event.action != 'labeled'");
+    expect(job('e2e')).toContain("(github.event_name == 'pull_request' && github.event.action != 'labeled' && needs.changes.outputs.docs_only != 'true') || (github.event_name == 'workflow_dispatch' && inputs.e2e != 'no')");
     for (const name of ['changes', 'e2e', 'e2e-report']) expect(job(name)).toMatch(/permissions:\n\s+contents: read\n/);
   });
 
@@ -145,12 +146,17 @@ describe('e2e de Playwright en los PR', () => {
     expect(changes).toContain('docs_only: ${{ steps.files.outputs.docs_only }}');
     const e2e = job('e2e');
     expect(e2e).toMatch(/^ {4}needs: changes$/m);
-    expect(e2e).toContain("if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'labeled' && needs.changes.outputs.docs_only != 'true' }}");
+    expect(e2e).toContain("if: ${{ !cancelled() && ((github.event_name == 'pull_request' && github.event.action != 'labeled' && needs.changes.outputs.docs_only != 'true') || (github.event_name == 'workflow_dispatch' && inputs.e2e != 'no')) }}");
+    // O-186 (QA-85): changes no corre a mano (workflow_dispatch). El if entero va detrás de !cancelled() (sin él, el needs
+    // saltado saltaría el e2e de AC-234 sin avisar) y la rama a mano no lee nada de changes
+    const cond = e2e.match(/^ {4}if: \$\{\{ (.*) \}\}$/m)?.[1] ?? '';
+    expect(cond).toMatch(/^!cancelled\(\) && \(.*\)$/);
+    expect(cond.slice(cond.indexOf("(github.event_name == 'workflow_dispatch'"))).not.toContain('needs.');
     expect(CODE).not.toMatch(/docs_only == 'false'/);
     expect(job('e2e-report')).toContain("if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}");
     expect(job('verify')).not.toMatch(/needs:/);
     for (const name of ['deploy-staging', 'deploy-production']) expect(job(name)).toMatch(/^ {4}needs: verify$/m);
-    expect(CODE).not.toMatch(/paths-ignore|paths:/); // un filtro de rutas del workflow dejaría verify esperando en main
+    expect(CODE).not.toMatch(/paths-ignore|^\s+paths:/m); // un filtro de rutas del workflow dejaría verify esperando en main (anclada: O-185)
   });
 
   test('el secreto de Clerk solo llega al paso de los tests, con la clave ficticia de reserva, y nunca a un echo', () => {
@@ -194,5 +200,287 @@ describe('e2e de Playwright en los PR', () => {
     expect(reportUpload).toBeGreaterThan(reportCheck);
     expect(report[reportUpload]).not.toMatch(/\bif:/); // si la comprobación falla, el paso no corre
     for (const [s] of [...uploads, [report[reportUpload], 0] as const]) expect(s).toMatch(/retention-days: 7$/m);
+  });
+});
+
+// AC-234: los tests de invitado no dependen de la Frontend API de Clerk. 2 builds de e2e: el de invitado, siempre con la
+// clave de producción ficticia de un host .invalid (sin handshake del dev browser, O-160, ni clerk-js de *.clerk.accounts.dev),
+// y el de Clerk, con la de desarrollo, solo para el servidor sin invitado (PORTS.auth), que es el de los tests @clerk.
+// A mano (workflow_dispatch), la traza de red de cada test y el control con la Frontend API bloqueada en el navegador
+describe('AC-234: e2e de invitado sin Clerk', () => {
+  const ROOT = path.join(__dirname, '..', '..');
+  const steps = job('e2e').split(/\n {6}- /);
+  const step = (title: string) => {
+    const found = steps.filter((s) => s.startsWith(`name: ${title}`));
+    expect(found).toHaveLength(1);
+    return found[0];
+  };
+  const FAKE = "'pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk'";
+
+  test('el build de invitado va con la clave ficticia y el de Clerk, con la de desarrollo en .next-e2e-clerk', () => {
+    const guest = step('Build de e2e\n');
+    expect(guest).toContain(`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${FAKE.slice(1, -1)}\n`);
+    expect(guest).toContain('run: npm run build:e2e');
+    const clerk = step('Build de e2e de Clerk');
+    expect(clerk).toContain(`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: \${{ secrets.E2E_CLERK_SECRET_KEY != '' && vars.E2E_CLERK_PUBLISHABLE_KEY != '' && vars.E2E_CLERK_PUBLISHABLE_KEY || ${FAKE} }}`);
+    expect(clerk).toContain('NEXT_DIST_DIR: .next-e2e-clerk');
+    expect(clerk).toContain('CLERK_SECRET_KEY: sk_test_solo_para_compilar'); // la secreta de verdad, solo en el paso de los tests
+    expect(clerk).toContain('run: npx next build');
+    // ninguna clave publicable a nivel de job: cada build lleva la suya
+    expect(job('e2e').split(/\n {4}steps:/)[0]).not.toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY');
+  });
+
+  test('el servidor sin invitado corre el build de Clerk; los demás y los propios de los specs, el de invitado', () => {
+    expect(step('e2e (shard')).toContain('E2E_AUTH_DIST_DIR: .next-e2e-clerk');
+    const config = fs.readFileSync(path.join(ROOT, 'playwright.config.ts'), 'utf8');
+    expect(config).toContain("const AUTH_DIST_DIR = process.env.E2E_AUTH_DIST_DIR || '.next-e2e';");
+    expect(config).toContain("server(PORTS.auth, '', AUTH_DIST_DIR)");
+    expect(config.match(/server\(PORTS\.(game|empty|showcase), '[^']*'\)/g)).toHaveLength(3);
+    expect(fs.readFileSync(path.join(ROOT, 'e2e', 'own-server.ts'), 'utf8')).toContain("NEXT_DIST_DIR: '.next-e2e'");
+  });
+
+  test('trazas de red y Frontend API bloqueada solo a mano; el conteo, solo a mano y con pipefail', () => {
+    const run = step('e2e (shard');
+    expect(run).toContain("E2E_TRACE: ${{ github.event_name == 'workflow_dispatch' && 'network' || '' }}");
+    expect(run).toContain("E2E_BLOCK_CLERK_FAPI: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e == 'clerk-blocked' && '1' || '' }}");
+    const count = step('Peticiones a la Frontend API de Clerk por test (AC-234)');
+    expect(count).toContain("if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}");
+    expect(count).toContain('shell: bash');
+    expect(count).toContain('run: python3 -B scripts/ci/clerk_fapi.py test-results');
+    // antes de taparlas: redact_clerk.py reescribe las trazas
+    expect(steps.indexOf(count)).toBeLessThan(steps.findIndex((s) => s.includes('redact_clerk.py redact blob-report test-results')));
+    expect(CI).toMatch(/^ {2}workflow_dispatch:\n {4}inputs:\n {6}e2e:\n[\s\S]*?options: \['no', traces, clerk-blocked\]\n {8}default: 'no'$/m);
+    const config = fs.readFileSync(path.join(ROOT, 'playwright.config.ts'), 'utf8');
+    expect(config).toContain("process.env.E2E_BLOCK_CLERK_FAPI === '1' ? ['--host-resolver-rules=MAP *.clerk.accounts.dev ~NOTFOUND'] : []");
+    expect(config).toContain("process.env.E2E_TRACE === 'network' ? ({ mode: 'on', screenshots: false, snapshots: true, sources: false } as const) : ('retain-on-failure' as const)");
+  });
+
+  test('un spec que abre el servidor sin invitado (PORTS.auth) marca @clerk sus tests', () => {
+    const specs = fs.readdirSync(path.join(ROOT, 'e2e')).filter((f) => f.endsWith('.spec.ts'));
+    const withAuth = specs.filter((f) => /PORTS\.auth/.test(fs.readFileSync(path.join(ROOT, 'e2e', f), 'utf8')));
+    expect(withAuth.sort()).toEqual(['app-icon.spec.ts', 'auth-gate.spec.ts', 'auth-pages.spec.ts', 'capture.spec.ts', 'gameplay.spec.ts']);
+    for (const f of withAuth) expect(fs.readFileSync(path.join(ROOT, 'e2e', f), 'utf8')).toContain('@clerk');
+  });
+});
+
+// AC-235: lo que medía el Mac, en runners hospedados de GitHub. Corre en el PR de una versión (como deploy-staging) y a
+// mano, nunca en cada PR; ac235 decide qué. (a) la sonda de GPU del macOS arm64; (b) AC-90 relativo; (e) la entrada contra
+// staging, tras deploy-staging; (f) las capturas de Clerk, tapadas. Ningún secreto de Railway, y los de Clerk solo en
+// el paso que los usa
+describe('AC-235: lo que medía el Mac, en la CI', () => {
+  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging', 'entry-staging-mac'];
+  const stepsOf = (name: string) => job(name).split(/\n {6}- /);
+
+  test('ac235: el PR de una versión (hacia main, desde este repo, con la etiqueta staging) o a mano; nunca cualquier PR', () => {
+    const gate = job('ac235');
+    expect(gate).toContain("(github.event_name == 'workflow_dispatch' && inputs.mac != 'no')");
+    for (const clause of [
+      "github.event.pull_request.base.ref == 'main'",
+      'github.event.pull_request.head.repo.full_name == github.repository',
+      "contains(github.event.pull_request.labels.*.name, 'staging')",
+      "((github.event.action == 'labeled' && github.event.label.name == 'staging') || github.event.action == 'synchronize')"
+    ])
+      expect(gate).toContain(clause);
+    expect(gate).toMatch(/permissions: \{\}/);
+    for (const name of JOBS.slice(1, 4)) expect(job(name)).toMatch(/^ {4}needs: ac235$/m);
+    for (const name of ['ac90-relative', 'clerk-captures']) expect(job(name)).toContain("if: needs.ac235.outputs.all == 'true'");
+    expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all\]\n {8}default: 'no'$/m);
+    // O-186 (QA-85): un solo workflow_dispatch, con e2e (AC-234) primero y después mac y baseline
+    expect(CI.match(/^ {2}workflow_dispatch:$/gm)).toHaveLength(1);
+    const dispatch = CI.slice(CI.indexOf('\n  workflow_dispatch:\n'), CI.indexOf('\npermissions:'));
+    expect([...dispatch.matchAll(/^ {6}([a-z0-9_]+):$/gm)].map((m) => m[1])).toEqual(['e2e', 'mac', 'baseline']);
+  });
+
+  test('(a) en macos-15, con la clasificación de gpu_probe.py y sin fallar si no hay GPU real', () => {
+    const probe = job('gpu-probe');
+    expect(probe).toContain('runs-on: macos-15');
+    expect(probe).toContain('npx tsx scripts/ci/gpu-probe.ts | tee "$RUNNER_TEMP/gpu.jsonl"');
+    expect(probe).toContain('python3 -B scripts/ci/gpu_probe.py < "$RUNNER_TEMP/gpu.jsonl"');
+    expect(probe).toContain('gpu_real: ${{ steps.probe.outputs.gpu_real }}');
+  });
+
+  test('(b) frente al tag anterior, solo en el macOS de (a), con el A/A antes del A/B y las trazas subidas', () => {
+    const b = job('ac90-relative');
+    // O-187 (QA-85; producto, 2026-11-29): Linux con llvmpipe sale de (b)
+    expect(b).toMatch(/^ {4}runs-on: macos-15$/m);
+    expect(b).not.toMatch(/matrix|ubuntu|llvmpipe|runner\.os/);
+    expect(b).toContain('fetch-depth: 0');
+    expect(b).toContain(`tag="\${BASELINE:-$(git tag -l 'v*' --sort=-v:refname | grep -vxF "v\${version}" | head -1)}"`);
+    expect(b).toContain('git worktree add --detach "$RUNNER_TEMP/base" "$tag"');
+    // El método de producto del 2026-11-29 (O-188): calentamiento, 6 pares de 30 s por fase, mediana de los cocientes y
+    // una repetición entera si el A/A sale de la cota, que solo depende del A/A (retry lo escribe ac90_relative.py)
+    const bSteps = b.split(/\n {6}- /);
+    const at = (title: string) => bSteps.findIndex((x) => x.startsWith(`name: ${title}\n`));
+    const [m1, v1, m2, v2] = ['Medida (AC-235 b)', 'Veredicto (AC-235 b)', 'Medida, la repetición (AC-235 b)', 'Veredicto de la repetición (AC-235 b)'].map(at);
+    expect([v1 - m1, m2 - v1, v2 - m2]).toEqual([1, 1, 1]);
+    expect(bSteps[m1]).toContain('AC90_OUT="$RUNNER_TEMP/ac90/1" npx tsx scripts/ci/ac90-relative.ts');
+    expect(bSteps[v1]).toContain('id: verdict1');
+    expect(bSteps[v1]).toContain('python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90/1" --attempt 1');
+    for (const k of [m1, v1]) expect(bSteps[k]).not.toMatch(/\bif:/);
+    for (const k of [m2, v2]) expect(bSteps[k]).toContain("if: steps.verdict1.outputs.retry == 'true'");
+    expect(bSteps[m2]).toContain('AC90_OUT="$RUNNER_TEMP/ac90/2" npx tsx scripts/ci/ac90-relative.ts');
+    expect(bSteps[v2]).toContain('python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90/2" --attempt 2');
+    expect(b).toContain('path: ${{ runner.temp }}/ac90\n'); // las trazas de los 2 intentos
+    expect(b).not.toMatch(/secrets\./);
+    expect(b).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk');
+    const script = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'ci', 'ac90-relative.ts'), 'utf8');
+    expect(script).toContain("const BLOCK_S = Number(process.env.AC90_BLOCK_S ?? 30);");
+    expect(script).toContain("const PAIRS = Number(process.env.AC90_PAIRS ?? 6);");
+    expect(script).toContain("const PLAN: [string, number, Arm][] = [['warm', 0, 'A'], ['warm', 0, 'B'], ...pairs('aa', 'A2'), ...pairs('ab', 'B')];");
+    expect(script).toContain("[[phase, k + 1, 'A'], [phase, k + 1, other]]");
+    expect(script).toContain('if (!(PAIRS >= 6 && BLOCK_S >= 30))');
+    expect(script).toContain("startScene('standard', { cannonLevel: 3, families: true })");
+  });
+
+  test('(e) tras deploy-staging, con staging en el SHA del PR, Linux primero y el macOS solo si Linux cae', () => {
+    const e = job('entry-staging');
+    expect(e).toMatch(/^ {4}needs: \[ac235, deploy-staging\]$/m);
+    expect(e).toContain("if: needs.ac235.outputs.staging == 'true' && needs.deploy-staging.result == 'success'");
+    expect(e).toContain('test "$commit" = "$SHA"');
+    expect(e).toContain("AC227_RUNS: '20'");
+    expect(e).toContain('REMOTE_STAGING_HOSTS: sea-battle-staging.up.railway.app');
+    const mac = job('entry-staging-mac');
+    expect(mac).toContain("if: ${{ !cancelled() && needs.entry-staging.result == 'failure' }}");
+    expect(mac).toContain('runs-on: macos-15');
+    // O-189 (QA-85): un push durante la medida cancela la que esté en curso, en vez de lanzar otra con el mismo usuario
+    // QA a la vez, y el SHA de staging se comprueba al empezar y al terminar
+    for (const j of [e, mac]) {
+      expect(j).toMatch(/^ {4}concurrency:\n {6}group: entry-staging\n {6}cancel-in-progress: true$/m);
+      const steps = j.split(/\n {6}- /);
+      const measure = steps.findIndex((s) => s.startsWith('name: La entrada contra staging'));
+      expect(steps.findIndex((s) => s.startsWith('name: Staging sirve el SHA del PR'))).toBeLessThan(measure);
+      expect(steps[measure + 1]).toMatch(/^name: Staging sigue en el SHA del PR\n/);
+      expect(steps[measure + 1]).toContain('test "$commit" = "$SHA"');
+    }
+    const gate = job('ac235');
+    expect(gate).toContain('if [ "$EVENT" = pull_request ]; then all=true; staging=true;'); // a mano, nunca (e)
+  });
+
+  test('los secretos de Clerk solo en el paso que los usa, salida por redact_clerk.py, y nada se sube sin tapar y comprobar', () => {
+    for (const name of ['clerk-captures', 'entry-staging', 'entry-staging-mac']) {
+      const steps = stepsOf(name);
+      const withSecret = steps.filter((s) => /secrets\./.test(s));
+      expect(withSecret).toHaveLength(1);
+      expect(withSecret[0]).toContain('CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}');
+      expect(withSecret[0]).toContain('shell: bash');
+      expect(withSecret[0]).toMatch(/2>&1 \| python3 -u scripts\/ci\/redact_clerk\.py stream$/m);
+      const check = steps.findIndex((s) => s.includes('redact_clerk.py check'));
+      expect(steps[check - 1]).toContain('redact_clerk.py redact');
+      const uploads = steps.map((s, i) => [s, i] as const).filter(([s]) => s.includes('actions/upload-artifact'));
+      expect(uploads.length).toBeGreaterThan(0);
+      for (const [s, i] of uploads) {
+        expect(i).toBeGreaterThan(check);
+        expect(s).toContain("steps.clean.outcome == 'success'");
+        expect(s).toMatch(/retention-days: 7$/m);
+        expect(s).not.toContain('.auth');
+      }
+    }
+    for (const name of JOBS) expect(job(name)).not.toMatch(/RAILWAY|contents: write/);
+  });
+});
+
+// AC-232 (c): test:map11 dentro de verify, el único check obligatorio del ruleset de main (O-175), cuando el PR toca el
+// balance: src/game/, package.json, package-lock.json o este workflow (O-176). Siempre en el PR de la versión, en un push y
+// a mano; ante la duda, corre. Los 2 pasos van sin if (H-29). La detección se ejecuta aquí de verdad, con bash y git, sobre
+// repos temporales
+describe('AC-232 (c): test:map11 dentro de verify cuando el PR toca el balance', () => {
+  const { spawnSync } = jest.requireActual('child_process') as typeof import('child_process');
+  const os = jest.requireActual('os') as typeof import('os');
+  const steps = job('verify').split(/\n {6}- /);
+  const index = (title: string) => {
+    const found = steps.map((s, i) => [s, i] as const).filter(([s]) => s.startsWith(`name: ${title}`));
+    expect(found).toHaveLength(1);
+    return found[0][1];
+  };
+  const detect = index('¿Toca el balance? (AC-232 c)');
+  const run = index('AC-232 (b) y AC-173 (b), si el PR toca el balance (npm run test:map11)');
+  // El bloque run: | del paso de detección, sin su sangría (y sin los comentarios del paso siguiente)
+  const lines = steps[detect].split('\n');
+  const from = lines.indexOf('        run: |') + 1;
+  const end = lines.findIndex((l, i) => i >= from && l !== '' && !l.startsWith(' '.repeat(10)));
+  const script = lines.slice(from, end < 0 ? undefined : end).map((l) => l.slice(10)).join('\n');
+
+  test('2 pasos de verify, sin if, después del build; un solo test:map11 en todo el workflow y ningún job aparte', () => {
+    expect(job('verify')).toMatch(/- uses: actions\/checkout@v5\.1\.0\n {8}with:\n(?: {10}#[^\n]*\n)? {10}fetch-depth: 2\n/);
+    expect(detect).toBeGreaterThan(index('Build (Next + servidor)'));
+    expect(run).toBe(detect + 1);
+    expect(steps[detect]).toContain('id: map11');
+    expect(steps[detect]).toContain('shell: bash');
+    expect(steps[run]).toContain('RUN: ${{ steps.map11.outputs.run }}');
+    expect(steps[run]).toContain(`if [ "$RUN" = false ]; then`);
+    expect(steps[run]).toContain('npm run test:map11 -- --ci --maxWorkers=2');
+    expect(CODE.match(/^\s+npm run test:map11/gm)).toHaveLength(1); // la orden, no el nombre del paso
+    expect(CI).not.toMatch(/^ {2}map11(-paths)?:$/m);
+    expect(CODE).not.toMatch(/run == 'true'|RUN" = true/); // corre salvo que diga false, nunca solo si dice true
+    const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    expect(PKG.scripts['test:map11']).toBe('jest --testMatch "**/__map11__/**/*.test.ts"');
+    expect(fs.readdirSync(path.join(__dirname, '..', '..', 'src', 'game', '__map11__')).sort()).toEqual(['ac164-line-curve.test.ts', 'ac173b-economy.test.ts']);
+  });
+
+  const BASE = ['src/game/stats.ts', 'src/game/__map11__/ac164-line-curve.test.ts', 'docs/game/BACKLOG.md', 'server/index.ts', 'package.json', 'package-lock.json', '.github/workflows/ci.yml'];
+  function decide(event: string, baseRef: string, change: string[] | null): { run: string; log: string } {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ac232c-'));
+    try {
+      const git = (...args: string[]) => {
+        const out = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8' });
+        expect(out.status).toBe(0);
+      };
+      git('init', '-q', '-b', 'main');
+      for (const f of BASE) {
+        fs.mkdirSync(path.join(repo, path.dirname(f)), { recursive: true });
+        fs.writeFileSync(path.join(repo, f), `${f}\n`);
+      }
+      git('add', '-A');
+      git('commit', '-q', '-m', 'base');
+      if (change) {
+        for (const f of change) fs.appendFileSync(path.join(repo, f), 'cambio\n');
+        git('commit', '-q', '-am', 'pr');
+      }
+      const output = path.join(repo, 'github-output');
+      fs.writeFileSync(output, '');
+      const env = { PATH: process.env.PATH ?? '', HOME: repo, EVENT: event, BASE_REF: baseRef, GITHUB_OUTPUT: output } as unknown as NodeJS.ProcessEnv;
+      // Como GitHub con shell: bash (bash --noprofile --norc -eo pipefail)
+      const out = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], { cwd: repo, encoding: 'utf8', env });
+      expect({ status: out.status, stderr: out.stderr.replace(/^fatal:.*\n?/gm, '') }).toEqual({ status: 0, stderr: '' });
+      return { run: fs.readFileSync(output, 'utf8'), log: out.stdout };
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }
+
+  test.each([
+    ['src/game/stats.ts, que world.ts importa (O-176)', ['src/game/stats.ts']],
+    ['un test de __map11__', ['src/game/__map11__/ac164-line-curve.test.ts']],
+    ['package.json (el script test:map11)', ['package.json']],
+    ['package-lock.json', ['package-lock.json']],
+    ['el propio workflow', ['.github/workflows/ci.yml']],
+    ['docs y src/game a la vez', ['docs/game/BACKLOG.md', 'src/game/stats.ts']]
+  ])('un PR hacia otra rama que toca %s corre test:map11', (_, change) => {
+    const { run, log } = decide('pull_request', 'feat/release-1-3-1', change);
+    expect(run).toBe('run=true\n');
+    expect(log).toContain('git diff --quiet: 1');
+  });
+
+  test.each([
+    ['solo docs', ['docs/game/BACKLOG.md']],
+    ['solo el servidor', ['server/index.ts']]
+  ])('un PR hacia otra rama que toca %s no corre test:map11', (_, change) => {
+    const { run, log } = decide('pull_request', 'feat/release-1-3-1', change);
+    expect(run).toBe('run=false\n');
+    expect(log).toContain('git diff --quiet: 0');
+  });
+
+  test.each([
+    ['el PR de la versión (hacia main)', 'pull_request', 'main'],
+    ['un push', 'push', ''],
+    ['a mano', 'workflow_dispatch', '']
+  ])('%s corre test:map11 siempre, aunque solo traiga docs', (_, event, baseRef) => {
+    expect(decide(event, baseRef, ['docs/game/BACKLOG.md']).run).toBe('run=true\n');
+  });
+
+  test('si git no puede comparar (sin el 1.er padre: la detección cae), corre', () => {
+    const { run, log } = decide('pull_request', 'feat/release-1-3-1', null);
+    expect(run).toBe('run=true\n');
+    expect(log).toMatch(/git diff --quiet: 12[89]/);
   });
 });
