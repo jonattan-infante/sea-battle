@@ -6,7 +6,7 @@
 // no se reintenta ninguna escritura: solo un SELECT 1 por segundo, y cuando responde se escribe todo lo pendiente
 import { createHash } from 'crypto';
 import { Pool } from 'pg';
-import { parseRow, progressKey, SavedProgress, serializeProgress } from './progress';
+import { parseRow, progressKey, SavedProgress, serializeProgress, writtenKey } from './progress';
 
 export interface StoredProgress {
   progress: SavedProgress;
@@ -75,8 +75,10 @@ export interface FlushResult {
 }
 
 // Huella corta de la fila de un intento fallido (O-42 b): basta para reconocerlo en la BD, sin guardar el estado entero. En la
-// 1.4 la fila sale solo del progreso, con el `stock` dentro, así que la huella del progreso es la de la fila
-const fingerprint = (progress: SavedProgress): string => createHash('sha256').update(progressKey(progress)).digest('base64url').slice(0, 16);
+// 1.4 la fila sale solo del progreso, pero con el `stock` recortado (rowStock, O-199 y O-215) no lleva las claves omitidas, y
+// la fila releída no da la progressKey de la memoria (O-216). Por eso es writtenKey, la del `stock` tal como se escribe: la
+// misma para el intento y para la fila releída
+const fingerprint = (progress: SavedProgress): string => createHash('sha256').update(writtenKey(progress)).digest('base64url').slice(0, 16);
 
 export interface Persistence {
   load: (userId: string) => Promise<StoredProgress | null>;
