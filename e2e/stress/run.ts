@@ -440,6 +440,7 @@ function analyze(i: AnalyzeInput) {
     kbPerSecond: Math.max(...perBot.map((b) => b.kbPerSecond)),
     errorLines: i.errorLines.length,
     unsavedFrames: perBot.reduce((a, b) => a + b.unsavedFrames, 0),
+    unknownRejections: perBot.reduce((a, b) => a + Object.values(b.unknownRejections).reduce((x, n) => x + n, 0), 0),
     progress: { matched: i.progress.matched, total: i.progress.total },
     load: {
       pvpSinkings: perBot.reduce((a, b) => a + b.pvpDeaths, 0),
