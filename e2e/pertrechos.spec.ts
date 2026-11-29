@@ -1,12 +1,15 @@
-// E21 en el navegador (BACKLOG AC-271, AC-273 a AC-276 y AC-279; ART-DIRECTION «Pertrechos (1.4)», D136 a D141 y las reglas
-// PT-1 a PT-3, PT-6 y PT-7; VFX-SPEC §17.6, VFX-32). Servidor propio con el escenario "pertrechos" (la Fragata con todo a N3, las
+// E21 en el navegador (BACKLOG AC-262, AC-271, AC-273 a AC-276, AC-278 y AC-279; ART-DIRECTION «Pertrechos (1.4)», D136 a D146
+// y las reglas PT-1 a PT-3, PT-6, PT-7, PT-12 y PT-13; VFX-SPEC §17.6, VFX-30 y VFX-32). Servidor propio con el escenario
+// "pertrechos" (la Fragata con todo a N3, las
 // cargas de la lámina C y un mercante quieto a 90 m del puesto) o "pertrechos-out" (Viento y Bala ligera a 0 y 1 andanada de
 // calibrada). Las pistas de primera sesión van vistas, como en las capturas; la bienvenida (D143), si sale, se cierra.
 // Lo que controla el HUD se cuenta en frames (la regla de O-157 y O-158): los ms van al log y solo se asertan a ≥ 30 fps
-import { expect, Page, test } from '@playwright/test';
+import { Browser, expect, Page, test } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { PERTRECHOS } from '../server/scenarios';
 import { pwCards } from '../src/client/pertrechos';
+import { POWER_COOLDOWN, POWER_DURATION } from '../src/game/constants';
+import { noChargesText, powerActiveText, stockFullText } from '../src/game/pertrechos-texts';
 import type { PlayerView } from '../src/game/types';
 import { closePwWelcome, DebugShip, enterGame, installCommitCounter, commits, me, ships, trackSocket, waitFor } from './helpers';
 import { intents, intentNames, Net, sailTo, volleysBy } from './net';
@@ -46,6 +49,63 @@ async function pressAndSettle(page: Page, key: string, ms = 250): Promise<void> 
   await page.waitForTimeout(ms);
 }
 
+const pwToast = (page: Page) => page.locator('[data-toast-key="pertrechos"]');
+
+// PT-12 (D146): una carrera forzada. La intención sale sin la comprobación del cliente (GameApp), como si su estado fuera un
+// tick por detrás, y el rechazo llega del servidor
+type RaceClient = { client: { usePower(p: string): void; buy(itemId: string): void } };
+const forceUsePower = (page: Page, power: string) => page.evaluate((p) => (window.__SEA_BATTLE__!.runtime() as unknown as RaceClient).client.usePower(p), power);
+const forceBuy = (page: Page, itemId: string) => page.evaluate((id) => (window.__SEA_BATTLE__!.runtime() as unknown as RaceClient).client.buy(id), itemId);
+
+// PT-13 (D146, lámina G): el alto del aviso y sus líneas, con las palabras de cada línea medidas con un Range por palabra
+async function toastLines(page: Page, sel: string): Promise<{ height: number; lines: string[] }> {
+  return page.locator(sel).evaluate((el) => {
+    const text = el.querySelector('.toast__text') ?? el;
+    const node = text.firstChild!;
+    const words: { top: number; word: string }[] = [];
+    const re = /\S+/g;
+    const content = node.textContent ?? '';
+    for (let m = re.exec(content); m; m = re.exec(content)) {
+      const r = document.createRange();
+      r.setStart(node, m.index);
+      r.setEnd(node, m.index + m[0].length);
+      words.push({ top: Math.round(r.getBoundingClientRect().top), word: m[0] });
+    }
+    const tops = [...new Set(words.map((w) => w.top))].sort((a, b) => a - b);
+    return { height: el.getBoundingClientRect().height, lines: tops.map((t) => words.filter((w) => w.top === t).map((w) => w.word).join(' ')) };
+  });
+}
+
+async function checkToastFits(page: Page, sel: string, size: '1440x900' | '390x844' | '844x390'): Promise<void> {
+  const { height, lines } = await toastLines(page, sel);
+  console.log(`PT-13 (${size}): ${height} px, ${lines.length} líneas ${JSON.stringify(lines)}`);
+  if (size === '844x390') {
+    expect(height).toBeLessThanOrEqual(55);
+    expect(lines.length).toBeLessThanOrEqual(2);
+    if (lines.length === 2) expect(lines[1].split(' ').length).toBeGreaterThanOrEqual(2);
+  } else {
+    expect(Math.abs(height - 36)).toBeLessThanOrEqual(1);
+    expect(lines).toHaveLength(1);
+  }
+}
+
+// PT-13: la línea de aviso de la tienda con un texto de stockFullText no se recorta
+async function checkShopNoticeFits(page: Page, text: string, size: string): Promise<void> {
+  const notice = page.getByTestId('shop-notice');
+  await expect(notice).toHaveText(text);
+  const box = await notice.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  console.log(`PT-13 tienda (${size}): «${text}» ${box.scroll} ≤ ${box.client}`);
+  expect(box.scroll).toBeLessThanOrEqual(box.client);
+}
+
+// El color de la recarga de la placa propia (PT-6): el del conic-gradient mientras recarga
+const reloadColor = (page: Page) =>
+  page.evaluate(() => {
+    const r = document.querySelector<HTMLElement>('[data-plate][data-relation="self"] .wo-reload');
+    if (!r || !r.classList.contains('is-visible')) return null;
+    return /rgb\(\d+, \d+, \d+\)/.exec(getComputedStyle(r).backgroundImage)?.[0] ?? null;
+  });
+
 test.describe('Pertrechos, escritorio ("pertrechos")', () => {
   let server: OwnServer;
   test.beforeAll(async () => {
@@ -53,6 +113,26 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
   });
   test.afterAll(async () => {
     await server?.kill();
+  });
+
+  // PT-1 (O-227): la barra de escritorio, 418, 808, 604 × 76 con 9 ranuras de 56 × 56 y el separador en 751 (± 1 px)
+  test('PT-1: la barra de 9 ranuras en 1440×900', async ({ page }) => {
+    await enter(page, server);
+    const m = await page.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>('.hud-actions')!;
+      const r = (e: Element) => {
+        const b = e.getBoundingClientRect();
+        return [b.x, b.y, b.width, b.height];
+      };
+      return { bar: r(bar), slots: [...bar.querySelectorAll('.slot')].map(r), sep: [...bar.querySelectorAll('.hud-actions__sep')].map(r) };
+    });
+    console.log(`PT-1: barra ${JSON.stringify(m.bar)} · separador ${JSON.stringify(m.sep)} · ranuras x ${m.slots.map((b) => b[0]).join(', ')}`);
+    const near = (got: number[], want: number[], what: string) => want.forEach((v, i) => expect(Math.abs(got[i] - v), `${what}[${i}]`).toBeLessThanOrEqual(1));
+    near(m.bar, [418, 808, 604, 76], 'barra');
+    expect(m.slots).toHaveLength(9);
+    [431, 495, 559, 623, 687, 761, 825, 889, 953].forEach((x, i) => near(m.slots[i], [x, m.slots[i][1], 56, 56], `ranura ${i + 1}`));
+    expect(m.sep).toHaveLength(1);
+    expect(Math.abs(m.sep[0][0] - 751)).toBeLessThanOrEqual(1);
   });
 
   test('AC-273 (a) a (e) y AC-279: teclas, clics, el ataque sigue y el círculo con la Bala ligera', async ({ page }) => {
@@ -132,14 +212,33 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     await expect.poll(async () => barrels.evaluateAll((els) => els.filter((e) => (e as HTMLElement).style.display !== 'none' && (e.closest('.wo-float') as HTMLElement).style.display !== 'none').length), { timeout: 15_000 }).toBeGreaterThan(0);
   });
 
-  test('AC-276: Viento activo, Pólvora en enfriamiento y la calibrada cargada con 13; la ranura cambia en el frame del fin', async ({ page }) => {
+  test('AC-276 y AC-273 (c) en enfriamiento: Viento activo, Pólvora en enfriamiento y la calibrada cargada con 13; la ranura cambia en el frame del fin', async ({ page }) => {
     test.setTimeout(150_000);
     await installCommitCounter(page);
+    const net = trackSocket(page);
     await enter(page, server);
     // La Pólvora primero: 15 s después queda en enfriamiento (hasta los 45 s de su activación)
     await page.keyboard.press('2');
-    await expect(page.getByTestId('btn-powder')).toHaveAttribute('data-power-state', 'active');
-    await expect(page.getByTestId('btn-powder')).toHaveAttribute('data-power-block', 'cooldown', { timeout: 20_000 });
+    const powder = page.getByTestId('btn-powder');
+    await expect(powder).toHaveAttribute('data-power-state', 'active');
+    await expect(powder).toHaveAttribute('data-power-block', 'cooldown', { timeout: 20_000 });
+
+    // AC-273 (c) en enfriamiento (O-227) y PT-12: ni la tecla ni el clic envían nada; el aviso y el `title` dicen cuánto falta,
+    // con el género de la Pólvora (D146, O-226)
+    net.reset();
+    await pressAndSettle(page, '2', 300);
+    await powder.click({ force: true }); // aria-disabled: el clic llega y dice por qué
+    await page.waitForTimeout(300);
+    expect(pwIntents(net)).toEqual([]);
+    await expect(powder).toHaveAttribute('aria-disabled', 'true');
+    const toastText = await pwToast(page).innerText();
+    // Los segundos y el `title` en la misma lectura: los escribe el mismo pintor del HUD, y cambian cada segundo
+    const slot = await powder.evaluate((e) => ({ seconds: Number(e.getAttribute('data-power-seconds')), title: e.getAttribute('title') }));
+    console.log(`AC-273 (c) en enfriamiento: aviso «${toastText}» · title «${slot.title}» · ranura ${slot.seconds} s`);
+    expect(toastText).toMatch(/^Pólvora fina: lista en \d+ s$/);
+    expect(Math.abs(Number(/(\d+) s$/.exec(toastText)![1]) - slot.seconds)).toBeLessThanOrEqual(1);
+    expect(slot.title).toBe(`Pólvora fina: lista en ${slot.seconds} s`);
+    await expect(pwToast(page)).toHaveAttribute('data-pertrecho', 'powder');
     await page.keyboard.press('1');
     await page.keyboard.press('3');
     const wind = page.getByTestId('btn-wind');
@@ -214,7 +313,7 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     await expect(wind).toHaveAttribute('data-power-block', 'cooldown');
   });
 
-  test('AC-273 (f): con el Astillero abierto, 1 activa el Viento y la tienda sigue abierta (activar no pone bajo fuego)', async ({ page }) => {
+  test('AC-273 (f): con el Astillero abierto y con Opciones abierto, 1 y 2 activan los poderes y el panel sigue abierto; PT-12: el rechazo del servidor', async ({ page }) => {
     const net = trackSocket(page);
     await enter(page, server);
     await page.keyboard.press('p');
@@ -224,6 +323,55 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     expect(pwIntents(net)).toEqual([{ name: 'usePower', data: { power: 'wind' } }]);
     await expect(page.getByTestId('btn-wind')).toHaveAttribute('data-power-state', 'active');
     await expect(page.getByTestId('shop')).toBeVisible();
+
+    // PT-12 (D146): una carrera forzada con la tienda abierta. El rechazo del servidor sale como el del cliente: aviso warn de
+    // los pertrechos con su icono, en la columna del HUD y no dentro de la tienda, y nunca un aviso de error
+    await expect(pwToast(page)).toHaveCount(0);
+    await forceUsePower(page, 'wind');
+    await expect(pwToast(page)).toHaveText(powerActiveText('wind'));
+    await expect(pwToast(page)).toHaveClass(/toast--warn/);
+    await expect(pwToast(page)).toHaveClass(/toast--ammo/);
+    await expect(pwToast(page)).toHaveAttribute('data-pertrecho', 'wind');
+    await expect(pwToast(page).locator('svg')).toHaveCount(1);
+    await expect(page.locator('.toast--danger')).toHaveCount(0);
+    await expect(page.getByTestId('shop-notice')).toHaveCount(0);
+    await checkToastFits(page, '[data-toast-key="pertrechos"]', '1440x900');
+
+    // AC-273 (f) con el panel de Opciones abierto (O-227)
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('shop')).toBeHidden();
+    await page.getByTestId('options-button').click();
+    await expect(page.getByTestId('options-panel')).toBeVisible();
+    net.reset();
+    await pressAndSettle(page, '2', 500);
+    expect(pwIntents(net)).toEqual([{ name: 'usePower', data: { power: 'powder' } }]);
+    await expect(page.getByTestId('btn-powder')).toHaveAttribute('data-power-state', 'active');
+    await expect(page.getByTestId('options-panel')).toBeVisible();
+  });
+
+  // PT-6 (O-227): la recarga de la placa propia toma el color de la munición cargada: #E6F6FF la calibrada, #F07FE0 la ligera
+  // y el oro de siempre con la rasa. A 70 m del mercante, dentro de los 80 de la calibrada
+  test('PT-6: la recarga de la placa con la calibrada, la ligera y la rasa', async ({ page }) => {
+    test.setTimeout(150_000);
+    await enter(page, server);
+    await sailToPost(page, { x: PERTRECHOS.merchant.x + 70, z: PERTRECHOS.merchant.z });
+    const merchant = await merchantOf(page);
+    await page.evaluate((id) => window.__SEA_BATTLE__!.select(id), merchant.id);
+    await page.keyboard.press('3');
+    await waitFor(() => probe(page), (p) => p.am === 'calibrated');
+    await page.keyboard.press('Space');
+    const colors: Record<string, string> = {};
+    for (const [key, ammo, want] of [
+      [null, 'calibrated', 'rgb(230, 246, 255)'],
+      ['4', 'light', 'rgb(240, 127, 224)'],
+      ['4', 'normal', 'rgb(242, 193, 78)']
+    ] as const) {
+      if (key) await page.keyboard.press(key);
+      await waitFor(() => probe(page), (p) => p.am === ammo);
+      await expect.poll(() => reloadColor(page), { timeout: 15_000 }).toBe(want);
+      colors[ammo] = want;
+    }
+    console.log(`PT-6: recarga ${JSON.stringify(colors)}`);
   });
 
   test('AC-275: el bucle sin pertrechos envía 0 usePower y 0 selectAmmo', async ({ page }) => {
@@ -275,6 +423,10 @@ test.describe('Pertrechos sin cargas ("pertrechos-out")', () => {
     await page.waitForTimeout(300);
     expect(pwIntents(net)).toEqual([]);
     await expect(page.locator('[data-toast-key="pertrechos"]')).toHaveText('Sin Bala ligera: cómprala en el puerto');
+    // PT-13: uno de los avisos más largos (271 px, lámina G) en 1 línea de 36 px
+    await pressAndSettle(page, '1');
+    await expect(pwToast(page)).toHaveText(noChargesText('wind'));
+    await checkToastFits(page, '[data-toast-key="pertrechos"]', '1440x900');
 
     // AC-271: a 70 m (dentro de los 80 de la rasa y la calibrada), la calibrada con 1 andanada y al ataque
     await sailToPost(page, { x: PERTRECHOS.merchant.x + 70, z: PERTRECHOS.merchant.z });
@@ -319,6 +471,21 @@ test.describe('Pertrechos sin cargas ("pertrechos-out")', () => {
     expect(volleys[0].am).toBe('c');
     expect(volleys[1].am).toBeUndefined();
     expect(pwIntents(net)).toEqual([]);
+  });
+
+  // PT-13 (D146, lámina G): «Sin cargas de Viento: cómpralas en el puerto» (271 px) en 1 línea en 390×844 y en 2 igualadas
+  // en 844×390 (text-wrap: balance), con al menos 2 palabras en la 2.ª
+  test('PT-13 @mobile: el aviso largo de un pertrecho cabe en 390×844 y en 844×390', async ({ page }) => {
+    await enter(page, server);
+    const wind = page.getByTestId('m-wind');
+    await wind.tap({ force: true }); // aria-disabled: el toque llega y dice por qué
+    await expect(pwToast(page)).toHaveText(noChargesText('wind'));
+    await checkToastFits(page, '[data-toast-key="pertrechos"]', '390x844');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(400);
+    await wind.tap({ force: true });
+    await expect(pwToast(page)).toHaveText(noChargesText('wind'));
+    await checkToastFits(page, '[data-toast-key="pertrechos"]', '844x390');
   });
 
   test('AC-274 (c) @mobile: el botón Munición salta la ligera sin cargas', async ({ page }) => {
@@ -413,6 +580,29 @@ test.describe('Pertrechos, móvil @mobile ("pertrechos")', () => {
     expect(intentNames(net).filter((n) => !PW_INTENTS.has(n))).toEqual([]);
     expect(await page.evaluate(() => (window.__SEA_BATTLE__!.hud() as { selectedId: string | null }).selectedId)).toBeNull();
   });
+
+  // AC-275 en móvil (O-227): el bucle de la 1.3 con los botones táctiles (navegar, Objetivo, Atacar, Reparar y Puerto) envía 0
+  // usePower y 0 selectAmmo
+  test('AC-275 @mobile: el bucle sin pertrechos envía 0 usePower y 0 selectAmmo', async ({ page }) => {
+    test.setTimeout(120_000);
+    const net = trackSocket(page);
+    await enter(page, server);
+    const self = (await me(page))!;
+    await page.touchscreen.tap(self.screen!.sx - 120, self.screen!.sy); // navegar
+    await page.waitForTimeout(300);
+    await sailToPost(page, { x: PERTRECHOS.post.x + 20, z: PERTRECHOS.post.z });
+    await page.getByTestId('m-target').tap(); // seleccionar
+    await expect(page.getByTestId('target-frame')).toBeVisible();
+    await page.getByTestId('m-attack').tap(); // atacar
+    await page.waitForTimeout(500);
+    await page.getByTestId('m-repair').tap({ force: true }); // reparar (con el casco intacto, el aviso)
+    await page.getByTestId('m-port').tap({ force: true }); // puerto (fuera de la zona: el aviso)
+    await page.waitForTimeout(500);
+    const names = [...new Set(intentNames(net))];
+    console.log(`AC-275 (móvil): intenciones ${names.join(', ')}`);
+    expect(names).toEqual(expect.arrayContaining(['moveTo', 'attack']));
+    expect(pwIntents(net)).toEqual([]);
+  });
 });
 
 // AC-262 (D142, PT-9): la pestaña Pertrechos en los 3 tamaños, con las cifras del barco activo frente a las constantes (pwCards,
@@ -430,6 +620,8 @@ async function checkShopTab(page: Page, label: string): Promise<void> {
     const effect = c.effects.map((e) => `${e.label} ${e.from} → ${e.to}`).join(' · ');
     await expect(page.getByTestId(`pw-effect-${c.id}`)).toHaveText(effect);
     await expect(page.getByTestId(`pw-stock-${c.id}`)).toHaveText(`${c.have.toLocaleString('es-ES')} / ${c.max.toLocaleString('es-ES')} ${c.unit}`);
+    // O-225: la duración y el enfriamiento salen de las constantes, no de una copia del texto
+    await expect(page.getByTestId(`pw-use-${c.id}`)).toHaveText(c.power ? `Dura ${POWER_DURATION} s · otra vez a los ${POWER_COOLDOWN} s` : '1 carga por andanada, acierte o no');
     if (c.full) await expect(page.getByTestId(`pw-full-${c.id}`)).toHaveText('Lleno');
     else {
       const card = page.getByTestId(`pw-card-${c.id}`);
@@ -475,6 +667,16 @@ test.describe('AC-262: la pestaña Pertrechos', () => {
     await expect(page.getByTestId('shop-gold')).toContainText('150');
     await expect(page.getByTestId('shop')).toBeVisible();
     await expect(page.getByTestId('pw-card-calibrated').locator('.card__why')).toHaveText('Te faltan 150');
+    // El tope (O-227): con 5 de 5, el sello «Lleno» y sin botón de comprar; checkShopTab lo mira con c.full
+    await page.getByTestId('buy-wind').click();
+    await expect(page.getByTestId('pw-stock-wind')).toHaveText('5 / 5 cargas');
+    await expect(page.getByTestId('pw-full-wind')).toHaveText('Lleno');
+    await expect(page.getByTestId('buy-wind')).toHaveCount(0);
+    await expect(page.getByTestId('shop-gold')).toHaveText(/^\s*50$/);
+    await checkShopTab(page, '1440×900');
+    // PT-12 y PT-13: una compra que pasaría del tope (carrera forzada) da el texto de D146 en la línea de la tienda, sin recortar
+    await forceBuy(page, 'power:wind');
+    await checkShopNoticeFits(page, stockFullText('wind'), '1440×900');
     // El otro barco: la Balandra a nivel 1 del servidor "shipyard"
     await page.keyboard.press('Escape');
     await page.addInitScript(() => localStorage.setItem('sea-battle-guest-id', `pw${Math.random().toString(36).slice(2, 10)}`));
@@ -487,10 +689,19 @@ test.describe('AC-262: la pestaña Pertrechos', () => {
     test.setTimeout(120_000);
     await enter(page, server);
     await checkShopTab(page, '390×844');
+    // Hasta el tope y una compra de más (carrera forzada): PT-13, la línea de la tienda no recorta el texto de D146
+    for (const n of [4, 5]) {
+      await page.getByTestId('buy-wind').tap();
+      await expect(page.getByTestId('pw-stock-wind')).toHaveText(`${n} / 5 cargas`);
+    }
+    await forceBuy(page, 'power:wind');
+    await checkShopNoticeFits(page, stockFullText('wind'), '390×844');
     await page.getByTestId('shop').locator('.shop__close').tap();
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForTimeout(400);
-    await checkShopTab(page, '844×390');
+    await checkShopTab(page, '844×390'); // con el Viento en el tope: el sello «Lleno»
+    await forceBuy(page, 'power:wind');
+    await checkShopNoticeFits(page, stockFullText('wind'), '844×390');
   });
 });
 
@@ -629,5 +840,92 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
     expect([b.close.w, b.close.h]).toEqual([48, 48]);
     await welcome.getByRole('button', { name: 'Cerrar' }).tap();
     await expect(welcome).toBeHidden();
+  });
+});
+
+// VFX-30 y AC-278 (O-227, con la adenda de producto a QA-90): un tercero ve la andanada especial con su tipo. 2 contextos: A
+// dispara al mercante (un NPC) y B, a ≤ 300 m y sin ser el blanco, apunta cada `volley` de A y las balas que su runtime pone en
+// vuelo en ese instante (flightKinds, después del VfxDirector, que se suscribió antes). Lo que vería el blanco ya lo cubre el
+// Jest de AC-278 (`am` y `pf` para todos los clientes). B ve el mismo tipo que A con la calibrada, la ligera y la Pólvora; A
+// dibuja la estela especial en todas las balas y B, solo en las centrales (VFX-SPEC §17.5). La medida en píxeles de VFX-30
+// (L*, manchas, h_ab) es de QA con la máscara del spec
+test.describe('VFX-30: un tercero ve las andanadas especiales', () => {
+  let server: OwnServer;
+  test.beforeAll(async () => {
+    server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'pertrechos' });
+  });
+  test.afterAll(async () => {
+    await server?.kill();
+  });
+
+  type Seen = { am: string; pf: boolean; cannons: number; flights: { am: string; pf: boolean; special: boolean }[] };
+
+  async function player(browser: Browser): Promise<Page> {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    await page.addInitScript(() => localStorage.setItem('sea-battle-guest-id', `vfx${Math.random().toString(36).slice(2, 10)}`));
+    await enter(page, server);
+    return page;
+  }
+
+  test('el tirador y un tercero a ≤ 300 m ven la calibrada, la ligera y la Pólvora de una andanada a un NPC', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const [a, b] = [await player(browser), await player(browser)];
+    try {
+      // A a 70 m del mercante (dentro de los 80 m de la calibrada y de la rasa); B a 40 m de A y a 110 m del mercante
+      const atA = { x: PERTRECHOS.merchant.x + 70, z: PERTRECHOS.merchant.z };
+      const atB = { x: PERTRECHOS.post.x + 20, z: PERTRECHOS.post.z };
+      await sailTo(a, atA.x, atA.z);
+      await sailTo(b, atB.x, atB.z);
+      await sailToPost(a, atA);
+      await sailToPost(b, atB);
+      const idA = (await me(a))!.id;
+      const merchant = await merchantOf(a);
+      const posB = (await me(b))!;
+      expect(Math.hypot(posB.x - merchant.x, posB.z - merchant.z)).toBeLessThanOrEqual(300);
+      for (const p of [a, b])
+        await p.evaluate((shooter) => {
+          const w = window as unknown as { __vfx30: unknown[] };
+          w.__vfx30 = [];
+          const rt = window.__SEA_BATTLE__!.runtime() as unknown as {
+            client: { onEvent(l: (e: { type: string; shipId: string; am?: string; pf?: boolean; cannons: number }) => void): () => void };
+            flightKinds(id: string): { am: string; pf: boolean; special: boolean }[];
+          };
+          rt.client.onEvent((e) => {
+            if (e.type === 'volley' && e.shipId === shooter) w.__vfx30.push({ am: e.am ?? '', pf: e.pf === true, cannons: e.cannons, flights: rt.flightKinds(shooter) });
+          });
+        }, idA);
+      const seen = (p: Page) => p.evaluate(() => (window as unknown as { __vfx30: Seen[] }).__vfx30);
+      await a.evaluate((id) => window.__SEA_BATTLE__!.select(id), merchant.id);
+      const kinds = [
+        { name: 'calibrada', keys: ['3'], am: 'c', pf: false },
+        { name: 'ligera', keys: ['4'], am: 'l', pf: false },
+        { name: 'Pólvora', keys: ['4', '2'], am: '', pf: true }
+      ];
+      let attacking = false;
+      for (const k of kinds) {
+        for (const key of k.keys) await a.keyboard.press(key);
+        if (!attacking) {
+          await a.keyboard.press('Space');
+          attacking = true;
+        }
+        const views: Record<string, Seen> = {};
+        for (const [role, p] of [['tirador', a], ['tercero', b]] as const) {
+          const v = await waitFor(() => seen(p), (list) => list.some((x) => x.am === k.am && x.pf === k.pf), 30_000, 100);
+          views[role] = v.filter((x) => x.am === k.am && x.pf === k.pf)[0];
+        }
+        console.log(`VFX-30 ${k.name}: ${Object.entries(views).map(([role, v]) => `${role} ${v.flights.length}/${v.cannons} balas, ${v.flights.filter((f) => f.special).length} con estela`).join(' · ')}`);
+        for (const [role, v] of Object.entries(views)) {
+          expect(v.flights.length, role).toBe(v.cannons);
+          expect(v.flights.every((f) => f.am === k.am && f.pf === k.pf), `${role}: el mismo tipo en todas las balas`).toBe(true);
+          const special = v.flights.filter((f) => f.special).length;
+          if (role === 'tercero') {
+            expect(special, role).toBeGreaterThan(0);
+            expect(special, role).toBeLessThan(v.cannons);
+          } else expect(special, role).toBe(v.cannons);
+        }
+      }
+    } finally {
+      for (const p of [a, b]) await p.context().close();
+    }
   });
 });
