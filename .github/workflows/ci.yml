@@ -447,17 +447,14 @@ jobs:
   # anterior: el último v* que no es el de package.json, o el de la entrada baseline), en la misma máquina y el mismo job,
   # en el peor caso de AC-197: bloques de 60 s, primero el A/A (A A′ A A′ A A′) y después el A/B (A B A B A B). OK si el p95
   # del trabajo por frame del hilo principal del renderer del candidato es ≤ 1,10 × el de A; NO VERIFICADO (con aviso, sin
-  # fallar) si el A/A pasa de 1,05; FALLA si no (scripts/ci/ac90-relative.ts y ac90_relative.py). Vale en cualquier runner:
-  # en Linux con llvmpipe y en el macOS de (a), con su GPU paravirtual. Cada build con su clave de Clerk ficticia (sin
-  # Clerk: los servidores van con AUTH_BYPASS y sin NPC del servidor; la escena es la sintética del cliente)
+  # fallar) si el A/A sale de [1/1,05, 1,05]; FALLA si no (scripts/ci/ac90-relative.ts y ac90_relative.py). Solo en el
+  # macOS de (a), con su GPU paravirtual: en Linux, llvmpipe da de 8 a 17 frames por bloque de 60 s, nunca llega a una
+  # medida y gasta unos 20 min (O-187; producto, 2026-11-29). Cada build con su clave de Clerk ficticia (sin Clerk: los
+  # servidores van con AUTH_BYPASS y sin NPC del servidor; la escena es la sintética del cliente)
   ac90-relative:
     needs: ac235
     if: needs.ac235.outputs.all == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-26.04, macos-15]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     timeout-minutes: 75
     permissions:
       contents: read
@@ -465,7 +462,6 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
       CLERK_SECRET_KEY: sk_test_solo_para_compilar
-      EGL_PLATFORM: surfaceless
       BASELINE: ${{ inputs.baseline }}
     steps:
       - uses: actions/checkout@v5.1.0
@@ -475,11 +471,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: OpenGL por software de Mesa (llvmpipe)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
       - name: La versión anterior (A)
         id: base
         shell: bash
@@ -517,7 +508,7 @@ jobs:
           TAG: ${{ steps.base.outputs.tag }}
         run: |
           {
-            echo "### AC-90 relativo en ${{ matrix.runner }}"
+            echo "### AC-90 relativo en macos-15"
             python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90" "A=A ${TAG}" "A2=A′ ${TAG}" "B=B candidato $(git rev-parse --short HEAD)"
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Logs de los servidores
@@ -528,7 +519,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6.0.0
         with:
-          name: ac90-relative-${{ matrix.runner }}
+          name: ac90-relative-macos-15
           path: ${{ runner.temp }}/ac90
           retention-days: 7
 
