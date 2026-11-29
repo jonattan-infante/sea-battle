@@ -3,7 +3,7 @@
 import React from 'react';
 import type { Relation } from '../../client/hud-store';
 import { IconName, relationIcons } from '../../client/overlays';
-import { Alert, Anchor, Bomb, Coins, Crown, Shield, Skull, Star, Swords, Wrench } from './icons';
+import { Alert, Anchor, Bomb, CalibratedShot, Coins, Crown, LightShot, Powder, Shield, Skull, Star, Swords, Wind, Wrench } from './icons';
 
 const ICON: Record<IconName, React.ComponentType<{ size?: number }>> = {
   star: Star,
@@ -15,7 +15,11 @@ const ICON: Record<IconName, React.ComponentType<{ size?: number }>> = {
   swords: Swords,
   alert: Alert,
   crown: Crown,
-  bomb: Bomb
+  bomb: Bomb,
+  wind: Wind, // los de los pertrechos (1.4) no son de relación, pero viven en la misma lista de la placa
+  powder: Powder,
+  calibrated: CalibratedShot,
+  light: LightShot
 };
 
 export default function RelationIcon({ relation, classId, size = 22 }: { relation: Relation; classId?: string; size?: number }) {
