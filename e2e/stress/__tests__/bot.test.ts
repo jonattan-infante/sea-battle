@@ -15,7 +15,7 @@ import type { PlayerView, ServerFrame, ShipSnapshot } from '../../../src/game/ty
 import { POWER_IDS, STOCK_IDS } from '../../../src/game/constants';
 import { cooldownPrefix, noChargesText, NOT_AFLOAT_TEXT, powerActiveText, powerCooldownText, stockFullText } from '../../../src/game/pertrechos-texts';
 import { PORT_UNDER_FIRE_TEXT } from '../../../src/game/world';
-import { Bot, knownRejection, rejectedKinds } from '../bot';
+import { Bot, knownRejection, rejectedKinds, REPAIR_GAP_MS, repairGaps } from '../bot';
 
 jest.mock('socket.io-client', () => ({ io: jest.fn() }));
 
@@ -512,4 +512,122 @@ test('O-259: cuenta sus andanadas especiales (am en el evento volley), y no las 
   r.socket.fire(S2C.frame, { t: 100.1, e: [volley('me', 'c'), volley('me'), volley('p2', 'l'), volley('me', 'l')] });
   expect(bot.volleysAt).toHaveLength(3);
   expect(bot.specialVolleysAt).toHaveLength(2);
+});
+
+// ---- O-265 (QA-97): el de PvE que repara bajo fuego ----
+// Producto (adenda de QA-97, §2): si repara con un atacante (vivo, que lo tiene como objetivo y al que puede atacar ya) y en
+// los últimos 10 s de reparación la vida subió menos de 10 puntos de la máxima, deja de reparar y ataca a ese atacante (al
+// más cercano). Y no vuelve a reparar mientras dure ese combate: hasta que uno de los dos se hunda, el atacante deje de
+// tenerlo como objetivo o se separen a más de 200 m. El reloj del bot (performance.now de perf_hooks) va a mano
+describe('O-265: el de PvE que repara bajo fuego responde a su atacante', () => {
+  let clock = 0;
+  let spy: jest.SpyInstance | null = null;
+  beforeEach(() => {
+    clock = 5_000_000;
+    spy = jest.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => spy?.mockRestore());
+
+  const pirate = (o: Partial<ShipSnapshot> = {}) => ship({ id: 'n1', k: 'pirate', o: null, x: 0, z: 340, t: 'me', ...o });
+  const attacks = (s: FakeSocket) => s.sent.filter(([e]) => e === C2S.attack);
+  const repairs = (s: FakeSocket) => s.sent.filter(([e]) => e === C2S.repair);
+
+  // Al 30 % y a 300 m del puerto, con el atacante dado: manda el repair y el frame siguiente lo refleja (r). Da la hora del
+  // reflejo, desde la que cuentan los 10 s
+  function repairing(attacker: ShipSnapshot = pirate()): { socket: FakeSocket; t0: number } {
+    const r = botPve();
+    bot = r.bot;
+    r.socket.fire(S2C.frame, { t: clock / 1000, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300, hp: 30 }), attacker] });
+    decideNow(bot);
+    expect(repairs(r.socket)).toHaveLength(1);
+    clock += 100;
+    r.socket.fire(S2C.frame, { t: clock / 1000, s: [{ id: 'me', r: true }] });
+    return { socket: r.socket, t0: clock };
+  }
+
+  // Una decisión cada 250 ms hasta `until`; hpAt da la vida en cada momento (un frame cuando cambia). Un attack enviado se
+  // refleja en el frame siguiente, como en el servidor (deja de reparar y fija el objetivo). Da la hora del primer attack
+  function run(s: FakeSocket, until: number, hpAt?: (t: number) => number): number | null {
+    let first: number | null = null;
+    let lastHp: number | undefined;
+    while (clock < until) {
+      clock += 250;
+      if (hpAt && hpAt(clock) !== lastHp) {
+        lastHp = hpAt(clock);
+        s.fire(S2C.frame, { t: clock / 1000, s: [{ id: 'me', hp: lastHp }] });
+      }
+      const before = attacks(s).length;
+      decideNow(bot!);
+      const sent = attacks(s).slice(before);
+      if (sent.length) {
+        first ??= clock;
+        s.fire(S2C.frame, { t: (clock + 50) / 1000, s: [{ id: 'me', r: false, t: (sent[0][1] as { targetId: string }).targetId }] });
+      }
+    }
+    return first;
+  }
+
+  test('(a) con un pirata que lo tiene como objetivo y la vida quieta, envía attack a ese pirata a los 10 s del repair reflejado (≤ 10,25 s)', () => {
+    const { socket, t0 } = repairing();
+    const at = run(socket, t0 + 12_000);
+    expect(attacks(socket)).toEqual([[C2S.attack, { targetId: 'n1' }]]);
+    expect(at! - t0).toBeGreaterThanOrEqual(10_000);
+    expect(at! - t0).toBeLessThanOrEqual(10_250);
+  });
+
+  test('(b) con la vida subiendo ≥ 10 puntos en 10 s sigue reparando; cuando se queda quieta, envía attack en ≤ 10,25 s desde ese momento', () => {
+    const { socket, t0 } = repairing();
+    const still = t0 + 15_000; // +1,2 puntos por segundo (12 en cada 10 s) durante 15 s: del 30 al 48 %; después, quieta
+    const hp = (t: number) => 30 + Math.floor(((Math.min(t, still) - t0) / 1000) * 1.2);
+    expect(run(socket, still, hp)).toBeNull();
+    expect(repairs(socket)).toHaveLength(1);
+    const at = run(socket, still + 12_000, hp);
+    expect(attacks(socket)).toEqual([[C2S.attack, { targetId: 'n1' }]]);
+    expect(at! - still).toBeLessThanOrEqual(10_250);
+  });
+
+  test('(c) tras ese attack, con el pirata aún atacándole y la vida por debajo del 40 %, no envía repair en los 10 s siguientes', () => {
+    const { socket, t0 } = repairing();
+    expect(run(socket, t0 + 10_500)).not.toBeNull();
+    run(socket, clock + 10_000); // al 30 %, con el pirata a 40 m y aún con él de objetivo
+    expect(repairs(socket)).toHaveLength(1); // solo el primero
+  });
+
+  test('(d) con el atacante protegido por la zona segura (un jugador dentro, sin marca), no envía attack', () => {
+    const { socket, t0 } = repairing(ship({ id: 'p2', o: 'u2', x: 0, z: 100, t: 'me' }));
+    run(socket, t0 + 15_000);
+    expect(attacks(socket)).toEqual([]);
+  });
+
+  test('el combate acaba si el atacante deja de tenerlo como objetivo, se separan a más de 200 m o uno se hunde: entonces vuelve a reparar', () => {
+    for (const end of [{ t: null }, { z: 520 }, { st: 'sinking' as const }]) {
+      const { socket, t0 } = repairing();
+      expect(run(socket, t0 + 10_500)).not.toBeNull();
+      run(socket, clock + 1000);
+      expect(repairs(socket)).toHaveLength(1);
+      socket.fire(S2C.frame, { t: clock / 1000, s: [{ id: 'n1', ...end }, { id: 'me', t: null }] });
+      run(socket, clock + 1000);
+      expect([end, repairs(socket).length]).toEqual([end, 2]);
+      bot!.stop();
+    }
+  });
+});
+
+// O-265, criterio 3: los huecos de ≥ 90 s sin órdenes medidas que empiezan con un repair (lo que mide huecos.py de QA-97)
+test('O-265: los huecos de ≥ 90 s que empiezan con un repair, hasta la orden medida siguiente o el final de la ventana', () => {
+  const orders = [
+    { kind: 'attack' as const, at: 1_000 },
+    { kind: 'repair' as const, at: 10_000 },
+    { kind: 'respawn' as const, at: 189_000 }, // 179 s tras el repair: el de QA-97
+    { kind: 'repair' as const, at: 200_000 },
+    { kind: 'moveTo' as const, at: 289_000 }, // 89 s: no llega
+    { kind: 'moveTo' as const, at: 300_000 },
+    { kind: 'repair' as const, at: 520_000 } // sin otra orden: hasta el final (610 s), 90 s justos
+  ];
+  expect(REPAIR_GAP_MS).toBe(90_000);
+  expect(repairGaps(orders, 0, 610_000)).toEqual([
+    { at: 10_000, ms: 179_000, next: 'respawn' },
+    { at: 520_000, ms: 90_000, next: 'fin' }
+  ]);
+  expect(repairGaps(orders, 15_000, 610_000)).toEqual([{ at: 520_000, ms: 90_000, next: 'fin' }]); // el repair de antes de la ventana no cuenta
 });

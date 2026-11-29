@@ -61,6 +61,10 @@ const CHASE_DISTANCE = 35; // dentro del alcance de los cañones de 8 libras (60
 const CHASE_OUTSIDE_ZONE = SAFE_ZONE_RADIUS + 15; // contra un jugador se persigue desde fuera de la zona segura, con margen
 const REPAIR_BELOW = 0.4;
 const REPAIR_UNTIL = 0.8;
+// O-265 (QA-97; producto): el de PvE que repara con un atacante y en los últimos 10 s de reparación subió menos de 10 puntos
+// de su vida máxima deja de reparar y le ataca (sin fuego, la reparación da 40 puntos en 10 s; bajo fuego, como mucho 15)
+const STALL_WINDOW_MS = 10_000;
+const STALL_MIN_GAIN = 0.1;
 const BUY_FROM_GOLD = 300;
 const RESTOCK_FROM_GOLD = POWER_IDS.length * POWER_PRICE; // O-259: sin cargas de un poder, al puerto si le alcanza para los 2 lotes
 const STORES_EVERY_MS = 5000; // 1.4: en combate, un poder cada 5 s si le quedan cargas (AC-280 c y d)
@@ -176,6 +180,26 @@ export function cheapestAffordable(me: Pick<PlayerView, 'gold' | 'ships' | 'acti
   return affordable[0] ?? null;
 }
 
+// O-265, criterio 3: los huecos de ≥ 90 s sin órdenes medidas que empiezan con un repair (lo que mide huecos.py de QA-97)
+// en la ventana [start, end): del repair a la orden medida siguiente o, sin ella, al final de la ventana ('fin')
+export const REPAIR_GAP_MS = 90_000;
+export interface RepairGap {
+  at: number;
+  ms: number;
+  next: MeasuredKind | 'fin';
+}
+export function repairGaps(orders: readonly Pick<OrderRecord, 'kind' | 'at'>[], start: number, end: number, minMs = REPAIR_GAP_MS): RepairGap[] {
+  const inRun = orders.filter((o) => o.at >= start && o.at < end).sort((a, b) => a.at - b.at);
+  const gaps: RepairGap[] = [];
+  inRun.forEach((o, i) => {
+    if (o.kind !== 'repair') return;
+    const next = inRun[i + 1];
+    const ms = (next ? next.at : end) - o.at;
+    if (ms >= minMs) gaps.push({ at: o.at, ms, next: next ? next.kind : 'fin' });
+  });
+  return gaps;
+}
+
 export function hasItem(me: Pick<PlayerView, 'ships' | 'stock'>, choice: ShopChoice): boolean {
   if (choice.stock) return (me.stock[choice.stock.id] ?? 0) > choice.stock.before;
   const [kind, value] = choice.itemId.split(':');
@@ -205,6 +229,8 @@ export class Bot {
   private nextAmmoAt = 0;
   private nextCancelAt = 0;
   private readySince: number | null = null;
+  private repairHp: { at: number; hp: number }[] = []; // O-265: la vida durante la reparación en curso
+  private combatFoe: string | null = null; // O-265: a quien respondió al reparar; mientras dure ese combate no repara
   private buying: ShopChoice | null = null;
   homing = false;
   quiet = false; // control de ruido (AC-142): conectado y quieto en el puerto, sin enviar nada
@@ -380,7 +406,9 @@ export class Bot {
       this.me = f.me;
       if (f.me.unsaved) this.unsavedAt.push(at);
     }
-    this.resolve(now, prev, this.own(), f);
+    const own = this.own();
+    if (own) this.sampleRepair(own, now);
+    this.resolve(now, prev, own, f);
     this.checkReady(now);
     for (const n of f.n ?? []) if (n.kind === 'error') this.onError(n);
   }
@@ -503,27 +531,38 @@ export class Bot {
     const now = performance.now();
     this.expire(now);
     if (this.me?.death) {
+      this.combatFoe = null; // hundido: el combate de O-265 acaba
       if (!this.pending && this.serverNow(now) >= this.me.death.respawnAt + 0.1) this.emit(C2S.respawn, undefined, { kind: 'respawn' });
       return;
     }
     const own = this.own();
-    if (!own || own.st !== 'alive') return;
+    if (!own || own.st !== 'alive') {
+      this.combatFoe = null;
+      return;
+    }
     if (this.homing) return this.goHome(own, now);
     if (this.measuredStop(own, now)) return;
     if (this.forceRefusal(now)) return; // también reparando o de camino al puerto: la ventana del enfriamiento dura 29 s
     if (this.manageAmmo(own, now)) return;
 
     const hp = own.hp / own.mhp;
-    const target = this.pickTarget(own, now);
+    const foe = this.combatFoeShip(own);
+    const target = foe ?? this.pickTarget(own, now); // O-265: mientras dure ese combate, el objetivo es su atacante
     const fightingPlayer = this.role === 'pvp' && !!own.t && this.ships.get(own.t)?.k === 'player';
     if (own.r) {
       // Reparando hasta el 80 %. El de PvP responde si un jugador le ataca (atacar cancela la reparación)
       const attacker = this.role === 'pvp' ? [...this.ships.values()].find((s) => s.k === 'player' && s.t === own.id && s.st === 'alive') : undefined;
       if (attacker && this.canAttackNow(own, attacker, now)) return this.attack(attacker);
+      // O-265: el de PvE, si la reparación no avanza bajo fuego, responde al atacante más cercano
+      const stalledFoe = this.role === 'pve' && this.repairStalled(own, now) ? this.closestAttacker(own, now) : undefined;
+      if (stalledFoe) {
+        this.combatFoe = stalledFoe.id;
+        return this.attack(stalledFoe);
+      }
       if (hp >= REPAIR_UNTIL && this.pending?.kind !== 'repair' && now >= this.nextMoveAt) this.moveTo(this.roam(own)); // navegar deja de reparar
       return;
     }
-    if (hp < REPAIR_BELOW && !fightingPlayer) {
+    if (hp < REPAIR_BELOW && !fightingPlayer && !foe) {
       if (!this.pending) this.emit(C2S.repair, { on: true }, { kind: 'repair', repairWas: own.r });
       return;
     }
@@ -620,6 +659,44 @@ export class Bot {
   private attack(target: ShipSnapshot): void {
     if (this.pending?.kind === 'repair' || this.pending?.kind === 'attack') return;
     this.emit(C2S.attack, { targetId: target.id }, this.pending ? null : { kind: 'attack', targetId: target.id });
+  }
+
+  // O-265: la vida en cada frame y cada decisión mientras repara (sin reparar, se vacía), con lo justo para mirar 10 s atrás
+  private sampleRepair(own: ShipSnapshot, now: number): void {
+    if (!own.r) {
+      this.repairHp = [];
+      return;
+    }
+    this.repairHp.push({ at: now, hp: own.hp });
+    while (this.repairHp.length >= 2 && this.repairHp[1].at <= now - STALL_WINDOW_MS) this.repairHp.shift();
+  }
+
+  // O-265: ya lleva 10 s reparando y en los últimos 10 s la vida subió menos de 10 puntos de la máxima. Ventana móvil: se mira
+  // en cada decisión, no solo a los 10 s del repair
+  private repairStalled(own: ShipSnapshot, now: number): boolean {
+    this.sampleRepair(own, now);
+    const from = this.repairHp[0];
+    return !!from && from.at <= now - STALL_WINDOW_MS && (own.hp - from.hp) / own.mhp < STALL_MIN_GAIN;
+  }
+
+  // O-265: un barco vivo, NPC o jugador, que lo tiene como objetivo y al que puede atacar ya; si hay varios, el más cercano
+  private closestAttacker(own: ShipSnapshot, now: number): ShipSnapshot | undefined {
+    let best: ShipSnapshot | undefined;
+    for (const s of this.ships.values()) {
+      if (s.id === own.id || s.st !== 'alive' || s.t !== own.id || !this.canAttackNow(own, s, now)) continue;
+      if (!best || distance(own, s) < distance(own, best)) best = s;
+    }
+    return best;
+  }
+
+  // O-265: el combate con quien respondió al reparar dura hasta que uno de los dos se hunda, el atacante deje de tenerlo como
+  // objetivo o se separen a más de 200 m (ATTACK_MAX_DISTANCE, AC-34)
+  private combatFoeShip(own: ShipSnapshot): ShipSnapshot | undefined {
+    if (!this.combatFoe) return undefined;
+    const foe = this.ships.get(this.combatFoe);
+    if (foe && foe.st === 'alive' && foe.t === own.id && distance(own, foe) <= ATTACK_MAX_DISTANCE) return foe;
+    this.combatFoe = null;
+    return undefined;
   }
 
   // El servidor solo deja atacar a un jugador si ninguno de los dos está protegido por la zona segura (fuera o bajo fuego)
