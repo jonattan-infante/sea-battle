@@ -506,6 +506,7 @@ describe('AC-142: el job stress', () => {
     expect(fs.readFileSync(path.join(__dirname, '..', '..', '.nvmrc'), 'utf8').trim()).toBe('24');
     expect(stress()).toContain('node-version-file: .nvmrc');
     expect(stress()).toContain('postgresql-16');
+    expect(stress()).toContain('/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y'); // la imagen no deja el PGDG en apt
     expect(stress()).toContain('pg_bin=/usr/lib/postgresql/16/bin');
     expect(stress()).toContain('echo "PG_BIN=${pg_bin}" >> "$GITHUB_ENV"');
     for (const fact of ['nproc', 'Model name', 'free -g', 'ImageOS', 'ImageVersion']) expect(stress()).toContain(fact);
