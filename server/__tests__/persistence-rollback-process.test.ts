@@ -9,6 +9,7 @@
 // vez de 2), y la BD va detrás de un proxy que retrasa 400 ms lo que le llega. La fila se lee cuando el cliente ve la
 // desconexión: el apagado escribe y solo después cierra las conexiones; sin él, la única otra escritura es la de la
 // desconexión (saveNow), que sale cuando el cliente ya está desconectado y llega a la BD 400 ms después
+import { STARTER_STOCK } from '../../src/game/constants';
 import { Socket as ClientSocket } from 'socket.io-client';
 import { GameChild, startGameChild } from './fixtures/game-child';
 import { joinGame } from './fixtures/game-socket';
@@ -74,7 +75,9 @@ const L = V2.upgrades;
 const SHIPS = { sloop: L, schooner: L, frigate: L, line: L };
 
 describe('SIGTERM con una fila de la 1.2, de la 1.3 o de la 1.4: el apagado escribe la fila completa', () => {
-  test('(a) v: 2: con oro y XP ganados, la fila queda antes de salir en v: 3 con la XP y el oro nuevos, cada barco con sus niveles, el Navío activo y sin familia; sale con 0', async () => {
+  // *Cambiado a propósito con la 1.4 (AC-282 a):* el apagado escribe v: 4, con los pertrechos de bienvenida si la fila era v: 1
+  // a v: 3 (AC-261 c)
+  test('(a) v: 2: con oro y XP ganados, la fila queda antes de salir en v: 4 con la XP y el oro nuevos, cada barco con sus niveles, el Navío activo, sin familia y los pertrechos de bienvenida; sale con 0', async () => {
     await seed('test-nao', V2);
     const child = await start();
     const n = await joinGame(child.url, { testUser: 'nao' }, undefined, sockets);
@@ -86,7 +89,7 @@ describe('SIGTERM con una fila de la 1.2, de la 1.3 o de la 1.4: el apagado escr
     proxy.delay(400); // cada escritura tarda ≥ 400 ms en llegar a la BD
     const atDisconnect = new Promise<{ state: Record<string, unknown>; revision: number }>((resolve) => n.c.once('disconnect', async () => resolve(await rowOf('test-nao'))));
     const exited = child.kill('SIGTERM');
-    const written = { state: { v: 3, gold: 4571, xp: 1300, ships: SHIPS, activeShip: 'line', families: [], family: 'none' }, revision: 2 };
+    const written = { state: { v: 4, gold: 4571, xp: 1300, ships: SHIPS, activeShip: 'line', families: [], family: 'none', stock: STARTER_STOCK }, revision: 2 };
     expect(await atDisconnect).toEqual(written);
     expect(await exited).toEqual({ code: 0, signal: null });
     expect(child.output()).toContain('💾 Progreso guardado');
@@ -118,14 +121,14 @@ describe('SIGTERM con una fila de la 1.2, de la 1.3 o de la 1.4: el apagado escr
     proxy.delay(400);
     const atDisconnect = new Promise<{ state: Record<string, unknown>; revision: number }>((resolve) => u.c.once('disconnect', async () => resolve(await rowOf('test-uma'))));
     const exited = child.kill('SIGTERM');
-    const written = { state: { ...V3, gold: 1000 }, revision: 2 };
+    const written = { state: { ...V3, v: 4, gold: 1000, stock: STARTER_STOCK }, revision: 2 };
     expect(await atDisconnect).toEqual(written);
     expect(await exited).toEqual({ code: 0, signal: null });
     expect(await rowOf('test-uma')).toEqual(written);
   });
 
-  // El puente 1.3.x (AC-284 a): con una v: 4 de la 1.4, el apagado también escribe v: 4 con el stock tal como estaba, con la
-  // clave que ni la 1.4 conoce hoy. Un apagado que escribe v: 3 o que pierde una clave de stock cae por esta aserción
+  // AC-282 (a) y (d): con una v: 4, el apagado escribe v: 4 con el stock tal como estaba, también la clave que la 1.4 no conoce
+  // (shield). Un apagado que escribe v: 3 o que pierde una clave de stock cae por esta aserción
   test('(d) v: 4 con stock: el apagado escribe el oro nuevo en v: 4 y conserva el stock entero, con shield; sale con 0', async () => {
     const V4 = { ...V2_AS_V3, v: 4, stock: { wind: 3, powder: 0, calibrated: 57, light: 20, shield: 2 } };
     await seed('test-ivo', V4);

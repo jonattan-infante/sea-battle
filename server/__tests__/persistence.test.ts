@@ -16,7 +16,7 @@ import { createGameServer, GameServer, GameServerOptions } from '../game-server'
 import { createPgStore, ProgressStore } from '../persistence';
 import { SavedProgress } from '../progress';
 import { connectGame, joinGame, Joined, sleep, waitFor } from './fixtures/game-socket';
-import { LegacyProgress, migrated, rowV1, rowV2, rowV3, v1Shapes } from './fixtures/progress-rows';
+import { LegacyProgress, migrated, rowV1, rowV2, rowV3, v1Shapes, rowV4, STARTER } from './fixtures/progress-rows';
 import { createTestDb, TestDb } from './pg/test-db';
 
 // Identidad de prueba: el token es el userId; los que empiezan por guest- son invitados
@@ -89,7 +89,9 @@ const world = () => game!.world;
 
 // Las filas que se siembran son de la 1.2 (v: 1 o v: 2); lo que se juega con ellas, lo que dice migrated (AC-219)
 const SLOOP_ONLY: LegacyProgress = { gold: 100, upgrades: { cannons: 1, hull: 1, sails: 1 }, ownedShips: ['sloop'], activeShip: 'sloop', xp: 0 };
-const fields = (v: PlayerView): SavedProgress => ({ gold: v.gold, xp: v.xp, ships: v.ships, activeShip: v.activeShip, families: v.families, family: v.family });
+const fields = (v: PlayerView): SavedProgress => ({ gold: v.gold, xp: v.xp, ships: v.ships, activeShip: v.activeShip, families: v.families, family: v.family, stock: v.stock });
+// La fila que escribe la 1.4: siempre v: 4, con las cargas del progreso (AC-282 a; cambiado a propósito desde la v: 3)
+const written = (p: SavedProgress) => rowV4(p, p.stock);
 
 // Siembra una fila de la 1.0 (v: 1) si no hay XP, y una de la 1.1 (v: 2) si la hay
 async function seed(userId: string, progress: LegacyProgress): Promise<void> {
@@ -155,7 +157,7 @@ describe('AC-97: recargar devuelve el mismo oro, mejoras y barcos; el invitado v
     a.c.emit(C2S.buy, { itemId: 'ship:brig' });
     await waitFor(() => bought(a) === 2, 3000, 'la compra del Bergantín');
     // 1.3: la mejora queda en la Balandra y el Bergantín llega a nivel 1 (AC-215)
-    const expected: SavedProgress = { gold: 750, xp: 0, ships: { sloop: { cannons: 2, hull: 1, sails: 1 }, brig: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'brig', families: [], family: 'none' };
+    const expected: SavedProgress = { gold: 750, xp: 0, ships: { sloop: { cannons: 2, hull: 1, sails: 1 }, brig: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'brig', families: [], family: 'none', stock: STARTER() };
     await waitFor(() => JSON.stringify(fields(a.me())) === JSON.stringify(expected), 3000, 'la vista con las dos compras');
 
     await restart();
@@ -202,7 +204,7 @@ describe('AC-129: el progreso sobrevive a un reinicio', () => {
     const n = await join('u-nuevo');
     expect(fields(n.me())).toEqual(migrated(SLOOP_ONLY));
     await game!.flushProgress();
-    expect((await rowOf('u-nuevo'))?.state).toEqual(rowV3(migrated(SLOOP_ONLY)));
+    expect((await rowOf('u-nuevo'))?.state).toEqual(written(migrated(SLOOP_ONLY)));
   });
 
   test('un invitado no escribe nada en la BD (0 filas) aunque gane oro, compre y salga', async () => {
@@ -332,7 +334,7 @@ describe('AC-130: cuándo se escribe', () => {
     spy.release();
     await waitFor(() => bought(d) === 1, 3000, 'la confirmación');
     const brig: SavedProgress = { ...migrated(SLOOP_ONLY), gold: 0, ships: { sloop: SLOOP_ONLY.upgrades, brig: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'brig' };
-    expect((await rowOf('u-dani'))!.state).toEqual(rowV3(brig));
+    expect((await rowOf('u-dani'))!.state).toEqual(written(brig));
     await waitFor(() => d.me().activeShip === 'brig', 3000, 'la vista con el Bergantín');
     expect(fields(d.me())).toEqual(brig);
   });
@@ -502,9 +504,9 @@ describe('AC-155: la XP se guarda con las mismas reglas que el oro', () => {
 });
 
 // La cadena que vive el jugador, sin sumar XP a mano: hunde un pirata con su cañón (la intención por el socket y el
-// combate de world.ts, con el reparto de la XP por daño), esa XP llega a la fila (v: 3 desde la 1.3) con el guardado periódico, y tras
+// combate de world.ts, con el reparto de la XP por daño), esa XP llega a la fila (v: 4 desde la 1.4) con el guardado periódico, y tras
 // reiniciar el servidor vuelve con la misma XP y con el nivel que viaja en su barco (lv)
-describe('AC-155 de punta a punta: hundir un pirata → XP → fila v: 3 → reiniciar', () => {
+describe('AC-155 de punta a punta: hundir un pirata → XP → fila v: 4 → reiniciar', () => {
   const lastLevel = (j: Joined) =>
     j.frames
       .flatMap((f) => f.s ?? [])
@@ -514,7 +516,7 @@ describe('AC-155 de punta a punta: hundir un pirata → XP → fila v: 3 → rei
   test.each([
     ['un jugador de la 1.0 (fila v: 1, 0 de XP)', SLOOP_ONLY, 1],
     ['un jugador a 10 de XP del nivel 7 (fila v: 2), que sube con el hundimiento', { ...SLOOP_ONLY, xp: LEVEL_XP[6] - 10 }, 7]
-  ])('%s: la XP del hundimiento queda escrita en v: 3 en ≤ 5 s y vuelve tras reiniciar, con su nivel', async (_label, seeded, level) => {
+  ])('%s: la XP del hundimiento queda escrita en v: 4 en ≤ 5 s y vuelve tras reiniciar, con su nivel', async (_label, seeded, level) => {
     await seed('u-caza', seeded);
     await startServer(); // reloj y guardado periódico reales
     const a = await join('u-caza');
@@ -540,7 +542,7 @@ describe('AC-155 de punta a punta: hundir un pirata → XP → fila v: 3 → rei
 
     await waitFor(async () => (await rowOf('u-caza'))!.state.xp === xp, 5000, 'la XP del hundimiento en la fila');
     expect(Date.now() - t0).toBeLessThanOrEqual(5000);
-    expect((await rowOf('u-caza'))!.state).toEqual(rowV3(played));
+    expect((await rowOf('u-caza'))!.state).toEqual(written(played));
 
     await restart();
     const again = await join('u-caza');
@@ -551,7 +553,7 @@ describe('AC-155 de punta a punta: hundir un pirata → XP → fila v: 3 → rei
   }, 20_000);
 });
 
-describe('AC-156 y AC-219: las filas de la 1.0 entran intactas, con 0 de XP y sus mejoras en cada barco, y solo pasan a v: 3 cuando su jugador escribe', () => {
+describe('AC-156 y AC-219: las filas de la 1.0 entran intactas, con 0 de XP y sus mejoras en cada barco, y solo pasan a v: 4 cuando su jugador escribe', () => {
   // Todas las filas a la vez, como estarían en la BD de prod: state, revision y updated_at, para compararlas byte a byte
   const allRows = async () =>
     (await db.admin.query("SELECT user_id, state::text AS s, revision::text AS r, updated_at::text AS u FROM player_progress WHERE user_id LIKE 'u-v1-%' ORDER BY user_id")).rows;
@@ -575,7 +577,7 @@ describe('AC-156 y AC-219: las filas de la 1.0 entran intactas, con 0 de XP y su
     return { me };
   }
 
-  test('cada forma que acepta la 1.0.2 entra con su progreso y 0 de XP, sin escribir; la primera escritura de un jugador pasa su fila a v: 3', async () => {
+  test('cada forma que acepta la 1.0.2 entra con su progreso y 0 de XP, sin escribir; la primera escritura de un jugador pasa su fila a v: 4', async () => {
     const shapes = v1Shapes(GOLD_CAP);
     for (const [i, p] of shapes.entries()) await seed(`u-v1-${i}`, p);
     const before = await allRows();
@@ -591,13 +593,13 @@ describe('AC-156 y AC-219: las filas de la 1.0 entran intactas, con 0 de XP y su
     await game!.flushProgress();
     expect(await allRows()).toEqual(before);
 
-    // Escribe un jugador: solo su fila cambia, a v: 3 con xp y una revisión más
+    // Escribe un jugador: solo su fila cambia, a v: 4 con xp, los pertrechos de bienvenida y una revisión más
     world().players.get('u-v1-4')!.gold += 1;
     await game!.flushProgress();
     const after = await allRows();
     expect(after.filter((r) => r.user_id !== 'u-v1-4')).toEqual(before.filter((r) => r.user_id !== 'u-v1-4'));
     const written = (await rowOf('u-v1-4'))!;
-    expect(written.state).toEqual(rowV3({ ...migrated(shapes[4]), gold: shapes[4].gold + 1 })); // 1.3: pasa a v: 3 (AC-219)
+    expect(written.state).toEqual(rowV4({ ...migrated(shapes[4]), gold: shapes[4].gold + 1 }, STARTER())); // 1.4: pasa a v: 4 (AC-219, AC-282 a)
     expect(written.revision).toBe(2);
   });
 });

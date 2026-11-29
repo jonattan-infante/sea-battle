@@ -79,7 +79,7 @@ const join = (userId: string): Promise<Joined> => joinGame(url, { token: userId 
 const SLOOP_ONLY: LegacyProgress = { gold: 100, upgrades: { cannons: 1, hull: 1, sails: 1 }, ownedShips: ['sloop'], activeShip: 'sloop', xp: 0 };
 const FRIGATE: LegacyProgress = { gold: 1234, upgrades: { cannons: 2, hull: 3, sails: 1 }, ownedShips: ['sloop', 'brig', 'frigate'], activeShip: 'frigate', xp: 0 };
 const SLOOP: SavedProgress = migrated(SLOOP_ONLY); // el progreso en memoria de los almacenes de prueba
-const fields = (v: PlayerView): SavedProgress => ({ gold: v.gold, xp: v.xp, ships: v.ships, activeShip: v.activeShip, families: v.families, family: v.family });
+const fields = (v: PlayerView): SavedProgress => ({ gold: v.gold, xp: v.xp, ships: v.ships, activeShip: v.activeShip, families: v.families, family: v.family, stock: v.stock });
 const texts = (j: Joined) => j.notices().map((n: Notice) => n.text);
 
 async function seed(userId: string, state: unknown): Promise<void> {

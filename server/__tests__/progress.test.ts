@@ -5,6 +5,10 @@
 // nuevos son los de GDD §13, «Se rechazan». La vuelta atrás va a la 1.2.1, el puente de AC-220 que está en prod: lee lo que
 // escribe la 1.3 y rechaza lo mismo que ella (fixtures/progress-1.2.1.ts; la ida y vuelta, en progress-compat-1.2.1.test.ts).
 // La 1.2.0, la 1.0.3 y la 1.0.2, con sus lectores congelados, rechazan lo que escribe la 1.3.
+// *Cambiado a propósito con la 1.4 (AC-282 y AC-261 c):* la 1.4 lee v: 1 a v: 4 y siempre escribe v: 4, con `stock`; una v: 1
+// a v: 3 entra con los pertrechos de bienvenida. Lo que escribe la 1.4 lo rechazan la 1.2.1 y las anteriores, así que la
+// vuelta atrás va al puente 1.3.x (fixtures/progress-1.3.x.ts; progress-compat-1.3.x.test.ts). Los casos de la v: 4, en
+// progress-e21.test.ts
 // *Cambiado a propósito con la 1.3 (AC-226 a):* con las 5 clases jugables, una fila con la Goleta o el Navío entra con
 // ellos y con su barco activo, sin pasar por el mejor de la 1.0 ni dejarlos aparte (antes, «carry»)
 import { GOLD_CAP, XP_CAP } from '../../src/game/constants';
@@ -14,7 +18,8 @@ import { parseProgress as parseProgress102 } from './fixtures/progress-1.0.2';
 import { parseProgress as parseProgress103 } from './fixtures/progress-1.0.3';
 import { parseProgress as parseProgress120 } from './fixtures/progress-1.2.0';
 import { parseProgress as parseProgress121 } from './fixtures/progress-1.2.1';
-import { LegacyProgress, migrated, rowV1, rowV2, v1Shapes } from './fixtures/progress-rows';
+import { parseProgress as parseBridge } from './fixtures/progress-1.3.x';
+import { LegacyProgress, migrated, rowV1, rowV2, STARTER, v1Shapes } from './fixtures/progress-rows';
 
 const N1 = { cannons: 1, hull: 1, sails: 1 };
 const valid = { v: 1, gold: 750, upgrades: { cannons: 2, hull: 1, sails: 1 }, ownedShips: ['sloop', 'brig'], activeShip: 'brig' };
@@ -35,7 +40,8 @@ const AC218: SavedProgress = {
   ships: { sloop: { cannons: 3, hull: 1, sails: 2 }, brig: { ...N1 } },
   activeShip: 'brig',
   families: ['gb', 'es'],
-  family: 'es'
+  family: 'es',
+  stock: STARTER()
 };
 const v3 = { v: 3, gold: 1234, xp: 2500, ships: { sloop: { cannons: 3, hull: 1, sails: 2 }, brig: { ...N1 } }, activeShip: 'brig', families: ['gb', 'es'], family: 'es' };
 const roundTrip = (row: unknown) => JSON.parse(JSON.stringify(row));
@@ -48,14 +54,15 @@ describe('AC-219: las filas de la 1.2 entran con sus mejoras en cada barco, sin 
       ships: { sloop: { cannons: 2, hull: 1, sails: 1 }, brig: { cannons: 2, hull: 1, sails: 1 } },
       activeShip: 'brig',
       families: [],
-      family: 'none'
+      family: 'none',
+      stock: STARTER()
     });
   });
 
   test('el ejemplo de GDD §13: upgrades (3, 2, 1) con la Balandra, el Bergantín y la Fragata dan los 3 barcos a (3, 2, 1)', () => {
     const row = { v: 2, gold: 10, upgrades: { cannons: 3, hull: 2, sails: 1 }, ownedShips: ['sloop', 'brig', 'frigate'], activeShip: 'frigate', xp: 5 };
     const levels = { cannons: 3, hull: 2, sails: 1 };
-    expect(parseProgress(row)).toEqual({ gold: 10, xp: 5, ships: { sloop: levels, brig: levels, frigate: levels }, activeShip: 'frigate', families: [], family: 'none' });
+    expect(parseProgress(row)).toEqual({ gold: 10, xp: 5, ships: { sloop: levels, brig: levels, frigate: levels }, activeShip: 'frigate', families: [], family: 'none', stock: STARTER() });
   });
 
   test.each(v1Shapes(GOLD_CAP).map((p) => [`${p.ownedShips.join('+')}, activo ${p.activeShip}, oro ${p.gold}, mejoras ${Object.values(p.upgrades).join('/')}`, p]))(
@@ -70,7 +77,7 @@ describe('AC-219: las filas de la 1.2 entran con sus mejoras en cada barco, sin 
   test('v: 2 con la Goleta y el Navío (AC-226 a): entra con los 5 barcos y con el Navío activo, cada uno con los niveles de upgrades', () => {
     const read = parseProgress(v2)!;
     const levels = { cannons: 3, hull: 2, sails: 1 };
-    expect(read).toEqual({ gold: 4321, xp: 1234, ships: { sloop: levels, brig: levels, schooner: levels, frigate: levels, line: levels }, activeShip: 'line', families: [], family: 'none' });
+    expect(read).toEqual({ gold: 4321, xp: 1234, ships: { sloop: levels, brig: levels, schooner: levels, frigate: levels, line: levels }, activeShip: 'line', families: [], family: 'none', stock: STARTER() });
     expect(levelOf(read.xp)).toBe(7);
   });
 
@@ -95,11 +102,12 @@ describe('AC-219: las filas de la 1.2 entran con sus mejoras en cada barco, sin 
     expect(parseProgress({ ...v2, xp })?.xp).toBe(xp);
   });
 
-  test('al escribir pasan a v: 3 (AC-219), y se vuelven a leer con el mismo progreso', () => {
+  test('al escribir pasan a v: 4 con los pertrechos de bienvenida (AC-282 a, AC-261 c), y se vuelven a leer con el mismo progreso', () => {
     for (const row of [valid, v2, rowV2({ gold: 0, upgrades: N1, ownedShips: ['sloop'], activeShip: 'sloop', xp: 0 })]) {
       const read = parseProgress(row)!;
       const written = roundTrip(serializeProgress(read));
-      expect(written.v).toBe(3);
+      expect(written.v).toBe(4);
+      expect(written.stock).toEqual(STARTER());
       expect(written.families).toEqual([]);
       expect(written.family).toBe('none');
       expect(parseProgress(written)).toEqual(read);
@@ -107,21 +115,21 @@ describe('AC-219: las filas de la 1.2 entran con sus mejoras en cada barco, sin 
   });
 });
 
-describe('AC-218: el formato v: 3', () => {
-  test('la fila de AC-218 se escribe tal cual, con families en el orden de §6 (gb, es)', () => {
-    expect(roundTrip(serializeProgress(AC218))).toEqual(v3);
+describe('AC-218 y AC-282: la v: 3 se lee como en la 1.3 y se escribe en v: 4', () => {
+  test('la fila de AC-218 se escribe con families en el orden de §6 (gb, es), en v: 4 y con los pertrechos de bienvenida', () => {
+    expect(roundTrip(serializeProgress(AC218))).toEqual({ ...v3, v: 4, stock: STARTER() });
     expect(serializeProgress({ ...AC218, families: ['es', 'gb'] }).families).toEqual(['gb', 'es']);
     expect(JSON.stringify(serializeProgress({ ...AC218, families: ['es', 'gb'] }).families)).toBe('["gb","es"]');
   });
 
   test('un jugador nuevo: la Balandra a nivel 1 y activa, families [] y family «none»', () => {
-    const fresh: SavedProgress = { gold: 100, xp: 0, ships: { sloop: { ...N1 } }, activeShip: 'sloop', families: [], family: 'none' };
-    expect(serializeProgress(fresh)).toEqual({ v: 3, gold: 100, xp: 0, ships: { sloop: N1 }, activeShip: 'sloop', families: [], family: 'none' });
+    const fresh: SavedProgress = { gold: 100, xp: 0, ships: { sloop: { ...N1 } }, activeShip: 'sloop', families: [], family: 'none', stock: STARTER() };
+    expect(serializeProgress(fresh)).toEqual({ v: 4, gold: 100, xp: 0, ships: { sloop: N1 }, activeShip: 'sloop', families: [], family: 'none', stock: STARTER() });
   });
 
   test('las claves exactas de la fila, en el orden de GDD §13; los barcos, en el de la tabla de ids', () => {
     const row = serializeProgress({ ...AC218, ships: { line: { ...N1 }, sloop: { ...N1 }, frigate: { ...N1 } }, activeShip: 'line' });
-    expect(Object.keys(row)).toEqual(['v', 'gold', 'xp', 'ships', 'activeShip', 'families', 'family']);
+    expect(Object.keys(row)).toEqual(['v', 'gold', 'xp', 'ships', 'activeShip', 'families', 'family', 'stock']);
     expect(Object.keys(row.ships)).toEqual(['sloop', 'frigate', 'line']);
   });
 
@@ -167,16 +175,28 @@ describe('AC-218: el formato v: 3', () => {
   });
 });
 
-describe('vuelta atrás (GDD §13 y Q36): la 1.2.1 lee lo que escribe la 1.3; la 1.2.0, la 1.0.3 y la 1.0.2 lo rechazan, así que se vuelve a la 1.2.1', () => {
+describe('vuelta atrás (GDD §13 y Q36): la 1.2.1 lee las v: 3; la 1.2.0, la 1.0.3 y la 1.0.2 las rechazan', () => {
   test.each([
     ['la fila de AC-218', v3],
-    ['un jugador nuevo', { v: 3, gold: 100, xp: 0, ships: { sloop: N1 }, activeShip: 'sloop', families: [], family: 'none' }],
-    ['una fila de la 1.0 tras su primera escritura en la 1.3', roundTrip(serializeProgress(parseProgress(valid)!))],
-    ['una fila v: 2 con la Goleta y el Navío tras su primera escritura en la 1.3', roundTrip(serializeProgress(parseProgress(v2)!))]
+    ['un jugador nuevo de la 1.3', { v: 3, gold: 100, xp: 0, ships: { sloop: N1 }, activeShip: 'sloop', families: [], family: 'none' }]
   ])('%s: la 1.2.1 la lee; la 1.2.0, la 1.0.3 y la 1.0.2 la rechazan', (_label, row) => {
-    expect(row.v).toBe(3);
     expect(parseProgress(row)).not.toBeNull();
     expect(parseProgress121(row)).not.toBeNull();
+    expect(parseProgress120(row)).toBeNull();
+    expect(parseProgress103(row)).toBeNull();
+    expect(parseProgress102(row)).toBeNull();
+  });
+
+  // *Cambiado a propósito con la 1.4 (AC-282 a):* lo que escribe la 1.4 es v: 4; solo el puente 1.3.x lo lee (AC-284)
+  test.each([
+    ['la fila de AC-218 tras su primera escritura en la 1.4', roundTrip(serializeProgress(parseProgress(v3)!))],
+    ['una fila de la 1.0 tras su primera escritura en la 1.4', roundTrip(serializeProgress(parseProgress(valid)!))],
+    ['una fila v: 2 con la Goleta y el Navío tras su primera escritura en la 1.4', roundTrip(serializeProgress(parseProgress(v2)!))]
+  ])('%s: v: 4; el puente 1.3.x la lee, y la 1.2.1, la 1.2.0, la 1.0.3 y la 1.0.2 la rechazan', (_label, row) => {
+    expect(row.v).toBe(4);
+    expect(parseProgress(row)).not.toBeNull();
+    expect(parseBridge(row)).not.toBeNull();
+    expect(parseProgress121(row)).toBeNull();
     expect(parseProgress120(row)).toBeNull();
     expect(parseProgress103(row)).toBeNull();
     expect(parseProgress102(row)).toBeNull();
