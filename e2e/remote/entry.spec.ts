@@ -9,8 +9,11 @@
 // shipGlb.waiting anulado; la del puerto sigue) y B (la espera real, con su tope). Cada corrida, en un contexto nuevo (sin
 // caché HTTP) con la sesión de .auth/ y el barco guardado en el navegador, como el jugador que vuelve (la predicción
 // acierta, opción A). Cotas: Δ p95 de la entrada (B − hoy) ≤ 517 ms en casa y en el hotspot; el GLB propio ≤ 120 000 B; y
-// las 10 combinaciones en caché ≤ 10 s tras la entrada por el hotspot. En Linux con llvmpipe un verde vale (el render
-// por software alarga la entrada) y un rojo no es concluyente (BACKLOG, AC-235 e).
+// las 10 combinaciones en caché ≤ 10 s tras la entrada por el hotspot. Desde la 1.4 cuenta solo en el runner macOS (decisión
+// 2 de «QA-90, QA-91 y QA-92»): en Linux con llvmpipe el Δ mide el tope más un frame de cientos de ms, no la descarga. La
+// cadencia va al log: la mediana entre frames de cada brazo durante la entrada; si la del brazo B pasa de 34 ms (menos de
+// 30 fps, la vara de O-157), la medida es NO VERIFICADA, ni verde ni roja. También `encoded` (O-242), la suma de
+// encodedBodySize de los 20 archivos, comparable con los bytes de cuerpo de un curl (`transfer` añade ~300 B por respuesta).
 //
 // Fuera de test:remote por defecto: AC227_RUNS=20 BASE_URL=https://… npx playwright test -c playwright.remote.config.ts entry
 // (AC227_PROFILES=casa,hotspot para elegir perfiles). En la CI, el job entry-staging del PR de la versión.
@@ -20,6 +23,7 @@ import { Browser, expect, test } from '@playwright/test';
 import { NO_FAMILY } from '../../src/game/constants';
 import { SHIP_GLB } from '../../src/client/models/ship-glb';
 import { entryOf, waitFor } from '../helpers';
+import { CADENCE_MAX_MS, CADENCE_NOT_VERIFIED, entryFrameGaps } from './cadence';
 import { baseUrl, notVerified, stateFile } from './env';
 import { health, saveRun, waitForGame } from './game';
 
@@ -33,6 +37,7 @@ const PROFILES = {
 type Profile = keyof typeof PROFILES;
 const CHOSEN = (process.env.AC227_PROFILES?.split(',') ?? Object.keys(PROFILES)) as Profile[];
 const COTA = 1_020_000;
+
 const MODELS = path.join(__dirname, '..', '..', 'public');
 const LAST_SHIP = 'sea-battle-last-ship:';
 
@@ -64,6 +69,8 @@ interface Run {
   ownTransfer: number;
   cachedAfterEntry: number;
   transfer: number;
+  encoded: number; // O-242: la suma de encodedBodySize de los 20 archivos
+  frameGaps: number[]; // ms entre frames durante la entrada (de firstFrameAt a shownAt)
   encodings: string[];
 }
 
@@ -71,6 +78,8 @@ const pct = (xs: number[], p: number) => {
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)];
 };
+
+const median = (xs: number[]) => (xs.length ? pct(xs, 50) : NaN);
 
 const url = () => baseUrl();
 const newContext = (browser: Browser) => browser.newContext({ baseURL: url().origin, storageState: stateFile(url()), viewport: { width: 1440, height: 900 } });
@@ -115,8 +124,15 @@ async function once(browser: Browser, own: Own, profile: Profile, arm: Run['arm'
     await page.addInitScript(
       ([key, value, hoy]) => {
         localStorage.setItem(key as string, value as string);
-        const w = window as unknown as { __WELCOME_AT__: number };
+        const w = window as unknown as { __WELCOME_AT__: number; __FRAMES__: number[] };
         w.__WELCOME_AT__ = 0;
+        // La cadencia: la hora de cada frame (requestAnimationFrame, la misma base que performance.now) hasta 60 s
+        w.__FRAMES__ = [];
+        const tick = (t: number) => {
+          w.__FRAMES__.push(t);
+          if (t < 60_000) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
         let debug: { runtime(): unknown } | undefined;
         Object.defineProperty(window, '__SEA_BATTLE__', {
           configurable: true,
@@ -144,8 +160,9 @@ async function once(browser: Browser, own: Own, profile: Profile, arm: Run['arm'
     const timing = await waitFor(
       () =>
         page.evaluate((files) => {
-          const es = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map((e) => ({ path: new URL(e.name).pathname, end: e.responseEnd, transfer: e.transferSize, body: e.decodedBodySize }));
-          return { done: files.filter((f) => es.some((e) => e.path === f && e.end > 0)).length, es: es.filter((e) => files.includes(e.path)), welcomeAt: (window as unknown as { __WELCOME_AT__: number }).__WELCOME_AT__ };
+          const es = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map((e) => ({ path: new URL(e.name).pathname, end: e.responseEnd, transfer: e.transferSize, encoded: e.encodedBodySize, body: e.decodedBodySize }));
+          const w = window as unknown as { __WELCOME_AT__: number; __FRAMES__: number[] };
+          return { done: files.filter((f) => es.some((e) => e.path === f && e.end > 0)).length, es: es.filter((e) => files.includes(e.path)), welcomeAt: w.__WELCOME_AT__, frames: [...w.__FRAMES__] };
         }, FILES),
       (t) => t.done === FILES.length,
       90_000,
@@ -163,6 +180,8 @@ async function once(browser: Browser, own: Own, profile: Profile, arm: Run['arm'
       ownTransfer: ownEntry?.transfer ?? -1,
       cachedAfterEntry: Math.round(Math.max(...timing.es.map((e) => e.end)) - entry.shownAt),
       transfer: timing.es.reduce((n, e) => n + e.transfer, 0),
+      encoded: timing.es.reduce((n, e) => n + e.encoded, 0),
+      frameGaps: entryFrameGaps(timing.frames, entry.firstFrameAt, entry.shownAt),
       encodings: [...encodings]
     };
   } finally {
@@ -203,6 +222,9 @@ test.describe('AC-235 (e): la entrada de AC-227 (c) contra el despliegue', () =>
         ownTransfer: Math.max(...runs.map((r) => r.ownTransfer)),
         cachedAfterEntry: { p50: pct(runs.map((r) => r.cachedAfterEntry), 50), p95: pct(runs.map((r) => r.cachedAfterEntry), 95) },
         transfer: { min: Math.min(...runs.map((r) => r.transfer)), max: Math.max(...runs.map((r) => r.transfer)) },
+        encoded: { min: Math.min(...runs.map((r) => r.encoded)), max: Math.max(...runs.map((r) => r.encoded)) },
+        // La mediana de los ms entre frames de todas las corridas del brazo, durante la entrada
+        cadence: { hoy: median(of('hoy').flatMap((r) => r.frameGaps)), B: median(of('B').flatMap((r) => r.frameGaps)), maxB: CADENCE_MAX_MS },
         encodings: [...new Set(runs.flatMap((r) => r.encodings))],
         onDisk: ON_DISK,
         cota: COTA
@@ -210,6 +232,9 @@ test.describe('AC-235 (e): la entrada de AC-227 (c) contra el despliegue', () =>
       console.log(`AC-235 (e) ${profile}: ${JSON.stringify(summary)}`);
       fs.writeFileSync(info.outputPath(`ac235e-${profile}.json`), JSON.stringify({ summary, runs }, null, 1));
       saveRun(`ac235e-${profile}`, url().host, { summary, runs });
+      // Con el brazo B a menos de 30 fps, la medida no dice nada de la descarga: ni verde ni roja (se relanza una vez)
+      if (!(summary.cadence.B <= CADENCE_MAX_MS))
+        throw notVerified(`AC-235 (e) ${profile}: ${CADENCE_NOT_VERIFIED}, la mediana entre frames del brazo B es ${summary.cadence.B} ms (> ${CADENCE_MAX_MS})`);
       expect(summary.ownBytes).toBeLessThanOrEqual(120_000);
       if (profile !== 'hotspot-malo') expect(summary.deltaP95).toBeLessThanOrEqual(517);
       if (profile === 'hotspot') expect(summary.cachedAfterEntry.p95).toBeLessThanOrEqual(10_000);
