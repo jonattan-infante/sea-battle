@@ -41,6 +41,12 @@ class FrameTasks(unittest.TestCase):
         self.assertEqual(d, [2.0, 4.0] * 5)
         self.assertAlmostEqual(span, 9 * 0.2 + 0.004 + 0.010 + 0.003, places=6)
 
+    def test_la_exterior_cuenta_si_2_empiezan_a_la_vez(self):
+        ev = trace([2.0], frames=4)['traceEvents']
+        outer = [dict(e, name='ThreadControllerImpl::RunTask', cat='toplevel', dur=e['dur'] + 500) for e in ev if e.get('name') == 'RunTask' and e.get('dur') == 2000]
+        d, _ = frame_tasks(ev + outer)
+        self.assertEqual(d, [2.5] * 4)
+
     def test_sin_rAF_no_hay_frames(self):
         ev = [e for e in trace([2.0], frames=5)['traceEvents'] if e['name'] != 'FireAnimationFrame']
         self.assertEqual(frame_tasks(ev), ([], 0.0))
