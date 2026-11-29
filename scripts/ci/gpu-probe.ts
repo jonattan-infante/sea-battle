@@ -55,7 +55,13 @@ async function probe(channel: string) {
       gpuPage = `chrome://gpu no disponible: ${(e as Error).message.split('\n')[0]}`;
     }
     const lines = gpuPage.split(/\n+/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
-    const status = lines.filter((l) => /^(Canvas|Compositing|Multiple Raster Threads|OpenGL|Rasterization|Raw Draw|Skia Graphite|Video Decode|Video Encode|Vulkan|WebGL|WebGL2|WebGPU|WebNN)\s*:/.test(l));
+    // «Graphics Feature Status»: cada función con su estado (Hardware accelerated, Software only, Disabled…). El formato de
+    // la página cambia entre versiones de Chrome: se toman las líneas que nombran un estado, con la anterior si va sola
+    const STATE = /hardware accelerated|software only|disabled|unavailable|enabled/i;
+    const status = lines
+      .map((l, i) => (STATE.test(l) && l.length < 120 ? (/:\s*$/.test(lines[i - 1] ?? '') ? `${lines[i - 1]} ${l}` : l) : null))
+      .filter((l): l is string => !!l)
+      .slice(0, 24);
     const glRenderer = lines.find((l) => /^GL_RENDERER/.test(l)) ?? null;
     return { channel, ok: true, version: browser.version(), platform: process.platform, arch: process.arch, args, ...gl, featureStatus: status, glRenderer };
   } finally {

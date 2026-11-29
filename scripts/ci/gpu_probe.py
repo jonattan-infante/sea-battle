@@ -59,7 +59,7 @@ def verdict(probes):
             continue
         r = renderer_of(p)
         kind = classify(r)
-        status = '; '.join(s for s in p.get('featureStatus', []) if re.match(r'(WebGL2?|Rasterization|Compositing)\s*:', s)) or '—'
+        status = '; '.join(s for s in p.get('featureStatus', []) if re.match(r'(WebGL2?|WebGPU|Rasterization|Compositing)\b', s)) or '—'
         rows.append((p['channel'], p.get('version', '?'), r or '(sin WebGL)', f'{kind} · {status}'))
         if kind == 'gpu' and (decided is None or decided[0] is False):
             decided = (True, r)

@@ -18,10 +18,14 @@ on:
         options: ['no', traces, clerk-blocked]
         default: 'no'
       mac:
-        description: 'AC-235: no o probe (la sonda de GPU del runner macOS, a)'
+        description: 'AC-235: no, probe (solo la sonda de GPU, a) o all (a, b y f; e necesita staging con el SHA del PR)'
         type: choice
-        options: ['no', probe]
+        options: ['no', probe, all]
         default: 'no'
+      baseline:
+        description: 'AC-235 (b): el tag de la versión anterior (vacío: el último v* que no es el de package.json)'
+        type: string
+        default: ''
 
 # Por defecto solo lectura; el job de prod pide contents: write para el tag y la release
 permissions:
@@ -372,13 +376,12 @@ jobs:
           git push origin "refs/tags/${tag}"
           gh release create "$tag" --verify-tag --title "Sea Battle ${tag}" --notes-file "$RUNNER_TEMP/notes.md"
 
-  # AC-235 (a): ¿da GPU real el runner macOS arm64 de GitHub? Chromium con los 3 flags de Metal de AC-204 (d)
-  # (playwright.config.ts) registra UNMASKED_RENDERER_WEBGL, con el Chrome del sistema y con el Chromium de Playwright. Vale
-  # como GPU real si nombra una GPU de Apple y no SwiftShader, llvmpipe ni un dispositivo paravirtual (scripts/ci/gpu_probe.py).
-  # No falla si no la hay: es un dato, y lo leen (c) y (d). Corre a mano y en el PR de una versión (hacia main, desde este
-  # repo y con la etiqueta «staging», como deploy-staging), no en cada PR. El repo es público: los runners estándar no
-  # se cobran
-  gpu-probe:
+  # AC-235: lo que medía el Mac, en runners hospedados de GitHub, sin ningún equipo concreto (BACKLOG, «Triaje de QA-80»
+  # §8, punto 2). Corre en el PR de una versión (hacia main, desde este repo y con la etiqueta «staging», al ponerla o en
+  # un push posterior, como deploy-staging) y a mano; no en cada PR. El repo es público: los runners estándar no se
+  # cobran. Este job solo decide qué corre: probe, la sonda (a); all, además (b) y (f); staging, (e), que necesita staging
+  # con el SHA del PR y por eso solo corre en el PR de la versión
+  ac235:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.mac != 'no')
       || (github.event_name == 'pull_request'
@@ -386,6 +389,31 @@ jobs:
       && github.event.pull_request.head.repo.full_name == github.repository
       && contains(github.event.pull_request.labels.*.name, 'staging')
       && ((github.event.action == 'labeled' && github.event.label.name == 'staging') || github.event.action == 'synchronize'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      all: ${{ steps.which.outputs.all }}
+      staging: ${{ steps.which.outputs.staging }}
+    steps:
+      - name: Qué corre
+        id: which
+        env:
+          EVENT: ${{ github.event_name }}
+          MAC: ${{ inputs.mac }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then all=true; staging=true; else staging=false; [ "$MAC" = all ] && all=true || all=false; fi
+          echo "all=${all}" >> "$GITHUB_OUTPUT"
+          echo "staging=${staging}" >> "$GITHUB_OUTPUT"
+          echo "AC-235: (a) sí, (b) y (f) ${all}, (e) ${staging}"
+
+  # AC-235 (a): ¿da GPU real el runner macOS arm64 de GitHub? Chromium con los 3 flags de Metal de AC-204 (d)
+  # (playwright.config.ts) registra UNMASKED_RENDERER_WEBGL, con el Chrome del sistema y con el Chromium de Playwright. Vale
+  # como GPU real si nombra una GPU de Apple y no SwiftShader, llvmpipe ni un dispositivo paravirtual (scripts/ci/gpu_probe.py).
+  # No falla si no la hay: es un dato, y lo leerían (c) y (d). En macos-15-arm64 da «Apple Paravirtual device» (run
+  # 46223449245): no es GPU real, así que (c) y (d) no tienen job; si un runner la diera, se añaden detrás de este
+  gpu-probe:
+    needs: ac235
     runs-on: macos-15
     timeout-minutes: 15
     permissions:
@@ -414,3 +442,155 @@ jobs:
         run: |
           npx tsx scripts/ci/gpu-probe.ts | tee "$RUNNER_TEMP/gpu.jsonl"
           python3 -B scripts/ci/gpu_probe.py < "$RUNNER_TEMP/gpu.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # AC-235 (b): AC-90 relativo. El candidato (B, lo que trae el checkout) frente a la última versión publicada (A, el tag
+  # anterior: el último v* que no es el de package.json, o el de la entrada baseline), en la misma máquina y el mismo job,
+  # en el peor caso de AC-197: bloques de 60 s, primero el A/A (A A′ A A′ A A′) y después el A/B (A B A B A B). OK si el p95
+  # del trabajo por frame del hilo principal del renderer del candidato es ≤ 1,10 × el de A; NO VERIFICADO (con aviso, sin
+  # fallar) si el A/A pasa de 1,05; FALLA si no (scripts/ci/ac90-relative.ts y ac90_relative.py). Vale en cualquier runner:
+  # en Linux con llvmpipe y en el macOS de (a), con su GPU paravirtual. Cada build con su clave de Clerk ficticia (sin
+  # Clerk: los servidores van con AUTH_BYPASS y sin NPC del servidor; la escena es la sintética del cliente)
+  ac90-relative:
+    needs: ac235
+    if: needs.ac235.outputs.all == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-26.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
+      CLERK_SECRET_KEY: sk_test_solo_para_compilar
+      EGL_PLATFORM: surfaceless
+      BASELINE: ${{ inputs.baseline }}
+    steps:
+      - uses: actions/checkout@v5.1.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: OpenGL por software de Mesa (llvmpipe)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
+      - name: La versión anterior (A)
+        id: base
+        shell: bash
+        run: |
+          version="$(python3 -B scripts/release/release.py version)"
+          tag="${BASELINE:-$(git tag -l 'v*' --sort=-v:refname | grep -vxF "v${version}" | head -1)}"
+          test -n "$tag"
+          git worktree add --detach "$RUNNER_TEMP/base" "$tag"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "Candidato: $(git rev-parse HEAD) (package.json ${version}); versión anterior: ${tag} ($(git rev-parse "${tag}^{commit}"))"
+      - name: Build del candidato (B)
+        run: |
+          npm ci
+          npm run build:e2e
+          npx tsx scripts/ci/webgl-renderer.ts
+      - name: Build de la versión anterior (A)
+        working-directory: ${{ runner.temp }}/base
+        run: |
+          npm ci
+          npm run build:e2e
+      - name: Servidores (A en 3200, B en 3300)
+        shell: bash
+        run: |
+          (cd "$RUNNER_TEMP/base" && AUTH_BYPASS=1 SEA_BATTLE_NPCS=0 CLERK_SECRET_KEY=sk_live_dummy PORT=3200 NEXT_DIST_DIR=.next-e2e NODE_ENV=production nohup node dist/server/index.js > "$RUNNER_TEMP/server-a.log" 2>&1 &)
+          AUTH_BYPASS=1 SEA_BATTLE_NPCS=0 CLERK_SECRET_KEY=sk_live_dummy PORT=3300 NEXT_DIST_DIR=.next-e2e NODE_ENV=production nohup node dist/server/index.js > "$RUNNER_TEMP/server-b.log" 2>&1 &
+          for port in 3200 3300; do curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors "http://localhost:${port}/healthz"; echo; done
+      - name: Medida (AC-235 b)
+        env:
+          AC90_A_URL: http://localhost:3200
+          AC90_B_URL: http://localhost:3300
+        run: AC90_OUT="$RUNNER_TEMP/ac90" npx tsx scripts/ci/ac90-relative.ts
+      - name: Veredicto (AC-235 b)
+        shell: bash
+        env:
+          TAG: ${{ steps.base.outputs.tag }}
+        run: |
+          {
+            echo "### AC-90 relativo en ${{ matrix.runner }}"
+            python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90" "A=A ${TAG}" "A2=A′ ${TAG}" "B=B candidato $(git rev-parse --short HEAD)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Logs de los servidores
+        if: ${{ failure() }}
+        run: tail -n 100 "$RUNNER_TEMP/server-a.log" "$RUNNER_TEMP/server-b.log"
+      # Sin datos de Clerk: los servidores van con AUTH_BYPASS y la clave ficticia
+      - name: Trazas de la medida
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: ac90-relative-${{ matrix.runner }}
+          path: ${{ runner.temp }}/ac90
+          retention-days: 7
+
+  # AC-235 (f): las 3 capturas de inicio de sesión y registro de qa:capture (AC-140, D53), con Clerk de desarrollo, en
+  # Linux (no piden GPU). Solo el servidor sin invitado las sirve; el build va con la clave pública de desarrollo (una
+  # variable del repo) y la secreta solo llega al paso de las capturas. Como en el e2e, la salida pasa por redact_clerk.py,
+  # y antes de subir nada se tapan y se comprueban las capturas y test-results; caducan a los 7 días (AC-204 c). Sin el
+  # secreto (un fork) no corre: el job ac235 ya exige que el PR venga de este repo
+  clerk-captures:
+    needs: ac235
+    if: needs.ac235.outputs.all == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      EGL_PLATFORM: surfaceless
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: OpenGL por software de Mesa (llvmpipe)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
+      - name: Build de e2e con Clerk de desarrollo
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.E2E_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: sk_test_solo_para_compilar
+        run: |
+          test -n "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+          npm run build:e2e
+      - name: Capturas de Clerk (AC-235 f)
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
+        run: npx playwright test e2e/capture.spec.ts --grep "inicio de sesión y registro" --retries=1 --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
+      - name: Tapar los datos de sesión de Clerk
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py redact qa-artifacts test-results
+      - name: Comprobar que no queda ninguno
+        id: clean
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py check qa-artifacts test-results
+      - name: Las capturas
+        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: clerk-captures
+          path: |
+            qa-artifacts/*-sign-in.png
+            qa-artifacts/*-sign-up.png
+          if-no-files-found: error
+          retention-days: 7
+      - name: Trazas de los fallos (test-results)
+        if: ${{ failure() && steps.clean.outcome == 'success' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: clerk-captures-test-results
+          path: test-results
+          retention-days: 7
