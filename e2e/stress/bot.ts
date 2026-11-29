@@ -5,9 +5,10 @@
 // - Reparan por debajo del 40 % de vida hasta el 80 % (el de PvP, nunca mientras pelea contra un jugador). Hundidos,
 //   zarpan al acabar la cuenta atrás. Con ≥ 300 de oro vuelven al puerto y compran lo más barato que puedan pagar.
 // - Una parada medida por minuto: stop, espera a velocidad 0 y moveTo (el único moveTo con observable, AC-14 b).
-// - Pertrechos (1.4, O-259): en combate usan un poder en cuanto tienen una carga y no está en enfriamiento y, si no, cargan la
-//   calibrada o la ligera; en el puerto compran un lote de lo que gastaron, y como mucho 1 vez por minuto mandan a propósito
-//   un usePower en enfriamiento, para que llegue un rechazo de D146.
+// - Pertrechos (1.4, O-259): al empezar cada combate cargan la calibrada o la ligera y, al acabarlo, vuelven a la rasa; en
+//   combate usan un poder en cuanto tienen una carga y no está en enfriamiento; compran un lote de lo que gastaron; y como
+//   mucho 1 vez por minuto mandan a propósito un usePower que el servidor rechaza con un texto de D146 (en enfriamiento o,
+//   sin ningún poder en marcha, sin cargas).
 // - Fin (O-257): sueltan el objetivo y esperan en la zona, parados, a que caduque su marca de bajo fuego; solo entonces dan
 //   su último frame (lastMe), porque el barco sigue 10 s en el mundo tras desconectarse (AC-96).
 // Cada orden medida (attack, repair, respawn, buy y el moveTo de la parada) va sola en vuelo y se cierra con el primer
@@ -18,7 +19,7 @@
 // serían culpa del bot, no del servidor
 import { performance } from 'perf_hooks';
 import { io, Socket } from 'socket.io-client';
-import { ATTACK_MAX_DISTANCE, INTENT_BURST, INTENT_RATE_PER_SECOND, MAX_UPGRADE_LEVEL, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, POWER_COOLDOWN, POWER_DURATION, POWER_IDS, POWER_PRICE, SAFE_ZONE_RADIUS, SHIP_CLASSES, StockId, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
+import { ATTACK_MAX_DISTANCE, INTENT_BURST, INTENT_RATE_PER_SECOND, MAX_UPGRADE_LEVEL, NORMAL_AMMO, AmmoId, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, POWER_COOLDOWN, POWER_DURATION, POWER_IDS, POWER_PRICE, SAFE_ZONE_RADIUS, SHIP_CLASSES, SPECIAL_AMMO_IDS, StockId, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
 import { activeLevels, levelsOf, stockPrice } from '../../src/game/stats';
 import { C2S, S2C, shopItemId } from '../../src/game/protocol';
 import type { Notice, PlayerView, ServerFrame, ShipSnapshot, Welcome } from '../../src/game/types';
@@ -62,8 +63,9 @@ const REPAIR_BELOW = 0.4;
 const REPAIR_UNTIL = 0.8;
 const BUY_FROM_GOLD = 300;
 const RESTOCK_FROM_GOLD = POWER_IDS.length * POWER_PRICE; // O-259: sin cargas de un poder, al puerto si le alcanza para los 2 lotes
-const STORES_EVERY_MS = 5000; // 1.4: en combate, un poder o una munición especial cada 5 s si le quedan cargas (AC-280 c y d)
-const FORCED_EVERY_MS = 60_000; // O-259: como mucho un usePower en enfriamiento a propósito por minuto
+const STORES_EVERY_MS = 5000; // 1.4: en combate, un poder cada 5 s si le quedan cargas (AC-280 c y d)
+const AMMO_RETRY_MS = 1000; // O-259 (A): sin ver el cambio de am en un frame, no manda otro selectAmmo hasta pasado 1 s
+const FORCED_EVERY_MS = 60_000; // O-259: como mucho un usePower rechazado a propósito por minuto
 // O-259: el usePower a propósito sale con el poder ya inactivo y en enfriamiento, con margen para la hora estimada del servidor
 // (serverNow va detrás de la del servidor por la latencia mínima): desde 1 s tras acabar el efecto hasta 2 s antes del final
 const FORCED_AFTER_ACTIVE_S = 1;
@@ -131,8 +133,8 @@ type ShopChoice = { itemId: string; price: number; ship?: PlayerShipClass; stock
 export interface StoreIntent {
   at: number;
   kind: 'usePower' | 'selectAmmo' | 'buy';
-  id: StockId;
-  forced: boolean;
+  id: AmmoId | StockId; // selectAmmo también a la rasa (O-259, A)
+  forced: boolean; // el usePower rechazado a propósito: no cuenta como uso
 }
 export interface StoreRefusal {
   at: number;
@@ -200,6 +202,7 @@ export class Bot {
   private roamTarget: Vec2 | null = null;
   private nextStoresAt = 0;
   private nextForcedAt = 0;
+  private nextAmmoAt = 0;
   private nextCancelAt = 0;
   private readySince: number | null = null;
   private buying: ShopChoice | null = null;
@@ -213,6 +216,7 @@ export class Bot {
   readonly framesAt: number[] = []; // llegada de cada frame
   readonly frameBytes: number[] = []; // bytes de cada frame, como AC-88: JSON.stringify([evento, frame]) + 2
   readonly volleysAt: number[] = [];
+  readonly specialVolleysAt: number[] = []; // O-259: las suyas con munición especial (am en el evento volley)
   readonly pvpDeathsAt: number[] = []; // hundido por un jugador (lo cuenta la víctima)
   readonly npcKillsAt: number[] = []; // NPC hundido por este bot (lo cuenta quien hunde)
   readonly purchasesAt: number[] = [];
@@ -355,7 +359,10 @@ export class Bot {
     const prev = prevOwn ? { ...prevOwn } : undefined;
     // Los eventos se leen con los barcos del frame anterior: el que se hunde sigue en el mapa
     for (const e of f.e ?? []) {
-      if (e.type === 'volley' && e.shipId === this.shipId) this.volleysAt.push(at);
+      if (e.type === 'volley' && e.shipId === this.shipId) {
+        this.volleysAt.push(at);
+        if (e.am) this.specialVolleysAt.push(at);
+      }
       if (e.type !== 'sunk') continue;
       const victim = this.ships.get(e.shipId);
       const killer = e.byShipId ? this.ships.get(e.byShipId) : undefined;
@@ -369,6 +376,7 @@ export class Bot {
     }
     for (const id of f.r ?? []) this.ships.delete(id);
     if (f.me) {
+      if (this.me && f.me.am !== this.me.am) this.nextAmmoAt = 0; // el selectAmmo ya se ve: la siguiente no espera
       this.me = f.me;
       if (f.me.unsaved) this.unsavedAt.push(at);
     }
@@ -502,7 +510,8 @@ export class Bot {
     if (!own || own.st !== 'alive') return;
     if (this.homing) return this.goHome(own, now);
     if (this.measuredStop(own, now)) return;
-    if (this.forceCooldownRefusal(now)) return; // también reparando o de camino al puerto: la ventana dura 29 s
+    if (this.forceRefusal(now)) return; // también reparando o de camino al puerto: la ventana del enfriamiento dura 29 s
+    if (this.manageAmmo(own, now)) return;
 
     const hp = own.hp / own.mhp;
     const target = this.pickTarget(own, now);
@@ -550,8 +559,8 @@ export class Bot {
     if (now >= this.nextMoveAt) this.moveTo(this.roam(own));
   }
 
-  // Pertrechos (1.4; GDD §7b): en combate, cada 5 s, un poder que tenga cargas y no esté en enfriamiento o, si no, la Bala
-  // calibrada mientras le queden cargas y después la ligera (O-259). Órdenes de carga, sin medir: true si envió una
+  // Pertrechos (1.4; GDD §7b): en combate, cada 5 s, un poder que tenga cargas y no esté en enfriamiento. Órdenes de carga, sin
+  // medir: true si envió una
   private useStores(now: number): boolean {
     if (!this.me || now < this.nextStoresAt) return false;
     this.nextStoresAt = now + STORES_EVERY_MS;
@@ -563,34 +572,45 @@ export class Bot {
         return true;
       }
     }
-    if (this.me.am !== 'normal') return false;
-    for (const ammo of ['calibrated', 'light'] as const) {
-      if (this.me.stock[ammo] >= 1) {
-        this.emit(C2S.selectAmmo, { ammo }, null);
-        this.storeIntent('selectAmmo', ammo, false);
-        return true;
-      }
-    }
     return false;
   }
 
-  // O-259: como mucho 1 vez por minuto, un usePower de un poder ya inactivo y en enfriamiento, a propósito: el servidor lo
-  // rechaza con el texto de D146 (powerCooldownText) y el bot lo tiene que reconocer. true si envió uno
-  private forceCooldownRefusal(now: number): boolean {
+  // O-259, opción A de producto: al empezar cada combate (con objetivo y la rasa cargada) carga la calibrada o, sin ella, la
+  // ligera; al acabarlo (sin objetivo y con una especial cargada) vuelve a la rasa, que no gasta. true si envió un selectAmmo
+  private manageAmmo(own: ShipSnapshot, now: number): boolean {
+    if (!this.me || now < this.nextAmmoAt) return false;
+    let ammo: AmmoId | null = null;
+    if (own.t && this.me.am === NORMAL_AMMO) ammo = SPECIAL_AMMO_IDS.find((a) => this.me!.stock[a] >= 1) ?? null;
+    else if (!own.t && this.me.am !== NORMAL_AMMO) ammo = NORMAL_AMMO;
+    if (!ammo) return false;
+    this.nextAmmoAt = now + AMMO_RETRY_MS;
+    this.emit(C2S.selectAmmo, { ammo }, null);
+    this.storeIntent('selectAmmo', ammo, false);
+    return true;
+  }
+
+  // O-259: como mucho 1 vez por minuto, un usePower que el servidor rechaza a propósito con un texto de D146, que el bot tiene
+  // que reconocer: el de un poder ya inactivo y en enfriamiento (powerCooldownText) o, si ningún poder está activo ni en
+  // enfriamiento (opción C de producto), el de uno sin cargas (noChargesText). No cuenta como uso. true si envió uno
+  private forceRefusal(now: number): boolean {
     if (!this.me || now < this.nextForcedAt) return false;
     const t = this.serverNow(now);
-    for (const power of ['powder', 'wind'] as const) {
-      const end = this.me.cd[power];
-      if (end === undefined || t < end - (POWER_COOLDOWN - POWER_DURATION) + FORCED_AFTER_ACTIVE_S || t > end - FORCED_BEFORE_READY_S) continue;
-      this.nextForcedAt = now + FORCED_EVERY_MS;
-      this.emit(C2S.usePower, { power }, null);
-      this.storeIntent('usePower', power, true);
-      return true;
-    }
-    return false;
+    const cd = this.me.cd;
+    const cooling = POWER_IDS.find((p) => {
+      const end = cd[p];
+      return end !== undefined && t >= end - (POWER_COOLDOWN - POWER_DURATION) + FORCED_AFTER_ACTIVE_S && t <= end - FORCED_BEFORE_READY_S;
+    });
+    // serverNow va detrás de la hora del servidor, así que t ≥ fin del enfriamiento también lo es allí
+    const idle = POWER_IDS.every((p) => cd[p] === undefined || t >= cd[p]!);
+    const power = cooling ?? (idle ? POWER_IDS.find((p) => this.me!.stock[p] === 0) : undefined);
+    if (!power) return false;
+    this.nextForcedAt = now + FORCED_EVERY_MS;
+    this.emit(C2S.usePower, { power }, null);
+    this.storeIntent('usePower', power, true);
+    return true;
   }
 
-  private storeIntent(kind: StoreIntent['kind'], id: StockId, forced: boolean): void {
+  private storeIntent(kind: StoreIntent['kind'], id: AmmoId | StockId, forced: boolean): void {
     this.storesSent.push({ at: this.since(), kind, id, forced });
   }
 

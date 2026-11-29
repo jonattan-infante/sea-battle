@@ -432,12 +432,14 @@ function analyze(i: AnalyzeInput) {
       ruleRejections: b.ruleRejections,
       unknownRejections: b.unknownRejections, // AC-280 d: avisos que el bot no sabe leer
       stores: {
+        use: stores.filter((x) => (x.kind === 'usePower' || x.kind === 'selectAmmo') && !x.forced).length, // O-259: sin la forzada
         intents: stores.length,
         usePower: stores.filter((x) => x.kind === 'usePower' && !x.forced).length,
         forcedUsePower: stores.filter((x) => x.forced).length,
         selectAmmo: stores.filter((x) => x.kind === 'selectAmmo').length,
         buy: stores.filter((x) => x.kind === 'buy').length,
         byId: countBy(stores, (x) => `${x.kind}:${x.id}`),
+        specialVolleys: b.specialVolleysAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
         refusals: refusals.length,
         refusalsByKey: countBy(refusals, (x) => x.key)
       },
@@ -482,8 +484,10 @@ function analyze(i: AnalyzeInput) {
       purchases: perBot.reduce((a, b) => a + b.purchases, 0),
       minFiringMinutes: Math.min(...perBot.map((b) => b.firingMinutes)),
       roleSwap: i.roleSwap,
-      minStoresIntents: Math.min(...perBot.map((b) => b.stores.intents)),
-      minStoresRefusals: Math.min(...perBot.map((b) => b.stores.refusals))
+      minStoresUse: Math.min(...perBot.map((b) => b.stores.use)),
+      minSpecialVolleys: Math.min(...perBot.map((b) => b.stores.specialVolleys)),
+      storesRefusals: perBot.reduce((a, b) => a + b.stores.refusals, 0),
+      storesRefusalKeys: new Set(perBot.flatMap((b) => Object.keys(b.stores.refusalsByKey))).size
     }
   };
   const ev = evaluate(measured, AC142);
@@ -590,13 +594,15 @@ function summaryMarkdown(r: Result): string {
     '',
     '## Pertrechos por bot (O-259) y último frame (O-257)',
     '',
-    'Intenciones y rechazos de los pertrechos en los 10 min medidos. «A propósito»: el usePower en enfriamiento, como mucho 1 por minuto. Último frame: la marca de bajo fuego y el objetivo al guardarlo.',
+    'En los 10 min medidos. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito (como mucho 1 por minuto). Rechazos D146: los de los pertrechos que el bot reconoce con refusalOf, sin «Tu barco no está a flote». Último frame: la marca de bajo fuego y el objetivo al guardarlo.',
     '',
-    '| Bot | Intenciones | usePower | A propósito | selectAmmo | buy | Rechazos D146 | Desconocidos | Último frame | Marca (s) / servidor (s) | Objetivo |',
-    '|---|---|---|---|---|---|---|---|---|---|---|',
+    `Total de los ${r.bots.length}: ${r.measured.load.storesRefusals} rechazos de D146 reconocidos, de ${r.measured.load.storesRefusalKeys} claves (${Object.entries(r.bots.reduce<Record<string, number>>((acc, b) => { for (const [k, n] of Object.entries(b.stores.refusalsByKey)) acc[k] = (acc[k] ?? 0) + n; return acc; }, {})).map(([k, n]) => `${k} ${n}`).join(', ') || '—'}); avisos desconocidos ${r.measured.unknownRejections}.`,
+    '',
+    '| Bot | Uso | usePower | selectAmmo | A propósito | buy | Andanadas especiales | Rechazos D146 | Desconocidos | Último frame | Marca (s) / servidor (s) | Objetivo |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...r.bots.map(
       (b) =>
-        `| ${b.bot} | ${b.stores.intents} | ${b.stores.usePower} | ${b.stores.forcedUsePower} | ${b.stores.selectAmmo} | ${b.stores.buy} | ${b.stores.refusals}${b.stores.refusals ? ` (${Object.entries(b.stores.refusalsByKey).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} | ${Object.values(b.unknownRejections).reduce((a, n) => a + n, 0)} | ${b.lastMe.ready ? 'listo' : 'NO LISTO'} | ${b.lastMe.uf === null ? '—' : r1(b.lastMe.uf)} / ${r1(b.lastMe.serverT)} | ${b.lastMe.target ?? 'ninguno'} |`
+        `| ${b.bot} | ${b.stores.use} | ${b.stores.usePower} | ${b.stores.selectAmmo} | ${b.stores.forcedUsePower} | ${b.stores.buy} | ${b.stores.specialVolleys} | ${b.stores.refusals}${b.stores.refusals ? ` (${Object.entries(b.stores.refusalsByKey).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} | ${Object.values(b.unknownRejections).reduce((a, n) => a + n, 0)} | ${b.lastMe.ready ? 'listo' : 'NO LISTO'} | ${b.lastMe.uf === null ? '—' : r1(b.lastMe.uf)} / ${r1(b.lastMe.serverT)} | ${b.lastMe.target ?? 'ninguno'} |`
     )
   ];
   return lines.filter((l, idx) => l !== '' || lines[idx - 1] !== '').join('\n') + '\n';
