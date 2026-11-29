@@ -12,8 +12,8 @@ import { io } from 'socket.io-client';
 import { UNDER_FIRE_WINDOW } from '../../../src/game/constants';
 import { C2S, S2C } from '../../../src/game/protocol';
 import type { PlayerView, ServerFrame, ShipSnapshot } from '../../../src/game/types';
-import { PORT_UNDER_FIRE_TEXT } from '../../../src/game/world';
-import { Bot, rejectedKinds } from '../bot';
+import { NO_CHARGES_TEXT, NOT_AFLOAT_TEXT, PORT_UNDER_FIRE_TEXT, POWER_ACTIVE_TEXT, POWER_COOLDOWN_TEXT, STOCK_FULL_TEXT } from '../../../src/game/world';
+import { Bot, knownRejection, rejectedKinds } from '../bot';
 
 jest.mock('socket.io-client', () => ({ io: jest.fn() }));
 
@@ -218,4 +218,38 @@ test('E20: un buy medido en el puerto que recibe el aviso de bajo fuego queda re
   expireNow(bot);
   expect(bot.orders.map((o) => [o.kind, o.outcome, o.reason])).toEqual([['buy', 'rechazada', PORT_UNDER_FIRE_TEXT]]);
   expect(bot.ruleRejections).toEqual({});
+});
+
+// AC-280 (d), 1.4: los avisos de los pertrechos salen de la simulación (importados, no copiados: la lección de AC-233)
+test('E21: los avisos de los pertrechos se reconocen; el tope de la tienda responde a buy, y los de usePower y selectAmmo a ninguna orden medida', () => {
+  expect(rejectedKinds(STOCK_FULL_TEXT)).toEqual(['buy']);
+  expect(rejectedKinds(NOT_AFLOAT_TEXT)).toEqual(['attack', 'repair', 'buy', 'moveTo']);
+  for (const text of [POWER_ACTIVE_TEXT, POWER_COOLDOWN_TEXT, NO_CHARGES_TEXT]) {
+    expect([text, rejectedKinds(text)]).toEqual([text, []]);
+    expect([text, knownRejection(text)]).toEqual([text, true]);
+  }
+  expect(knownRejection(`Aviso: ${POWER_ACTIVE_TEXT}`)).toBe(false); // anclado: solo el aviso entero
+  expect(knownRejection('Un aviso que el servidor no daba')).toBe(false);
+});
+
+test('E21: atacando, el bot usa un poder con cargas y sin enfriamiento, y después la calibrada; un rechazo de poder no cuenta como desconocido', () => {
+  const r = botAttacking();
+  bot = r.bot;
+  const me = (over: Partial<PlayerView>) => ({ id: 'u1', name: 'Bot 01', shipId: 'me', gold: 0, ships: { sloop: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'sloop', families: [], family: 'none', kills: 0, deaths: 0, death: null, xp: 0, stock: { wind: 1, powder: 1, calibrated: 20, light: 20 }, cd: {}, am: 'normal', ...over }) as PlayerView;
+  const stores = () => r.socket.sent.filter(([e]) => e === C2S.usePower || e === C2S.selectAmmo);
+  r.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'me', t: 'p2' }], me: me({}) });
+  decideNow(bot);
+  expect(stores()).toEqual([[C2S.usePower, { power: 'powder' }]]);
+  decideNow(bot); // como mucho uno cada 5 s
+  expect(stores()).toHaveLength(1);
+  (bot as unknown as { nextStoresAt: number }).nextStoresAt = 0;
+  r.socket.fire(S2C.frame, { t: 100.2, me: me({ stock: { wind: 1, powder: 0, calibrated: 20, light: 20 }, cd: { powder: 145 } }) });
+  decideNow(bot);
+  (bot as unknown as { nextStoresAt: number }).nextStoresAt = 0;
+  r.socket.fire(S2C.frame, { t: 100.3, me: me({ stock: { wind: 0, powder: 0, calibrated: 20, light: 20 }, cd: { powder: 145, wind: 145 } }) });
+  decideNow(bot);
+  expect(stores()).toEqual([[C2S.usePower, { power: 'powder' }], [C2S.usePower, { power: 'wind' }], [C2S.selectAmmo, { ammo: 'calibrated' }]]);
+  r.socket.fire(S2C.frame, { t: 100.4, n: [{ kind: 'error', text: POWER_COOLDOWN_TEXT }] });
+  expect(bot.ruleRejections).toEqual({ [POWER_COOLDOWN_TEXT]: 1 });
+  expect(bot.unknownRejections).toEqual({});
 });
