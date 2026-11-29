@@ -10,14 +10,14 @@ import { startPgProxy, PgProxy } from '../server/__tests__/fixtures/pg-proxy';
 import { startTempCluster, TempCluster } from '../server/__tests__/pg/cluster';
 import { migrate } from '../server/db/migrate';
 import { createPool } from '../server/db/pool';
-import { LegacyProgress, migrated, rowV1, rowV3 } from '../server/__tests__/fixtures/progress-rows';
+import { LegacyProgress, migrated, rowV1, rowV4 } from '../server/__tests__/fixtures/progress-rows';
 import { upgradePrice } from '../src/game/constants';
 import { SavedProgress } from '../server/progress';
 import { envNoise, openUpgrades, trackSocket, waitFor } from './helpers';
 import { OwnServer, startOwnServer } from './own-server';
 
 const SHOTS = path.join(__dirname, '..', 'qa-artifacts', 'persistence');
-// Filas de la 1.2 que se siembran; lo que la 1.3 juega con ellas es migrated (AC-219)
+// Filas de la 1.2 que se siembran; lo que la 1.4 juega con ellas es migrated (AC-219 y AC-261 c)
 const SLOOP_ONLY: LegacyProgress = { gold: 2000, upgrades: { cannons: 1, hull: 1, sails: 1 }, ownedShips: ['sloop'], activeShip: 'sloop', xp: 0 };
 const FRIGATE: LegacyProgress = { gold: 1234, upgrades: { cannons: 2, hull: 3, sails: 1 }, ownedShips: ['sloop', 'brig', 'frigate'], activeShip: 'frigate', xp: 0 };
 
@@ -56,10 +56,12 @@ async function sql(text: string, params: unknown[] = []): Promise<Record<string,
 
 const seed = (userId: string, state: unknown) => sql('INSERT INTO player_progress (user_id, state) VALUES ($1, $2)', [userId, state]);
 const rawRow = async (userId: string) => JSON.stringify(await sql('SELECT state::text AS s, revision::text AS r, updated_at::text AS u FROM player_progress WHERE user_id = $1', [userId]));
+// Todo SavedProgress, también el `stock` de la 1.4: el tipo de retorno hace que una clave nueva rompa el typecheck aquí,
+// en vez de dejar fuera de la comparación lo que el cliente recibe
 const progress = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate((): SavedProgress | null => {
     const p = window.__SEA_BATTLE__!.player() as SavedProgress | null;
-    return p ? { gold: p.gold, xp: p.xp, ships: p.ships, activeShip: p.activeShip, families: p.families, family: p.family } : null;
+    return p ? { gold: p.gold, xp: p.xp, ships: p.ships, activeShip: p.activeShip, families: p.families, family: p.family, stock: p.stock } : null;
   });
 const joins = (sent: string[]) => sent.filter((m) => m.startsWith('42["join"')).length;
 
@@ -183,8 +185,9 @@ test('AC-132: con la BD caída en partida, el aviso es el primero de la columna,
 });
 
 // *Cambiado a propósito con la 1.3 (AC-226 a):* hasta la 1.2, la Goleta y el Navío de la fila no entraban en el mundo ni
-// viajaban, y se jugaba con la Fragata; ahora se juegan, y la mejora es del barco activo
-test('AC-219 y AC-226 (a): una fila v: 2 (XP, Goleta y Navío como activo) entra con el Navío y los 5 barcos con sus niveles; la tienda enseña las 5 clases, y una mejora del Navío pasa la fila a v: 3', async ({ page }) => {
+// viajaban, y se jugaba con la Fragata; ahora se juegan, y la mejora es del barco activo. *Cambiado a propósito con la 1.4
+// (GDD §13, 1.4; AC-261 c):* entra también con los pertrechos de bienvenida, y la escritura deja la fila en v: 4, no en v: 3
+test('AC-219 y AC-226 (a): una fila v: 2 (XP, Goleta y Navío como activo) entra con el Navío y los 5 barcos con sus niveles; la tienda enseña las 5 clases, y una mejora del Navío pasa la fila a v: 4', async ({ page }) => {
   test.setTimeout(90_000);
   const v2 = { v: 2, gold: 4321, upgrades: { cannons: 3, hull: 2, sails: 1 }, ownedShips: ['sloop', 'brig', 'schooner', 'frigate', 'line'], activeShip: 'line', xp: 1234 };
   await seed('test-navio', v2);
@@ -208,6 +211,6 @@ test('AC-219 y AC-226 (a): una fila v: 2 (XP, Goleta y Navío como activo) entra
   await page.getByTestId('buy-hull-3').click();
   const hull3 = upgradePrice('line', 'hull', 3);
   await expect.poll(async () => (await sql('SELECT state FROM player_progress WHERE user_id = $1', ['test-navio']))[0].state, { timeout: 10_000 })
-    .toEqual(rowV3({ ...played, gold: 4321 - hull3, ships: { ...played.ships, line: { cannons: 3, hull: 3, sails: 1 } } }));
+    .toEqual(rowV4({ ...played, gold: 4321 - hull3, ships: { ...played.ships, line: { cannons: 3, hull: 3, sails: 1 } } }, played.stock));
   expect(errors).toEqual([]);
 });
