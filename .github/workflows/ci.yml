@@ -6,15 +6,21 @@ on:
   pull_request:
     # labeled: poner la etiqueta «staging» despliega el PR en staging (deploy-staging)
     types: [opened, synchronize, reopened, labeled]
-  # A mano, sobre cualquier rama (gh workflow run ci.yml --ref <rama> -f e2e=…). AC-234: el e2e con la traza de red de
-  # cada test (traces) y, además, con la Frontend API de Clerk bloqueada en el navegador (clerk-blocked), el control en el
-  # que los de invitado pasan y los @clerk caen. verify corre también, como en todo evento
+  # A mano, sobre cualquier rama (gh workflow run ci.yml --ref <rama> -f e2e=… -f mac=…). verify corre también, como en
+  # todo evento. AC-234 (e2e): el e2e con la traza de red de cada test (traces) y, además, con la Frontend API de Clerk
+  # bloqueada en el navegador (clerk-blocked), el control en el que los de invitado pasan y los @clerk caen. AC-235 (mac):
+  # lo que medía el Mac, en runners hospedados de GitHub; en un PR de versión corre solo, con la etiqueta «staging»
   workflow_dispatch:
     inputs:
       e2e:
         description: 'e2e (AC-234): no, traces o clerk-blocked'
         type: choice
         options: ['no', traces, clerk-blocked]
+        default: 'no'
+      mac:
+        description: 'AC-235: no o probe (la sonda de GPU del runner macOS, a)'
+        type: choice
+        options: ['no', probe]
         default: 'no'
 
 # Por defecto solo lectura; el job de prod pide contents: write para el tag y la release
@@ -365,3 +371,46 @@ jobs:
           git tag -a "$tag" -m "Sea Battle ${tag}" "$SHA"
           git push origin "refs/tags/${tag}"
           gh release create "$tag" --verify-tag --title "Sea Battle ${tag}" --notes-file "$RUNNER_TEMP/notes.md"
+
+  # AC-235 (a): ¿da GPU real el runner macOS arm64 de GitHub? Chromium con los 3 flags de Metal de AC-204 (d)
+  # (playwright.config.ts) registra UNMASKED_RENDERER_WEBGL, con el Chrome del sistema y con el Chromium de Playwright. Vale
+  # como GPU real si nombra una GPU de Apple y no SwiftShader, llvmpipe ni un dispositivo paravirtual (scripts/ci/gpu_probe.py).
+  # No falla si no la hay: es un dato, y lo leen (c) y (d). Corre a mano y en el PR de una versión (hacia main, desde este
+  # repo y con la etiqueta «staging», como deploy-staging), no en cada PR. El repo es público: los runners estándar no
+  # se cobran
+  gpu-probe:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.mac != 'no')
+      || (github.event_name == 'pull_request'
+      && github.event.pull_request.base.ref == 'main'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && contains(github.event.pull_request.labels.*.name, 'staging')
+      && ((github.event.action == 'labeled' && github.event.label.name == 'staging') || github.event.action == 'synchronize'))
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      gpu_real: ${{ steps.probe.outputs.gpu_real }}
+      renderer: ${{ steps.probe.outputs.renderer }}
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Chromium de Playwright
+        run: npx playwright install chromium
+      - name: La máquina
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          system_profiler SPDisplaysDataType
+      - name: Sonda de GPU (AC-235 a)
+        id: probe
+        shell: bash
+        run: |
+          npx tsx scripts/ci/gpu-probe.ts | tee "$RUNNER_TEMP/gpu.jsonl"
+          python3 -B scripts/ci/gpu_probe.py < "$RUNNER_TEMP/gpu.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
