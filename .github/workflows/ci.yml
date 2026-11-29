@@ -6,6 +6,16 @@ on:
   pull_request:
     # labeled: poner la etiqueta «staging» despliega el PR en staging (deploy-staging)
     types: [opened, synchronize, reopened, labeled]
+  # A mano, sobre cualquier rama (gh workflow run ci.yml --ref <rama> -f e2e=…). AC-234: el e2e con la traza de red de
+  # cada test (traces) y, además, con la Frontend API de Clerk bloqueada en el navegador (clerk-blocked), el control en el
+  # que los de invitado pasan y los @clerk caen. verify corre también, como en todo evento
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: 'e2e (AC-234): no, traces o clerk-blocked'
+        type: choice
+        options: ['no', traces, clerk-blocked]
+        default: 'no'
 
 # Por defecto solo lectura; el job de prod pide contents: write para el tag y la release
 permissions:
@@ -82,26 +92,23 @@ jobs:
   # fallo se repite una vez y, si pasa, sale como «flaky» en el informe. No es un check obligatorio: eso lo decide Jonattan
   e2e:
     needs: changes
-    # !cancelled(): corre también si changes falla (entonces docs_only no es 'true'). Un e2e de más antes que uno de menos
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'labeled' && needs.changes.outputs.docs_only != 'true' }}
+    # !cancelled(): corre también si changes falla (entonces docs_only no es 'true'). Un e2e de más antes que uno de menos.
+    # Y a mano (workflow_dispatch, AC-234), donde changes no corre: sin !cancelled(), un needs saltado saltaría el e2e
+    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && github.event.action != 'labeled' && needs.changes.outputs.docs_only != 'true') || (github.event_name == 'workflow_dispatch' && inputs.e2e != 'no')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
     # Un push nuevo al PR cancela su e2e en curso, shard a shard. La etiqueta (labeled) no corre el e2e y va a un grupo
-    # propio, para no cancelar el de la última cabeza
+    # propio, para no cancelar el de la última cabeza. Una corrida a mano (workflow_dispatch) va también a uno propio
     concurrency:
-      group: ${{ github.event.action == 'labeled' && format('e2e-labeled-{0}-{1}', github.run_id, matrix.shard) || format('e2e-pr-{0}-{1}', github.event.pull_request.number, matrix.shard) }}
+      group: ${{ (github.event.action == 'labeled' || github.event_name == 'workflow_dispatch') && format('e2e-{0}-{1}-{2}', github.event_name, github.run_id, matrix.shard) || format('e2e-pr-{0}-{1}', github.event.pull_request.number, matrix.shard) }}
       cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     env:
-      # Clerk de desarrollo, la misma instancia que el Mac (decisión de Jonattan del 2026-10-24): la clave pública es una
-      # variable del repo y la secreta solo llega al paso de los tests. Sin las dos (un PR desde un fork), clave de
-      # producción ficticia de un host .invalid: el middleware ve «producción sin cookies» y nada sale hacia Clerk
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY != '' && vars.E2E_CLERK_PUBLISHABLE_KEY != '' && vars.E2E_CLERK_PUBLISHABLE_KEY || 'pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk' }}
       NEXT_TELEMETRY_DISABLED: '1'
       # llvmpipe por EGL sin pantalla (playwright.config.ts)
       EGL_PLATFORM: surfaceless
@@ -127,16 +134,44 @@ jobs:
           echo "PG_BIN=${pg_bin}" >> "$GITHUB_ENV"
           npx tsx scripts/ci/webgl-renderer.ts | tee "$RUNNER_TEMP/webgl.txt"
           grep -q llvmpipe "$RUNNER_TEMP/webgl.txt"
+      # AC-234: 2 builds. La clave publicable de Clerk se fija al compilar (Next mete NEXT_PUBLIC_* en el bundle, también en
+      # el del middleware). El de invitado (.next-e2e: los servidores 3100, 3101 y 3103 y los propios de los specs) va
+      # siempre con la clave de producción ficticia de un host .invalid: el middleware ve «producción sin cookies», no
+      # hay handshake del dev browser (O-160), y clerk-js se pide a ese host, que no resuelve. Ninguna carga de página de
+      # invitado pide nada a la Frontend API de Clerk (*.clerk.accounts.dev)
       - name: Build de e2e
         env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
           CLERK_SECRET_KEY: sk_test_solo_para_compilar
         run: npm run build:e2e
-      # La salida pasa por redact_clerk.py: el log del job también es público
+      # El de Clerk (.next-e2e-clerk), solo para el servidor sin invitado (3102, los tests @clerk; E2E_AUTH_DIST_DIR en
+      # playwright.config.ts), con Clerk de desarrollo, la misma instancia que el Mac (decisión de Jonattan del
+      # 2026-10-24) y que staging: la clave pública es una variable del repo y la secreta solo llega al paso de los tests.
+      # Sin las dos (un PR desde un fork), la misma clave ficticia que el de invitado. El middleware sigue en todas las
+      # rutas, como en prod
+      - name: Build de e2e de Clerk (servidor sin invitado)
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY != '' && vars.E2E_CLERK_PUBLISHABLE_KEY != '' && vars.E2E_CLERK_PUBLISHABLE_KEY || 'pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk' }}
+          CLERK_SECRET_KEY: sk_test_solo_para_compilar
+          NEXT_DIST_DIR: .next-e2e-clerk
+        run: npx next build
+      # La salida pasa por redact_clerk.py: el log del job también es público. A mano (workflow_dispatch, AC-234), con la
+      # traza de red de cada test y, con clerk-blocked, sin la Frontend API de Clerk en el navegador
       - name: e2e (shard ${{ matrix.shard }}/9)
         shell: bash
         env:
           CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY != '' && vars.E2E_CLERK_PUBLISHABLE_KEY != '' && secrets.E2E_CLERK_SECRET_KEY || 'sk_live_dummy' }}
+          E2E_AUTH_DIST_DIR: .next-e2e-clerk
+          E2E_TRACE: ${{ github.event_name == 'workflow_dispatch' && 'network' || '' }}
+          E2E_BLOCK_CLERK_FAPI: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e == 'clerk-blocked' && '1' || '' }}
         run: npx playwright test --grep-invert "@perf|@capture|@soak|@gpu" --shard=${{ matrix.shard }}/9 --retries=1 --reporter=blob,list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
+      # AC-234: las peticiones a *.clerk.accounts.dev de cada test, leídas de sus trazas antes de taparlas. Falla si alguna
+      # sale de un test de invitado (sin @clerk). Solo en la corrida a mano, que es la que guarda una traza por test
+      - name: Peticiones a la Frontend API de Clerk por test (AC-234)
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        # shell: bash lleva pipefail: el tee no tapa el código de salida
+        shell: bash
+        run: python3 -B scripts/ci/clerk_fapi.py test-results | tee -a "$GITHUB_STEP_SUMMARY"
       # El repo es público y sus artefactos también: antes de subir nada se tapan las cookies y los tokens de sesión de
       # Clerk (también dentro de las trazas) y se comprueba que no queda ninguno. Si queda alguno, no se sube nada
       - name: Tapar los datos de sesión de Clerk en el blob y las trazas
@@ -170,7 +205,7 @@ jobs:
     permissions:
       contents: read
     concurrency:
-      group: ${{ github.event.action == 'labeled' && format('e2e-report-labeled-{0}', github.run_id) || format('e2e-report-pr-{0}', github.event.pull_request.number) }}
+      group: ${{ (github.event.action == 'labeled' || github.event_name == 'workflow_dispatch') && format('e2e-report-{0}-{1}', github.event_name, github.run_id) || format('e2e-report-pr-{0}', github.event.pull_request.number) }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v5.1.0

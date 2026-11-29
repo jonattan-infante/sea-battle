@@ -316,7 +316,7 @@ test.describe('Capturas @capture', () => {
 
   // Inicio de sesión y registro (AC-140, D53), también en horizontal, donde la tarjeta no cabe en alto
   for (const vp of [...VIEWPORTS, { name: 'mobile-landscape', width: 844, height: 390, mobile: true }]) {
-    test(`inicio de sesión y registro en ${vp.name} (${vp.width}×${vp.height})`, async ({ browser }) => {
+    test(`inicio de sesión y registro en ${vp.name} (${vp.width}×${vp.height}) @clerk`, async ({ browser }) => {
       const page = await newPage(browser, vp);
       try {
         for (const route of ['sign-in', 'sign-up']) {
