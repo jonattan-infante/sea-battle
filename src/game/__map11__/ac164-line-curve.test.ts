@@ -26,4 +26,13 @@ test('AC-164: con el bot de AC-60 que sigue hasta el Navío, la mediana de las s
   expect(tLine).toBeGreaterThanOrEqual(75 * 60);
   expect(tLine).toBeLessThanOrEqual(110 * 60);
   expect(tLineAll).toBeLessThanOrEqual(140 * 60);
+  // O-177 (QA-84) y AC-287 (b): comparar con el bot del mismo árbol no ve si un cambio mueve la curva; los hitos del Navío,
+  // [nivel 9, Navío, Navío con sus 6] en ticks, quedan fijados con los de ea19143 (la Fragata, en ac60-pinned-curve.test.ts)
+  expect(runs.map((r) => [r.tLevel9, r.tLine, r.tLineAll].map((t) => Math.round(t * 20)))).toEqual([
+    [55899, 110340, 135120],
+    [56142, 110320, 134510],
+    [49781, 106190, 133190],
+    [45290, 96910, 122980],
+    [44062, 100730, 126320]
+  ]);
 }, 900_000);
