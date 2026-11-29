@@ -3883,3 +3883,35 @@ Jonattan, 2026-11-29: «Ya no tenemos el mac». La CI tiene el runner `macos-15`
 - **Verificación:** (1) un unitario: con el Welcome recibido y la portada puesta, el temporizador no corre; (2) un e2e con la entrada retenida ≥ 20 s (con la portada a la vista más tiempo del que dura la bienvenida): al quitarse la portada, la bienvenida sale, y se va sola a los 20 s ± 0,5 contados desde su primer frame visible; (3) el e2e de AC-261 (f) de hoy, que medía «a los 20.00 s se fue sola», sigue en verde.
 - **AC-261 (f) vuelve a QA solo en este punto,** con el PR #125. Lo demás de lo que aprobó QA-90 sigue valiendo.
 - **Para ux:** PT-10 puede decir «a los 20 s desde que se ve», con una nota que remita aquí. Producto no edita ART-DIRECTION.
+
+## Aceptación y triaje de QA-94
+*Lo decide producto el 2026-11-29, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-29-94.md` (sin commitear, en la rama `docs/qa-94-sync`, desde `4245a59` de `origin/feat/release-1-4-v2`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** se acepta la sincronización de la 1.4 con la 1.3.1. Desde hoy, `feat/release-1-4-v2` es la rama de integración de la 1.4. De los 3 hallazgos, O-255 sube a P2 porque se repite en la línea de E21. O-254 y O-256 se quedan en P3.
+
+### 1. Lo que se acepta
+- **La sincronización** (QA-94, 5 de 5 APROBADOS). `4245a59` es `main` (`24d6ace`, la 1.3.1) más el delta propio de la 1.4, los 3 commits de docs y el arreglo de O-195. No se pierde nada (§2), los 8 archivos de infraestructura son los de `main` y los docs salen idénticos a `035d36d` (§6.1).
+- **La salida de `persistence-v4-bridge.test.ts`.** Sus 19 tests prueban el servidor del puente, que en la 1.4 ya no existe. Su lógica sigue probada contra el fixture congelado, idéntico byte a byte a `server/progress.ts` de `main`, y la ida y vuelta 1.4 → puente → 1.4 sigue probada con Postgres (QA-94 §3.2). **Regla nueva, por la nota de QA-94 §3.2:** si hiciera falta una 1.3.x después de fusionar la 1.4 en `main`, sale del tag `v1.3.1`, donde siguen esos 19 tests.
+- **O-196 se cierra.** La primera CI de la 1.4 con `test:map11` dentro de `verify` tarda 23 min 16 s, por debajo de los 28 de la vigilancia (`:3460`; QA-94 §6.3). Como dato, es más que lo que estima `TECH-ARCHITECTURE.md` (20-21 min): `ac287-sink` tarda 787,5 s, no unos 582. Si la CI del PR de la versión 1.4 pasa de 28 min, vuelve a producto.
+- **O-211:** pasa en este run. Sigue en vigilancia sin plazo.
+
+### 2. La rama de integración de la 1.4 (dato)
+**Desde el 2026-11-29, `feat/release-1-4-v2` sustituye a `feat/release-1-4` como rama de integración de la 1.4.** Es la rama vieja rebasada sobre `main` con la 1.3.1, más los docs hasta `035d36d` (dato del lead; QA-94 §7 lo sostiene).
+- Los PR de la 1.4 van contra la v2. Uno abierto contra la rama vieja se rebasa sobre la v2 y repite su CI completa antes de QA (decisión 8 de «QA-86, QA-87 y QA-88»).
+- Las menciones a `feat/release-1-4` y sus SHA en este archivo (`d2d8c4c`, `b9a06d6`, `fb26176`, `b8b47b8`…) son históricas. La equivalencia de cada commit está en el `range-diff` de QA-94 §2.1; por ejemplo, `b8b47b8` es `0ce07c1` en la v2.
+- Con esto queda hecha la fila 1 de «Lo que queda para la 1.4» de «QA-86, QA-87 y QA-88» (`:3593`), traer la 1.3.1 a la línea de la 1.4.
+- **El PR #126 sustituye al #125** (dato del lead). La rama es `feat/e21-d146-rejection-texts-v2`, contra `feat/release-1-4-v2`, con los mismos commits rebasados. Suma el arreglo de VFX-30 (`308da07`) y el de los 20 s de la bienvenida (`b4c672a`). Donde el §7 de «QA-90, QA-91 y QA-92» (AC-261 f, que llega con el #126) dice «el PR #125», se lee el #126. El §7 no se toca. AC-261 (f) y la fila 1 de §6 de esa adenda (D146, O-225 a O-228) se verifican en el #126.
+
+### 3. Hallazgos
+
+| Id | QA | Producto | Decisión | Destino | Se cierra con |
+|---|---|---|---|---|---|
+| O-254 | P3 | P3 | **Entra en el arreglo de O-240**, que ya mueve a la regla de O-157 toda la familia de cotas en ms de `e2e/loop.spec.ts` (decisión 6 de «QA-90, QA-91 y QA-92»). AC-127 está en ese mismo archivo (`:448`). Se pasó 43 ms de la cota superior, y eso es un retraso de la observación, no del aviso. La cota inferior (≥ `TOAST_MS` − 100 desde el último toque) es la que prueba que la vida se reinicia (AC-127, `:1155`), y un frame lento no la infla: **se queda en ms.** La superior pasa en la CI a la regla en frames de O-157, y sus ms van al log y se asertan en local a ≥ 30 fps | El PR de O-240, en la línea de la 1.4 | Los criterios de O-240. Además, en la CI, la cota inferior de AC-127 sigue asertada en ms |
+| O-255 | P3 | **P2 de la 1.4** | **Se acepta medirlo antes del PR de la versión, y sube a P2:** cae en 2 de los 7 runs de E21 y en ninguno de la 1.3.1 (QA-94 §5.3), y E21 toca `hud-store.ts` y `Hud.tsx`, así que una regresión de E21 en el aviso del capitán no está descartada | dev, con 5 Whys, sobre la traza del run 46287868011 (shard 2), el único con trazas, antes de que caduque el 2026-12-06. Puerta del PR de la versión 1.4 | Abajo |
+| O-256 | P3 | P3 | **Se acepta lo esperado por QA:** `progress-v4-bridge.test.ts:7` y `TECH-ARCHITECTURE.md:123` dicen que esas pruebas viven en la 1.3.1 (el tag `v1.3.1`) y en el ensayo de AC-285 | dev, en el siguiente PR que toque esos archivos en la línea de la 1.4; como tarde, antes del PR de la versión | `git grep -n 'persistence-v4-bridge' -- . ':!docs/game/qa'` solo da menciones históricas (`BACKLOG.md:3443` y `migrate-in-tests.test.ts:3`) y las 2 líneas corregidas |
+
+**O-255, decidido antes de leer la traza:**
+1. **El aviso salió y caducó antes de que el test lo buscara**, que es la carrera que sospecha QA (el aviso dura 3,5 s y el test tarda en encontrar al capitán con `ships()` en llvmpipe). El fallo es del test. El arreglo observa el aviso desde antes de hundir el 10.º pirata, sin cambiar el texto ni los 5 s, y sin quitar ninguna aserción. Criterio: `captain.spec.ts:82` sale 20 de 20 en local con `--retries=0`, 4 núcleos y `--project=desktop`, y en verde a la primera en la CI del PR.
+2. **El aviso no llegó a salir en los 5 s siguientes a la aparición del capitán,** con el reloj del servidor. Es un defecto del juego contra AC-111 (`:999`): sube a P1 y se arregla antes del PR de la versión 1.4, con un test que caiga sin el arreglo.
+3. **Otra cosa** (el tope del test, la entrada, la carga): se triagea con su familia, como O-3 de QA-75.
+4. **Si la traza caduca sin leer:** sigue en P2. En la CI del PR de la versión, un rojo o un flaky de AC-111 vuelve a producto antes del botón.
