@@ -1,6 +1,6 @@
 # Seafight — referencia de mecánicas
 
-> Autor: `game-product` · Investigación: 2026-10-10; ampliada el 2026-10-17 para la 1.1.0 (§16–§19) · Consumidores: `GDD.md`, `game-ux`, `game-qa`
+> Autor: `game-product` · Investigación: 2026-10-10; ampliada el 2026-10-17 para la 1.1.0 (§16–§19) y el 2026-11-28 para la 1.4 (§20) · Consumidores: `GDD.md`, `game-ux`, `game-qa`
 
 ## 0. Conclusión
 
@@ -202,7 +202,7 @@ La munición "élite" va de 50 a 250 de daño y tiene efectos: daño en el tiemp
 | Ataque persistente con tecla + cancelar | **Adoptar** | Una sola entrada genera un combate continuo y no hay tráfico de red durante el combate |
 | Ciclar objetivos | **Adoptar** (Tab) | Accesibilidad y velocidad |
 | Cañón = precisión, alcance y recarga | **Adoptar** con 3 niveles | Progresión legible |
-| 5+ tipos de munición | **Adaptar**: 1 tipo infinito (P0); 1 tipo especial en P2 | Calidad sobre cantidad |
+| 5+ tipos de munición | **Adaptar**: 1 tipo infinito (P0); 1 tipo especial en P2. **1.4:** la bala rasa sigue infinita, y entran 2 municiones especiales por cargas y 2 poderes de 15 s, con oro (§20; GDD §7b) | Calidad sobre cantidad. En la 1.4, el oro necesita un uso al acabar la progresión (Jonattan, 2026-11-28) |
 | Reparar bajo fuego rinde menos | **Adoptar** | Decisión táctica |
 | Hundido → refugio + protección que se pierde al atacar | **Adoptar** (15 s) | Antiabuso al reaparecer |
 | NPC pasivos frente a almirantes agresivos | **Adaptar**: mercante pasivo + pirata hostil; capitán pirata tras 10 hundimientos (I2, en la 1.1.0) | Dos arquetipos claros |
@@ -287,6 +287,36 @@ La munición "élite" va de 50 a 250 de daño y tiene efectos: daño en el tiemp
 | Islas de gremio con torres | **Fuera** | Los gremios son P3 (GDD §3) |
 | Islas que bloquean disparos (HIPÓTESIS) | **No**: las islas solo cortan el paso | Con la cámara cenital oblicua, una línea de tiro tapada se lee mal, y cambiaría la IA y el balance de duelos (GDD §9) |
 
+## 20. Objetos de acción, pólvoras y municiones con efecto (investigación para la 1.4)
+
+**Conclusión:** Seafight vende **objetos de acción** («Action Items»): consumibles que se activan con un clic y dan un efecto temporal. Los de velocidad dan +25 % durante 10 o 15 s con un enfriamiento de 30 s, y los de la misma familia no se combinan. La **pólvora** sube la probabilidad de acierto y se gasta una por andanada mientras está activa. Hay **tomos** que cambian alcance por precisión. Casi todos se pagan con perlas, la moneda premium. Respalda los 15 s que pidió Jonattan y el modelo de cargas, y la 1.4 lo adapta con oro y con nombres y cifras propios (GDD §7b).
+
+| Afirmación | Cita textual | Fuente | Evidencia |
+|---|---|---|---|
+| Los objetos de acción dan un efecto temporal | "Action Items are items which you can use to get a temporary boost." | S36 | V-Staff (hilo abierto por Seren, Team Leader, Team Seafight, el 2013-12-01) |
+| Se activan con un clic, y los que necesitan objetivo solo con uno seleccionado | "Simply clicking on your desired item will use it," / "those which require a target won't be used unless you have a target selected." | S36 | V-Staff |
+| Velocidad: +25 % durante 10 s, con 30 s de enfriamiento, por 150 perlas | Swiftstone: "+25% Speed" · "Duration of 10 seconds" · "Cool-down of 30 seconds" · "Cost: 150 Pearls." | S36 | V-Staff |
+| Velocidad: +25 % durante 15 s, con 30 s de enfriamiento | Stone of Storms: "+25% Speed" · "Duration of 15 seconds" · "Cool-down of 30 seconds" | S36 | V-Staff |
+| Los objetos de velocidad no se combinan entre sí | Stone of Storms: "Can not be used with Pumpkin Powers , Swift stone" | S36 | V-Staff |
+| La pólvora sube la precisión y el daño crítico, y se gasta 1 por andanada mientras está activa | Black Gunpowder: "+10% Hit Probability" · "+10% Critical Damage" · "Each time a players Cannons are fired while this item is activated, it shall cost 1 Black gunpowder." | S36 | V-Staff |
+| Lo mismo, dicho por el equipo de desarrollo | "Black gunpowder increases your hit chance and critical damage." (descripción del objeto, citada en el hilo que responde Swift, Development Team) | S37 | V-Staff |
+| Hay tomos que cambian alcance por precisión, en los 2 sentidos | Windstorm: "+33% Range" · "-15% Hit Probability" · Hailstorm: "+10% Hit Probability" · "-20% Range" | S36 | V-Staff |
+| Algunos objetos no se usan en combate ni justo después | Behemoth Repair Staff: "Players can not use the Behemoth''s Repair Staff while in, or recently in combat." | S36 | V-Staff |
+| La munición élite tiene efectos (daño en el tiempo, desventajas) | Ya citado en §5 (S6) | S6 | V-Fuente |
+| Si el enfriamiento cuenta desde la activación o desde el final del efecto | — | — | **HIPÓTESIS**: S36 no lo dice |
+| Si los objetos de acción tienen tecla propia o van en una barra rápida | — | — | **HIPÓTESIS**: S36 solo dice que se usan con un clic |
+
+**Qué aplica a la 1.4 y qué no** (razonado desde primeros principios; el detalle, en GDD §7b):
+
+| Seafight | Sea Battle 1.4 | Por qué |
+|---|---|---|
+| Objetos de acción temporales, con clic | **2 poderes de 15 s**, con una tecla o un botón (GDD §5) | Lo pidió Jonattan («duran unos 15s»), y cabe en el pilar P1: una pulsación, una intención |
+| +25 % de velocidad, 15 s, 30 s de enfriamiento | **Viento a favor: +25 % de velocidad máxima, 15 s, una activación cada 45 s** | El +25 % es la cifra del género. El enfriamiento de 45 s (30 s de descanso tras los 15 s activos) deja el efecto un tercio del tiempo, para que el poder sea una decisión de *cuándo* (pilar P3) y no una mejora permanente pagada |
+| Pólvora: +precisión y +crítico, 1 por andanada | **Pólvora fina: +25 % de daño por bala durante 15 s** (un poder), y **la precisión va en una munición** (Bala calibrada) | Jonattan pidió «extra daño con mejor pólvora» entre los bonus de 15 s, y «munición que te ayude a acertar mejor». No hay críticos en el juego (GDD §7) |
+| Tomos que cambian alcance por precisión | **Bala ligera: +15 m de alcance y −20 % de daño** | La misma idea, cambiar algo por alcance, con el coste en daño: así la precisión no baja, y el modelo de §7 no cambia |
+| Objetos de efecto sobre el blanco (ralentizar, parálisis, minas) | **Fuera** | Cada uno es un estado nuevo en el barco ajeno, que hay que leer (pilar P2), y la parálisis quita el control, contra P3 |
+| Perlas (dinero real) | **Oro** | Sin monetización (GDD Q5). Además, Jonattan los quiere como uso del oro al acabar la progresión |
+
 ## Fuentes
 
 | Id | URL |
@@ -327,5 +357,7 @@ La munición "élite" va de 50 a 250 de daño y tiene efectos: daño en el tiemp
 | S33 | https://board-en.seafight.com/threads/safe-haven.171667/ (2026-10-17) |
 | S34 | https://board-en.seafight.com/threads/guild-islands.172089/ (2026-10-17) |
 | S35 | https://board-en.seafight.com/threads/world-map.171887/ (2026-10-17) |
+| S36 | https://board-en.seafight.com/threads/action-items.1824/ (2026-11-28; hilo de Seren, Team Leader, del 2013-12-01, con actualizaciones posteriores) |
+| S37 | https://board-en.seafight.com/threads/how-do-powders-and-new-skills-work.173889/ (2026-11-28; responde Swift, Development Team) |
 
 **No legibles el 2026-10-17:** el wiki de Fandom (`seafight.fandom.com`, HTTP 402) y GameFAQs (HTTP 403). Lo que solo aparecía en ellas no se cita.
