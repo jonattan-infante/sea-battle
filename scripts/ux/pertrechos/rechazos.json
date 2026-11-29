@@ -1,0 +1,277 @@
+{
+ "fuente": "Barlow Medium 14 px, Firefox headless, avance hasta un marcador de 1 px",
+ "filas": [
+  {
+   "clave": "NOT_AFLOAT",
+   "pertrecho": null,
+   "texto": "Tu barco no está a flote",
+   "ancho": 141.8,
+   "cajas": {
+    "1440×900": 332,
+    "390×844": 330,
+    "844×390": 272
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 1
+   }
+  },
+  {
+   "clave": "powerActive",
+   "pertrecho": "wind",
+   "texto": "Viento a favor ya está activo",
+   "ancho": 170.5,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 1
+   }
+  },
+  {
+   "clave": "powerActive",
+   "pertrecho": "powder",
+   "texto": "Pólvora fina ya está activa",
+   "ancho": 157.8,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 1
+   }
+  },
+  {
+   "clave": "powerCooldown",
+   "pertrecho": "wind",
+   "texto": "Viento a favor: listo en 27 s",
+   "ancho": 163.0,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 1
+   }
+  },
+  {
+   "clave": "powerCooldown",
+   "pertrecho": "wind",
+   "texto": "Viento a favor: listo en 30 s",
+   "ancho": 164.0,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 1
+   }
+  },
+  {
+   "clave": "powerCooldown",
+   "pertrecho": "powder",
+   "texto": "Pólvora fina: lista en 27 s",
+   "ancho": 150.2,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 1
+   }
+  },
+  {
+   "clave": "powerCooldown",
+   "pertrecho": "powder",
+   "texto": "Pólvora fina: lista en 30 s",
+   "ancho": 151.2,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 1
+   }
+  },
+  {
+   "clave": "noCharges",
+   "pertrecho": "wind",
+   "texto": "Sin cargas de Viento: cómpralas en el puerto",
+   "ancho": 271.0,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 2
+   }
+  },
+  {
+   "clave": "noCharges",
+   "pertrecho": "powder",
+   "texto": "Sin cargas de Pólvora: cómpralas en el puerto",
+   "ancho": 276.8,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 2
+   }
+  },
+  {
+   "clave": "noCharges",
+   "pertrecho": "calibrated",
+   "texto": "Sin Bala calibrada: cómprala en el puerto",
+   "ancho": 248.0,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 2
+   }
+  },
+  {
+   "clave": "noCharges",
+   "pertrecho": "light",
+   "texto": "Sin Bala ligera: cómprala en el puerto",
+   "ancho": 225.8,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 1
+   }
+  },
+  {
+   "clave": "NO_SPECIAL_AMMO",
+   "pertrecho": "normal",
+   "texto": "Sin munición especial: cómprala en el puerto",
+   "ancho": 272.2,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 2
+   }
+  },
+  {
+   "clave": "ammoOut (D139)",
+   "pertrecho": "calibrated",
+   "texto": "Se acabó la Bala calibrada: vuelve la bala rasa",
+   "ancho": 275.2,
+   "cajas": {
+    "1440×900": 308,
+    "390×844": 306,
+    "844×390": 248
+   },
+   "lineas": {
+    "1440×900": 1,
+    "390×844": 1,
+    "844×390": 2
+   }
+  },
+  {
+   "clave": "stockFull",
+   "pertrecho": "wind",
+   "texto": "Lleno: tope de 5 cargas de Viento",
+   "ancho": 202.5,
+   "cajas": {
+    "1440×900": 332,
+    "390×844": 330,
+    "844×390": 332
+   },
+   "cabe": {
+    "1440×900": true,
+    "390×844": true,
+    "844×390": true
+   }
+  },
+  {
+   "clave": "stockFull",
+   "pertrecho": "powder",
+   "texto": "Lleno: tope de 5 cargas de Pólvora",
+   "ancho": 208.2,
+   "cajas": {
+    "1440×900": 332,
+    "390×844": 330,
+    "844×390": 332
+   },
+   "cabe": {
+    "1440×900": true,
+    "390×844": true,
+    "844×390": true
+   }
+  },
+  {
+   "clave": "stockFull",
+   "pertrecho": "calibrated",
+   "texto": "Lleno: tope de 100 andanadas de Bala calibrada",
+   "ancho": 287.2,
+   "cajas": {
+    "1440×900": 332,
+    "390×844": 330,
+    "844×390": 332
+   },
+   "cabe": {
+    "1440×900": true,
+    "390×844": true,
+    "844×390": true
+   }
+  },
+  {
+   "clave": "stockFull",
+   "pertrecho": "light",
+   "texto": "Lleno: tope de 100 andanadas de Bala ligera",
+   "ancho": 265.0,
+   "cajas": {
+    "1440×900": 332,
+    "390×844": 330,
+    "844×390": 332
+   },
+   "cabe": {
+    "1440×900": true,
+    "390×844": true,
+    "844×390": true
+   }
+  }
+ ]
+}
