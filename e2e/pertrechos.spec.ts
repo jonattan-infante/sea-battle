@@ -8,7 +8,7 @@ import { PORTS } from '../playwright.config';
 import { PERTRECHOS } from '../server/scenarios';
 import { pwCards } from '../src/client/pertrechos';
 import type { PlayerView } from '../src/game/types';
-import { DebugShip, enterGame, installCommitCounter, commits, me, ships, trackSocket, waitFor } from './helpers';
+import { closePwWelcome, DebugShip, enterGame, installCommitCounter, commits, me, ships, trackSocket, waitFor } from './helpers';
 import { intents, intentNames, Net, sailTo, volleysBy } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -31,19 +31,7 @@ const probe = (page: Page) =>
 async function enter(page: Page, server: OwnServer): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3')); // pistas vistas
   await enterGame(page, server.url);
-  await closeWelcome(page);
-}
-
-// La bienvenida de los pertrechos (D143) sale en cada entrada del invitado; aquí estorbaría las cajas y los clics
-async function closeWelcome(page: Page): Promise<void> {
-  const welcome = page.getByTestId('pw-welcome');
-  try {
-    await welcome.waitFor({ state: 'visible', timeout: 1500 });
-  } catch {
-    return;
-  }
-  await welcome.getByRole('button', { name: 'Cerrar' }).click();
-  await expect(welcome).toBeHidden();
+  await closePwWelcome(page); // la bienvenida (D143) estorbaría las cajas y los clics; su test es el de AC-261 (f)
 }
 
 const merchantOf = async (page: Page): Promise<DebugShip> => (await ships(page)).find((s) => s.kind === 'merchant')!;
@@ -132,7 +120,10 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     // (e): sigue atacando el mismo objetivo, sin cancelAttack, stop ni moveTo
     expect(intentNames(net).filter((n) => !PW_INTENTS.has(n))).toEqual([]);
     expect((await probe(page)).target).toBe(merchant.id);
-    // VFX-31 (§17.4): con la Pólvora activa, el número de daño lleva el barril delante; sin ella, oculto
+    // VFX-31 (§17.4): con la Pólvora activa, el número de daño lleva el barril delante. Con la calibrada (80 m) el mercante, a
+    // 90 m, queda fuera de alcance: se vuelve a la ligera (95 m) para que haya andanadas
+    await page.keyboard.press('4');
+    await waitFor(() => probe(page), (p) => p.am === 'light');
     const barrels = page.locator('.wo-float [data-testid="float-powder"]');
     await expect.poll(async () => barrels.evaluateAll((els) => els.filter((e) => (e as HTMLElement).style.display !== 'none' && (e.closest('.wo-float') as HTMLElement).style.display !== 'none').length), { timeout: 15_000 }).toBeGreaterThan(0);
   });
@@ -484,7 +475,7 @@ test.describe('AC-262: la pestaña Pertrechos', () => {
     await page.keyboard.press('Escape');
     await page.addInitScript(() => localStorage.setItem('sea-battle-guest-id', `pw${Math.random().toString(36).slice(2, 10)}`));
     await enterGame(page, `http://localhost:${PORTS.empty}`);
-    await closeWelcome(page);
+    await closePwWelcome(page);
     await checkShopTab(page, '1440×900');
   });
 
@@ -496,5 +487,143 @@ test.describe('AC-262: la pestaña Pertrechos', () => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForTimeout(400);
     await checkShopTab(page, '844×390');
+  });
+});
+
+// AC-261 (f) y PT-10 (D143): la bienvenida sin modal. El invitado lleva los pertrechos de bienvenida en cada entrada; sale
+// cuando no queda ninguna pista, nunca con una a la vez, en las cajas de D143 (± 4 px de alto) con la flecha hacia las
+// ranuras nuevas (que llevan el anillo de oro), y se va con ✕, el primer usePower o selectAmmo, al abrir el puerto o a los
+// 20 s (± 0,5 s). Un MutationObserver apunta cuándo entra y sale el panel y si coincide con la pista
+test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
+  let server: OwnServer;
+  test.beforeAll(async () => {
+    server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'pertrechos' });
+  });
+  test.afterAll(async () => {
+    await server?.kill();
+  });
+
+  type Watch = { shownAt: number; hiddenAt: number; together: boolean };
+  const watchWelcome = (page: Page) =>
+    page.addInitScript(() => {
+      const w = { shownAt: 0, hiddenAt: 0, together: false };
+      (window as unknown as { __pwWelcome: typeof w }).__pwWelcome = w;
+      const check = () => {
+        const panel = document.querySelector('[data-testid="pw-welcome"]');
+        if (panel && !w.shownAt) w.shownAt = performance.now();
+        if (!panel && w.shownAt && !w.hiddenAt) w.hiddenAt = performance.now();
+        if (panel && document.querySelector('[data-testid="hint"]')) w.together = true;
+      };
+      new MutationObserver(check).observe(document, { childList: true, subtree: true });
+    });
+  const watched = (page: Page) => page.evaluate(() => (window as unknown as { __pwWelcome: Watch }).__pwWelcome);
+
+  // La caja del panel y el centro de su flecha (::after, left = --arrow, margin-left −6 y 12 de ancho)
+  const welcomeBox = (page: Page) =>
+    page.getByTestId('pw-welcome').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const after = getComputedStyle(el, '::after');
+      const close = el.querySelector('.pw-welcome__close')!.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, arrow: r.left + parseFloat(after.left), close: { w: close.width, h: close.height } };
+    });
+  // Las que se ven: en escritorio, los botones táctiles están montados pero ocultos (y al revés)
+  const newRings = (page: Page) => page.locator('.is-new:visible').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid).sort());
+
+  async function checkBox(page: Page, label: string, want: { left: number; right: number; top: number; bottom: number; arrow: number }) {
+    const b = await welcomeBox(page);
+    console.log(`AC-261 (f) ${label}: ${Math.round(b.left)}..${Math.round(b.right)} × ${Math.round(b.top)}..${Math.round(b.bottom)}, flecha en x ${Math.round(b.arrow)}, ✕ ${b.close.w}×${b.close.h}`);
+    expect(Math.abs(b.left - want.left), 'izquierda').toBeLessThanOrEqual(1);
+    expect(Math.abs(b.right - want.right), 'derecha').toBeLessThanOrEqual(1);
+    expect(Math.abs(b.bottom - want.bottom), 'abajo').toBeLessThanOrEqual(1);
+    expect(Math.abs(b.top - want.top), 'arriba (depende del texto)').toBeLessThanOrEqual(4);
+    expect(Math.abs(b.arrow - want.arrow), 'flecha').toBeLessThanOrEqual(1);
+    return b;
+  }
+
+  test('1440×900: sale sin pistas, en su caja con las 4 ranuras marcadas, y se va con ✕, con la tecla 1, al abrir el puerto y a los 20 s', async ({ page }) => {
+    test.setTimeout(180_000);
+    const net = trackSocket(page);
+    await watchWelcome(page);
+    await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3'));
+    // Cada carga, un invitado nuevo: el servidor da los de bienvenida al que no está en memoria (una recarga dentro del margen
+    // de salida reencuentra al mismo jugador y conserva lo que tenía, server/game-server.ts)
+    await page.addInitScript(() => localStorage.setItem('sea-battle-guest-id', `pw${Math.random().toString(36).slice(2, 10)}`));
+    await enterGame(page, server.url);
+    const welcome = page.getByTestId('pw-welcome');
+    await expect(welcome).toBeVisible();
+    await expect(welcome).toHaveAttribute('data-hud-block', '');
+    await expect(welcome).toHaveAttribute('role', 'status');
+    await expect(welcome.locator('.pw-welcome__title')).toHaveText('Pertrechos nuevos');
+    await expect(welcome.locator('.pw-welcome__text--wide')).toHaveText('Te regalamos 1 carga de cada poder y 20 andanadas de cada munición especial. Hay más en el puerto.');
+    await expect(welcome.locator('.pw-welcome__text--touch')).toBeHidden();
+    await expect(welcome.locator('.pw-welcome__key kbd')).toHaveText(['1', '2', '3', '4']);
+    await checkBox(page, '1440×900', { left: 662, right: 1022, top: 686, bottom: 796, arrow: 885 });
+    expect(await newRings(page)).toEqual(['btn-calibrated', 'btn-light', 'btn-powder', 'btn-wind']);
+    // ✕
+    await welcome.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(welcome).toBeHidden();
+    expect(await newRings(page)).toEqual([]);
+
+    // Otra entrada (otro invitado): vuelve a salir; el primer usePower la cierra
+    await page.reload();
+    await expect(welcome).toBeVisible();
+    net.reset();
+    await page.keyboard.press('1');
+    await expect(welcome).toBeHidden();
+    await expect.poll(() => pwIntents(net).map((i) => i.name)).toEqual(['usePower']);
+
+    // Al abrir el puerto (el jugador entra en el puesto)
+    await page.reload();
+    await expect(welcome).toBeVisible();
+    await page.getByTestId('btn-port').click();
+    await expect(page.getByTestId('shop')).toBeVisible();
+    await expect(welcome).toBeHidden();
+    await page.keyboard.press('Escape');
+
+    // A los 20 s (± 0,5 s) sin tocar nada
+    await page.reload();
+    await expect(welcome).toBeVisible();
+    await expect(welcome).toBeHidden({ timeout: 25_000 });
+    const w = await watched(page);
+    const lasted = w.hiddenAt - w.shownAt;
+    console.log(`AC-261 (f): a los ${(lasted / 1000).toFixed(2)} s se fue sola`);
+    expect(Math.abs(lasted - 20_000)).toBeLessThanOrEqual(500);
+    expect(w.together).toBe(false);
+  });
+
+  test('con una pista pendiente espera; sale al completarla y nunca a la vez que ella', async ({ page }) => {
+    test.setTimeout(120_000);
+    await watchWelcome(page);
+    await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '2')); // queda la de atacar
+    await enterGame(page, server.url);
+    await expect(page.getByTestId('hint')).toBeVisible();
+    await page.waitForTimeout(2000);
+    await expect(page.getByTestId('pw-welcome')).toHaveCount(0);
+    const merchant = await merchantOf(page);
+    await page.evaluate((id) => window.__SEA_BATTLE__!.select(id), merchant.id);
+    await page.keyboard.press('Space'); // atacar completa la última pista
+    await expect(page.getByTestId('hint')).toHaveCount(0);
+    await expect(page.getByTestId('pw-welcome')).toBeVisible();
+    expect((await watched(page)).together).toBe(false);
+  });
+
+  test('390×844 y 844×390 @mobile: en sus cajas, con el texto corto, los 3 botones marcados y ✕ de 48 × 48', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3'));
+    await enterGame(page, server.url);
+    const welcome = page.getByTestId('pw-welcome');
+    await expect(welcome).toBeVisible();
+    await expect(welcome.locator('.pw-welcome__text--touch')).toHaveText('1 carga de cada poder y 20 andanadas de cada munición, de regalo. Hay más en el puerto.');
+    await expect(welcome.locator('.pw-welcome__text--wide')).toBeHidden();
+    await expect(welcome.locator('.pw-welcome__keys')).toBeHidden();
+    let b = await checkBox(page, '390×844', { left: 16, right: 314, top: 590, bottom: 692, arrow: 166 });
+    expect([b.close.w, b.close.h]).toEqual([48, 48]);
+    expect(await newRings(page)).toEqual(['m-ammo', 'm-powder', 'm-wind']);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(400);
+    b = await checkBox(page, '844×390', { left: 12, right: 264, top: 156, bottom: 258, arrow: 162 });
+    expect([b.close.w, b.close.h]).toEqual([48, 48]);
+    await welcome.getByRole('button', { name: 'Cerrar' }).tap();
+    await expect(welcome).toBeHidden();
   });
 });
