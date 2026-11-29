@@ -3,8 +3,8 @@
 # trazas de Playwright de una carpeta (test-results, con E2E_TRACE=network para que haya una por test) y cuenta, por test,
 # las peticiones a ese dominio, también las que fallan (con E2E_BLOCK_CLERK_FAPI=1 fallan todas por DNS, pero la traza las
 # registra igual). Un test es «de Clerk» si su título (o el de su describe) lleva @clerk: son los que abren el servidor
-# sin invitado (PORTS.auth). Sale con 1 si alguno que no lo es pidió algo, y con 2 si no hay ninguna traza (sin trazas no
-# se ha verificado nada).
+# sin invitado (PORTS.auth). Sale con 1 si alguno que no lo es pidió algo, y con 2 si no hay ninguna traza o si las trazas
+# no traen ninguna petición (Playwright solo graba la red con snapshots: true): sin red no se ha verificado nada.
 #
 # Cada traza es un zip con un par de entradas por contexto: `trace.trace` y `trace.network`, o, con varios contextos,
 # `0-trace.trace` y `0-trace.network`, `1-…`. En el .trace, el evento context-options lleva el título del test
@@ -127,6 +127,9 @@ def report(tests, traces):
             lines.append(f'  {group}: {len(v["fapi"])} · {title} · {examples}')
     if traces == 0:
         lines.append('Sin trazas: NO VERIFICADO (¿corrió con E2E_TRACE=network?)')
+        return lines, 2
+    if not any(v['requests'] for v in tests.values()):
+        lines.append('Las trazas no traen ninguna petición: NO VERIFICADO (la red solo se graba con snapshots: true)')
         return lines, 2
     if bad:
         lines.append(f'FALLA: {len(bad)} tests de invitado piden algo a la Frontend API de Clerk (AC-234)')

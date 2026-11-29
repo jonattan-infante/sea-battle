@@ -166,10 +166,15 @@ export const entryOf = (page: Page) =>
     return { firstFrameAt: e.firstFrameAt, lastWaitAt: e.lastWaitAt, shownAt: e.shownAt, withGlb: e.withGlb, capped: e.capped, coverHidden: !!cover && cover.hidden };
   });
 
-// Ruido del entorno en la consola: sin la clave de Clerk de e2e (la CI sin el secreto, o en local), la página pide Clerk JS a su
-// dominio de pruebas (`clerk.gha-e2e.sea-battle.invalid`), que no resuelve. Son el «Failed to load resource» de esa petición
-// (el único nombre de fuera que pide la página: el juego se sirve en local) y el aviso de Clerk que cita la URL .invalid
-export const envNoise = (text: string) => text === 'Failed to load resource: net::ERR_NAME_NOT_RESOLVED' || /https:\/\/[^\s/]+\.invalid\//.test(text);
+// Ruido del entorno en la consola: con la clave de Clerk ficticia (en local, en un PR desde un fork y, desde AC-234, en todos
+// los servidores de invitado de la CI), la página pide Clerk JS a su dominio de pruebas (`clerk.gha-e2e.sea-battle.invalid`),
+// que no resuelve. Son el «Failed to load resource» de esa petición (el único nombre de fuera que pide la página: el juego se
+// sirve en local), el aviso de Clerk que cita la URL .invalid y, si su tope vence antes que el error de red, el «Failed to
+// load Clerk» con el código failed_to_load_clerk_js_timeout, que no cita ninguna URL (H-2 de QA-78; run 46222762778, shard 6)
+export const envNoise = (text: string) =>
+  text === 'Failed to load resource: net::ERR_NAME_NOT_RESOLVED' ||
+  /https:\/\/[^\s/]+\.invalid\//.test(text) ||
+  /Clerk: Failed to load Clerk[\s\S]*code="failed_to_load_clerk_js(_timeout)?"/.test(text);
 
 export const dialogsOf = (page: Page): string[] => (page as unknown as { __dialogs?: string[] }).__dialogs ?? [];
 

@@ -227,7 +227,7 @@ describe('AC-234: e2e de invitado sin Clerk', () => {
     expect(CI).toMatch(/^ {2}workflow_dispatch:\n {4}inputs:\n {6}e2e:\n[\s\S]*?options: \['no', traces, clerk-blocked\]\n {8}default: 'no'$/m);
     const config = fs.readFileSync(path.join(ROOT, 'playwright.config.ts'), 'utf8');
     expect(config).toContain("process.env.E2E_BLOCK_CLERK_FAPI === '1' ? ['--host-resolver-rules=MAP *.clerk.accounts.dev ~NOTFOUND'] : []");
-    expect(config).toContain("process.env.E2E_TRACE === 'network' ? ({ mode: 'on', screenshots: false, snapshots: false, sources: false } as const) : ('retain-on-failure' as const)");
+    expect(config).toContain("process.env.E2E_TRACE === 'network' ? ({ mode: 'on', screenshots: false, snapshots: true, sources: false } as const) : ('retain-on-failure' as const)");
   });
 
   test('un spec que abre el servidor sin invitado (PORTS.auth) marca @clerk sus tests', () => {
