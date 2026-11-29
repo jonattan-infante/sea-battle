@@ -740,6 +740,19 @@ Coordenadas locales con el origen en el centro del puerto (GDD §4: (0, 0)), +X 
 | **1.1** · `island_port` (D92; sustituye a la fila de D68) | Puerto con forma de isla: fuerte, ciudad con 2 plazas, muelle este, palmar, roca e islote, con 12 amarres | Receta §9.8; lo entrega ux | `public/models/island_port.glb` | — | 9 034 en el GLB (≤ 9 500) | 1.1 (P0, si pasa su piloto, AC-198) |
 | **1.1** · `prop_wreck`, `prop_crate`, `prop_barrel`, `prop_tent`, `prop_pirate_flag`, `prop_hut` | Calas, puerto e islotes habitados | Procedural §9.3 | Opcional | — | ≤ 200 / 12 / 24 / 4 / 18 / 32 | 1.1 |
 | **1.1** · Insignias de rango (SVG; D69, D93) | Placas, HUD, avisos, feed, tienda y pantalla de niveles | El marcado exacto de `scripts/ux/calibracion/insignias-v-1-1.json` (las 5 en V, aprobadas; ART-DIRECTION §11.5; antes `insignias-1-1.json`, D74), copiado tal cual en un módulo propio como los iconos: `svg` en todos los tamaños y `svg_grande` solo en la tarjeta propia de la pantalla de niveles | — | — | — | 1.1 |
+| **1.4** · Iconos de los pertrechos (D144) | Ranuras, botones táctiles, placa, avisos, tienda y bienvenida (ART-DIRECTION «Pertrechos (1.4)») | SVG propios de 24 × 24, trazo 2, `currentColor`, sin relleno, en el módulo de iconos de hoy (`src/components/hud/icons.tsx`); los trazos, abajo | — | — | — | 1.4 (P0) |
+
+**Iconos de los pertrechos (1.4; D144).** Dibujos propios, no copiados de Seafight ni de Lucide; mismo marco que los de Lucide (`viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, `stroke-linecap="round"`, `stroke-linejoin="round"`). El color lo pone el CSS (`--pw`, ART-DIRECTION D145). Los 5 pesan 1 418 B juntos. Son los de `scripts/ux/pertrechos/comun.py` (`PATHS`), que renderizan las láminas:
+
+| Id | Pertrecho | Contenido del `<svg>` |
+|---|---|---|
+| `wind` | Viento a favor: 3 corrientes, 2 con rizo | `<path d="M3 7h8a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12h14a3 3 0 1 1-3 3"/><path d="M3 17h7"/>` |
+| `powder` | Pólvora fina: un barril con un «+» | `<path d="M6 8.5h9c.9 1.3 1.3 2.7 1.3 4.25S15.9 15.7 15 17H6c-.9-1.3-1.3-2.7-1.3-4.25S5.1 9.8 6 8.5Z"/><path d="M4.8 12.75h11.4"/><path d="M19.5 2.5v5M17 5h5"/>` |
+| `calibrated` | Bala calibrada: una bala entre 2 guías | `<circle cx="12" cy="12" r="4.5"/><path d="M4 4.5v15M20 4.5v15"/>` |
+| `light` | Bala ligera: una bala pequeña con 3 líneas de vuelo | `<circle cx="16.5" cy="7.5" r="3.5"/><path d="M13.6 10.4 4 20M11 7.5 6.5 12M16.5 13 12 17.5"/>` |
+| `normal` | Bala rasa (botón Munición con la rasa) | `<circle cx="12" cy="12" r="7"/><path d="M8.6 10.2a3.6 3.6 0 0 1 2.6-2.4"/>` |
+
+Validación: a 12 px, la correlación normalizada de cada uno con los otros 4 es ≤ 0,50 y con los iconos de hoy ≤ 0,60 (`scripts/ux/pertrechos/medidas.json`; umbral de cruce de AD-29 y AD-40, ≤ 0,80). **Sin assets 3D nuevos:** el tinte de las velas (VFX-SPEC §17.1) sale del shader con la máscara `_RIM_MASK` que ya llevan el procedural y los GLB (AS-V09), así que la 1.4 no cambia ningún `.glb` ni añade sockets; las brasas de la Pólvora salen de los `socket_cannon_*` de §3.
 
 **No deben volver**: texturas PNG sobre planos (como el antiguo `src/assets/barco_modelo_1.png`) ni barcos hechos de `<mesh>` sueltos (en `f3f1345`, cada barco tenía más de 40 draw calls).
 

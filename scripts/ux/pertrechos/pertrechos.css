@@ -1,0 +1,129 @@
+/* ======================================================================================================================
+   E21 · Pertrechos (1.4): ART-DIRECTION «Pertrechos (1.4)», D130 a D146. Va tras las reglas de .slot, .hud-mobile-btn,
+   .toast y .shop en globals.css; las de la placa (.wo-*) van tras world-overlays.css. Es exactamente lo que renderizan
+   las láminas (scripts/ux/pertrechos/comun.py lo lee de aquí).
+   ====================================================================================================================== */
+
+/* D145: un color por pertrecho, y su 18 % para el fondo de la ranura activa o cargada */
+.pw-wind { --pw: #3fe0d0; --pw-a: rgba(63, 224, 208, 0.18); }
+.pw-powder { --pw: #ff8a3d; --pw-a: rgba(255, 138, 61, 0.18); }
+.pw-calibrated { --pw: #e6f6ff; --pw-a: rgba(230, 246, 255, 0.16); }
+.pw-light { --pw: #f07fe0; --pw-a: rgba(240, 127, 224, 0.18); }
+.pw-normal { --pw: var(--ui-text); --pw-a: transparent; }
+
+/* D136: la barra de acciones con los pertrechos: 9 ranuras y un separador de 2 px (604 × 76; x 418 en 1440 × 900) */
+.hud-actions { width: 604px; }
+.hud-actions__sep { flex: none; width: 2px; margin: 6px 0; border-radius: 1px; background: var(--ui-line); }
+
+/* D137: la ranura de un pertrecho. El icono lleva su color; las cargas, en una pastilla arriba a la derecha */
+.slot--pw .slot__icon { color: var(--pw); }
+.slot__stock {
+  position: absolute; right: 3px; top: 3px; min-width: 16px; height: 14px; padding: 0 3px; border-radius: 7px;
+  background: #07121b; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center;
+  font-variant-numeric: tabular-nums; color: var(--ui-text); pointer-events: none;
+}
+.slot__stock.is-zero { color: var(--ui-danger); }
+/* Poder activo y munición cargada: borde de 2 px y fondo al 18 % de su color (el patrón de .is-active, con su color) */
+.slot.is-power-active, .slot.is-loaded, .hud-mobile-btn.is-power-active, .hud-mobile-btn.is-loaded {
+  background: linear-gradient(var(--pw-a), var(--pw-a)), var(--ui-panel); border: 2px solid var(--pw);
+}
+/* Poder activo: el icono baja al 35 % y encima va la cuenta (la .slot__count de D124), que baja de 15 a 1 */
+.slot.is-power-active .slot__icon, .slot.is-power-active .slot__label { opacity: 0.35; }
+/* Últimos 3 s (D133): la cuenta pasa a coral y el borde parpadea a 2 Hz */
+.slot.is-ending .slot__count, .hud-mobile-btn.is-ending .slot__count { color: var(--ui-danger); }
+.slot.is-ending, .hud-mobile-btn.is-ending { animation: pw-ending 500ms steps(2, jump-none) infinite; }
+@keyframes pw-ending { 50% { border-color: var(--ui-line); } }
+/* Barrido del activo (se vacía) y del enfriamiento (se llena): --p de 0 a 1, escrito por ref como el de la recarga */
+.slot__sweep { --p: 0; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; }
+.is-power-active > .slot__sweep { background: conic-gradient(var(--pw-a) calc(var(--p) * 1turn), transparent 0); }
+[data-power-block="cooldown"] > .slot__sweep { background: conic-gradient(rgba(245, 241, 230, 0.22) calc(var(--p) * 1turn), transparent 0); }
+
+/* D138: la munición cargada junto al barco propio. La recarga lleva el color de la munición y, con una especial, una
+   pastilla a la derecha de la placa con su icono y las andanadas que quedan */
+.wo-plate[data-ammo="calibrated"] { --reload-color: #e6f6ff; }
+.wo-plate[data-ammo="light"] { --reload-color: #f07fe0; }
+.wo-reload { background: conic-gradient(var(--reload-color, var(--ui-gold)) calc(var(--p) * 1turn), rgba(255, 255, 255, 0.15) 0); }
+.wo-ammo {
+  position: absolute; top: var(--reload-top); left: calc(100% + var(--reload-gap)); display: none; align-items: center; gap: 3px;
+  height: 18px; padding: 0 5px; border-radius: 4px; background: var(--ui-plate); color: var(--ui-text);
+  font: 600 12px/18px var(--font-label), "Barlow Semi Condensed", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.wo-ammo.is-visible { display: inline-flex; }
+.wo-ammo svg { color: var(--pw); }
+
+/* D134: la fila de poderes de la placa, una 3.ª fila de 12 px bajo la barra, alineada con el nombre y solo con un poder:
+   el icono de 12 y la palabra a 11/600, en su color («Viento», «Pólvora»). Con los 2 ocupa 94,8 px: con la sangría de 15
+   (la del nombre) cabe en los 114 de escritorio; en móvil la sangría es 0 (--pw-indent, de LABEL) para caber en los 102 */
+.wo-plate__powers { display: none; align-items: center; gap: 6px; height: 12px; margin-top: 2px; padding-left: var(--pw-indent, 15px); }
+.wo-plate.has-power .wo-plate__powers { display: flex; }
+.wo-plate.is-compact .wo-plate__powers { display: none; }
+.wo-pw { display: inline-flex; align-items: center; gap: 2px; color: var(--pw); font: 600 11px/12px var(--font-label), "Barlow Semi Condensed", sans-serif; white-space: nowrap; }
+.wo-pw.is-ending { animation: wo-pw-ending 500ms steps(2, jump-none) infinite; }
+.wo-pw.is-ending.is-off { opacity: 0.25; } /* solo para las láminas: la fase apagada del parpadeo, congelada */
+@keyframes wo-pw-ending { 50% { opacity: 0.25; } }
+
+/* D139: el aviso de «se acabó la munición», un aviso de tipo aviso con el icono de la munición en su color */
+.toast--ammo svg { flex: none; color: var(--pw); }
+
+/* D143: la bienvenida, sin modal. Panel del HUD con borde izquierdo de 4 px en oro y una flecha hacia los pertrechos */
+.pw-welcome {
+  position: absolute; z-index: 30; width: 360px; padding: 10px 40px 12px 14px; background: var(--ui-panel); color: var(--ui-text);
+  border: 1px solid var(--ui-line); border-left: 4px solid var(--ui-gold); border-radius: 8px; font-size: 13px; font-weight: 500; line-height: 18px;
+  animation: fade-in 200ms ease both;
+}
+.pw-welcome__title { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--ui-gold-hi); }
+.pw-welcome__keys { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.pw-welcome__key { display: inline-flex; align-items: center; gap: 4px; }
+.pw-welcome__key kbd {
+  box-sizing: border-box; width: 20px; height: 20px; border: 1px solid var(--ui-line); border-radius: 4px; font: 600 11px/18px var(--font-ui);
+  text-align: center; color: var(--ui-text-dim);
+}
+.pw-welcome__close { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; display: grid; place-items: center; color: var(--ui-text-dim); border-radius: 4px; }
+.pw-welcome::after { content: ''; position: absolute; width: 12px; height: 12px; background: #0b1a24; border: solid var(--ui-line); }
+.pw-welcome--down::after { left: var(--arrow, 50%); bottom: -7px; margin-left: -6px; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.pw-welcome--left::after { top: var(--arrow, 50%); left: -7px; margin-top: -6px; border-width: 0 0 1px 1px; transform: rotate(45deg); }
+/* Escritorio: el borde derecho con el de la barra (50 % + 302 px) y el de abajo a 12 px de ella (y 796) */
+.pw-welcome { right: calc(50% - 302px); bottom: 104px; --arrow: 223px; }
+
+/* D143: mientras se ve la bienvenida, las 4 ranuras (o los 3 botones) llevan un anillo de oro de 2 px que late 3 veces */
+.slot.is-new, .hud-mobile-btn.is-new { box-shadow: 0 0 0 2px var(--ui-gold-hi); animation: gold-pulse 1s ease-in-out 3; }
+
+/* D142: la pestaña Pertrechos del Astillero (las tarjetas son las .card de hoy) */
+.pw-intro { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+.pw-intro b { color: var(--ink); font-weight: 600; }
+/* En bloque, para que la nota corra tras el título y parta línea como texto (en 390 no cabe en una) */
+.pw-section { margin: 16px 0 8px; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--ink-title); }
+.pw-section small { margin-left: 6px; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+.card__icon--pw { background: #0b1a24; color: var(--pw); }
+.pw-stock { flex: none; font-size: 13px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pw-stock small { font-size: 12px; font-weight: 500; color: var(--ink-soft); }
+.pw-lot { font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+
+/* Táctil (D141): Viento, Pólvora y Munición, 52 × 52 como los demás botones, con el icono de 22 en su color */
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .hud-mobile-btn--pw { color: var(--ui-text); }
+  .hud-mobile-btn--pw > svg { color: var(--pw); }
+  .hud-mobile-btn .slot__stock { right: 2px; top: 2px; }
+  .hud-mobile-btn.is-power-active > svg, .hud-mobile-btn.is-power-active .hud-mobile-btn__label { opacity: 0.35; }
+  .hud-mobile-btn--pw[aria-disabled="true"] { opacity: 1; }
+  .hud-mobile-btn--pw[aria-disabled="true"] > svg, .hud-mobile-btn--pw[aria-disabled="true"] .hud-mobile-btn__label { opacity: 0.45; }
+  .pw-welcome { width: 298px; padding-right: 48px; }
+  .pw-welcome__close { right: 0; top: 0; width: 48px; height: 48px; } /* AC-80: ≥ 48 × 48 */
+}
+@media (max-width: 699.98px) {
+  /* En la fila de Opciones (y 704), a su derecha: 80, 140 y 200 en 390 × 844 */
+  .hud-mobile-btn--wind { left: 80px; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); }
+  .hud-mobile-btn--powder { left: 140px; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); }
+  .hud-mobile-btn--ammo { left: 200px; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); }
+  /* La bienvenida, encima de los 3 botones y a 8 px de Centrar (322): 16, 600 a 314, 692 */
+  .pw-welcome { left: 16px; right: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 152px); --arrow: 150px; }
+}
+@media (max-height: 499.98px) and (min-width: 700px) {
+  /* En la fila de Puerto (y 326), a su derecha y dentro de la columna izquierda (≤ 264): 76, 136 y 196 */
+  .hud-mobile-btn--wind { left: 76px; bottom: 12px; }
+  .hud-mobile-btn--powder { left: 136px; bottom: 12px; }
+  .hud-mobile-btn--ammo { left: 196px; bottom: 12px; }
+  /* La bienvenida, en la columna izquierda entre el objetivo (≤ 134) y Opciones (266): 12, 150 a 264, 258, a 8 px de
+     Opciones y con la flecha abajo, hacia Pólvora. No va en el centro: allí está la placa propia (y 222) */
+  .pw-welcome { left: 12px; right: auto; bottom: 132px; width: 252px; --arrow: 150px; }
+}
