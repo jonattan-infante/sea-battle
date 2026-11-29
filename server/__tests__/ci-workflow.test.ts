@@ -177,3 +177,30 @@ describe('e2e de Playwright en los PR', () => {
     for (const [s] of [...uploads, [report[reportUpload], 0] as const]) expect(s).toMatch(/retention-days: 7$/m);
   });
 });
+
+// AC-232 (c): test:map11 corre en los PR que tocan el balance (las cifras de barcos y cañones, world.ts, el bot de AC-60,
+// los tests de __map11__ o este workflow) y se salta en los demás, sin dejar un check pendiente: el filtro está en un job
+// (map11-paths), no a nivel de workflow, y si la detección falla, map11 corre
+describe('AC-232 (c): test:map11 en los PR que tocan el balance', () => {
+  test('map11-paths compara la fusión con su base en las rutas de la puerta, y ante un error de git corre', () => {
+    const paths = job('map11-paths');
+    expect(paths).toContain("if: github.event_name == 'pull_request' && github.event.action != 'labeled'");
+    expect(paths).toMatch(/fetch-depth: 2\n/);
+    expect(paths).toContain('paths=(src/game/constants.ts src/game/world.ts src/game/__tests__/economy-bot.ts src/game/__map11__ .github/workflows/ci.yml)');
+    expect(paths).toContain('git diff --quiet --no-renames HEAD^1 HEAD -- "${paths[@]}"');
+    expect(paths).toContain('if [ "$code" -eq 0 ]; then run=false; else run=true; fi');
+    expect(paths).toContain('run: ${{ steps.paths.outputs.run }}');
+  });
+
+  test('map11 corre salvo que la detección diga false, con test:map11 y 2 workers; verify no depende de ella', () => {
+    const map11 = job('map11');
+    expect(map11).toMatch(/^ {4}needs: map11-paths$/m);
+    expect(map11).toContain("if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'labeled' && needs.map11-paths.outputs.run != 'false' }}");
+    expect(map11).toContain('run: npm run test:map11 -- --ci --maxWorkers=2');
+    expect(CODE).not.toMatch(/run == 'true'/);
+    expect(CODE).not.toMatch(/paths-ignore|^\s+paths:/m); // un filtro de rutas del workflow dejaría verify esperando
+    expect(job('verify')).not.toMatch(/needs:/);
+    const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    expect(PKG.scripts['test:map11']).toBe('jest --testMatch "**/__map11__/**/*.test.ts"');
+  });
+});

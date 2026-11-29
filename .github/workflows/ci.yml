@@ -138,6 +138,58 @@ jobs:
           path: test-results
           retention-days: 7
 
+  # AC-232 (c), la puerta: un PR que toca las cifras de barcos o cañones (src/game/constants.ts), el combate o la economía
+  # (src/game/world.ts) o el bot de AC-60 (economy-bot.ts) no se fusiona sin AC-232 (a) y (b) en verde. (a) corre en
+  # verify (npm test); (b), la curva de AC-164 y la de AC-173 (b), va en npm run test:map11, que pasa de 60 s y por eso
+  # solo corre cuando el PR toca esas rutas, src/game/__map11__/ o este workflow. Compara el commit de prueba de la fusión
+  # con su 1.er padre, la base (como el filtro de docs): los archivos de todo el PR. Sin filtro de rutas a nivel de
+  # workflow, que dejaría un check pendiente: si no toca nada, map11 sale saltado (un check saltado cuenta como verde, H-29),
+  # y si la detección falla o no queda clara, map11 corre
+  map11-paths:
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.paths.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5.1.0
+        with:
+          fetch-depth: 2
+      - name: ¿Toca el balance? (AC-232 c)
+        id: paths
+        shell: bash
+        run: |
+          paths=(src/game/constants.ts src/game/world.ts src/game/__tests__/economy-bot.ts src/game/__map11__ .github/workflows/ci.yml)
+          set +e
+          git diff --quiet --no-renames HEAD^1 HEAD -- "${paths[@]}"
+          code=$?
+          set -e
+          git diff --name-only --no-renames HEAD^1 HEAD -- "${paths[@]}" || true
+          # 0: no toca ninguna; 1: toca alguna; otro (git falló): corre, por si acaso
+          if [ "$code" -eq 0 ]; then run=false; else run=true; fi
+          echo "git diff --quiet: ${code} → run=${run}"
+          echo "run=${run}" >> "$GITHUB_OUTPUT"
+
+  map11:
+    needs: map11-paths
+    # !cancelled(): corre también si map11-paths falla (entonces run no es 'false'). Una corrida de más antes que una de menos
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'labeled' && needs.map11-paths.outputs.run != 'false' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: AC-232 (b) y AC-173 (b) (npm run test:map11)
+        run: npm run test:map11 -- --ci --maxWorkers=2
+
   # Junta los blobs de los shards en un informe HTML (con las trazas de los fallos) y un resumen en la página del run
   e2e-report:
     needs: e2e
