@@ -18,7 +18,7 @@ import { activeLevels, levelsOf } from '../../src/game/stats';
 import { C2S, S2C } from '../../src/game/protocol';
 import type { Notice, PlayerView, ServerFrame, ShipSnapshot, Welcome } from '../../src/game/types';
 import { createRng, distance, headingTo, Vec2 } from '../../src/game/vec';
-import { PORT_UNDER_FIRE_TEXT } from '../../src/game/world';
+import { NO_CHARGES_TEXT, NOT_AFLOAT_TEXT, PORT_UNDER_FIRE_TEXT, POWER_ACTIVE_TEXT, POWER_COOLDOWN_TEXT, STOCK_FULL_TEXT } from '../../src/game/world';
 
 export type Role = 'pvp' | 'pve';
 export type MeasuredKind = 'attack' | 'repair' | 'respawn' | 'buy' | 'moveTo';
@@ -55,6 +55,7 @@ const CHASE_OUTSIDE_ZONE = SAFE_ZONE_RADIUS + 15; // contra un jugador se persig
 const REPAIR_BELOW = 0.4;
 const REPAIR_UNTIL = 0.8;
 const BUY_FROM_GOLD = 300;
+const STORES_EVERY_MS = 5000; // 1.4: en combate, un poder o la calibrada cada 5 s si le quedan cargas (AC-280 c y d)
 const PORT: Vec2 = PORT_POSITION;
 // Protegido por la zona segura: dentro y sin la marca de bajo fuego (`uf`), como isZoneProtected en world.ts (GDD §11, 1.3)
 const zoneProtected = (s: ShipSnapshot, t: number) => distance(s, PORT) <= SAFE_ZONE_RADIUS && (s.uf ?? 0) <= t;
@@ -64,15 +65,28 @@ const zoneProtected = (s: ShipSnapshot, t: number) => distance(s, PORT) <= SAFE_
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const PORT_UNDER_FIRE = new RegExp(`^${escapeRegExp(PORT_UNDER_FIRE_TEXT).replace(/\d+/, '\\d+')}$`);
 
-// Avisos de error del servidor (src/game/world.ts, server/game-server.ts) y a qué órdenes medidas responden
+const exactly = (text: string) => new RegExp(`^${escapeRegExp(text)}$`);
+
+// Avisos de error del servidor (src/game/world.ts, server/game-server.ts) y a qué órdenes medidas responden. Los de los
+// pertrechos (1.4) se importan de la simulación, no se copian (AC-280 d, la lección de AC-233): usePower y selectAmmo son
+// órdenes de carga, sin medir, así que sus rechazos no responden a ninguna; el tope de la tienda responde a buy
 const REJECTIONS: [RegExp, MeasuredKind[]][] = [
-  [/^Tu barco no está a flote$/, ['attack', 'repair', 'buy', 'moveTo']],
+  [exactly(NOT_AFLOAT_TEXT), ['attack', 'repair', 'buy', 'moveTo']],
   [/^No puedes atacar ese objetivo$/, ['attack']],
   [/^El casco ya está intacto$/, ['repair']],
   [/^Aún no puedes zarpar$|^Tu barco está a flote$|^Jugador desconocido$/, ['respawn']],
   [/^El astillero solo abre en el puerto$|^Primero necesitas el nivel anterior$|^Ya tienes ese barco$|^Necesitas \d+ de oro$|^Compra en curso$|^La tienda no está disponible/, ['buy']],
-  [PORT_UNDER_FIRE, ['buy']]
+  [PORT_UNDER_FIRE, ['buy']],
+  [exactly(STOCK_FULL_TEXT), ['buy']],
+  [exactly(POWER_ACTIVE_TEXT), []],
+  [exactly(POWER_COOLDOWN_TEXT), []],
+  [exactly(NO_CHARGES_TEXT), []]
 ];
+
+// ¿Es un aviso que el bot conoce? Uno que no conoce es un texto nuevo del servidor que el arnés no sabe leer
+export function knownRejection(text: string): boolean {
+  return REJECTIONS.some(([re]) => re.test(text));
+}
 
 // Las órdenes medidas a las que responde un aviso de error; [] si a ninguna (es de una orden de carga)
 export function rejectedKinds(text: string): MeasuredKind[] {
@@ -127,6 +141,7 @@ export class Bot {
   private stopPhase: 'braking' | 'moving' | null = null;
   private stopStartedAt = 0;
   private roamTarget: Vec2 | null = null;
+  private nextStoresAt = 0;
   private buying: ShopChoice | null = null;
   homing = false;
   quiet = false; // control de ruido (AC-142): conectado y quieto en el puerto, sin enviar nada
@@ -143,7 +158,8 @@ export class Bot {
   readonly purchasesAt: number[] = [];
   readonly unsavedAt: number[] = [];
   readonly disconnects: { at: number; reason: string }[] = [];
-  readonly ruleRejections: Record<string, number> = {}; // avisos de órdenes de carga (objetivo protegido, etc.)
+  readonly ruleRejections: Record<string, number> = {};
+  readonly unknownRejections: Record<string, number> = {}; // avisos que el bot no sabe leer (AC-280 d): tienen que ser 0 // avisos de órdenes de carga (objetivo protegido, etc.)
   readonly connectErrors: string[] = [];
   overBucket = 0;
   readonly sentAt: number[] = []; // cada orden emitida, medida o de carga
@@ -315,6 +331,7 @@ export class Bot {
       return;
     }
     this.ruleRejections[n.text] = (this.ruleRejections[n.text] ?? 0) + 1;
+    if (!knownRejection(n.text)) this.unknownRejections[n.text] = (this.unknownRejections[n.text] ?? 0) + 1;
   }
 
   private settle(outcome: Outcome, latencyMs?: number, reason?: string): void {
@@ -416,12 +433,32 @@ export class Bot {
       if (now >= this.nextMoveAt) this.moveTo(towards(PORT, own, 60));
       return;
     }
+    if (own.t && this.useStores(now)) return;
     if (target) {
       if (own.t !== target.id && distance(own, target) <= ATTACK_RANGE && this.canAttackNow(own, target, now)) return this.attack(target);
       if (now >= this.nextMoveAt) this.moveTo(chasePoint(own, target));
       return;
     }
     if (now >= this.nextMoveAt) this.moveTo(this.roam(own));
+  }
+
+  // Pertrechos (1.4; GDD §7b): en combate, cada 5 s, un poder que tenga cargas y no esté en enfriamiento o, si no, la Bala
+  // calibrada mientras le queden cargas. Órdenes de carga, sin medir: true si envió una
+  private useStores(now: number): boolean {
+    if (!this.me || now < this.nextStoresAt) return false;
+    this.nextStoresAt = now + STORES_EVERY_MS;
+    const t = this.serverNow(now);
+    for (const power of ['powder', 'wind'] as const) {
+      if (this.me.stock[power] >= 1 && (this.me.cd[power] ?? 0) <= t) {
+        this.emit(C2S.usePower, { power }, null);
+        return true;
+      }
+    }
+    if (this.me.am === 'normal' && this.me.stock.calibrated >= 1) {
+      this.emit(C2S.selectAmmo, { ammo: 'calibrated' }, null);
+      return true;
+    }
+    return false;
   }
 
   // Con un attack medido en vuelo no se repite: un duplicado que llegase taparía la pérdida del primero (el mutante M2 del
