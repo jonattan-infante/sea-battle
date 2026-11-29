@@ -1,6 +1,6 @@
 # Sea Battle — Especificación de efectos (VFX)
 
-> Autor: `game-ux` · v1.0 · 2026-10-10 · **v1.1 · 2026-10-17**: experiencia ganada, ascenso de rango (D70; §9 y §16) y balas que no se recortan contra las islas (§3, VFX-26); fase 2 ajustada a GDD §14 y AC-151, AC-152 y AC-159 · Consumidores: `game-developer`, `game-qa`
+> Autor: `game-ux` · v1.0 · 2026-10-10 · **v1.4 · 2026-11-28**: pertrechos (§17, VFX-27 a VFX-33) · **v1.1 · 2026-10-17**: experiencia ganada, ascenso de rango (D70; §9 y §16) y balas que no se recortan contra las islas (§3, VFX-26); fase 2 ajustada a GDD §14 y AC-151, AC-152 y AC-159 · Consumidores: `game-developer`, `game-qa`
 > Reglas de juego: [`GDD.md`](./GDD.md) (§7 combate, §8 reparación, §10 restos, §12 muerte). Estética y paleta: [`ART-DIRECTION.md`](./ART-DIRECTION.md). Sockets: [`ASSET-SPEC.md`](./ASSET-SPEC.md) §3.
 > Las reglas verificables llevan id `VFX-NN` (§15). Los tamaños van en metros del mundo y tienen un **mínimo en px de pantalla**: tamaño final = `max(m, px_min / ppm)`, para que se lean también en móvil (2,29 ppm).
 > **Citas** (BACKLOG, «Convenciones»): los otros documentos se citan por sección o id (GDD §13, AS-V22, D51, AC-159), nunca por línea. En el código, salvo que la cita diga otra cosa, las `ruta:línea` de `src/`, `server/`, `e2e/` y `scripts/` son del tag `v1.0.2` (como en el GDD); las de `node_modules/three`, de three 0.180.0; y las de clerk-js, de la versión que dice cada cita. Los scripts de `scripts/ux/` se citan por nombre y sección de su salida.
@@ -17,12 +17,12 @@
 ### 0.2 Pools (7 draw calls en total)
 | Pool | Geometría | Mezcla | Instancias (escritorio / móvil) | Draw calls | CPU por frame | Usado por |
 |---|---|---|---|---|---|---|
-| `P_ADD` | Quad *billboard* | Aditiva, `depthWrite: false` | 384 / 192 | 1 | Solo al emitir | Fogonazo, chispas, núcleo del fuego, brasas, destellos, chispas de ascenso (§16) |
+| `P_ADD` | Quad *billboard* | Aditiva, `depthWrite: false` | 384 / 192; **1.4: 512 / 256** (§17.8) | 1 | Solo al emitir | Fogonazo, chispas, núcleo del fuego, brasas, destellos, chispas de ascenso (§16); 1.4: brasas de la Pólvora y trazadora (§17) |
 | `P_ALPHA` | Quad *billboard* | Normal, `depthWrite: false` | 1 280 / 640 (D21: entran los cuerpos de llama) | 1 | Solo al emitir | Humo, cuerpo de las llamas, rocío, astillas, vapor, cruces de reparación |
 | `P_WATER` | Quad horizontal en y = 0,03 | Normal, `depthWrite: false` | 768 / 384 | 1 | Solo al emitir | Estela, ondas, espuma, restos del naufragio |
 | `P_BALL` | Quad *billboard* | Normal | 96 / 64 | 1 | Escribe ≤ 96 posiciones | Balas de cañón |
 | `P_BALL_SHADOW` | Quad horizontal | Normal | 96 / 64 | 1 | Escribe ≤ 96 posiciones | Sombras de las balas en el agua |
-| `P_CONTACT` | Quad horizontal | Normal | 64 | 1 | Escribe ≤ 41 matrices | Espuma de contacto bajo cada casco |
+| `P_CONTACT` | Quad horizontal | Normal | 64; **1.4: 96** (§17.8) | 1 | Escribe ≤ 41 matrices; 1.4: ≤ 81 | Espuma de contacto bajo cada casco; 1.4: halos de los poderes (§17.1) |
 | `RINGS` | Quad horizontal en y = 0,05 + shader de anillo | Normal, `depthTest: false` | 64 | 1 | Escribe los anillos activos (≤ 30) | Selección, hover, propio, alcance, marcador de clic, protección, restos, ascenso (§16) |
 | **Total** | | | | **7** (tope de ASSET-SPEC §5: 11) | | |
 
@@ -291,3 +291,86 @@ Celebra el cambio de insignia en el barco, para que lo vean todos los que están
 | Con `prefers-reduced-motion: reduce` | Sin chispas: los anillos aparecen ya en su radio final y se desvanecen en 600 ms |
 | Coste | ≤ 32 instancias de `P_ADD` (de 384 / 192) y 2 de `RINGS` (de 64) por barco; 0 draw calls nuevos (§0.2) y 0 commits de React. Los ascensos son raros: con 3 a la vez, 96 chispas y 6 anillos |
 | Tamaño en pantalla | El anillo final de una Balandra (`sb_radius` 9,0 m) mide 18 m de radio: con N3, 41 px en 390×844 y 91 px en 1440×900. El de un Navío (22 m), 44 m: 101 y 222 px |
+
+---
+
+## 17. Pertrechos (1.4; ART-DIRECTION «Pertrechos (1.4)», D130 a D135 y D140)
+
+Los efectos del barco potenciado y de las andanadas especiales (GDD §7b, «Qué debe comunicar», puntos 1 a 3 y 7; BACKLOG E21, AC-277, AC-278, AC-279 y AC-281). **Láminas** (AC-192): `docs/game/art/D130-barco-potenciado-1440x900.png`, `D130-barco-potenciado-390x844.png` y `D130-barco-potenciado-estados.png` (el barco) y `D135-andanadas-especiales.png` (las andanadas), con los efectos modelados en 2D sobre capturas reales de `npm run qa:capture` por `scripts/ux/pertrechos/mundo.py`, que usa estas cifras. **Todo va en los pools de §0.2: 0 llamadas de dibujo nuevas.**
+
+### 17.0 Qué lee el cliente y cuándo
+| Pieza | Regla |
+|---|---|
+| Poder activo | `pw.w` y `pw.p` del barco (GDD §7b, «Red»): el instante en que acaba cada uno, en el reloj del servidor. Activo mientras `serverTime < fin`. Lo ven todos los clientes que tienen el barco en su área de interés, desde el primer frame que trae `pw` (AC-277 c) |
+| Entrada y salida | Entra en 200 ms (`ease-out`) y sale en 300 ms. El final lo pone el reloj del cliente (`pw` no viaja al acabar solo, como `uf`). Al hundirse, `pw` llega con el instante del hundimiento y sale en los mismos 300 ms en que se desvanece la placa (§7) |
+| **Últimos 3 s** (D133) | Mientras `fin − serverTime ≤ 3`, cada pieza del barco se multiplica por `m(t) = 1` si `fract(2·(fin − serverTime)) ≥ 0,5` y por **0,25** si no: una onda cuadrada de 2 Hz con la fase atada al final, así que todos los clientes parpadean a la vez. Con `prefers-reduced-motion: reduce`, `m = 0,5` fijo durante esos 3 s |
+| Andanada especial | El evento `volley` con `am` (`'c'` calibrada, `'l'` ligera; sin campo, rasa) y `pf` (con Pólvora). El tirador, el blanco y un tercero dibujan lo mismo (AC-278) |
+
+### 17.1 Viento a favor
+| Pieza | Valor |
+|---|---|
+| **Velas turquesa** (D130; shader del barco, 0 llamadas) | Uniforms por barco `uWind` (0..1, ya multiplicado por la entrada, la salida y `m`) y `uWindTint` = `lin(#3FE0D0) / Y` = **(0,0844; 1,2651; 1,0705)**. En el mismo `onBeforeCompile` que el borde de protección (`src/client/models/ship-geometry.ts:1045-1071` en `020e0d4`), justo después de `#include <color_fragment>` y **antes** de la línea del daño y del golpe (`:1058`), para que el destello del golpe no cambie la máscara: `float sbLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); float sbSat = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b); float sbSail = (1.0 - vRimMask) * smoothstep(0.25, 0.40, sbLum) * (1.0 - smoothstep(0.25, 0.40, sbSat)); diffuseColor.rgb = mix(diffuseColor.rgb, sbLum * uWindTint, 0.70 * uWind * sbSail);`. **Qué tiñe:** lo que no es casco (`_rim_mask` = 0), claro (luminancia lineal ≥ 0,25) y poco saturado (≤ 0,25 en lineal): la lona. **Qué no:** el casco, las franjas y la regala (`_rim_mask` = 1), la cubierta, los palos y los cañones (oscuros o saturados), el gallardete y la bandera dorados `#F2C14E` (saturación 0,81), los faroles (0,61) y los rojos y azules de las banderas de familia. **Límite aceptado:** el blanco de la Union Jack y de la cruz de Borgoña también se tiñe, porque el shader no lo distingue de la lona sin un dato nuevo en el GLB; la bandera mide ≤ 1,5 m y la familia se lee en el casco, que no cambia (VFX-27; ART-DIRECTION O-168). Vale igual en el procedural y en el GLB, porque los 2 llevan `_RIM_MASK` (AS-V09) y el color sale de `diffuseColor` tras el mapa. **Conserva la luminancia**: la vela media `#E0D9C9` pasa a `#8DEAD9`, L\* 86,8 → 86,8 (AD-10 sin cambios) |
+| **Halo** (D131; `P_CONTACT`, 1 instancia más) | Anillo en el agua con el centro, el rumbo y el plano del barco. Semiejes `a = L/2 + margen` (eslora) y `b = B/2 + margen` (manga); `ρ = √((lz/a)² + (lx/b)²)`; `α(ρ) = α0 · exp(−1,4 · ((ρ − 1) / w)²)` con `w = max(1,6 m, 4 px / ppm) / b`, más un velo de `0,22 · α0` dentro (`ρ < 1`, que el casco tapa casi entero). **α0 = 0,75 · m**, color `#3FE0D0`, margen **2,0 m** (con los 2 poderes, **4,4 m y sin velo**; §17.3). Se dibuja con la espuma de contacto (`renderOrder` 2: encima del agua y de la estela, debajo de islas, anillos y barcos). Atributos de instancia nuevos de `P_CONTACT`: `aCenterHeading` (x, z, ψ), `aAxes` (a, b, w, velo) y `aColor` (RGBA lineal). La espuma blanca de siempre sigue debajo (§8) |
+| **Ráfagas** (D132; `P_WATER`, forma 4 estirada) | Con el mismo acumulador de distancia que la estela (§8): 1 por `Δs = max(1,5; 0,06·L)` m, alternando banda. Nacen a `lx = ±(B/2 + 4,0 + U(0; 2,5))` m (por fuera del halo) y `lz = U(−L/2; L/2)`, alineadas con el rumbo, quietas en el mundo (el barco las deja atrás). Largo `max(0,40·L; 24 px / ppm)`, ancho `max(0,6 m; 2 px / ppm)`, con α de 1 en la cabeza (proa) a 0,25 en la cola. Vida **1,0 s** (0,7 en móvil y calidad baja). `#DFFFFA` α `0,9·m` → `#3FE0D0` α 0. Parado (≤ 0,6 m/s) no hay ráfagas: el Viento se lee por las velas, el halo y la placa |
+| **Estela teñida** | Mientras dura el Viento, la espuma de popa y el bigote de proa de §8 salen en **`#90ECE4`** (`#F2FAFC` mezclado al 55 % con `#3FE0D0`) en lugar de `#F2FAFC`, con el mismo α. 0 partículas más |
+| Topes | Ráfagas ≤ 10 vivas por barco (a 18,75 m/s, la Goleta con el Viento: 18,75 / 1,5 × 1,0 ≈ 13 emitidas por segundo, de 1 s de vida, recortadas a 10 por el *ring buffer* del barco) |
+
+### 17.2 Pólvora fina
+| Pieza | Valor |
+|---|---|
+| **Halo ascua** (D131) | El de §17.1 en **`#FF8A3D`**, margen 2,0 m (con los 2, **1,6 m**, por dentro) |
+| **Brasas** (D132; `P_ADD`, forma 4, estiramiento 1,5) | **10/s por barco** (5/s en móvil y calidad baja), cada una de un `socket_cannon_*` al azar de las 2 bandas. Velocidad inicial: 1,0 m/s hacia fuera (el +Z del socket, AS-V07) + 3,2 m/s hacia arriba (± 0,4); g = −2,5; arrastre 0,5; vida **0,9 s**; de 0,45 a 0,2 m (mínimo **4 px**); `#FFC47A` α `0,85·m` → `#FF8A3D` α 0. ≤ 10 vivas por barco (5 en móvil) |
+| Sin tinte en el barco | La Pólvora no cambia ningún color del barco: el «otro color» que pidió Jonattan es del poder de velocidad (Q45), y un tinte cálido en las velas las acercaría a las crema del mercante |
+
+### 17.3 Los 2 a la vez, los últimos 3 s y el final
+- **Los 2:** velas turquesa, ráfagas, brasas y **2 halos concéntricos**: el de la Pólvora por dentro (margen 1,6 m, con velo) y el del Viento por fuera (4,4 m, sin velo), pintado antes. A 1,0× en 390×844 (2,82 px/m), en el Bergantín, los 2 picos quedan a 11,8 y 16,9 px del centro en vertical.
+- **Últimos 3 s:** `m(t)` multiplica `uWind`, el α0 de cada halo y el α de las ráfagas y brasas que nacen. La placa parpadea con su CSS (ART-DIRECTION, D134).
+- **Final:** `uWind` y α0 bajan a 0 en 300 ms; las partículas vivas terminan su vida.
+
+### 17.4 Andanada con Pólvora (`pf: true`; D135)
+| Pieza | Valor |
+|---|---|
+| Fogonazo (§1) | **× 1,35** en tamaño (núcleo de 1,2 a 2,0 m, mínimo 14 px), núcleo `#FFFFFF` α1 → `#FFD27A` α0 y penacho `#FF6A1F` α0,9 → `#D9381A` α0; **6 chispas** por cañón en lugar de 3 |
+| Bala (§3): «bala roja» | Núcleo **`#FF6A1F`** (en lugar de `#2E2E30`), aro **`#FFD27A`** y un brillo de 1,9 × el tamaño de la bala, `#FF8A3D` α 0,45, en la misma instancia de `P_BALL` (el quad crece a 1,9 ×; atributos `aCore`, `aRim` y `aGlow`) |
+| Brasas tras la bala | `P_ADD`, 1 cada 50 ms por bala, vida 0,25 s, 0,4 m (mínimo 3 px), `#FF8A3D` α 0,8 → 0. ≤ 5 vivas por bala |
+| Impacto (§5) | Destello × 1,3 |
+| Número (§9) | El icono de la Pólvora (barril, ART-DIRECTION D144) en `#FF8A3D`, a 0,8 × el cuerpo del número y 2 px antes de él, en los 3 tipos de daño (tuyo, recibido y entre terceros) y en el golpe fuerte. Va en el `span` del pool, oculto si no hay `pf` |
+
+### 17.5 Munición especial (`am`; D135)
+| Munición | Bala | Estela | Arco |
+|---|---|---|---|
+| Rasa | La de §3 | La de §3 (solo la tuya o contra ti, en escritorio) | §3 |
+| **Calibrada** (`'c'`) | Aro **`#E6F6FF`** | **Trazadora**: `P_ADD`, forma 4 estirada en la dirección del vuelo, 1 cada 25 ms por bala, vida 0,15 s, 2,2 px de ancho (fijo en pantalla), `#E6F6FF` α 1 → 0. Se lee como una raya blanca, también en grises. ≤ 6 vivas por bala | §3 |
+| **Ligera** (`'l'`) | **5 px** (escritorio y móvil) con aro **`#F7C2EF`** | `P_ALPHA`, forma 0, 1 cada 60 ms por bala, vida 0,5 s, de 0,5 a 1,2 m (mínimo 4 px), **`#F07FE0`** α 0,7 → 0: una estela punteada. ≤ 9 vivas por bala | **Más alto**: `h = clamp(0,08·d; 2; 7)` m. Vuela hasta 0,79 s (95 m / 120) |
+| Con Pólvora | La bala roja de §17.4, del tamaño de su munición | La de su munición. Con la calibrada, sin las brasas tras la bala (manda la trazadora) | El de su munición |
+
+**Presupuesto de las estelas:** todas las balas de las andanadas en que el tirador o el blanco es el barco propio; de las demás, solo las 4 balas centrales de la banda (2 en móvil y calidad baja). La estela de humo de §3 no se suma a una estela especial.
+
+### 17.6 El círculo de alcance con la Bala ligera (D140)
+Con la ligera cargada y un objetivo seleccionado, el anillo de alcance de §11 pasa al **alcance efectivo** (75 / 85 / 95 m), con los patrones de siempre (en alcance, verde 2 m / 2 m; fuera, hueso 2 / 6), y un **anillo fantasma** marca el alcance del cañón sin munición especial (60 / 70 / 80 m): **1 px continuo, `#F5F1E6` α 0,30**, 1 instancia más de `RINGS`. Con la rasa o la calibrada, solo el de siempre. El hueco entre los 2 anillos es lo que «se nota más largo» (GDD §7b, punto 7).
+
+### 17.7 Lo que no lleva
+Ni luces dinámicas, ni pases extra (contornos de casco), ni texturas, ni un tinte del casco (D130). La protección (§12) puede coincidir con el Viento: su borde va en el casco y el tinte en las velas, así que no se mezclan.
+
+### 17.8 Coste y topes (AC-281 a)
+| Recurso | Antes | Con los pertrechos | Peor caso de AC-281 (20 jugadores con los 2 poderes, disparando munición especial) |
+|---|---|---|---|
+| Llamadas de dibujo | 7 (§0.2) | **7** | 7 (VFX-01 sigue en ≤ 7) |
+| `P_CONTACT` | 64 instancias, ≤ 41 vivas | **96**, ≤ 81 vivas (41 espumas + 2 halos × 20) | 81 de 96 |
+| `P_ADD` | 384 / 192 | **512 / 256** | Brasas 20 × 10 = 200 (móvil 100) + andanadas: con las 20 a la vez, 20 × 4 balas × 6 = 480, que el *ring buffer* recicla; con el ritmo real (recarga de 3 s, vuelo ≤ 0,79 s) hay ≈ 5 andanadas en el aire: ≈ 120 |
+| `P_WATER` | 768 / 384 | Igual | Ráfagas 20 × 10 = 200 (móvil 20 × 7 = 140) |
+| `P_ALPHA` | 1 280 / 640 | Igual | Estela de la ligera: ≈ 5 andanadas × 4 balas × 9 = 180 |
+| Triángulos | — | + 64 (`P_CONTACT`) + 256 (`P_ADD`) = **+ 320** | Dentro de los 250 000 de AC-197 |
+| CPU por frame | — | + ≤ 40 instancias de halo y + 20 uniforms `uWind` | — |
+| React | — | 0 commits (todo por ref; el HUD, ART-DIRECTION D137) | — |
+
+### 17.9 Reglas verificables (QA)
+| Id | Regla | Medición | Umbral | AC |
+|---|---|---|---|---|
+| VFX-27 | **Velas turquesa sin tocar el casco** (D130) | Captura de un barco del jugador de cada familia (y sin familia) con y sin el Viento, a 1,0× y rumbo 90°, quieto. Máscara del casco = píxeles del barco con `_rim_mask` = 1 (pase de depuración) | En el casco, ΔE76 medio ≤ 2 entre las 2 capturas; en la lona, ΔE76 medio ≥ 20 y ΔL\* medio ≤ 3 (AD-10 se mantiene: L\* medio de la lona ≥ 80 con el Viento) | AC-277 |
+| VFX-28 | **El efecto se ve a 1,0×** | Mismo frame con y sin el poder, en 1440×900 y 390×844, con el barco en la caja del casco ampliada 6 m (sin la estela): píxeles CSS con ΔE76 ≥ 15 y con \|ΔL\*\| ≥ 10 | Viento, Pólvora y los 2: ≥ 600 px CSS con ΔE76 ≥ 15 y ≥ 250 con \|ΔL\*\| ≥ 10 en escritorio; ≥ 150 y ≥ 60 en 390×844. El modelo de la lámina da, en escritorio, de 1 462 a 4 275 y de 810 a 2 434 (`scripts/ux/pertrechos/medidas-a.json`) | AC-277 |
+| VFX-29 | **Últimos 3 s** | 2 capturas a 250 ms en los últimos 3 s, y una antes | Entre las 2 de los últimos 3 s, el halo cambia su α de pico en un factor 4 (± 15 %); antes, no cambia. Los 3 clientes de AC-277 (c) están en la misma fase (± 1 frame). Con *reduced motion*, α fijo a la mitad | AC-277 c |
+| VFX-30 | **Andanadas distinguibles** | Captura a t = 0,30 s de los 4 tipos, en color y en grises, en el tirador, el blanco y un tercero (e2e con 3 contextos) | Calibrada: una línea continua de ≥ 18 px por bala con trazas, L\* ≥ 85. Ligera: ≥ 3 manchas separadas por bala con trazas y bala de 5 px. Pólvora: núcleo de la bala con tono h_ab entre 30° y 70° y C\* ≥ 50, y fogonazo ≥ 1,3 × el de la rasa. Los 3 clientes, los mismos tipos | AC-278 |
+| VFX-31 | **Número con Pólvora** | DOM del número de una andanada con `pf` y otra sin | Con `pf`, un `svg` del barril delante del número en los 3 tipos; sin `pf`, oculto | AC-278 |
+| VFX-32 | **Círculo con la ligera** | e2e de AC-279 + captura | Anillo de alcance de 95 m (radio en el mundo) y anillo fantasma de 80 m, 1 px, α 0,30; con la rasa, solo el de 80 m | AC-279 |
+| VFX-33 | **Coste** | `npm run test:perf` con el peor caso de §17.8 | Llamadas de dibujo de VFX ≤ 7 (VFX-01); `P_CONTACT` ≤ 96 vivas; triángulos dentro de AC-197; 0 asignaciones (VFX-02) con poderes que empiezan y acaban | AC-281 |

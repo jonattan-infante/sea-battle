@@ -1,0 +1,122 @@
+{
+ "q45": {
+  "española – británica": {
+   "sin_tinte": 73.3,
+   "casco_teñido": 23.9
+  },
+  "española – sin familia": {
+   "sin_tinte": 42.2,
+   "casco_teñido": 17.0
+  },
+  "británica – sin familia": {
+   "sin_tinte": 41.0,
+   "casco_teñido": 12.6
+  },
+  "vela media #E0D9C9 → teñida": {
+   "L_antes": 86.8,
+   "L_después": 86.8,
+   "dE76": 32.7,
+   "hex": "#8DEAD9"
+  }
+ },
+ "cambio_por_estado_escritorio": {
+  "g-schooner-none · Viento a favor": {
+   "px_dE15": 10158,
+   "px_dL10": 4933
+  },
+  "g-schooner-none · Pólvora fina": {
+   "px_dE15": 5124,
+   "px_dL10": 2808
+  },
+  "g-schooner-none · Los 2": {
+   "px_dE15": 13426,
+   "px_dL10": 7722
+  },
+  "g-schooner-none · Viento, últimos 3 s": {
+   "px_dE15": 997,
+   "px_dL10": 367
+  },
+  "g-line-gb · Viento a favor": {
+   "px_dE15": 14820,
+   "px_dL10": 6840
+  },
+  "g-line-gb · Pólvora fina": {
+   "px_dE15": 8525,
+   "px_dL10": 3692
+  },
+  "g-line-gb · Los 2": {
+   "px_dE15": 20578,
+   "px_dL10": 10369
+  },
+  "g-line-gb · Viento, últimos 3 s": {
+   "px_dE15": 2036,
+   "px_dL10": 984
+  },
+  "g-frigate-es · Viento a favor": {
+   "px_dE15": 13486,
+   "px_dL10": 5489
+  },
+  "g-frigate-es · Pólvora fina": {
+   "px_dE15": 6564,
+   "px_dL10": 3144
+  },
+  "g-frigate-es · Los 2": {
+   "px_dE15": 19007,
+   "px_dL10": 10351
+  },
+  "g-frigate-es · Viento, últimos 3 s": {
+   "px_dE15": 2215,
+   "px_dL10": 128
+  }
+ },
+ "cambio_por_estado_390x844": {
+  "g-schooner-none · Viento a favor": {
+   "px_dE15": 2286,
+   "px_dL10": 1143
+  },
+  "g-schooner-none · Pólvora fina": {
+   "px_dE15": 1158,
+   "px_dL10": 742
+  },
+  "g-schooner-none · Los 2": {
+   "px_dE15": 2963,
+   "px_dL10": 1774
+  },
+  "g-schooner-none · Viento, últimos 3 s": {
+   "px_dE15": 258,
+   "px_dL10": 153
+  },
+  "g-line-gb · Viento a favor": {
+   "px_dE15": 2991,
+   "px_dL10": 1427
+  },
+  "g-line-gb · Pólvora fina": {
+   "px_dE15": 1795,
+   "px_dL10": 935
+  },
+  "g-line-gb · Los 2": {
+   "px_dE15": 4226,
+   "px_dL10": 2368
+  },
+  "g-line-gb · Viento, últimos 3 s": {
+   "px_dE15": 417,
+   "px_dL10": 195
+  },
+  "g-frigate-es · Viento a favor": {
+   "px_dE15": 2730,
+   "px_dL10": 1198
+  },
+  "g-frigate-es · Pólvora fina": {
+   "px_dE15": 1409,
+   "px_dL10": 740
+  },
+  "g-frigate-es · Los 2": {
+   "px_dE15": 3891,
+   "px_dL10": 2286
+  },
+  "g-frigate-es · Viento, últimos 3 s": {
+   "px_dE15": 449,
+   "px_dL10": 54
+  }
+ }
+}

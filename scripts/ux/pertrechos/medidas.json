@@ -1,0 +1,255 @@
+{
+ "dE76_entre_pertrechos": {
+  "wind–powder": [
+   104.9,
+   56.1,
+   69.5,
+   107.8
+  ],
+  "wind–calibrated": [
+   43.3,
+   13.9,
+   16.8,
+   41.9
+  ],
+  "wind–light": [
+   104.4,
+   45.8,
+   19.5,
+   95.6
+  ],
+  "powder–calibrated": [
+   82.0,
+   67.9,
+   71.5,
+   74.2
+  ],
+  "powder–light": [
+   90.8,
+   93.2,
+   87.2,
+   20.8
+  ],
+  "calibrated–light": [
+   69.8,
+   46.5,
+   31.1,
+   61.2
+  ]
+ },
+ "dE76_minimo_frente_a_existentes": {
+  "wind": [
+   [
+    "ok #3DDC97",
+    5.3
+   ],
+   [
+    "jugador #F5F1E6",
+    10.9
+   ],
+   [
+    "mercante #6CC3F5",
+    11.2
+   ]
+  ],
+  "powder": [
+   [
+    "pirata #FF7A7A",
+    6.4
+   ],
+   [
+    "fuego #FF9E2C",
+    9.3
+   ],
+   [
+    "propio #FFD166",
+    15.0
+   ]
+  ],
+  "calibrated": [
+   [
+    "protección #BDEBFF",
+    8.1
+   ],
+   [
+    "jugador #F5F1E6",
+    11.0
+   ],
+   [
+    "XP #B79CFF",
+    28.2
+   ]
+  ],
+  "light": [
+   [
+    "XP #B79CFF",
+    8.6
+   ],
+   [
+    "mercante #6CC3F5",
+    10.0
+   ],
+   [
+    "fuego #FF9E2C",
+    16.7
+   ]
+  ]
+ },
+ "contraste_sobre_placa_oceano_arena_espuma": {
+  "wind": [
+   10.5,
+   8.5,
+   7.8
+  ],
+  "powder": [
+   7.4,
+   5.9,
+   5.5
+  ],
+  "calibrated": [
+   15.6,
+   12.6,
+   11.6
+  ],
+  "light": [
+   7.2,
+   5.8,
+   5.4
+  ]
+ },
+ "contraste_sobre_panel_oceano_arena_espuma": {
+  "wind": [
+   9.7,
+   7.7,
+   7.0
+  ],
+  "powder": [
+   6.8,
+   5.4,
+   4.9
+  ],
+  "calibrated": [
+   14.4,
+   11.4,
+   10.4
+  ],
+  "light": [
+   6.7,
+   5.3,
+   4.8
+  ]
+ },
+ "L_star": {
+  "wind": 81.2,
+  "powder": 69.3,
+  "calibrated": 96.0,
+  "light": 68.8
+ },
+ "halo_sobre_oceano_L": {
+  "oceano": 38.1,
+  "wind_al_75": 70.9,
+  "powder_al_75": 59.7
+ },
+ "cuenta_sobre_ranura_activa": {
+  "wind": {
+   "texto": 9.2,
+   "ultimos_3_s": 4.1
+  },
+  "powder": {
+   "texto": 10.6,
+   "ultimos_3_s": 4.7
+  }
+ },
+ "pastilla_de_cargas": {
+  "texto #F5F1E6 sobre #07121B": 16.7,
+  "cero #FF7A7A sobre #07121B": 7.5
+ },
+ "icono_tienda_sobre_medallon": {
+  "wind": 10.8,
+  "powder": 7.5,
+  "calibrated": 16.0,
+  "light": 7.4
+ },
+ "icono_tienda_si_fuera_sobre_papel": {
+  "wind": 1.5,
+  "powder": 2.1,
+  "calibrated": 1.0,
+  "light": 2.2
+ },
+ "ncc_12px_entre_nuevos": {
+  "wind–powder": 0.25,
+  "wind–calibrated": 0.28,
+  "wind–light": 0.22,
+  "wind–normal": 0.32,
+  "powder–calibrated": 0.45,
+  "powder–light": 0.5,
+  "powder–normal": 0.26,
+  "calibrated–light": 0.47,
+  "calibrated–normal": 0.1,
+  "light–normal": 0.15
+ },
+ "ncc_12px_maximo_frente_a_los_de_hoy": {
+  "wind": [
+   "sailboat",
+   0.43
+  ],
+  "powder": [
+   "sailboat",
+   0.39
+  ],
+  "calibrated": [
+   "target",
+   0.51
+  ],
+  "light": [
+   "wrench",
+   0.43
+  ],
+  "normal": [
+   "shield",
+   0.6
+  ]
+ },
+ "anchos_px": {
+  "Barlow-Medium.ttf 14": {
+   "Se acabó la Bala calibrada: vuelve la bala rasa": 275.2,
+   "Se acabó la Bala ligera: vuelve la bala rasa": 253.0,
+   "Sin cargas de Viento: cómpralas en el puerto": 270.9,
+   "Sin cargas de Pólvora: cómpralas en el puerto": 276.6,
+   "Sin Bala calibrada: cómprala en el puerto": 248.0,
+   "Viento a favor: listo en 27 s": 163.0,
+   "Pólvora fina ya está activa": 157.7
+  },
+  "Barlow-Medium.ttf 11": {
+   "Viento": 31.3,
+   "Pólvora": 35.8,
+   "Calibrada": 45.2,
+   "Ligera": 30.7
+  },
+  "Barlow-Medium.ttf 10": {
+   "Viento": 28.5,
+   "Pólvora": 32.5,
+   "Calibrada": 41.1,
+   "Ligera": 27.9,
+   "Rasa": 21.3
+  },
+  "BarlowSemiCondensed-SemiBold.ttf 11": {
+   "Viento": 28.2,
+   "Pólvora": 32.6
+  },
+  "Barlow-Medium.ttf 13": {
+   "Velocidad 12 → 15 m/s": 116.9,
+   "Daño por bala 48 → 60": 118.9,
+   "Precisión 80 % → 95 %": 121.6,
+   "Alcance 80 → 95 m · daño 48 → 38": 177.8,
+   "Dura 15 s · otra vez a los 45 s": 156.5,
+   "1 carga por andanada, acierte o no": 191.9
+  }
+ },
+ "fila_de_poderes_con_los_2_px": {
+  "escritorio_con_sangria_15": 109.8,
+  "hueco_escritorio": 114,
+  "movil_sin_sangria": 94.8,
+  "hueco_movil": 102
+ }
+}
