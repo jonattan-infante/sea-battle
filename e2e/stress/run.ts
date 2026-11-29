@@ -407,6 +407,7 @@ function analyze(i: AnalyzeInput) {
         })
       ),
       ruleRejections: b.ruleRejections,
+      unknownRejections: b.unknownRejections, // AC-280 d: avisos que el bot no sabe leer
       pvpDeaths: b.pvpDeathsAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
       npcKills: b.npcKillsAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
       purchases: b.purchasesAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
