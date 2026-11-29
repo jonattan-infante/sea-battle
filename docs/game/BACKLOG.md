@@ -3970,3 +3970,18 @@ Jonattan, 2026-11-29: «Ya no tenemos el mac». La CI tiene el runner `macos-15`
 3. El informe da las 2 cosas por bot y en total. Si no se cumplen, la corrida es NO VERIFICADA por carga, como con el dado de disparos.
 
 **Antes de la corrida oficial:** un humo de dev con A, de 10 minutos medidos. Si algún bot queda por debajo de 10 intenciones, vuelve a producto con las cifras de cada bot, antes de gastar la corrida oficial. El arreglo del `buy` repetido cada 250 ms en el puerto bajo fuego entra en el mismo PR; QA lo lee en el diff.
+
+## AC-235 (c) y (d): Jonattan elige la opción A (2026-11-29)
+*Lo registra producto el 2026-11-29. La decisión es de Jonattan, hacia las 20:30Z, y la trajo el lead. Literal: «Opción A para la GPU». Responde a la pregunta del runner con GPU (`:2966`, `:3275`, `:3572` y §4 de «QA-90, QA-91 y QA-92»). Va al final del archivo, sin notas en otras líneas.*
+
+**La decisión:** no hay runner de GPU de pago (la opción B queda descartada). Lo que necesita GPU real queda NO VERIFICADO en cada versión, y el CHANGELOG lo declara en «Límites conocidos». Es la opción que recomendaba producto.
+
+**Lo que cambia:**
+- **AC-235 (c), AC-90 absoluto** (`:2957`): NO VERIFICADO en cada versión, sin pregunta pendiente. AC-90 (`:1193`) se queda sin equipo de referencia (decisión 4 de «QA-90, QA-91 y QA-92»). La medida del coste por frame es AC-235 (b), con el método v3.
+- **AC-235 (d), los 21 `@gpu`** (`:2958`): sigue la decisión 4 de «QA-90, QA-91 y QA-92». Se hace 1 run de prueba en el runner `macos-15` con la vara de cadencia; no depende de esta decisión. Los `@gpu` que pasen quedan verificados en cada versión. Los que den NO VERIFICADO por cadencia, o todos si el job no da medida, van a «Límites conocidos», con su nombre.
+- **AC-289, paso 5** (`:3172`): la decisión de Jonattan que pedía ya está tomada. (c), y lo que (d) no verifique, entran como NO VERIFICADOS declarados. (b) y (e) siguen teniendo que salir en verde.
+- **El CHANGELOG de cada versión** lista en «Límites conocidos»: AC-90 absoluto, sin GPU real en la CI; los `@gpu` que no verifique (d); y el resultado de la sonda de AC-235 (a). Lo escribe el lead en el commit de versión.
+
+**Deja de estar pendiente de Jonattan:** la pregunta del runner con GPU. Producto solo se la vuelve a plantear en un caso, decidido antes (decisión 1 de «QA-86, QA-87 y QA-88», último recurso): si v3 no pasa su verificación ni con el plan B y (b) queda informativo, la 1.4 saldría sin ninguna medida del coste por frame, y eso cambia la premisa.
+
+**Sigue pendiente de Jonattan:** AC-236 (la credencial de la BD de prod y dónde se guarda el volcado), el visto bueno a la tanda de evaluadores de AC-277 cuando esté lista, y el botón de cada versión.
