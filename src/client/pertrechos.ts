@@ -99,6 +99,11 @@ export function ammoRanOut(prev: Pick<PlayerView, 'am' | 'stock'> | null | undef
   return next.stock[prev.am] < 1 ? prev.am : null;
 }
 
+// La munición con la que sale la próxima andanada: la cargada si le quedan cargas; si no, la rasa (loadedAmmo de world.ts)
+export function loadedAmmo(am: AmmoId, player: Pick<PlayerView, 'stock'> | null): AmmoId {
+  return am !== NORMAL_AMMO && player && player.stock[am] >= 1 ? am : NORMAL_AMMO;
+}
+
 // ---- Lo que enseña cada ranura y cada botón (D137, D141; PT-3) ----
 
 export type SlotState = 'ready' | 'active' | 'cooldown' | 'empty' | 'loaded';
