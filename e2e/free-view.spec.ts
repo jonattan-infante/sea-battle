@@ -1,7 +1,7 @@
 // Vista libre (E13, GDD §5): AC-116 arrastre y clic (ratón y un dedo), AC-117 minimapa, AC-118 flechas, AC-119 vuelta al
 // seguimiento (C, daño, muerte y reaparición), AC-120 clic lejos y límite del mapa, AC-122 lo que se mira está vivo y
 // AC-123 envíos del cliente. La máquina de estados la cubre src/client/__tests__/free-view.test.ts; aquí, la sesión real
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { io, Socket } from 'socket.io-client';
 import { MAP_HALF_SIZE } from '../src/game/constants';
 import { C2S, S2C } from '../src/game/protocol';
@@ -11,6 +11,7 @@ import { PORTS } from '../playwright.config';
 import { enterGame, hud, me, presetOptions, ships, trackSocket, waitFor } from './helpers';
 import { intents } from './net';
 import { startOwnServer } from './own-server';
+import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 type Point = { x: number; z: number };
 
