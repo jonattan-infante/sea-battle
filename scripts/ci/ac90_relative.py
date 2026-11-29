@@ -52,7 +52,8 @@ def frame_tasks(events):
     key = max(fafs, key=lambda k: len(fafs[k]))
     starts = sorted(fafs[key])
     top, end = [], float('-inf')
-    for s, e in sorted(tasks.get(key, [])):
+    # la exterior primero si 2 empiezan a la vez (ThreadControllerImpl::RunTask de toplevel envuelve a RunTask)
+    for s, e in sorted(tasks.get(key, []), key=lambda t: (t[0], -t[1])):
         if s >= end:  # de nivel superior: no está dentro de la anterior
             top.append((s, e))
             end = e
