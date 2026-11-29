@@ -11,7 +11,6 @@ import { C2S, S2C } from '../../src/game/protocol';
 import { Notice, PlayerView } from '../../src/game/types';
 import { isInSafeZone, shipOfPlayer, spawnPirate } from '../../src/game/world';
 import { levelOf } from '../../src/game/xp';
-import { migrate } from '../db/migrate';
 import { createPool } from '../db/pool';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
 import { createPgStore, ProgressStore } from '../persistence';
@@ -38,8 +37,8 @@ const spies: { release: () => void }[] = [];
 
 beforeAll(async () => {
   db = await createTestDb();
+  await db.migrate(); // O-195: con su propio plazo, no el de 3 s del pool de producción
   pool = createPool(db.url);
-  await migrate(pool);
 });
 
 afterAll(async () => {
