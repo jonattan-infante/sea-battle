@@ -6,6 +6,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-11-29
+
+### Cambiado
+
+- **Nada cambia para quien juega.** El juego se ve y se juega igual que en la 1.3.0.
+- **Preparada para la 1.4.** La 1.4 traerá los pertrechos (poderes y munición especial que se compran en el puerto) y guardará en tu partida las cargas que te queden. Si después de publicarla hubiera que volver atrás, la 1.3.0 no podría leer esas partidas y quien hubiera jugado a la 1.4 vería «No podemos cargar tu progreso ahora mismo». La 1.3.1 sí las lee: juegas como en la 1.3, sin pertrechos, y tus cargas se quedan guardadas tal como estaban, aunque esta versión no las muestre. Al volver a la 1.4, las tienes.
+- **Interno: el balance tiene sus pruebas automáticas.** Los duelos de referencia (Goleta, Navío, Capitán y Fragata) y la curva hasta el Navío de línea corren en las pruebas, y la integración continua las exige cuando un cambio toca el juego (`src/game/`).
+- **Interno: las pruebas de navegador del modo invitado ya no dependen de Clerk.** Una caída del servicio de inicio de sesión de pruebas ya no puede tumbarlas; las de inicio de sesión siguen usando Clerk.
+- **Interno: lo que se medía en un equipo concreto antes de cada versión se mide en la integración continua,** en runners de GitHub: el rendimiento frente a la versión anterior, el tiempo de entrada contra el servidor de pruebas y las capturas del inicio de sesión.
+- **Interno: los cambios que solo tocan documentación no corren las pruebas de navegador,** y las pruebas de base de datos esperan lo necesario para prepararla cuando la máquina va cargada.
+
+### Límites conocidos
+
+- **Los fps con tarjeta gráfica real y las 21 pruebas que la necesitan no se verifican en esta versión.** Los runners de macOS de GitHub no tienen GPU real. Sí se mide el rendimiento frente a la versión anterior en la misma máquina y el presupuesto de lo que se dibuja.
+
 ## [1.3.0] - 2026-11-17
 
 ### Añadido
