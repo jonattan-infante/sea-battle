@@ -673,6 +673,8 @@ interface FloatItem {
   root: HTMLDivElement;
   rise: HTMLSpanElement;
   pop: HTMLElement;
+  pf: HTMLElement; // 1.4 (§17.4, VFX-31): el barril de la Pólvora delante del número
+  pfShown: boolean;
   x: number; y: number; z: number;
   jitter: number;
   stack: number;
@@ -693,11 +695,17 @@ export class FloatingTextLayer {
       root.dataset.float = '';
       const rise = el('span', 'wo-float__rise', root);
       const pop = el('i', 'wo-float__pop', rise);
-      this.items.push({ root, rise, pop, x: 0, y: 0, z: 0, jitter: 0, stack: 0, start: 0, end: 0, active: false, anims: [] });
+      const pf = el('i', 'wo-float__pf');
+      pf.innerHTML = iconSvg('powder', 16);
+      pf.dataset.testid = 'float-powder';
+      pop.before(pf);
+      pf.style.display = 'none';
+      this.items.push({ root, rise, pop, pf, pfShown: false, x: 0, y: 0, z: 0, jitter: 0, stack: 0, start: 0, end: 0, active: false, anims: [] });
     }
   }
 
-  spawn(kind: DamageTextKind, text: string, x: number, y: number, z: number, key: string, now: number): void {
+  // powder (1.4, §17.4): andanada con la Pólvora; el barril va delante del número en los 3 tipos de daño y en el golpe fuerte
+  spawn(kind: DamageTextKind, text: string, x: number, y: number, z: number, key: string, now: number, powder = false): void {
     let item = this.items.find((i) => !i.active);
     if (!item) item = this.items.reduce((a, b) => (a.start <= b.start ? a : b)); // recicla el más viejo
     for (const a of item.anims) a.cancel();
@@ -718,6 +726,11 @@ export class FloatingTextLayer {
     item.end = now + duration;
     item.root.dataset.kind = kind; // color, tamaño y peso por tipo (CSS)
     item.pop.textContent = text;
+    const pf = powder && (kind === 'dealt' || kind === 'heavy' || kind === 'taken' || kind === 'others');
+    if (pf !== item.pfShown) {
+      item.pfShown = pf;
+      item.pf.style.display = pf ? '' : 'none';
+    }
     item.root.style.display = 'block';
     this.place(item);
     if (typeof item.rise.animate === 'function') {

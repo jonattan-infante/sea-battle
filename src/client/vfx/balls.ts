@@ -2,33 +2,49 @@
 // Las balas tienen tamaño constante en pantalla; la sombra en el agua es la que hace legible el arco.
 import * as THREE from 'three';
 
+// 1.4 (VFX-SPEC §17.4 y §17.5): cada bala lleva su núcleo, su aro, su tamaño y su brillo. La rasa, el núcleo #2E2E30 y el
+// aro #FFE2B0; la calibrada, el aro hielo; la ligera, 5 px y el aro orquídea; con Pólvora, la «bala roja» con un brillo de
+// 1,9 × su tamaño, #FF8A3D a α 0,45, en la misma instancia (el quad crece con el brillo)
 const ballVertex = /* glsl */ `
 attribute vec4 aBall; // x, y, z, alfa
+attribute vec3 aCore;
+attribute vec3 aRim;
+attribute vec3 aStyle; // tamaño relativo, escala del brillo (1 sin brillo), α del brillo
 uniform float uSizeM;
 uniform vec3 uCamRight;
 uniform vec3 uCamUp;
 varying vec2 vUv;
 varying float vAlpha;
+varying vec3 vCore;
+varying vec3 vRim;
+varying vec2 vGlow;
 void main() {
-  vec3 p = aBall.xyz + (uCamRight * position.x + uCamUp * position.y) * uSizeM;
+  vec3 p = aBall.xyz + (uCamRight * position.x + uCamUp * position.y) * uSizeM * aStyle.x * aStyle.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   vUv = position.xy * 2.0;
   vAlpha = aBall.w;
+  vCore = aCore;
+  vRim = aRim;
+  vGlow = aStyle.yz;
 }
 `;
 
 const ballFragment = /* glsl */ `
-uniform vec3 uCore;
-uniform vec3 uRim;
+uniform vec3 uGlow;
 varying vec2 vUv;
 varying float vAlpha;
+varying vec3 vCore;
+varying vec3 vRim;
+varying vec2 vGlow;
 void main() {
-  float r = length(vUv);
+  float r = length(vUv) * vGlow.x; // 1 en el borde de la bala; hasta vGlow.x en el del brillo
   float aa = fwidth(r);
-  float a = (1.0 - smoothstep(1.0 - aa, 1.0, r)) * vAlpha;
+  float ball = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+  vec3 c = mix(vCore, vRim, smoothstep(0.7 - aa, 0.7 + aa, r));
+  float glow = vGlow.x > 1.0 ? vGlow.y * (1.0 - smoothstep(1.0, vGlow.x, r)) : 0.0;
+  float a = max(ball, glow) * vAlpha;
   if (a < 0.01) discard;
-  vec3 c = mix(uCore, uRim, smoothstep(0.7 - aa, 0.7 + aa, r));
-  gl_FragColor = vec4(c, a);
+  gl_FragColor = vec4(mix(uGlow, c, ball), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -62,15 +78,52 @@ void main() {
 }
 `;
 
-const contactFragment = /* glsl */ `
-uniform vec3 uFoam;
+// P_CONTACT: la espuma de contacto (§8) y, desde la 1.4, los halos de los poderes (§17.1, D131) en el mismo pool. aHalo:
+// semiejes a (eslora) y b (manga) en m, ancho w del pico (en unidades de ρ) y el velo de dentro (× α0); a = 0 es espuma
+const contactVertex = /* glsl */ `
+attribute vec4 aFlat; // x, z, rumbo, alfa
+attribute vec2 aDims; // ancho (X local), largo (Z local) en m
+attribute vec4 aHalo;
+attribute vec3 aColor;
+uniform float uY;
 varying vec2 vUv;
 varying float vAlpha;
+varying vec2 vLocal;
+varying vec4 vHalo;
+varying vec3 vColor;
 void main() {
-  float r = length(vUv);
-  float a = smoothstep(0.55, 0.8, r) * (1.0 - smoothstep(0.85, 1.0, r)) * vAlpha;
+  vec2 c = position.xy * aDims;
+  float ca = cos(aFlat.z);
+  float sa = sin(aFlat.z);
+  vec3 p = vec3(aFlat.x + ca * c.x + sa * c.y, uY, aFlat.y - sa * c.x + ca * c.y);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  vUv = position.xy * 2.0;
+  vAlpha = aFlat.w;
+  vLocal = c;
+  vHalo = aHalo;
+  vColor = aColor;
+}
+`;
+
+const contactFragment = /* glsl */ `
+varying vec2 vUv;
+varying float vAlpha;
+varying vec2 vLocal;
+varying vec4 vHalo;
+varying vec3 vColor;
+void main() {
+  float a;
+  if (vHalo.x <= 0.0) {
+    float r = length(vUv);
+    a = smoothstep(0.55, 0.8, r) * (1.0 - smoothstep(0.85, 1.0, r)) * vAlpha;
+  } else {
+    // α(ρ) = α0 · exp(−1,4 · ((ρ − 1) / w)²), más el velo de dentro (ρ < 1)
+    float rho = length(vec2(vLocal.y / vHalo.x, vLocal.x / vHalo.y));
+    float d = (rho - 1.0) / vHalo.z;
+    a = min(1.0, vAlpha * (exp(-1.4 * d * d) + (rho < 1.0 ? vHalo.w : 0.0)));
+  }
   if (a < 0.004) discard;
-  gl_FragColor = vec4(uFoam, a);
+  gl_FragColor = vec4(vColor, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -117,9 +170,14 @@ export class BallLayer {
   private readonly shadowData: ReturnType<typeof instanced>;
   private count = 0;
 
-  constructor(capacity: number, core: string, rim: string) {
+  private readonly normalCore: THREE.Color;
+  private readonly normalRim: THREE.Color;
+
+  constructor(capacity: number, core: string, rim: string, glow = '#FF8A3D') {
     this.capacity = capacity;
-    this.ballData = instanced(capacity, [['aBall', 4]]);
+    this.normalCore = new THREE.Color(core);
+    this.normalRim = new THREE.Color(rim);
+    this.ballData = instanced(capacity, [['aBall', 4], ['aCore', 3], ['aRim', 3], ['aStyle', 3]]);
     this.shadowData = instanced(capacity, [['aFlat', 4], ['aDims', 2]]);
     this.balls = new THREE.Mesh(this.ballData.geometry, new THREE.ShaderMaterial({
       vertexShader: ballVertex,
@@ -128,8 +186,7 @@ export class BallLayer {
         uSizeM: { value: 1 },
         uCamRight: { value: new THREE.Vector3(1, 0, 0) },
         uCamUp: { value: new THREE.Vector3(0, 1, 0) },
-        uCore: { value: new THREE.Color(core) },
-        uRim: { value: new THREE.Color(rim) }
+        uGlow: { value: new THREE.Color(glow) }
       },
       transparent: true,
       depthWrite: false,
@@ -154,12 +211,21 @@ export class BallLayer {
     this.count = 0;
   }
 
-  // Bala en (x, y, z) y su sombra en el agua: ancho en m y opacidad dados por la altura relativa del arco
-  push(x: number, y: number, z: number, shadowSizeM: number, shadowAlpha: number): void {
+  // Bala en (x, y, z) y su sombra en el agua: ancho en m y opacidad dados por la altura relativa del arco. style: núcleo y aro
+  // (lineales), tamaño relativo y brillo de una bala especial (1.4); sin él, la rasa
+  push(x: number, y: number, z: number, shadowSizeM: number, shadowAlpha: number, style?: BallStyle): void {
     if (this.count >= this.capacity) return;
     const i = this.count++;
     const b = this.ballData.arrays[0];
     b[i * 4] = x; b[i * 4 + 1] = y; b[i * 4 + 2] = z; b[i * 4 + 3] = 1;
+    const core = style?.core ?? this.normalCore;
+    const rim = style?.rim ?? this.normalRim;
+    const co = this.ballData.arrays[1];
+    const ri = this.ballData.arrays[2];
+    const st = this.ballData.arrays[3];
+    co[i * 3] = core.r; co[i * 3 + 1] = core.g; co[i * 3 + 2] = core.b;
+    ri[i * 3] = rim.r; ri[i * 3 + 1] = rim.g; ri[i * 3 + 2] = rim.b;
+    st[i * 3] = style?.size ?? 1; st[i * 3 + 1] = style?.glowScale ?? 1; st[i * 3 + 2] = style?.glowAlpha ?? 0;
     const f = this.shadowData.arrays[0];
     const d = this.shadowData.arrays[1];
     f[i * 4] = x; f[i * 4 + 1] = z; f[i * 4 + 2] = 0; f[i * 4 + 3] = shadowAlpha;
@@ -187,20 +253,33 @@ export class BallLayer {
   }
 }
 
-// Espuma de contacto bajo cada casco: elipse anular orientada al rumbo, siempre visible (VFX §8)
+// El estilo de una bala especial (1.4; VFX-SPEC §17.4 y §17.5)
+export interface BallStyle {
+  core: THREE.Color; // lineal
+  rim: THREE.Color;
+  size: number; // × el tamaño de la rasa
+  glowScale: number; // 1 sin brillo; 1,9 con Pólvora
+  glowAlpha: number;
+}
+
+// Espuma de contacto bajo cada casco: elipse anular orientada al rumbo, siempre visible (VFX §8). Desde la 1.4, también los
+// halos de los poderes (§17.1, D131): la misma instancia con otra forma y su color
 export class ContactLayer {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   readonly capacity: number;
   private readonly data: ReturnType<typeof instanced>;
+  private readonly foam: THREE.Color;
   private count = 0;
+  halos = 0; // halos de este frame (VFX-33: P_CONTACT ≤ 96 vivas)
 
   constructor(capacity: number, foam: string, renderOrder: number) {
     this.capacity = capacity;
-    this.data = instanced(capacity, [['aFlat', 4], ['aDims', 2]]);
+    this.foam = new THREE.Color(foam);
+    this.data = instanced(capacity, [['aFlat', 4], ['aDims', 2], ['aHalo', 4], ['aColor', 3]]);
     this.mesh = new THREE.Mesh(this.data.geometry, new THREE.ShaderMaterial({
-      vertexShader: flatVertex,
+      vertexShader: contactVertex,
       fragmentShader: contactFragment,
-      uniforms: { uY: { value: 0.02 }, uFoam: { value: new THREE.Color(foam) } },
+      uniforms: { uY: { value: 0.02 } },
       transparent: false,
       blending: THREE.CustomBlending,
       blendSrc: THREE.SrcAlphaFactor,
@@ -218,15 +297,29 @@ export class ContactLayer {
 
   begin(): void {
     this.count = 0;
+    this.halos = 0;
   }
 
   push(x: number, z: number, heading: number, width: number, length: number, alpha: number): void {
-    if (this.count >= this.capacity) return;
+    this.write(x, z, heading, width, length, alpha, 0, 0, 0, 0, this.foam);
+  }
+
+  // Halo de un poder (§17.1): semiejes a (eslora) y b (manga) en m, ancho w del pico en unidades de ρ, velo (× α0), color
+  // lineal y α0. El quad cubre hasta ρ = 1 + 3w, donde la gaussiana ya es < 10⁻⁵
+  pushHalo(x: number, z: number, heading: number, a: number, b: number, w: number, veil: number, color: THREE.Color, alpha: number): void {
+    const k = 2 * (1 + 3 * w);
+    if (this.write(x, z, heading, k * b, k * a, alpha, a, b, w, veil, color)) this.halos++;
+  }
+
+  private write(x: number, z: number, heading: number, width: number, length: number, alpha: number, a: number, b: number, w: number, veil: number, color: THREE.Color): boolean {
+    if (this.count >= this.capacity) return false;
     const i = this.count++;
-    const f = this.data.arrays[0];
-    const d = this.data.arrays[1];
+    const [f, d, h, c] = this.data.arrays;
     f[i * 4] = x; f[i * 4 + 1] = z; f[i * 4 + 2] = heading; f[i * 4 + 3] = alpha;
     d[i * 2] = width; d[i * 2 + 1] = length;
+    h[i * 4] = a; h[i * 4 + 1] = b; h[i * 4 + 2] = w; h[i * 4 + 3] = veil;
+    c[i * 3] = color.r; c[i * 3 + 1] = color.g; c[i * 3 + 2] = color.b;
+    return true;
   }
 
   end(): void {
