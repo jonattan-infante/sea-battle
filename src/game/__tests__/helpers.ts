@@ -1,10 +1,10 @@
 import { NO_FAMILY, PlayerShipClass, TICK_RATE } from '../constants';
 import { GameEvent, Player, Ship, ShipLevels, Upgrades, World } from '../types';
-import { addPlayer, createWorld, drainEvents, PlayerProgress, shipOfPlayer, spawnCaptain, spawnGunboat, spawnMerchant, spawnPirate, step } from '../world';
+import { addPlayer, createWorld, drainEvents, PlayerSeed, shipOfPlayer, spawnCaptain, spawnGunboat, spawnMerchant, spawnPirate, step } from '../world';
 
 // Progreso con las mejoras de la 1.2, que eran del jugador: cada barco con los mismos niveles, la regla de la migración de
 // la 1.3 (Q35), y sin familia
-export function sameLevels(gold: number, upgrades: Upgrades, ownedShips: PlayerShipClass[], activeShip: PlayerShipClass): PlayerProgress {
+export function sameLevels(gold: number, upgrades: Upgrades, ownedShips: PlayerShipClass[], activeShip: PlayerShipClass): PlayerSeed {
   const ships: ShipLevels = {};
   for (const classId of ownedShips) ships[classId] = { ...upgrades };
   return { gold, ships, activeShip, families: [], family: NO_FAMILY };
