@@ -1,7 +1,7 @@
 // E21 — Poderes (GDD §7b, «Reglas»; BACKLOG H-2102): Viento a favor y Pólvora fina, 15 s, enfriamiento de 45 s, los 2 a la
 // vez, y lo que pasa al hundirse, al cambiar de barco, al desconectarse, bajo fuego y en la zona segura. Los pertrechos se
 // dan con el escenario de prueba, sin pasar por la tienda (BACKLOG, «Escenarios de los unitarios»)
-import { DISCONNECT_GRACE, ISLAND_SHAPES_1_1, MAP_1_1, PlayerShipClass, POWER_COOLDOWN, POWER_DURATION, SHIP_CLASSES, TICK_RATE, UNDER_FIRE_WINDOW } from '../constants';
+import { DISCONNECT_GRACE, GAME_MAP, ISLAND_SHAPES_1_1, MAP_1_1, PlayerShipClass, POWER_COOLDOWN, POWER_DURATION, SHIP_CLASSES, TICK_RATE, UNDER_FIRE_WINDOW } from '../constants';
 import { segmentPointDistance } from '../nav';
 import { GameEvent, Player, Ship, Upgrades, World } from '../types';
 import {
@@ -29,7 +29,7 @@ import {
 } from '../world';
 import { angleDelta, distance } from '../vec';
 import { soloSinkCost } from '../stats';
-import { DT, dummy, emptyWorld, placePirate, placePlayer, run, runUntil } from './helpers';
+import { DT, dummy, emptyWorld, placePirate, placePlayer, run, runUntil } from './helpers'; import { ac20Route, hullTouchesIsland } from './ac20-routes';
 
 const N1: Upgrades = { cannons: 1, hull: 1, sails: 1 };
 const lv = (cannons: number, hull: number, sails: number): Upgrades => ({ cannons, hull, sails });
@@ -474,5 +474,58 @@ describe('AC-263 (c) — Con el Viento a favor, el paso de los escollos se compo
     });
     expect({ classId, touched, arrived: t !== Infinity && distance(ship.pos, EAST) <= 2 }).toEqual({ classId, touched: false, arrived: true });
     expect(top).toBeLessThanOrEqual(maxSpeedOf(world, ship) + 1e-9);
+  });
+});
+
+// AC-263 (c) (producto, 2026-11-29, triaje de QA-83 a QA-85): la navegación con el Viento. La ruta que tocó una isla, la 684
+// (desde 0) de las 1 000 de AC-20 con el Bergantín, el Viento y Velas N3 (18 m/s), es un caso fijo de npm test (las 1 000 de
+// cada clase van en test:map11, ac263c-<clase>.test.ts), y la deceleración es la misma que sin Viento: la corrección de
+// moveShip solo cambia la distancia restante con la que la curva de frenado decide cuándo empezar a frenar, no cuánto frena
+describe('AC-263 (c) — Navegación con el Viento: la ruta 684 de AC-20 y la deceleración', () => {
+  interface Sail {
+    touched: boolean;
+    arrived: boolean;
+    maxSpeed: number;
+    maxDecel: number; // la mayor bajada de velocidad por tick, en m/s²
+  }
+  function sail(world: World, from: { x: number; z: number }, to: { x: number; z: number }, heading: number, wind: boolean): Sail {
+    const ship = placePlayer(world, 'a', from.x, from.z, heading);
+    ship.classId = 'brig';
+    const p = world.players.get('a')!;
+    p.ships = { brig: { cannons: 1, hull: 1, sails: 3 } };
+    p.activeShip = 'brig';
+    if (wind) p.powerEnd.wind = Infinity; // el escenario de prueba lo alarga toda la ruta, como ac20RoutesTest
+    moveTo(world, 'a', to);
+    const target = ship.destination!;
+    let touched = false;
+    let maxSpeed = 0;
+    let maxDecel = 0;
+    let prev = ship.speed;
+    const t = runUntil(world, 300, () => {
+      if (hullTouchesIsland(ship.pos.x, ship.pos.z, ship.heading, SHIP_CLASSES.brig.length)) touched = true;
+      maxSpeed = Math.max(maxSpeed, ship.speed);
+      maxDecel = Math.max(maxDecel, (prev - ship.speed) / DT);
+      prev = ship.speed;
+      return ship.destination === null && ship.speed === 0;
+    });
+    return { touched, arrived: t !== Infinity && distance(ship.pos, target) <= 2, maxSpeed, maxDecel };
+  }
+  const route684 = (wind: boolean) => {
+    const r = ac20Route('brig', 684);
+    return sail(createWorld({ seed: 684, spawnNpcs: false, map: GAME_MAP }), r.from, r.to, r.heading, wind);
+  };
+
+  test('la ruta 684 con el Bergantín, el Viento y Velas N3, la que tocó I1 por 0,13 m: a 18 m/s, el casco no toca ninguna isla y llega a ≤ 2 m', () => {
+    const r = route684(true);
+    expect(r.maxSpeed).toBeCloseTo(18, 6);
+    expect({ touched: r.touched, arrived: r.arrived }).toEqual({ touched: false, arrived: true });
+  });
+
+  test('la deceleración no cambia: la mayor bajada de velocidad por tick es el frenado del Bergantín (5 m/s²), con y sin Viento, en la ruta 684 y en una recta de mar abierto', () => {
+    const brake = SHIP_CLASSES.brig.brake;
+    const straight = (wind: boolean) => sail(emptyWorld(1), { x: -300, z: -420 }, { x: 100, z: -420 }, Math.PI / 2, wind);
+    const runs = { 'ruta 684 con Viento': route684(true), 'ruta 684 sin Viento': route684(false), 'recta con Viento': straight(true), 'recta sin Viento': straight(false) };
+    console.log(`AC-263 (c) deceleración máxima (m/s²): ${Object.entries(runs).map(([k, r]) => `${k} ${r.maxDecel.toFixed(4)} (máx. ${r.maxSpeed.toFixed(2)} m/s)`).join(' · ')}`);
+    for (const [label, r] of Object.entries(runs)) expect([label, Math.abs(r.maxDecel - brake) < 1e-9]).toEqual([label, true]);
   });
 });
