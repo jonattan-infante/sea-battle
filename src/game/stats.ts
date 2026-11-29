@@ -52,3 +52,4 @@ export function marksDanger(cost: number): boolean {
 export function tooStrong(npcClassId: string, player: { activeShip: string; ships: ShipLevels }): boolean {
   return marksDanger(soloSinkCost(npcClassId, player));
 }
+// Sonda temporal de AC-232 (c), QA-85 §6 paso 4: este PR no se fusiona
