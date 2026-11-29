@@ -1,7 +1,22 @@
 // Pertrechos del lado del cliente (1.4; GDD §7b; ART-DIRECTION «Pertrechos (1.4)», D136 a D141): qué hace cada tecla y cada
 // botón, por qué una ranura está desactivada y los textos que la explican. Sin DOM ni React, para probarlo con Jest. Solo
 // decide qué enseñar y si vale la pena enviar la intención: el servidor vuelve a validarla (usePower y selectAmmo, world.ts)
-import { AmmoId, NORMAL_AMMO, POWER_COOLDOWN, POWER_DURATION, PowerId, SPECIAL_AMMO_IDS, SpecialAmmoId, StockId } from '../game/constants';
+import {
+  AmmoId,
+  CANNON_LEVELS,
+  NORMAL_AMMO,
+  POWER_COOLDOWN,
+  POWER_DURATION,
+  PowerId,
+  SHIP_CLASSES,
+  SPECIAL_AMMO_IDS,
+  SpecialAmmoId,
+  STOCK_IDS,
+  StockId,
+  UPGRADE_LEVELS,
+  WIND_SPEED_FACTOR
+} from '../game/constants';
+import { effectiveRange, isPower, levelsOf, stockLot, stockMax, stockPrice, volleyAccuracy, volleyDamage } from '../game/stats';
 import type { PlayerView, ShipSnapshot } from '../game/types';
 
 // Lo que se pinta con su color y su icono: los 4 pertrechos y la bala rasa (el botón Munición con la rasa, D141)
@@ -155,3 +170,68 @@ export function ammoButton(loaded: AmmoId, stock: Record<StockId, number>): Ammo
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
+
+// ---- La pestaña Pertrechos del Astillero (D142; AC-262; GDD §7b, punto 8) ----
+// Las cifras salen de las constantes y de los niveles del barco activo, no de una copia del texto: con la Fragata con Cañones
+// N3 y Velas N3, «Precisión 80 % → 95 %» y «Alcance 80 → 95 m · daño 48 → 38»
+
+export interface PwEffect {
+  label: string;
+  from: string;
+  to: string; // con la unidad: «15 m/s», «95 %», «95 m»
+}
+
+export interface PwCard {
+  id: StockId;
+  title: string;
+  effects: PwEffect[];
+  power: boolean; // la línea de uso: «Dura 15 s · otra vez a los 45 s» o «1 carga por andanada, acierte o no»
+  price: number;
+  lotText: string; // «1 carga», «20 andanadas»
+  have: number;
+  max: number;
+  unit: string; // «cargas» o «andanadas»
+  full: boolean; // «Lleno»: el lote pasaría del tope
+  missing: number; // «Te faltan N»; 0 si le llega el oro
+}
+
+const dec = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+
+export function pwCards(player: Pick<PlayerView, 'activeShip' | 'ships' | 'stock' | 'gold'>): PwCard[] {
+  const levels = levelsOf(player, player.activeShip);
+  const cannon = CANNON_LEVELS[levels.cannons - 1];
+  const speed = SHIP_CLASSES[player.activeShip].maxSpeed * UPGRADE_LEVELS.sails.multipliers[levels.sails - 1];
+  const pct = (a: number) => `${Math.round(a * 100)} %`;
+  const effects: Record<StockId, PwEffect[]> = {
+    wind: [{ label: 'Velocidad', from: dec(speed), to: `${dec(speed * WIND_SPEED_FACTOR)} m/s` }],
+    powder: [{ label: 'Daño por bala', from: String(cannon.damage), to: String(volleyDamage(cannon.damage, NORMAL_AMMO, true)) }],
+    calibrated: [{ label: 'Precisión', from: pct(cannon.accuracy), to: pct(volleyAccuracy(cannon.accuracy, 'calibrated')) }],
+    light: [
+      { label: 'Alcance', from: String(cannon.range), to: `${effectiveRange(cannon.range, 'light')} m` },
+      { label: 'daño', from: String(cannon.damage), to: String(volleyDamage(cannon.damage, 'light', false)) }
+    ]
+  };
+  return STOCK_IDS.map((id) => {
+    const power = isPower(id);
+    const lot = stockLot(id);
+    const have = player.stock[id] ?? 0;
+    const max = stockMax(id);
+    const price = stockPrice(id);
+    return {
+      id,
+      title: PW_NAMES[id],
+      effects: effects[id],
+      power,
+      price,
+      lotText: power ? `${lot} ${lot === 1 ? 'carga' : 'cargas'}` : `${lot} andanadas`,
+      have,
+      max,
+      unit: power ? 'cargas' : 'andanadas',
+      full: have + lot > max,
+      missing: Math.max(0, price - player.gold)
+    };
+  });
+}
+
+// El barco de las cifras, en la línea de arriba: «Cifras de tu Fragata»
+export const pwShipName = (classId: string) => SHIP_CLASSES[classId]?.label ?? classId;

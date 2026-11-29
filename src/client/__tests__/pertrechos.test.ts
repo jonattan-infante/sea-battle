@@ -12,7 +12,8 @@ import {
   powerBlock,
   powerRefusal,
   powerSeconds,
-  powerSlot
+  powerSlot,
+  pwCards
 } from '../pertrechos';
 
 const stock = (s: Partial<Record<StockId, number>>): Record<StockId, number> => ({ wind: 0, powder: 0, calibrated: 0, light: 0, ...s });
@@ -117,5 +118,27 @@ describe('AC-276 y D137: lo que enseña cada ranura', () => {
   test('el barrido se vacía con el activo y se llena con el enfriamiento', () => {
     expect(powerSlot('wind', facts({ serverTime: 107.5, end: 115, cooldownEnd: 145 })).sweep).toBeCloseTo(0.5, 5);
     expect(powerSlot('wind', facts({ serverTime: 122.5, end: 115, cooldownEnd: 145 })).sweep).toBeCloseTo(0.5, 5);
+  });
+});
+
+describe('AC-262 y D142: las tarjetas de la pestaña Pertrechos, con las cifras del barco activo', () => {
+  const fx = (c: { effects: { label: string; from: string; to: string }[] }) => c.effects.map((e) => `${e.label} ${e.from} → ${e.to}`).join(' · ');
+  test('Fragata con Cañones N3 y Velas N3 y 250 de oro (el ejemplo de la lámina E)', () => {
+    const cards = pwCards({ activeShip: 'frigate', ships: { frigate: { cannons: 3, hull: 3, sails: 3 } }, stock: stock({ wind: 1, powder: 5, calibrated: 13, light: 20 }), gold: 250 });
+    expect(cards.map(fx)).toEqual(['Velocidad 12 → 15 m/s', 'Daño por bala 48 → 60', 'Precisión 80 % → 95 %', 'Alcance 80 → 95 m · daño 48 → 38']);
+    expect(cards.map((c) => [c.id, c.price, c.lotText, `${c.have} / ${c.max} ${c.unit}`, c.full, c.missing])).toEqual([
+      ['wind', 100, '1 carga', '1 / 5 cargas', false, 0],
+      ['powder', 100, '1 carga', '5 / 5 cargas', true, 0],
+      ['calibrated', 300, '20 andanadas', '13 / 100 andanadas', false, 50],
+      ['light', 300, '20 andanadas', '20 / 100 andanadas', false, 50]
+    ]);
+  });
+  test('otro barco activo, la Balandra a nivel 1: las cifras cambian con él', () => {
+    const cards = pwCards({ activeShip: 'sloop', ships: { sloop: { cannons: 1, hull: 1, sails: 1 } }, stock: stock(STARTER_STOCK), gold: 1000 });
+    expect(cards.map(fx)).toEqual(['Velocidad 14 → 17,5 m/s', 'Daño por bala 30 → 38', 'Precisión 70 % → 85 %', 'Alcance 60 → 75 m · daño 30 → 24']);
+  });
+  test('«Lleno» cuando el lote pasaría del tope: 81 de munición sí, 80 no (AC-260 d)', () => {
+    const at = (n: number) => pwCards({ activeShip: 'sloop', ships: { sloop: { cannons: 1, hull: 1, sails: 1 } }, stock: stock({ calibrated: n }), gold: 1000 })[2].full;
+    expect([at(80), at(81)]).toEqual([false, true]);
   });
 });

@@ -4,7 +4,10 @@
 // calibrada). Las pistas de primera sesión van vistas, como en las capturas; la bienvenida (D143), si sale, se cierra.
 // Lo que controla el HUD se cuenta en frames (la regla de O-157 y O-158): los ms van al log y solo se asertan a ≥ 30 fps
 import { expect, Page, test } from '@playwright/test';
+import { PORTS } from '../playwright.config';
 import { PERTRECHOS } from '../server/scenarios';
+import { pwCards } from '../src/client/pertrechos';
+import type { PlayerView } from '../src/game/types';
 import { DebugShip, enterGame, installCommitCounter, commits, me, ships, trackSocket, waitFor } from './helpers';
 import { intents, intentNames, Net, sailTo, volleysBy } from './net';
 import { OwnServer, startOwnServer } from './own-server';
@@ -411,5 +414,84 @@ test.describe('Pertrechos, móvil @mobile ("pertrechos")', () => {
     // (d): ni moveTo ni objetivo
     expect(intentNames(net).filter((n) => !PW_INTENTS.has(n))).toEqual([]);
     expect(await page.evaluate(() => (window.__SEA_BATTLE__!.hud() as { selectedId: string | null }).selectedId)).toBeNull();
+  });
+});
+
+// AC-262 (D142, PT-9): la pestaña Pertrechos en los 3 tamaños, con las cifras del barco activo frente a las constantes (pwCards,
+// la misma función que pinta la tienda, con los niveles y el oro que da el servidor), con 2 barcos distintos: la Fragata con
+// todo a N3 ("pertrechos") y la Balandra a nivel 1 (el servidor "shipyard" del harness)
+async function checkShopTab(page: Page, label: string): Promise<void> {
+  await page.keyboard.press('p').catch(() => {});
+  if (!(await page.getByTestId('shop').isVisible())) await page.getByTestId(label.startsWith('1440') ? 'btn-port' : 'm-port').click();
+  await expect(page.getByTestId('shop')).toBeVisible();
+  await page.getByTestId('tab-pertrechos').click();
+  await expect(page.getByTestId('pw-tab')).toBeVisible();
+  const player = (await page.evaluate(() => window.__SEA_BATTLE__!.player())) as PlayerView;
+  const want = pwCards(player);
+  for (const c of want) {
+    const effect = c.effects.map((e) => `${e.label} ${e.from} → ${e.to}`).join(' · ');
+    await expect(page.getByTestId(`pw-effect-${c.id}`)).toHaveText(effect);
+    await expect(page.getByTestId(`pw-stock-${c.id}`)).toHaveText(`${c.have.toLocaleString('es-ES')} / ${c.max.toLocaleString('es-ES')} ${c.unit}`);
+    if (c.full) await expect(page.getByTestId(`pw-full-${c.id}`)).toHaveText('Lleno');
+    else {
+      const card = page.getByTestId(`pw-card-${c.id}`);
+      await expect(card.locator('.card__price')).toHaveText(String(c.price));
+      await expect(card.locator('.pw-lot')).toHaveText(`· ${c.lotText}`);
+      if (c.missing > 0) {
+        await expect(card.locator('.card__why')).toHaveText(`Te faltan ${c.missing}`);
+        await expect(page.getByTestId(`buy-${c.id}`)).toBeDisabled();
+      }
+    }
+  }
+  await expect(page.locator('.pw-intro')).toContainText('Opcionales:');
+  // Ningún texto recortado y, en escritorio, el panel dentro de 880 × 672 (D85)
+  const clipped = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-testid="pw-tab"] .card__stats, [data-testid="pw-tab"] .card__title, [data-testid="pw-tab"] .card__foot, .pw-intro, .pw-section')]
+      .filter((e) => e.scrollWidth > e.clientWidth + 1)
+      .map((e) => e.textContent)
+  );
+  expect(clipped, `${label}: textos recortados`).toEqual([]);
+  const panel = (await page.locator('.shop').boundingBox())!;
+  console.log(`AC-262 (${label}, ${player.activeShip}): panel ${Math.round(panel.width)} × ${Math.round(panel.height)} · ${want.map((c) => `${c.id} ${c.effects.map((e) => `${e.from}→${e.to}`).join('/')}`).join(' · ')}`);
+  if (label.startsWith('1440')) {
+    expect(panel.width).toBeLessThanOrEqual(880);
+    expect(panel.height).toBeLessThanOrEqual(672);
+  }
+}
+
+test.describe('AC-262: la pestaña Pertrechos', () => {
+  let server: OwnServer;
+  test.beforeAll(async () => {
+    server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'pertrechos' });
+  });
+  test.afterAll(async () => {
+    await server?.kill();
+  });
+
+  test('1440×900: la Fragata y la Balandra; comprar sube las cargas sin cerrar la tienda', async ({ page }) => {
+    test.setTimeout(120_000);
+    await enter(page, server);
+    await checkShopTab(page, '1440×900');
+    await page.getByTestId('buy-wind').click();
+    await expect(page.getByTestId('pw-stock-wind')).toHaveText('4 / 5 cargas');
+    await expect(page.getByTestId('shop-gold')).toContainText('150');
+    await expect(page.getByTestId('shop')).toBeVisible();
+    await expect(page.getByTestId('pw-card-calibrated').locator('.card__why')).toHaveText('Te faltan 150');
+    // El otro barco: la Balandra a nivel 1 del servidor "shipyard"
+    await page.keyboard.press('Escape');
+    await page.addInitScript(() => localStorage.setItem('sea-battle-guest-id', `pw${Math.random().toString(36).slice(2, 10)}`));
+    await enterGame(page, `http://localhost:${PORTS.empty}`);
+    await closeWelcome(page);
+    await checkShopTab(page, '1440×900');
+  });
+
+  test('390×844 y 844×390 @mobile', async ({ page }) => {
+    test.setTimeout(120_000);
+    await enter(page, server);
+    await checkShopTab(page, '390×844');
+    await page.getByTestId('shop').locator('.shop__close').tap();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(400);
+    await checkShopTab(page, '844×390');
   });
 });

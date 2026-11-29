@@ -20,10 +20,12 @@ import {
   upgradePrice
 } from '../../game/constants';
 import { levelsOf } from '../../game/stats';
+import { shopItemId } from '../../game/protocol';
 import { PlayerView, Upgrades } from '../../game/types';
 import { levelOf } from '../../game/xp';
 import { PORT_FIRE_TOAST_KEY, portBlockReason, portUnderFireText, SHOP_UNAVAILABLE } from '../../client/hud-logic';
 import { useHud } from '../../client/hud-store';
+import { PW_KEYS, pwCards, PwCard, pwShipName } from '../../client/pertrechos';
 import { previewAlt, SHIP_PREVIEW_SIZE, SHIP_PREVIEWS } from '../../client/ship-previews';
 import {
   FAMILY_CARDS,
@@ -38,7 +40,7 @@ import {
 } from '../../client/shop-logic';
 import { RankBadge } from './badges';
 import type { HudActions } from './Hud';
-import { ChevronLeft, Close, CloudOff, Coins, Crosshair, Sailboat, Shield, Wrench } from './icons';
+import { ChevronLeft, Close, CloudOff, Coins, Crosshair, PwIcon, Sailboat, Shield, Wrench } from './icons';
 
 const fmt = (n: number) => n.toLocaleString('es-ES');
 const dec = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
@@ -329,7 +331,93 @@ function FamilyTab({ player, locked, actions }: { player: PlayerView; locked: bo
   );
 }
 
-type Tab = 'ships' | 'family';
+// ---------- La pestaña Pertrechos (1.4; D142; AC-262) ----------
+// 4 tarjetas como las de hoy, con un medallón oscuro para el icono (el turquesa sobre el papel daría 1,5:1), las cargas sobre
+// el tope, el efecto con las cifras del barco activo (pwCards, de las constantes), la duración y el enfriamiento o el gasto,
+// el precio con el lote y uno de 3 pies: «Comprar», «Te faltan N» con el botón desactivado o el sello «Lleno». Comprar no
+// cierra la tienda: suben las cargas y la tarjeta late en oro 300 ms (§14)
+function PwCardView({ card, locked, flash, onBuy }: { card: PwCard; locked: boolean; flash: boolean; onBuy: () => void }) {
+  return (
+    <article className={`card pw-${card.id} ${flash ? 'is-bought' : ''}`} data-testid={`pw-card-${card.id}`}>
+      <div className="card__icon card__icon--pw"><PwIcon kind={card.id} size={36} /></div>
+      <div className="card__body">
+        <div className="card__title">
+          <span>{card.title}</span>
+          <span className="pw-stock" data-testid={`pw-stock-${card.id}`} data-have={card.have} data-max={card.max}>
+            {fmt(card.have)} / {fmt(card.max)} <small>{card.unit}</small>
+          </span>
+        </div>
+        <div className="card__stats" data-testid={`pw-effect-${card.id}`}>
+          {card.effects.map((e, i) => (
+            <React.Fragment key={e.label}>
+              {i > 0 && ' · '}
+              {e.label} <b>{e.from} → {e.to}</b>
+            </React.Fragment>
+          ))}
+        </div>
+        <div className="card__stats" data-testid={`pw-use-${card.id}`}>
+          {card.power ? (
+            <>Dura <b>15 s</b> · otra vez a los <b>45 s</b></>
+          ) : (
+            <><b>1 carga por andanada</b>, acierte o no</>
+          )}
+        </div>
+        <div className="card__foot">
+          {card.full ? (
+            <span className="stamp" data-testid={`pw-full-${card.id}`}>Lleno</span>
+          ) : (
+            <>
+              {card.missing > 0 && <span className="card__why">Te faltan {fmt(card.missing)}</span>}
+              <span className="card__price"><Coins size={16} /> {fmt(card.price)}</span>
+              <span className="pw-lot">· {card.lotText}</span>
+              <button type="button" className="btn btn--primary" disabled={locked || card.missing > 0} onClick={onBuy} data-testid={`buy-${card.id}`}>
+                Comprar
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function PertrechosTab({ player, locked, actions }: { player: PlayerView; locked: boolean; actions: HudActions }) {
+  const cards = pwCards(player);
+  const [flash, setFlash] = useState<string | null>(null);
+  const prev = useRef(player.stock);
+  // Borde dorado de 300 ms en el pertrecho recién comprado (sube su cargas)
+  useEffect(() => {
+    const before = prev.current;
+    prev.current = player.stock;
+    const bought = cards.find((c) => c.have > (before[c.id] ?? 0) && c.have - (before[c.id] ?? 0) >= (c.power ? 1 : 20));
+    if (!bought) return;
+    setFlash(bought.id);
+    const id = setTimeout(() => setFlash(null), 300);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.stock]);
+  const section = (power: boolean) => (
+    <div className="shop__grid">
+      {cards.filter((c) => c.power === power).map((c) => (
+        <PwCardView key={c.id} card={c} locked={locked} flash={flash === c.id} onBuy={() => actions.buy(shopItemId({ kind: 'stock', id: c.id }))} />
+      ))}
+    </div>
+  );
+  return (
+    <div data-testid="pw-tab">
+      <div className="pw-intro">
+        <span><b>Opcionales:</b> el juego se juega igual sin ellos. Se gastan al usarlos y valen en todos tus barcos.</span>
+        <span style={{ flex: 'none' }} data-testid="pw-ship">Cifras de tu <b>{pwShipName(player.activeShip)}</b></span>
+      </div>
+      <div className="pw-section">Poderes <small>· se activan con {PW_KEYS.wind} y {PW_KEYS.powder}</small></div>
+      {section(true)}
+      <div className="pw-section">Munición especial <small>· se carga con {PW_KEYS.calibrated} y {PW_KEYS.light}; la bala rasa es infinita</small></div>
+      {section(false)}
+    </div>
+  );
+}
+
+type Tab = 'ships' | 'family' | 'pertrechos';
 
 export default function Shop({ actions }: { actions: HudActions }) {
   const player = useHud((s) => s.player);
@@ -375,7 +463,7 @@ export default function Shop({ actions }: { actions: HudActions }) {
     if (tab === 'ships' && view === null && listScroll.current !== null) {
       box.scrollTop = listScroll.current;
       listScroll.current = null;
-    } else if (view !== null || tab === 'family') box.scrollTop = 0;
+    } else if (view !== null || tab !== 'ships') box.scrollTop = 0;
   }, [view, tab]);
 
   // Borde dorado de 300 ms en la mejora recién comprada, la del barco que sea
@@ -403,7 +491,7 @@ export default function Shop({ actions }: { actions: HudActions }) {
   };
   const showTab = (next: Tab) => {
     if (next === 'ships' && view !== null) setView(null); // la pestaña Barcos, marcada, también vuelve a la lista
-    else if (next === 'family') {
+    else if (next !== 'ships') {
       if (view !== null) setView(null);
       listScroll.current = null;
     }
@@ -421,11 +509,14 @@ export default function Shop({ actions }: { actions: HudActions }) {
         <div className="shop__tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'ships'} className={`shop__tab ${tab === 'ships' ? 'is-active' : ''}`} onClick={() => showTab('ships')} data-testid="tab-ships">Barcos</button>
           <button type="button" role="tab" aria-selected={tab === 'family'} className={`shop__tab ${tab === 'family' ? 'is-active' : ''}`} onClick={() => showTab('family')} data-testid="tab-family">Familia</button>
+          <button type="button" role="tab" aria-selected={tab === 'pertrechos'} className={`shop__tab ${tab === 'pertrechos' ? 'is-active' : ''}`} onClick={() => showTab('pertrechos')} data-testid="tab-pertrechos">Pertrechos</button>
         </div>
         {locked && <div className="shop__unsaved" role="status" data-testid="shop-unsaved"><CloudOff size={16} /> {SHOP_UNAVAILABLE}</div>}
         <div className="shop__body" ref={body} data-testid="shop-body">
           {tab === 'family' ? (
             <FamilyTab player={player} locked={locked} actions={actions} />
+          ) : tab === 'pertrechos' ? (
+            <PertrechosTab player={player} locked={locked} actions={actions} />
           ) : view !== null && player.ships[view] ? (
             <UpgradesView
               classId={view}
