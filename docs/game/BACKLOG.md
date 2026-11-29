@@ -4138,3 +4138,100 @@ Así que el respaldo a WebGL 2 es obligatorio durante un tiempo. `WebGPURenderer
 - **dev-sync-131 lo hace en un PR pequeño y aparte, contra `feat/release-1-4-v2`.** No va en el #129: el job es infraestructura y vale para cualquier versión, y así el QA del #129 se queda en el arnés.
 - **QA de ese PR:** lee el job en `ci.yml` y un dispatch de humo, con el log que exige la regla de ruido.
 - **Después:** el #129 se rebasa encima, y su corrida oficial y el control del mutante se lanzan sobre la cabeza del #129. QA lee los 2 artefactos y da el veredicto de AC-280 (d), O-257 y O-259.
+
+## Aceptación y triaje de QA-97
+*Lo decide producto el 2026-11-29, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-29-97.md` (PR #133, `839d9ca` sobre `feat/release-1-4-v2`; sin commitear, en la rama `docs/qa-97`, desde `fc7abae`). Los ids O-265 a O-268 los puso QA y no chocan: producto los buscó en todo el árbol de `docs/qa-97` (sin `node_modules` ni `qa-artifacts`) y solo salen en ese informe. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el PR #133 se acepta y puede fusionarse ya en `feat/release-1-4-v2`.** Ninguno de los 4 hallazgos puede dar un veredicto falso (QA-97, resumen). O-265 sigue en P2 y **entra en el #129 antes de su oficial**, junto con O-266: los 2 solo pueden dejar la oficial en NO VERIFICADO, y los 2 se arreglan en el arnés que el #129 ya cambia. O-267 y O-268 (P3) van en un PR pequeño del job, antes del PR de la versión 1.4. Desde hoy, todo NO VERIFICADO de una oficial en el runner se relanza sobre el mismo SHA, y 2 seguidas vuelven a producto (§3).
+
+### 1. Lo que se acepta
+- **El #133 entero** (QA-97: 21 APROBADOS, 0 FALLAS).
+  - El job cumple punto por punto la decisión «AC-142: la corrida oficial de `test:stress`, en un runner de la CI» (§4.1 a §4.8).
+  - La regla según N es la decidida, y con N = 12 queda como antes (§4.9).
+  - El log da lo que pide la regla de ruido (§4.11).
+  - Ningún deploy corre en un dispatch, el job solo tiene `contents: read` y no usa secretos (§4.15 a §4.17).
+  - El resto de la CI no cambia (§4.19 a §4.21).
+- **El control del entorno: hecho.** La fuga de 256 B por frame cae por `memoria-externa` con +14,6 MB, la misma cifra que QA-20 en el Mac (§4.12 a §4.14). Se cumple «hay que ver una vez que en el runner también cazan la fuga» (`:4135`).
+- **El control sobre la cabeza del #129 se mantiene** (`:4140`). Ya no prueba el entorno, sino el arnés final, que el #129 cambia (`bot.ts` y, con O-266, `run.ts`). Va en paralelo con la oficial y no la retrasa.
+- **§4.22, el modo `official` en un run real, sigue NO VERIFICABLE hasta la primera oficial del #129.** QA lo da por cumplido si el job sale en verde solo con «Salida de run.ts: 0», y en rojo con cualquier otra salida. Si no, es un hallazgo P2 del job, y esa corrida no da veredicto de AC-280 (d).
+- **Por qué los hallazgos no frenan la fusión:**
+  - O-265 y O-266 solo pueden dar NO VERIFICADO;
+  - O-267 solo afecta al humo, que no da veredicto;
+  - O-268 es la fuerza de los tests, y el contenido del job es correcto hoy: los deploys salen `skipped` en los 4 dispatches y el job no tiene ningún `secrets.` (§4.15 y §4.16).
+  - Frenar el #133 no arregla ninguno, y retrasa la oficial del #129.
+
+### 2. Hallazgos
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-265 | P2 | **P2 de la 1.4, antes de la oficial del #129** | **Se acepta la causa (los 5 porqués de QA-97 §7) y las propuestas (a), (b) y (d)**, con una regla más: tras responder, el bot no vuelve a reparar mientras dure ese combate. La (c) cambia con el humo (§3). La letra de la carga de AC-142 se precisa abajo | dev-sync-131, **en el #129**, antes de su oficial | Abajo |
+| O-266 | P3 | P3, en el #129 | **Se acepta la propuesta.** Esperar a que la carga baje no es aflojar la regla (abajo). Va en el #129 porque es el mismo riesgo para la misma oficial, y vive en `run.ts`, que es arnés y no job | dev-sync-131, en el #129, con O-265 | Abajo |
+| O-267 | P3 | P3 | **Se acepta lo esperado por QA:** el humo solo pasa si el arnés llegó a evaluar | dev (dev-sync-131 al terminar el #129, o quien asigne el lead), en un PR pequeño del job contra la v2, con O-268. Antes del PR de la versión 1.4. No frena la oficial del #129 | (1) El humo pasa solo con salida 2, `stress.json` con `checks` y el motivo de corrida corta. Con salida 0, con 1 o con 2 sin `checks`, queda en rojo. (2) Lo fija `ci-workflow.test.ts`, y el mutante que vuelve a `test "$code" -ne 1` cae por aserción. (3) 1 dispatch de humo sobre la cabeza del PR sale en verde: la condición nueva no rechaza un humo bueno |
+| O-268 | P3 | P3 | **Se aceptan (a), (b) y (c).** En (b), **la expresión entera** de los 2 `if:` de deploy: cambiar una condición de deploy tiene que obligar a cambiar el test a propósito, que es lo que protege la regla de deploys de `CLAUDE.md` | El mismo PR que O-267 | (a) `thresholds.test.ts` añade N = 3 (NO VERIFICADO por máquina, contra el 4 literal y no contra `MIN_CORES`) y N = 5 (límites 2,5 y 4). (b) `ci-workflow.test.ts` fija, con igualdad y espacios normalizados, el `if:` de `deploy-staging` y el de `deploy-production`, y que el job `stress` no contiene `secrets.`. (c) Los 5 mutantes vivos de QA-97 (M5, M7, W4, W8 y W9, de 4 clases) caen por aserción, con log |
+
+**O-265: la letra nueva de la reparación de los de PvE.** Sustituye la viñeta «Los de PvE reparan…» de la carga de AC-142 (`:1249`). La de los de PvP (`:1250`) no cambia.
+- **Letra:** los de PvE reparan por debajo del 40 % de vida y siguen hasta el 80 % (como AC-60).
+  - **Si reparan con un atacante,** es decir, un barco vivo, NPC o jugador, que los tiene como objetivo (`t`) y al que pueden atacar ya (zona segura y protección, como `canAttackNow`), **y en los últimos 10 s de reparación la vida subió menos de 10 puntos de la máxima, dejan de reparar y atacan a ese atacante.** Si hay varios, al más cercano.
+  - **No vuelven a reparar mientras dure ese combate:** hasta que uno de los dos se hunda, el atacante deje de tenerlos como objetivo o se separen a más de 200 m.
+- **Por qué 10 s y 10 puntos** (GDD §8, `GDD.md:690-697`):
+  - sin fuego, la reparación da 4 %/s, 40 puntos en 10 s; bajo fuego, 1,5 %/s, como mucho 15 puntos si no recibe daño;
+  - contra un pirata (11,7 DPS frente a los 800 HP de la Balandra, 1,46 %/s), la ganancia neta es casi 0: es el atasco de 172 a 179 s de QA-97;
+  - con menos de 10 puntos en 10 s, el bot tardaría más de 40 s en pasar del 40 % al 80 %, y esa es la reparación que se corta;
+  - es la lectura de diseño de §8: «Reparar en combate solo da tiempo; no sirve para tanquear».
+- **Por qué atacar y no huir:** huir tampoco dispara, así que no quita la causa del 7 de 8. El de PvP ya responde así a los jugadores (`e2e/stress/bot.ts:421-423`).
+- **Por qué no se baja el mínimo de 8:** la causa es del bot, no del servidor (QA-97 §7), y «no se afloja de antemano» (`:4126`).
+- **Lo que puede mover:** un bot de PvE que responde a un jugador suma hundimientos de PvP, y los mínimos son «≥», así que no estorba. Que la regla deje al peor bot en ≥ 8 en todas las corridas es HIPÓTESIS: lo dirá la oficial.
+- **Con O-259:** responder es empezar un combate, así que el bot carga la especial como en cualquier otro (opción A, `:3961`).
+
+**Criterio de cierre de O-265:**
+1. **Unitarios en `e2e/stress/__tests__/bot.test.ts`**, con frames como los que ya usa:
+   - (a) un bot de PvE que repara, con un pirata que lo tiene como objetivo y la vida quieta, envía `attack` a ese pirata en ≤ 10,25 s (10 s más 1 decisión de 250 ms) desde el `repair` reflejado;
+   - (b) lo mismo, pero con la vida subiendo ≥ 10 puntos en 10 s: sigue reparando y no envía `attack`. Si después la vida se queda quieta, envía `attack` en ≤ 10,25 s desde ese momento;
+   - (c) tras ese `attack`, con el pirata aún atacándole y la vida por debajo del 40 %, no envía `repair` en los 10 s siguientes;
+   - (d) con el atacante protegido por la zona segura, no envía `attack`.
+2. **Mutantes de control** (la regla de los mutantes, sobre una copia `git archive`):
+   - (M1) sin la regla nueva: cae (a);
+   - (M2) responder siempre que haya un atacante, sin mirar la vida: cae (b);
+   - (M3) una sola ventana de 10 s desde el `repair`, sin volver a mirar: cae la segunda parte de (b);
+   - (M4) volver a reparar en la decisión siguiente al `attack`: cae (c).
+3. **El informe de la corrida da, por bot, los minutos con disparos y los huecos de ≥ 90 s sin órdenes medidas que empiezan con un `repair`** (lo que mide `huecos.py` de QA-97). En la oficial del #129 no hay ninguno de esos huecos. Si la oficial deja al peor bot por debajo de 8 sin ningún hueco así, la causa es otra: hallazgo nuevo, no O-265.
+4. **Con O-265 aceptado, F2 se cierra** (`:1297`): ya tiene traza, causa y arreglo.
+
+**O-266: la espera antes de la primera comprobación de carga.**
+- **Esperar no es aflojar.** La letra pide la carga ≤ N/2 «antes de arrancar el servidor y los bots» (`:4123`), y se sigue midiendo en ese punto y con la misma cota. A 3 s del fin del build, la media de 1 min todavía medía el build y no la máquina. El script oficial del Mac ya esperaba a tener 5 GB libres.
+- **Criterio:**
+  1. Antes de la comprobación «antes de arrancar el servidor», `run.ts` lee la carga de 1 min cada ≤ 5 s hasta que es ≤ N/2, con un tope de 180 s. Si a los 180 s sigue por encima, NO VERIFICADO por ruido, como hoy.
+  2. La cota y la comprobación «antes de los bots» no cambian.
+  3. El log y `resumen.md` dan la carga al empezar a esperar, los segundos de espera y la carga con la que arranca.
+  4. Un unitario con reloj y carga falsos, con N = 4: con 2,6, 2,3 y 1,9, arranca en la 3.ª lectura y apunta la espera; con 2,5 fija, da NO VERIFICADO a los 180 s, ni antes ni después. Mutantes: sin espera, cae el 1.º caso; sin tope, cae el 2.º.
+- **El coste:** como mucho 3 min más en un job de unos 15, con 45 de `timeout-minutes` (QA-97 §3).
+
+### 3. Los NO VERIFICADO de la oficial en el runner, y el humo de O-259
+*Unifica la última viñeta de la regla de ruido del runner (`:4126`) y la condición de relanzar de O-257 (`:3951`). Responde a la (d) de O-265.*
+- **Todo dispatch `official` sobre el SHA que se evalúa cuenta como corrida oficial,** se lance desde la rama que se lance, y no se reetiqueta como humo después de ver el resultado.
+- **Un NO VERIFICADO, por cualquier causa** (máquina, ruido, la carga del «dado» o la de pertrechos de O-259), se relanza sobre el mismo SHA, sin cambios, con el informe por bot en el PR.
+  - **2 seguidas, por cualquier causa, vuelven a producto** con los 2 logs y los 2 artefactos. No se afloja nada de antemano.
+  - Relanzar no puede esconder un fallo: un rojo con el ruido dentro es RECHAZADO aunque falte carga (QA-97 §4.14).
+- **Una excepción, la de O-259:** si algún bot da menos de 10 intenciones de pertrechos, vuelve a producto a la primera, con las cifras de cada bot. Es lo que hacía el humo de 10 min (`:3972`).
+- **El humo de 10 min de O-259 deja de ser obligatorio.** Se pidió cuando la oficial reservaba una máquina con poca RAM. En el runner cuesta lo mismo que el humo, y su NO VERIFICADO no aprueba nada. Dev puede correr humos donde quiera, también en local si la RAM lo permite, pero no dan veredicto. La (c) de O-265 pasa al punto 3 de su criterio, sobre la oficial.
+- **El control no se repite** al relanzar la oficial sobre el mismo SHA. Si el SHA cambia, se lanzan los 2 otra vez.
+
+### 4. Orden y responsables
+
+```
+ahora         el #133 se fusiona en la v2 (base distinta de main: no dispara ningún deploy)
+   |
+dev-sync-131  rebasa el #129 sobre la v2 y añade O-265 y O-266, con unitarios y mutantes;
+   |          CI completa en verde (decisión 8 de «QA-86, QA-87 y QA-88»)
+   |
+dev-sync-131  lanza los 2 dispatches sobre la cabeza del #129, en paralelo: official y control
+   |
+QA            lee el diff del #129 y los 2 artefactos: AC-280 (d), O-257, O-259, O-265, O-266
+   |          y §4.22 de QA-97; comprueba que el SHA del log es la cabeza del #129
+   |
+dev           PR del job con O-267 y O-268, contra la v2; QA lo lee con sus 6 mutantes y su humo.
+              Antes del PR de la versión 1.4; no frena nada de lo de arriba
+```
+
+- Si QA pide un cambio en el #129 después de lanzar los dispatches, el SHA cambia, y la oficial y el control se repiten (§3).
+- **E21 tras QA-97, sin cambios en lo hecho.** Siguen abiertos: AC-277, AC-280 (d) (O-257, O-259 y ahora O-265), AC-281 (c) a (e), AC-285 y AC-289.
