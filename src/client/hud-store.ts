@@ -288,10 +288,12 @@ export function familyArrived(player: Pick<PlayerView, 'family' | 'families'>): 
 // Sale una vez por entrada con los pertrechos de bienvenida (Welcome.starter: jugador nuevo, fila v: 1 a v: 3 o invitado),
 // cuando no queda ninguna pista de primera sesión y la portada de la entrada ya se quitó, y se cierra con ✕, con el primer uso
 // de un pertrecho, al abrir el puerto o a los 20 s desde que se ve (AC-261 f: no desde el Welcome, que llega con la portada
-// puesta; en una entrada lenta, el tiempo se lo comía la portada). Sin modal: no para el juego
+// puesta; en una entrada lenta, el tiempo se lo comía la portada). Los 20 s cuentan desde el primer frame con el panel
+// montado (O-258): no al pasar a «open», porque en una máquina lenta ese primer frame tarda ~0,5 s. Sin modal: no para el juego
 export const PW_WELCOME_MS = 20_000;
 let pwWelcomeTimer: ReturnType<typeof setTimeout> | undefined;
 let pwWelcomeShown = false; // ya salió en esta entrada: una reconexión (otra bienvenida del servidor) no la repite
+let pwWelcomeArmed = false; // su temporizador ya arrancó en esta apertura: otro frame no lo reinicia
 
 export function pwWelcomeArrived(starter: boolean): void {
   if (pwWelcomeShown || useHud.getState().pwWelcome !== 'none') return;
@@ -307,13 +309,21 @@ export function openPwWelcome(): void {
   const s = useHud.getState();
   if (s.pwWelcome !== 'waiting' || !s.entryShown) return;
   pwWelcomeShown = true;
-  useHud.setState({ pwWelcome: 'open' });
+  pwWelcomeArmed = false;
   clearTimeout(pwWelcomeTimer);
+  useHud.setState({ pwWelcome: 'open' });
+}
+
+// PwWelcome (Hud.tsx) la llama en el primer requestAnimationFrame después de montarse el panel (O-258): ahí empiezan los 20 s
+export function startPwWelcomeTimer(): void {
+  if (pwWelcomeArmed || useHud.getState().pwWelcome !== 'open') return;
+  pwWelcomeArmed = true;
   pwWelcomeTimer = setTimeout(dismissPwWelcome, PW_WELCOME_MS);
 }
 
 export function dismissPwWelcome(): void {
   clearTimeout(pwWelcomeTimer);
+  pwWelcomeArmed = false;
   if (useHud.getState().pwWelcome !== 'none') useHud.setState({ pwWelcome: 'none' });
 }
 
@@ -321,5 +331,6 @@ export function dismissPwWelcome(): void {
 export function resetPwWelcome(): void {
   clearTimeout(pwWelcomeTimer);
   pwWelcomeShown = false;
+  pwWelcomeArmed = false;
   useHud.setState({ pwWelcome: 'none', entryShown: false });
 }

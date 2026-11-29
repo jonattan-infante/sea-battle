@@ -8,7 +8,7 @@
 // AC-89 y AC-200 (b), y sus capturas no pueden enseñar barcos sobre los lóbulos de la 1.1. La portada (hero) sigue en la 1.2
 // con las de la 1.0 (ISLANDS), como en 4cd8c45. islandsForScene las reparte; el runtime las pinta
 import { AmmoId, CANNON_LEVELS, CANNONBALL_SPEED, FamilyChoice, GAME_MAP, ISLANDS, IslandDef, navClearance, NORMAL_AMMO, PLAYER_SHIP_ORDER, SHIP_CLASSES, ShipKind } from '../game/constants';
-import { volleyDamage } from '../game/stats';
+import { volleyAccuracy, volleyDamage } from '../game/stats';
 import { GameEvent, PlayerView, Welcome, WreckView } from '../game/types';
 import { createRng } from '../game/vec';
 import type { RenderShip } from './game-client';
@@ -200,12 +200,14 @@ export class SyntheticSource implements RenderSource {
     const stats = SHIP_CLASSES[shooter.classId];
     const cannons = stats?.cannonsPerSide ?? 0;
     if (cannons === 0) return;
+    // La precisión y el daño por bala con la munición y la Pólvora, como el servidor: volleyAccuracy con la precisión del
+    // duelo como la de los cañones (O-260: la calibrada acierta más, lámina B) y volleyDamage (O-228)
+    const ammo: AmmoId = d.am === 'c' ? 'calibrated' : d.am === 'l' ? 'light' : NORMAL_AMMO;
+    const accuracy = volleyAccuracy(d.accuracy, ammo);
     let hits = 0;
-    for (let i = 0; i < cannons; i++) if (this.rng() < d.accuracy) hits++;
+    for (let i = 0; i < cannons; i++) if (this.rng() < accuracy) hits++;
     const distance = Math.hypot(target.x - shooter.x, target.z - shooter.z);
     const duration = distance / CANNONBALL_SPEED;
-    // El daño por bala con la munición y la Pólvora, como el servidor (volleyDamage; O-228, lámina B)
-    const ammo: AmmoId = d.am === 'c' ? 'calibrated' : d.am === 'l' ? 'light' : NORMAL_AMMO;
     const damage = volleyDamage((stats.cannon ?? CANNON_LEVELS[CANNON_LEVELS.length - 1]).damage, ammo, d.pf === true);
     const volley: GameEvent = { type: 'volley', shipId: shooter.id, targetId: target.id, from: { x: shooter.x, z: shooter.z }, to: { x: target.x, z: target.z }, duration, hits, cannons };
     if (d.am) volley.am = d.am;
