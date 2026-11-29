@@ -134,7 +134,8 @@ export async function enterGame(page: Page, base = ''): Promise<void> {
 // La bienvenida a los pertrechos (1.4; D143, AC-261 f) sale en cada entrada del invitado en cuanto no queda ninguna pista de
 // primera sesión, así que con `sea-battle-hints` = 3 sale al entrar. Las capturas y los tests que miden el HUD la cierran como
 // el jugador, con ✕. Devuelve si estaba.
-// Se va sola a los 20 s (PW_WELCOME_MS), que cuentan desde que llega el Welcome, también bajo la portada de la entrada. En la
+// Se va sola a los 20 s (PW_WELCOME_MS). Hasta AC-261 (f) contaban desde que llegaba el Welcome, también bajo la portada de la
+// entrada; desde O-258, cuentan desde el primer frame con el panel montado (startPwWelcomeTimer). En la
 // CI, la 2.ª página de un test tarda hasta ~20 s en entrar (VFX-30, CI 46285754855): la bienvenida se fue entre «visible y
 // estable» y el clic, y el clic esperaba para siempre a un botón que ya no existía. Si se va sola mientras se pulsa, ya está
 // cerrada: el clic tiene plazo y se espera a la primera de las 2 cosas. Desde AC-261 (f) del 2026-11-29 se abre al quitarse la

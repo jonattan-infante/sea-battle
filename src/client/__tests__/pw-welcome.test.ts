@@ -1,6 +1,6 @@
 // AC-261 (f) y PT-10 (ART-DIRECTION D143): la bienvenida a los pertrechos sale una vez por entrada con los de bienvenida,
 // espera a que no quede ninguna pista de primera sesión y se cierra con ✕, el primer uso, el puerto o a los 20 s
-import { dismissPwWelcome, entryCoverGone, openPwWelcome, PW_WELCOME_MS, pwWelcomeArrived, resetPwWelcome, useHud } from '../hud-store';
+import { dismissPwWelcome, entryCoverGone, openPwWelcome, PW_WELCOME_MS, pwWelcomeArrived, resetPwWelcome, startPwWelcomeTimer, useHud } from '../hud-store';
 
 const state = () => useHud.getState().pwWelcome;
 
@@ -47,6 +47,7 @@ describe('AC-261 f: con la portada de la entrada puesta, la bienvenida no se abr
     entryCoverGone();
     openPwWelcome();
     expect(state()).toBe('open');
+    startPwWelcomeTimer(); // el primer frame con el panel montado (O-258)
     jest.advanceTimersByTime(PW_WELCOME_MS - 500);
     expect(state()).toBe('open');
     jest.advanceTimersByTime(1000);
@@ -59,6 +60,7 @@ describe('PT-10: cuándo se va', () => {
     pwWelcomeArrived(true);
     openPwWelcome();
     expect(state()).toBe('open');
+    startPwWelcomeTimer(); // el primer frame con el panel montado (O-258)
   };
   test('a los 20 s (± 0,5 s)', () => {
     open();
@@ -84,5 +86,32 @@ describe('PT-10: cuándo se va', () => {
     pwWelcomeArrived(true);
     useHud.getState().setShopOpen(true);
     expect(state()).toBe('waiting');
+  });
+});
+
+// O-258 (QA-95; BACKLOG): el temporizador arranca en el primer requestAnimationFrame después de montarse el panel (Hud.tsx,
+// PwWelcome llama a startPwWelcomeTimer), no al pasar a «open». En llvmpipe, ese primer frame tardaba ~0,5 s, y se descontaba
+// de los 20 s que el jugador ve
+describe('O-258: los 20 s cuentan desde el primer frame con el panel montado', () => {
+  test('abierta y sin frame, 25 s después sigue abierta; desde el primer frame se va a los 20 s (± 0,5 s), y otro frame no reinicia la cuenta', () => {
+    pwWelcomeArrived(true);
+    openPwWelcome();
+    jest.advanceTimersByTime(PW_WELCOME_MS + 5000);
+    expect(state()).toBe('open');
+    startPwWelcomeTimer();
+    jest.advanceTimersByTime(PW_WELCOME_MS - 500);
+    startPwWelcomeTimer(); // un frame más tarde (otro montaje) no la alarga
+    expect(state()).toBe('open');
+    jest.advanceTimersByTime(1000);
+    expect(state()).toBe('none');
+  });
+  test('cerrada antes de su primer frame, el frame que llega después no la arma ni la abre', () => {
+    pwWelcomeArrived(true);
+    openPwWelcome();
+    dismissPwWelcome();
+    startPwWelcomeTimer();
+    expect(state()).toBe('none');
+    jest.advanceTimersByTime(PW_WELCOME_MS);
+    expect(state()).toBe('none');
   });
 });
