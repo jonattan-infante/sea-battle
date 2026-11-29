@@ -2,11 +2,11 @@
 // duelos con semilla y sin reparar. El bot es el de AC-53, AC-55 y AC-114, en el mismo punto de partida: ataca y se mantiene
 // a ≤ 40 m del objetivo. Los números van escritos a mano, del GDD
 // AC-232 (a): el test de 64c5d76 con las mejoras por barco de la 1.3 en `equip()`. Es la guarda de AC-232 (c), con AC-164
-import { PlayerShipClass, SHIP_CLASSES, TICK_RATE } from '../constants';
+import { AmmoId, CANNON_LEVELS, PlayerShipClass, SHIP_CLASSES, TICK_RATE } from '../constants';
 import { GameEvent, Ship, Upgrades, World } from '../types';
 import { createRng, distance, forward } from '../vec';
-import { attack, maxHpFor, moveTo } from '../world';
-import { DT, emptyWorld, i2World, median, placeCaptain, placeGunboat, placePirate, placePlayer, run } from './helpers';
+import { attack, maxHpFor, moveTo, selectAmmo, usePower } from '../world';
+import { DT, emptyWorld, i2World, median, placeCaptain, placeGunboat, placePirate, placePlayer, run } from './helpers'; import { volleyAccuracy, volleyDamage } from '../stats';
 
 interface Side {
   classId: PlayerShipClass;
@@ -172,5 +172,277 @@ describe('E15 — Balance de la Goleta y del Navío (AC-163, 1 000 duelos con se
     expect(wins).toBeGreaterThanOrEqual(0.95);
     expect(lost).toBeGreaterThanOrEqual(0.45);
     expect(lost).toBeLessThanOrEqual(0.75);
+  });
+});
+
+// ---- E21 — AC-286: los duelos con semilla de GDD §7b, «Balance verificable» (1.4) ----
+// Las 9 filas, con el mismo bot y el mismo punto de partida que las de AC-163 (equip() por barco), los pertrechos activos
+// desde la primera andanada y sin reparar. Las bandas van escritas a mano, del GDD. «Cargas gastadas» se aserta con la
+// mediana, como el resto de la fila, y el log da también el máximo
+
+interface Stores {
+  calibrated?: boolean;
+  light?: boolean;
+  powder?: boolean;
+}
+interface StoreDuel extends DuelResult {
+  ammo: number; // andanadas especiales gastadas
+  powder: number; // cargas de Pólvora gastadas
+}
+
+// Cargas de sobra de la munición y 1 de Pólvora, activadas antes de la primera andanada
+function arm(world: World, id: string, stores: Stores): void {
+  const p = world.players.get(id)!;
+  Object.assign(p.stock, { wind: 0, powder: stores.powder ? 1 : 0, calibrated: stores.calibrated ? 100 : 0, light: stores.light ? 100 : 0 });
+  if (stores.calibrated) selectAmmo(world, id, 'calibrated');
+  if (stores.light) selectAmmo(world, id, 'light');
+  if (stores.powder) usePower(world, id, 'powder');
+}
+
+function spent(world: World, id: string, stores: Stores): { ammo: number; powder: number } {
+  const p = world.players.get(id)!;
+  return { ammo: (stores.calibrated ? 100 - p.stock.calibrated : 0) + (stores.light ? 100 - p.stock.light : 0), powder: stores.powder ? 1 - p.stock.powder : 0 };
+}
+
+function duelNpcStores(seed: number, side: Side, npc: 'pirate' | 'gunboat' | 'captain', stores: Stores): StoreDuel {
+  const world = npc === 'pirate' ? emptyWorld(seed) : i2World(seed);
+  world.rng = createRng(seed * 7919 + 1);
+  const me = equip(world, 'a', 260, -380, side);
+  const foe = npc === 'pirate' ? placePirate(world, 260, -330) : npc === 'gunboat' ? placeGunboat(world, 260, -330) : placeCaptain(world, 260, -330);
+  arm(world, 'a', stores);
+  return { ...fight(world, [{ id: 'a', ship: me, target: foe }], foe, me), ...spent(world, 'a', stores) };
+}
+
+function duelPvpStores(seed: number, mine: Side, theirs: Side, stores: Stores): StoreDuel {
+  const world = emptyWorld(seed);
+  world.rng = createRng(seed * 7919 + 1);
+  const me = equip(world, 'a', 260, -380, mine);
+  const foe = equip(world, 'b', 260, -330, theirs);
+  arm(world, 'a', stores);
+  arm(world, 'b', {});
+  return { ...fight(world, [{ id: 'a', ship: me, target: foe }, { id: 'b', ship: foe, target: me }], foe, me), ...spent(world, 'a', stores) };
+}
+
+// Fila 3: la Balandra N1 con la Bala ligera gira alrededor de la Cañonera a toda vela, a 70 m (fuera de sus 65 y dentro de
+// sus 75), con la corrección radial del bot de AC-163
+interface KiteStores extends KiteResult {
+  ammo: number;
+}
+function kiteGunboat(seed: number): KiteStores {
+  const world = i2World(seed);
+  world.rng = createRng(seed * 7919 + 1);
+  const boat = placeGunboat(world, 0, -300);
+  const me = equip(world, 'a', 0, -370, { classId: 'sloop', upgrades: N1 });
+  me.heading = Math.PI / 2;
+  arm(world, 'a', { light: true });
+  attack(world, 'a', boat.id);
+  const vmax = SHIP_CLASSES.sloop.maxSpeed;
+  let t = 0;
+  let sunk = false;
+  let died = false;
+  let volleys = 0;
+  let minD = Infinity;
+  let maxD = 0;
+  while (t < 300 && !sunk && !died) {
+    const d = distance(me.pos, boat.pos);
+    minD = Math.min(minD, d);
+    maxD = Math.max(maxD, d);
+    const r = { x: (me.pos.x - boat.pos.x) / d, z: (me.pos.z - boat.pos.z) / d };
+    const toward = forward(boat.heading);
+    const closing = boat.speed * (toward.x * r.x + toward.z * r.z);
+    const vr = Math.max(-vmax, Math.min(vmax, closing + (70 - d)));
+    const vt = Math.sqrt(Math.max(0, vmax * vmax - vr * vr));
+    const dir = { x: r.x * vr - r.z * vt, z: r.z * vr + r.x * vt };
+    const n = Math.hypot(dir.x, dir.z);
+    moveTo(world, 'a', { x: me.pos.x + (dir.x / n) * 30, z: me.pos.z + (dir.z / n) * 30 });
+    const events: GameEvent[] = run(world, DT);
+    t += DT;
+    for (const e of events) {
+      if (e.type === 'volley' && e.shipId === boat.id) volleys++;
+      if (e.type === 'sunk' && e.shipId === boat.id) sunk = true;
+      if (e.type === 'sunk' && e.shipId === me.id) died = true;
+    }
+  }
+  return { time: sunk ? t : Infinity, hpLost: 1 - Math.max(0, me.hp) / me.maxHp, volleys, minD, maxD, ammo: spent(world, 'a', { light: true }).ammo };
+}
+
+// Filas 8 y 9 (PvP): la Fragata N3 con la Bala ligera huye en línea recta hacia el este (z = −420, mar abierto) a 88 m de otra
+// igual sin pertrechos, que la persigue con el bot de AC-163 (ataca y navega hacia ella si está a más de 40 m). En la 9, la
+// perseguidora activa el Viento a favor con la primera andanada en contra
+interface Flight {
+  time: number; // s hasta hundir a la perseguidora (∞ si no la hunde en 120 s)
+  hpLost: number; // de la que huye
+  ammo: number;
+  minD: number; // distancia mínima y máxima mientras las dos están a flote (fila 8)
+  maxD: number;
+  closeIn: number; // fila 9: s desde la primera andanada hasta que la perseguidora entra en sus 80 m (∞ si no entra)
+  heldUntilWindEnds: boolean; // fila 9: desde que entra, sigue a ≤ 80 m hasta que acaba su Viento
+  wind: number; // cargas de Viento gastadas por la perseguidora
+}
+function flee(seed: number, chaserWind: boolean): Flight {
+  const world = emptyWorld(seed);
+  world.rng = createRng(seed * 7919 + 1);
+  const me = equip(world, 'a', -300, -420, { classId: 'frigate', upgrades: N3 });
+  const foe = equip(world, 'b', -388, -420, { classId: 'frigate', upgrades: N3 });
+  me.heading = foe.heading = Math.PI / 2;
+  me.speed = foe.speed = 12; // la persecución ya en marcha, las dos a su máxima: la premisa del cálculo de §7b para la fila 9
+  // («1,2 s acelerando de 12 a 15 a 2,5 m/s² y el resto a 3 m/s»); desde parado, las dos acelerarían igual los primeros 4,8 s
+  arm(world, 'a', { light: true });
+  world.players.get('b')!.stock.wind = chaserWind ? 1 : 0;
+  attack(world, 'a', foe.id);
+  attack(world, 'b', me.id);
+  moveTo(world, 'a', { x: 460, z: -420 });
+  let t = 0;
+  let sunk = false;
+  let died = false;
+  let minD = Infinity;
+  let maxD = 0;
+  let firstVolley = -1;
+  let entered = -1;
+  let windEnd = Infinity;
+  let held = true;
+  while (t < 120 && !sunk && !died) {
+    const events: GameEvent[] = run(world, DT);
+    t += DT;
+    for (const e of events) {
+      if (e.type === 'volley' && e.shipId === me.id && firstVolley < 0) {
+        firstVolley = t;
+        if (chaserWind && usePower(world, 'b', 'wind').ok) windEnd = world.players.get('b')!.powerEnd.wind!;
+      }
+      if (e.type === 'sunk' && e.shipId === foe.id) sunk = true;
+      if (e.type === 'sunk' && e.shipId === me.id) died = true;
+    }
+    const d = distance(me.pos, foe.pos);
+    minD = Math.min(minD, d);
+    maxD = Math.max(maxD, d);
+    if (firstVolley >= 0 && entered < 0 && d <= 80) entered = t;
+    if (entered >= 0 && world.time < windEnd - 1e-6 && d > 80) held = false;
+    if (Math.round(t * TICK_RATE) % 10 === 0 && foe.state === 'alive' && distance(foe.pos, me.pos) > 40) moveTo(world, 'b', me.pos);
+  }
+  return {
+    time: sunk ? t : Infinity,
+    hpLost: 1 - Math.max(0, me.hp) / me.maxHp,
+    ammo: spent(world, 'a', { light: true }).ammo,
+    minD,
+    maxD,
+    closeIn: entered >= 0 ? entered - firstVolley : Infinity,
+    heldUntilWindEnds: held,
+    wind: chaserWind ? 1 - world.players.get('b')!.stock.wind : 0
+  };
+}
+
+const bands = (label: string, r: StoreDuel[], cap: { ammo?: number; powder?: number }) => {
+  const time = median(r.map((d) => d.time));
+  const lost = median(r.map((d) => d.hpLost));
+  const ammo = median(r.map((d) => d.ammo));
+  const powder = median(r.map((d) => d.powder));
+  console.log(
+    `AC-286 ${label}: ${time.toFixed(2)} s, vida perdida ${pct(lost)}; andanadas especiales mediana ${ammo} (máx. ${Math.max(...r.map((d) => d.ammo))}), Pólvora ${powder} (máx. ${Math.max(...r.map((d) => d.powder))}); muertes ${r.filter((d) => d.died).length}/1000`
+  );
+  if (cap.ammo !== undefined) expect(ammo).toBeLessThanOrEqual(cap.ammo);
+  if (cap.powder !== undefined) expect(powder).toBeLessThanOrEqual(cap.powder);
+  return { time, lost };
+};
+
+describe('E21 — AC-286: duelos con semilla de GDD §7b (1 000 por fila)', () => {
+  test('fila 1: Balandra N1 con Bala calibrada contra Pirata → 14–20 s, 18–34 % y ≤ 6 andanadas', () => {
+    const { time, lost } = bands('fila 1', seeds.map((s) => duelNpcStores(s, { classId: 'sloop', upgrades: N1 }, 'pirate', { calibrated: true })), { ammo: 6 });
+    expect([time >= 14, time <= 20, lost >= 0.18, lost <= 0.34]).toEqual([true, true, true, true]);
+  });
+
+  test('fila 2: Balandra N1 con Pólvora fina (1 carga) contra Pirata → 14–20 s, 18–34 % y 1 carga', () => {
+    const { time, lost } = bands('fila 2', seeds.map((s) => duelNpcStores(s, { classId: 'sloop', upgrades: N1 }, 'pirate', { powder: true })), { powder: 1 });
+    expect([time >= 14, time <= 20, lost >= 0.18, lost <= 0.34]).toEqual([true, true, true, true]);
+  });
+
+  test('fila 3: Balandra N1 con Bala ligera contra Cañonera, a 66–75 m → 45–65 s, 0 % y ≤ 16 andanadas', () => {
+    const r = seeds.map((s) => kiteGunboat(s));
+    const time = median(r.map((k) => k.time));
+    const ammo = median(r.map((k) => k.ammo));
+    console.log(`AC-286 fila 3: ${time.toFixed(2)} s (hundida en ${r.filter((k) => k.time < Infinity).length}/1000), vida perdida máx. ${pct(Math.max(...r.map((k) => k.hpLost)))}, andanadas de la cañonera ${r.reduce((a, k) => a + k.volleys, 0)}; andanadas especiales mediana ${ammo} (máx. ${Math.max(...r.map((k) => k.ammo))}); distancia ${Math.min(...r.map((k) => k.minD)).toFixed(2)}–${Math.max(...r.map((k) => k.maxD)).toFixed(2)} m`);
+    expect(r.filter((k) => k.minD < 66 || k.maxD > 75)).toEqual([]); // el bot cumple su parte
+    expect([time >= 45, time <= 65, ammo <= 16]).toEqual([true, true, true]);
+    expect(r.map((k) => k.hpLost)).toEqual(r.map(() => 0));
+  });
+
+  test('fila 4: Bergantín (cañones N2) con Bala calibrada contra Cañonera, ambos a tiro → 12–18 s, 7–20 % y ≤ 6 andanadas', () => {
+    const { time, lost } = bands('fila 4', seeds.map((s) => duelNpcStores(s, { classId: 'brig', upgrades: { cannons: 2, hull: 1, sails: 1 } }, 'gunboat', { calibrated: true })), { ammo: 6 });
+    expect([time >= 12, time <= 18, lost >= 0.07, lost <= 0.2]).toEqual([true, true, true, true]);
+  });
+
+  test('fila 5: Fragata con todo a N3 con Pólvora fina contra el Capitán → 10–15 s, 7–20 % y 1 carga', () => {
+    const { time, lost } = bands('fila 5', seeds.map((s) => duelNpcStores(s, { classId: 'frigate', upgrades: N3 }, 'captain', { powder: true })), { powder: 1 });
+    expect([time >= 10, time <= 15, lost >= 0.07, lost <= 0.2]).toEqual([true, true, true, true]);
+  });
+
+  test('fila 6: Fragata con todo a N3 con Pólvora fina y Bala calibrada contra el Capitán → 8–12 s, 5–16 %, 1 carga y ≤ 5 andanadas', () => {
+    const { time, lost } = bands('fila 6', seeds.map((s) => duelNpcStores(s, { classId: 'frigate', upgrades: N3 }, 'captain', { powder: true, calibrated: true })), { powder: 1, ammo: 5 });
+    expect([time >= 8, time <= 12, lost >= 0.05, lost <= 0.16]).toEqual([true, true, true, true]);
+  });
+
+  test('fila 7 (PvP): Fragata N3 con Pólvora y calibrada contra Fragata N3 sin pertrechos, ambas a tiro → gana en ≥ 95 %, en 19–24 s, con el 65–90 % perdido, 1 carga y ≤ 9 andanadas', () => {
+    const r = seeds.map((s) => duelPvpStores(s, { classId: 'frigate', upgrades: N3 }, { classId: 'frigate', upgrades: N3 }, { powder: true, calibrated: true }));
+    const wins = r.filter((d) => d.time < Infinity);
+    const { time, lost } = bands('fila 7', wins, { powder: 1, ammo: 9 });
+    console.log(`AC-286 fila 7: gana ${pct(wins.length / r.length)}, pierde ${r.filter((d) => d.died).length}/1000`);
+    expect(wins.length / r.length).toBeGreaterThanOrEqual(0.95);
+    expect([time >= 19, time <= 24, lost >= 0.65, lost <= 0.9]).toEqual([true, true, true, true]);
+  });
+
+  test('fila 8 (PvP): Fragata N3 con Bala ligera a 81–95 m de otra igual sin pertrechos → 33–42 s, 0 % y ≤ 14 andanadas', () => {
+    const r = seeds.map((s) => flee(s, false));
+    const time = median(r.map((f) => f.time));
+    const ammo = median(r.map((f) => f.ammo));
+    console.log(`AC-286 fila 8: ${time.toFixed(2)} s (hundida en ${r.filter((f) => f.time < Infinity).length}/1000), vida perdida máx. ${pct(Math.max(...r.map((f) => f.hpLost)))}; andanadas mediana ${ammo} (máx. ${Math.max(...r.map((f) => f.ammo))}); distancia ${Math.min(...r.map((f) => f.minD)).toFixed(2)}–${Math.max(...r.map((f) => f.maxD)).toFixed(2)} m`);
+    expect(r.filter((f) => f.minD < 81 || f.maxD > 95)).toEqual([]); // el bot cumple su parte
+    expect([time >= 33, time <= 42, ammo <= 14]).toEqual([true, true, true]);
+    expect(r.map((f) => f.hpLost)).toEqual(r.map(() => 0));
+  });
+
+  test('fila 9 (PvP): lo mismo, y la perseguidora activa el Viento con la primera andanada en contra → entra en sus 80 m en ≤ 7 s y sigue a tiro mientras dura su Viento, con 1 carga', () => {
+    const r = seeds.map((s) => flee(s, true));
+    const closeIn = median(r.map((f) => f.closeIn));
+    console.log(`AC-286 fila 9: entra en sus 80 m a los ${closeIn.toFixed(2)} s de la primera andanada (mediana; máx. ${Math.max(...r.map((f) => f.closeIn)).toFixed(2)}); sigue a tiro hasta el fin del Viento en ${r.filter((f) => f.heldUntilWindEnds).length}/1000; Viento gastado ${Math.max(...r.map((f) => f.wind))}`);
+    expect(closeIn).toBeLessThanOrEqual(7);
+    expect(r.filter((f) => !f.heldUntilWindEnds)).toHaveLength(0);
+    expect(r.map((f) => f.wind)).toEqual(r.map(() => 1));
+  });
+});
+
+describe('E21 — AC-286 (b): la tabla de DPS de GDD §7b, recalculada con la fórmula sobre las constantes', () => {
+  // cañones × daño × precisión / recarga, con las reglas de redondeo de §7b. Las cifras, escritas a mano del GDD
+  const TABLE: [string, number, number, number[]][] = [
+    ['Balandra y Goleta (4)', 4, 1, [21.0, 25.5, 16.8, 26.6, 32.3, 21.0]],
+    ['Balandra y Goleta (4)', 4, 3, [51.2, 60.8, 40.5, 64.0, 76.0, 51.2]],
+    ['Bergantín (6)', 6, 1, [31.5, 38.3, 25.2, 39.9, 48.5, 31.5]],
+    ['Bergantín (6)', 6, 2, [48.9, 58.6, 38.6, 61.7, 74.1, 48.9]],
+    ['Bergantín (6)', 6, 3, [76.8, 91.2, 60.8, 96.0, 114.0, 76.8]],
+    ['Fragata (8)', 8, 1, [42.0, 51.0, 33.6, 53.2, 64.6, 42.0]],
+    ['Fragata (8)', 8, 3, [102.4, 121.6, 81.1, 128.0, 152.0, 102.4]],
+    ['Navío de línea (10)', 10, 1, [52.5, 63.8, 42.0, 66.5, 80.8, 52.5]],
+    ['Navío de línea (10)', 10, 3, [128.0, 152.0, 101.3, 160.0, 190.0, 128.0]]
+  ];
+  const COLUMNS: [AmmoId, boolean][] = [['normal', false], ['calibrated', false], ['light', false], ['normal', true], ['calibrated', true], ['light', true]];
+  const dps = (cannons: number, level: number, ammo: AmmoId, powder: boolean) => {
+    const c = CANNON_LEVELS[level - 1];
+    return (cannons * volleyDamage(c.damage, ammo, powder) * volleyAccuracy(c.accuracy, ammo)) / c.reload;
+  };
+
+  // Al decimal, con el redondeo del valor exacto: 6 × 38 × 0,85 / 4 = 48,45 sale en coma flotante 48,4499… y toFixed daría 48,4
+  const decimal = (v: number) => (Math.round(v * 10 + 1e-9) / 10).toFixed(1);
+  test.each(TABLE.map(([label, cannons, level, row]) => [label, level, cannons, row] as const))('%s, Cañones N%i: rasa, calibrada, ligera, rasa + Pólvora, calibrada + Pólvora, ligera + Pólvora, al decimal', (_label, level, cannons, row) => {
+    expect(COLUMNS.map(([ammo, powder]) => decimal(dps(cannons, level, ammo, powder)))).toEqual(row.map((v) => v.toFixed(1)));
+  });
+
+  test('la fila «Cambio frente a la rasa»: calibrada +19 a +21 %, ligera −20 a −21 %, rasa + Pólvora +25 a +27 %, calibrada + Pólvora +48 a +54 %, ligera + Pólvora 0 %', () => {
+    const change = (col: number) => TABLE.map(([, cannons, level]) => Math.round((dps(cannons, level, ...COLUMNS[col]) / dps(cannons, level, 'normal', false) - 1) * 100));
+    const span = (xs: number[]) => [Math.min(...xs), Math.max(...xs)];
+    expect([span(change(1)), span(change(2)), span(change(3)), span(change(4)), span(change(5))]).toEqual([
+      [19, 21],
+      [-21, -20],
+      [25, 27],
+      [48, 54],
+      [0, 0]
+    ]);
   });
 });
