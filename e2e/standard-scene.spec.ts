@@ -37,14 +37,15 @@ const maxOf = (list: Sample[], k: keyof Sample) => Math.max(...list.map((s) => s
 
 // La escena estándar (con la población del I2 si i2; con el peor caso de AC-197 si families) con N3 y 1,0×, y que los 41
 // barcos y la isla quepan en pantalla
-async function startStandard(page: Page, i2 = false, families = false) {
-  const setup = await page.evaluate(([i2, families]) => {
+// powers (1.4; AC-281 a): los 20 jugadores con los 2 poderes, en ciclos que empiezan y acaban, y andanadas especiales
+async function startStandard(page: Page, i2 = false, families = false, powers = false) {
+  const setup = await page.evaluate(([i2, families, powers]) => {
     const rt = window.__SEA_BATTLE__!.runtime();
     rt.setCameraPreset('game');
     rt.setZoomLevel(1); // 1,0× (por defecto)
-    const scene = rt.startScene('standard', { cannonLevel: 3, i2, families }); // con N3 cabe entera (D31)
+    const scene = rt.startScene('standard', { cannonLevel: 3, i2, families, powers }); // con N3 cabe entera (D31)
     return { ships: scene.spec.ships.length, duels: scene.spec.duels.length, ids: scene.spec.ships.map((s) => s.id), classes: scene.spec.ships.map((s) => s.classId), families: scene.spec.ships.map((s) => s.family ?? null) };
-  }, [i2, families] as const);
+  }, [i2, families, powers] as const);
   expect(setup.ships).toBe(41);
   await page.waitForTimeout(3000); // transición de zoom, primeras andanadas y pools en régimen
   const onScreen = await page.evaluate((ids) => {
@@ -75,6 +76,33 @@ const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.max(
 const stats = (xs: number[]) => ({ p50: pct(xs, 0.5), p95: pct(xs, 0.95), mean: xs.reduce((s, x) => s + x, 0) / xs.length });
 
 test.describe('Escena estándar @perf', () => {
+  // AC-281 (a) y VFX-33 (VFX-SPEC §17.8): el peor caso de AC-197 (20 Navíos con familia) con los 20 jugadores con los 2 poderes
+  // y disparando munición especial con la Pólvora. Las mismas llamadas de dibujo de VFX (todo va en los pools), P_CONTACT ≤ 96
+  // vivas, los triángulos de AC-197 y 0 geometrías ni texturas nuevas mientras los poderes empiezan y acaban (ciclos de 20 s)
+  test('AC-281 (a) y VFX-33: el peor caso con los pertrechos, ≤ 100 draw calls, ≤ 250 000 triángulos, VFX ≤ 7 y P_CONTACT ≤ 96', async ({ page }) => {
+    test.setTimeout(120_000);
+    await enterGame(page);
+    const { onScreen } = await startStandard(page, false, true, true);
+    const memory0 = await page.evaluate(() => window.__SEA_BATTLE__!.runtime().memoryInfo());
+    const list: (Sample & { contact: number; halos: number; add: number })[] = [];
+    for (const s of await samples(page, 50)) {
+      // 25 s: cada barco pasa por un fin y un comienzo de sus poderes
+      const live = (await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stats())) as unknown as { contact: number; halos: number; add: number };
+      list.push({ ...s, contact: live.contact, halos: live.halos, add: live.add });
+    }
+    const memory1 = await page.evaluate(() => window.__SEA_BATTLE__!.runtime().memoryInfo());
+    const max = (k: 'calls' | 'triangles' | 'vfxCalls' | 'contact' | 'halos' | 'add') => Math.max(...list.map((x) => x[k]));
+    console.log(`AC-281 (a): ${onScreen.ships} barcos · máx. ${max('calls')} draw calls · máx. ${max('triangles')} triángulos · VFX máx. ${max('vfxCalls')} · P_CONTACT máx. ${max('contact')} (halos máx. ${max('halos')}) · P_ADD máx. ${max('add')} · memoria ${JSON.stringify(memory0)} → ${JSON.stringify(memory1)}`);
+    expect(max('halos')).toBeGreaterThan(0);
+    expect(max('calls')).toBeLessThanOrEqual(100);
+    expect(max('triangles')).toBeLessThanOrEqual(250_000);
+    expect(max('vfxCalls')).toBeLessThanOrEqual(7);
+    expect(max('contact')).toBeLessThanOrEqual(96);
+    expect(memory1.geometries).toBe(memory0.geometries);
+    expect(memory1.textures).toBe(memory0.textures);
+    await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stopScene());
+  });
+
   test('AC-89: 41 barcos en pantalla, ≤ 100 draw calls y ≤ 250 000 triángulos; VFX-01 ≤ 7 (tope 11); VFX-02 Δ = 0', async ({ page }) => {
     test.setTimeout(90_000);
     await enterGame(page);

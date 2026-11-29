@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ShipKind } from '../../game/constants';
 import { LIGHTING, RING_COLORS, SHIP_LOOKS, ShipLook, TOP_FACE } from '../art';
 import { creaseNormals, GeoBuilder, lin, trs, Vec3 } from './geometry-utils';
+import { POWER_FX } from '../vfx/powers';
 
 const deg = Math.PI / 180;
 
@@ -1019,6 +1020,10 @@ export interface ShipFx {
   uShield: { value: number };
   uShieldColor: { value: THREE.Color };
   uShapeLight: { value: THREE.Vector2 }; // (KS, KH), el mismo objeto en todos los materiales
+  // 1.4 (D130, VFX-SPEC §17.1): el Viento a favor tiñe de turquesa la lona, con la luminancia de siempre. uWind (0..1) ya
+  // lleva la entrada, la salida y el parpadeo de los últimos 3 s; uWindTint es lin(#3FE0D0) / Y, el mismo en todos
+  uWind: { value: number };
+  uWindTint: { value: THREE.Vector3 };
 }
 
 export type ShipMaterial = THREE.MeshStandardMaterial & { userData: { fx: ShipFx } };
@@ -1038,6 +1043,7 @@ const KS = 2.0;
 export const SHAPE_LIGHT = { ks: KS, kh: (UP_HEMI + UP_SUN - KS * UP_SUN) / UP_HEMI };
 // Un uniform compartido, no una constante del shader: el e2e lo pone a (1, 1) para medir el barco sin la luz de forma
 const SHAPE_LIGHT_UNIFORM = { value: new THREE.Vector2(SHAPE_LIGHT.ks, SHAPE_LIGHT.kh) };
+const WIND_TINT_UNIFORM = { value: new THREE.Vector3(...POWER_FX.windTint) };
 
 // Misma función para todos los materiales → misma clave de caché → un único programa de shader
 function shipOnBeforeCompile(this: THREE.Material, shader: THREE.WebGLProgramParametersWithUniforms): void {
@@ -1049,13 +1055,22 @@ function shipOnBeforeCompile(this: THREE.Material, shader: THREE.WebGLProgramPar
   shader.uniforms.uShield = fx.uShield;
   shader.uniforms.uShieldColor = fx.uShieldColor;
   shader.uniforms.uShapeLight = fx.uShapeLight;
+  shader.uniforms.uWind = fx.uWind;
+  shader.uniforms.uWindTint = fx.uWindTint;
   // Protección (VFX §12, D8, D18): borde luminoso (rim) solo en el casco (_rim_mask), no un velo sobre el difuso.
   // Con cámara ortográfica la dirección de vista es (0, 0, 1) en espacio de vista, como geometryViewDir de three
-  shader.fragmentShader = 'uniform float uHit;\nuniform float uDamage;\nuniform float uShield;\nuniform vec3 uShieldColor;\nuniform vec2 uShapeLight;\nvarying float vRimMask;\n' +
+  shader.fragmentShader = 'uniform float uHit;\nuniform float uDamage;\nuniform float uShield;\nuniform vec3 uShieldColor;\nuniform vec2 uShapeLight;\nuniform float uWind;\nuniform vec3 uWindTint;\nvarying float vRimMask;\n' +
     shader.fragmentShader
       .replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\n\tdiffuseColor.rgb = diffuseColor.rgb * (1.0 - 0.25 * uDamage) + vec3(0.35) * uHit;'
+        // Viento (D130, §17.1): antes del daño y del golpe, para que el destello no cambie la máscara. Tiñe lo que no es casco
+        // (_rim_mask = 0), claro (luminancia lineal ≥ 0,25) y poco saturado (≤ 0,25): la lona. Conserva la luminancia
+        '#include <color_fragment>\n' +
+          '\tfloat sbLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n' +
+          '\tfloat sbSat = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);\n' +
+          '\tfloat sbSail = (1.0 - vRimMask) * smoothstep(0.25, 0.40, sbLum) * (1.0 - smoothstep(0.25, 0.40, sbSat));\n' +
+          '\tdiffuseColor.rgb = mix(diffuseColor.rgb, sbLum * uWindTint, 0.70 * uWind * sbSail);\n' +
+          '\tdiffuseColor.rgb = diffuseColor.rgb * (1.0 - 0.25 * uDamage) + vec3(0.35) * uHit;'
       )
       // Luz de forma, solo en el material con atlas (los GLB de la receta): el procedural compila lo de antes. Aquí
       // irradiance es la hemisférica y reflectedLight.direct*, el sol
@@ -1080,7 +1095,15 @@ export function createShipMaterial(): ShipMaterial {
     metalness: 0,
     side: THREE.DoubleSide
   }) as ShipMaterial;
-  material.userData.fx = { uHit: { value: 0 }, uDamage: { value: 0 }, uShield: { value: 0 }, uShieldColor: { value: SHIELD_COLOR }, uShapeLight: SHAPE_LIGHT_UNIFORM };
+  material.userData.fx = {
+    uHit: { value: 0 },
+    uDamage: { value: 0 },
+    uShield: { value: 0 },
+    uShieldColor: { value: SHIELD_COLOR },
+    uShapeLight: SHAPE_LIGHT_UNIFORM,
+    uWind: { value: 0 },
+    uWindTint: WIND_TINT_UNIFORM
+  };
   material.onBeforeCompile = shipOnBeforeCompile;
   return material;
 }
