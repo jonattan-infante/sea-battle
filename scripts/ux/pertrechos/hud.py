@@ -76,7 +76,7 @@ def pw_slot(kind, key, state):
         s, p = state[1], state[3]
         attrs += f' aria-disabled="true" data-power-block="cooldown" data-power-seconds="{s}"'
         inner = f'<span class="slot__sweep" style="--p:{p:.3f}"></span>' + stock + f'<span class="slot__count" aria-hidden="true">{s}</span>'
-        title = f'{NAMES[kind]}: listo en {s} s'
+        title = f'{NAMES[kind]}: {"lista" if kind == "powder" else "listo"} en {s} s'  # D146: la Pólvora fina, femenino
     elif st in ('empty', 'ammo-empty'):
         attrs += ' aria-disabled="true" data-power-block="empty"'
         title = f'Sin cargas de {SHORT[kind]}: cómpralas en el puerto' if power else f'Sin {NAMES[kind]}: cómprala en el puerto'
