@@ -30,11 +30,11 @@ export function cadence(frames: { p: number }[]): Cadence {
 }
 export const describeCadence = (c: Cadence) => `${c.frames} frames, entre frames mediana ${c.median.toFixed(0)} / p90 ${c.p90.toFixed(0)} / máx. ${c.max.toFixed(0)} ms`;
 
-// La cota en ms de una medida tomada por frame: se aserta solo si esa muestra va a ≥ 30 fps (al menos 6 frames y mediana ≤
-// 34 ms); si no, va al log y a las anotaciones del test como NO VERIFICADA, con la cadencia
-export function msBound(label: string, ms: number, bound: number, c: Cadence): void {
+// La cota en ms de una medida tomada por frame: se aserta solo si esa muestra va a ≥ 30 fps (al menos minFrames frames, 6 por
+// defecto, y mediana ≤ 34 ms); si no, va al log y a las anotaciones del test como NO VERIFICADA, con la cadencia
+export function msBound(label: string, ms: number, bound: number, c: Cadence, minFrames = 6): void {
   const cad = describeCadence(c);
-  if (c.frames >= 6 && c.median <= FPS30_MS) {
+  if (c.frames >= minFrames && c.median <= FPS30_MS) {
     console.log(`${label}: ${ms.toFixed(0)} ms (cota ${bound} ms, asertada) · ${cad}`);
     expect(ms, `${label} (${cad})`).toBeLessThanOrEqual(bound);
     return;

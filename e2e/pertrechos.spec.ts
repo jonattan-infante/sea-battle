@@ -99,6 +99,36 @@ async function checkShopNoticeFits(page: Page, text: string, size: string): Prom
 }
 
 // El color de la recarga de la placa propia (PT-6): el del conic-gradient mientras recarga
+// O-262 (QA-96; BACKLOG, «Aceptación y triaje de QA-96»): un número de daño vive DAMAGE_TEXT.durationMs (900 ms) y se oculta
+// él solo en el frame de su fin (FloatingTextLayer.frame). Un expect.poll que mira cada ~1 s puede no ver ninguno, y con la
+// recarga de ~3 s en fase no ve ninguno (run 46314719194). Por eso la capa de números se observa desde antes de que empiecen
+// las andanadas: cada número que pasa a visible con el barril, con su hora (performance.now()) y su texto
+type BarrelSeen = { t: number; text: string };
+async function watchBarrels(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __BARRELS__: BarrelSeen[] };
+    w.__BARRELS__ = [];
+    const layer = document.querySelector<HTMLElement>('.wo-float')?.parentElement;
+    if (!layer) throw new Error('sin la capa de números (.wo-float)');
+    const seen = new WeakMap<HTMLElement, string>(); // el texto ya apuntado de cada elemento del pool mientras sigue visible
+    const scan = () => {
+      for (const root of Array.from(layer.querySelectorAll<HTMLElement>('.wo-float'))) {
+        const pf = root.querySelector<HTMLElement>('[data-testid="float-powder"]');
+        const text = root.querySelector('.wo-float__pop')?.textContent ?? '';
+        if (root.style.display !== 'block' || !pf || pf.style.display === 'none') {
+          seen.delete(root);
+          continue;
+        }
+        if (seen.get(root) === text) continue;
+        seen.set(root, text);
+        w.__BARRELS__.push({ t: performance.now(), text });
+      }
+    };
+    new MutationObserver(scan).observe(layer, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+    scan();
+  });
+}
+
 const reloadColor = (page: Page) =>
   page.evaluate(() => {
     const r = document.querySelector<HTMLElement>('[data-plate][data-relation="self"] .wo-reload');
@@ -195,6 +225,7 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     // AC-273 (d): un clic en cada ranura hace lo que su tecla: la Pólvora y la calibrada
     net.reset();
     await page.getByTestId('btn-powder').click();
+    const powderAt = await page.evaluate(() => performance.now()); // la Pólvora dura POWER_DURATION desde aquí (o poco antes)
     await page.getByTestId('btn-calibrated').click();
     await page.waitForTimeout(400);
     expect(pwIntents(net)).toEqual([
@@ -206,10 +237,16 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     expect((await probe(page)).target).toBe(merchant.id);
     // VFX-31 (§17.4): con la Pólvora activa, el número de daño lleva el barril delante. Con la calibrada (80 m) el mercante, a
     // 90 m, queda fuera de alcance: se vuelve a la ligera (95 m) para que haya andanadas
+    // O-262: la capa de números se observa desde antes de pulsar 4, y se aserta ≥ 1 número con el barril visible dentro de los
+    // 15 s de la Pólvora. La espera mira lo ya apuntado, que no caduca, y no el DOM pasajero
+    await watchBarrels(page);
     await page.keyboard.press('4');
     await waitFor(() => probe(page), (p) => p.am === 'light');
-    const barrels = page.locator('.wo-float [data-testid="float-powder"]');
-    await expect.poll(async () => barrels.evaluateAll((els) => els.filter((e) => (e as HTMLElement).style.display !== 'none' && (e.closest('.wo-float') as HTMLElement).style.display !== 'none').length), { timeout: 15_000 }).toBeGreaterThan(0);
+    const barrels = await waitFor(() => page.evaluate(() => (window as unknown as { __BARRELS__: BarrelSeen[] }).__BARRELS__), (b) => b.length > 0, POWER_DURATION * 1000, 100);
+    const firstMs = barrels[0].t - powderAt;
+    console.log(`VFX-31: ${barrels.length} número(s) con el barril (${barrels.map((b) => b.text).join(' ')}); el primero a ${firstMs.toFixed(0)} ms de activar la Pólvora`);
+    expect(barrels.length, 'un número con el barril visible').toBeGreaterThan(0);
+    expect(firstMs, 'dentro de los 15 s de la Pólvora').toBeLessThanOrEqual(POWER_DURATION * 1000);
   });
 
   test('AC-276 y AC-273 (c) en enfriamiento: Viento activo, Pólvora en enfriamiento y la calibrada cargada con 13; la ranura cambia en el frame del fin', async ({ page }) => {
