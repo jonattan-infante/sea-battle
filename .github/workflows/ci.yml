@@ -35,7 +35,9 @@ jobs:
   verify:
     # Sin if: un check obligatorio saltado cuenta como verde y dejaría fusionar un PR en rojo (H-29)
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    # O-196 (QA-86): con test:map11 dentro (AC-232 c) y E21, el peor caso estimado es de unos 20-21 min: ~7 de npm test,
+    # el build y ~10 de test:map11 (ac287-sink solo, ~582 s en un worker). 35 deja más de un 50 % de margen
+    timeout-minutes: 35
     # Postgres real para los tests de persistencia (AC-97, AC-129 a AC-133)
     services:
       postgres:

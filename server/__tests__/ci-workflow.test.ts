@@ -399,7 +399,10 @@ describe('AC-232 (c): test:map11 dentro de verify cuando el PR toca el balance',
     expect(CODE).not.toMatch(/run == 'true'|RUN" = true/); // corre salvo que diga false, nunca solo si dice true
     const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { scripts: Record<string, string> };
     expect(PKG.scripts['test:map11']).toBe('jest --testMatch "**/__map11__/**/*.test.ts"');
-    expect(fs.readdirSync(path.join(__dirname, '..', '..', 'src', 'game', '__map11__')).sort()).toEqual(['ac164-line-curve.test.ts', 'ac173b-economy.test.ts']);
+    // Los 2 de AC-232 (b) y AC-173 (b) tienen que estar; la lista queda abierta, para los que añada E21 (O-196)
+    expect(fs.readdirSync(path.join(__dirname, '..', '..', 'src', 'game', '__map11__'))).toEqual(expect.arrayContaining(['ac164-line-curve.test.ts', 'ac173b-economy.test.ts']));
+    // O-196 (QA-86): con test:map11 dentro, verify tiene un tope de 35 min (≥ 50 % sobre el peor caso estimado con E21)
+    expect(job('verify')).toMatch(/^ {4}timeout-minutes: 35$/m);
   });
 
   const BASE = ['src/game/stats.ts', 'src/game/__map11__/ac164-line-curve.test.ts', 'docs/game/BACKLOG.md', 'server/index.ts', 'package.json', 'package-lock.json', '.github/workflows/ci.yml'];
