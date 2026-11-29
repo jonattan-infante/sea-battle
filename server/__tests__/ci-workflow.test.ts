@@ -285,10 +285,11 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     for (const name of JOBS.slice(1, 4)) expect(job(name)).toMatch(/^ {4}needs: ac235$/m);
     for (const name of ['ac90-relative', 'clerk-captures']) expect(job(name)).toContain("if: needs.ac235.outputs.all == 'true'");
     expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all\]\n {8}default: 'no'$/m);
-    // O-186 (QA-85): un solo workflow_dispatch, con e2e (AC-234) primero y después mac y baseline
+    // O-186 (QA-85): un solo workflow_dispatch, con e2e (AC-234) primero y después mac y baseline. *Cambiado a propósito con
+    // AC-142 en la CI:* al final, stress
     expect(CI.match(/^ {2}workflow_dispatch:$/gm)).toHaveLength(1);
     const dispatch = CI.slice(CI.indexOf('\n  workflow_dispatch:\n'), CI.indexOf('\npermissions:'));
-    expect([...dispatch.matchAll(/^ {6}([a-z0-9_]+):$/gm)].map((m) => m[1])).toEqual(['e2e', 'mac', 'baseline']);
+    expect([...dispatch.matchAll(/^ {6}([a-z0-9_]+):$/gm)].map((m) => m[1])).toEqual(['e2e', 'mac', 'baseline', 'stress']);
   });
 
   test('(a) en macos-15, con la clasificación de gpu_probe.py y sin fallar si no hay GPU real', () => {
@@ -470,5 +471,69 @@ describe('AC-232 (c): test:map11 dentro de verify cuando el PR toca el balance',
     const { run, log } = decide('pull_request', 'feat/release-1-3-1', null);
     expect(run).toBe('run=true\n');
     expect(log).toMatch(/git diff --quiet: 12[89]/);
+  });
+});
+
+// AC-142 en un runner de la CI (producto, 2026-11-29): la corrida de test:stress, solo a mano, con el comando de siempre
+describe('AC-142: el job stress', () => {
+  const stress = () => job('stress');
+  const stepsOf = () => stress().split(/\n {6}- /);
+
+  test('solo a mano, con el input stress (no, smoke, official o control), nunca en un PR ni en un push', () => {
+    expect(stress()).toMatch(/^ {4}if: github.event_name == 'workflow_dispatch' && inputs.stress != 'no'$/m);
+    expect(CI).toMatch(/^ {6}stress:\n[\s\S]*?options: \['no', smoke, official, control\]\n {8}default: 'no'$/m);
+    expect(stress()).not.toMatch(/^ {4}needs:/m);
+    expect(stress()).toMatch(/permissions:\n\s+contents: read/);
+  });
+
+  test('un dispatch no despliega: deploy-staging solo en PR y deploy-production solo en push a main', () => {
+    for (const name of ['deploy-staging', 'deploy-production']) expect(job(name)).not.toContain('workflow_dispatch');
+    expect(job('deploy-staging')).toContain("github.event_name == 'pull_request'");
+    expect(job('deploy-production')).toContain("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+  });
+
+  test('comprueba el SHA y el árbol limpio antes de instalar nada, y otra vez el árbol tras el build', () => {
+    const steps = stepsOf();
+    const sha = steps.findIndex((x) => x.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'));
+    expect(sha).toBeGreaterThan(-1);
+    expect(steps[sha]).toContain('test -z "$(git status --porcelain)"');
+    expect(sha).toBeLessThan(steps.findIndex((x) => x.includes('run: npm ci')));
+    const build = steps.find((x) => x.includes('npm run build:e2e'))!;
+    expect(build).toContain('test -z "$(git status --porcelain)"');
+  });
+
+  test('Node de .nvmrc (24), Postgres 16 por PG_BIN y la máquina (nproc, CPU, memoria e imagen) en el resumen', () => {
+    expect(fs.readFileSync(path.join(__dirname, '..', '..', '.nvmrc'), 'utf8').trim()).toBe('24');
+    expect(stress()).toContain('node-version-file: .nvmrc');
+    expect(stress()).toContain('postgresql-16');
+    expect(stress()).toContain('/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y'); // la imagen no deja el PGDG en apt
+    expect(stress()).toContain('pg_bin=/usr/lib/postgresql/16/bin');
+    expect(stress()).toContain('echo "PG_BIN=${pg_bin}" >> "$GITHUB_ENV"');
+    for (const fact of ['nproc', 'Model name', 'free -g', 'ImageOS', 'ImageVersion']) expect(stress()).toContain(fact);
+  });
+
+  test('el comando de siempre con AUTH_BYPASS=1; la oficial y el control, sin variables STRESS_*; el humo, 2 min', () => {
+    const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    expect(PKG.scripts['test:stress']).toBe('npm run build:e2e && tsx e2e/stress/run.ts');
+    expect(stress()).toMatch(/AUTH_BYPASS: '1'/);
+    expect(stress()).toContain('npx tsx e2e/stress/run.ts');
+    const code = stress().split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+    expect([...code.matchAll(/STRESS_[A-Z_]+/g)].map((m) => m[0])).toEqual(['STRESS_MINUTES']);
+    expect(code).toContain('if [ "$MODE" = smoke ]; then export STRESS_MINUTES=2; fi');
+  });
+
+  test('official pasa solo con APROBADO; control, solo RECHAZADO por memoria-externa; el humo, sin RECHAZADO', () => {
+    expect(stress()).toContain('official) test "$code" -eq 0 ;;');
+    expect(stress()).toContain('smoke) test "$code" -ne 1 ;;');
+    expect(stress()).toContain('r["verdict"] == "RECHAZADO" and "memoria-externa" in red');
+  });
+
+  test('sube qa-artifacts/stress/ con el log, aunque la corrida falle, y caduca a los 7 días', () => {
+    const steps = stepsOf();
+    expect(stress()).toContain('cp "$RUNNER_TEMP/stress.log" "$dir"');
+    const upload = steps.find((x) => x.includes('actions/upload-artifact'))!;
+    expect(upload).toContain('if: ${{ !cancelled() }}');
+    expect(upload).toContain('path: qa-artifacts/stress/');
+    expect(upload).toMatch(/retention-days: 7$/m);
   });
 });

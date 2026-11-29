@@ -1,9 +1,10 @@
 // Arnés de estrés, fase A de AC-142 (docs/game/BACKLOG.md, H-904): build de producción en local con Postgres temporal y
 // 20 bots con usuario de prueba (testUser, guardan progreso) durante 10 min medidos en tiempo real.
 // Orden de la corrida:
-// 1. Ruido: carga de 1 min ≤ 6 antes de arrancar el servidor; control con un solo bot quieto en el puerto (con NPC)
-//    durante una ventana entera de métricas del servidor, con el event loop en p99 ≤ 5 ms; otra vez carga ≤ 6 antes de
-//    los demás bots. Va con un bot porque sin jugadores el servidor no registra métricas.
+// 1. Ruido, según N, los núcleos de nproc (producto, 2026-11-29: la oficial va en un runner de la CI): N ≥ 4; carga de 1 min
+//    ≤ N/2 antes de arrancar el servidor; control con un solo bot quieto en el puerto (con NPC) durante una ventana entera
+//    de métricas del servidor, con el event loop en p99 ≤ 5 ms; otra vez carga ≤ N/2 antes de los demás bots; y ≤ mín(10,
+//    N − 1) en cada minuto medido. Con 12 núcleos, 6 y 10. Va con un bot porque sin jugadores el servidor no registra métricas.
 // 2. Bots (bot.ts): 10 PvP y 10 PvE, que intercambian el rol a mitad de la medida, y el cliente 21 a la vez.
 // 3. Calentamiento de ≥ 60 s; la medida empieza en la siguiente línea «📈 Métricas» del servidor (server/metrics.ts), así
 //    que cada minuto medido es exactamente una ventana del servidor. Carga ≤ 10 en cada minuto.
@@ -30,7 +31,7 @@ import type { PlayerView } from '../../src/game/types';
 import { OwnServer, startOwnServer } from '../own-server';
 import { Bot, OrderRecord } from './bot';
 import { bucket, r1, r2, roundSummary, summarize, Summary } from './stats';
-import { AC142, evaluate, Measured, ServerMinute, sumUnknownRejections } from './thresholds';
+import { AC142, evaluate, Measured, MIN_CORES, noiseBounds, ServerMinute, sumUnknownRejections } from './thresholds';
 
 const ROOT = path.join(__dirname, '..', '..');
 const JOIN_TIMEOUT_MS = 30_000;
@@ -71,6 +72,18 @@ const isOfficial = (c: Config) => c.bots === MAX_PLAYERS && c.minutes === AC142.
 const pad = (n: number) => String(n).padStart(2, '0');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const uptime = () => execFileSync('uptime', { encoding: 'utf8' }).trim();
+// N de la regla de ruido: los núcleos que da nproc (los que el proceso puede usar); si no hay nproc, los de Node
+function cores(): number {
+  try {
+    const n = Number(execFileSync('nproc', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+    if (Number.isInteger(n) && n > 0) return n;
+  } catch {
+    // sin nproc
+  }
+  return os.availableParallelism();
+}
+// La imagen del runner de GitHub (ImageOS e ImageVersion); en otra máquina, «local»
+const runnerImage = () => (process.env.ImageOS ? `${process.env.ImageOS} ${process.env.ImageVersion ?? '?'}` : 'local');
 const load1 = () => os.loadavg()[0];
 
 function gitSha(): string {
@@ -101,9 +114,12 @@ async function main(): Promise<number> {
   const sha = gitSha();
 
   log(`AC-142 · ${cfg.bots} bots · ${cfg.minutes} × ${cfg.windowS} s medidos · calentamiento ${cfg.warmupS} s${official ? '' : ' · CORRIDA CORTA (nunca APROBADO)'}`);
-  log(`SHA ${sha} · node ${process.version} · ${os.cpus()[0]?.model ?? '?'} × ${os.cpus().length} · ${(os.totalmem() / 2 ** 30).toFixed(0)} GB`);
+  const n = cores();
+  const nb = noiseBounds(n);
+  log(`SHA ${sha} · node ${process.version} · N ${n} (nproc) · ${os.cpus()[0]?.model ?? '?'} × ${os.cpus().length} · ${(os.totalmem() / 2 ** 30).toFixed(1)} GB · imagen ${runnerImage()}`);
+  log(`Regla de ruido con N ${n}: N ≥ ${MIN_CORES}, carga ≤ ${nb.startLoadMax} al arrancar y ≤ ${nb.minuteLoadMax} en cada minuto medido`);
 
-  const noise = { startLoad: 0, minuteLoads: [] as number[], controlEldP99: 0 };
+  const noise = { cores: n, startLoad: 0, minuteLoads: [] as number[], controlEldP99: 0 };
   const uptimes: { when: string; uptime: string }[] = [];
   const noteUptime = (when: string) => {
     const u = uptime();
@@ -113,7 +129,7 @@ async function main(): Promise<number> {
   const checkStartLoad = (when: string) => {
     noteUptime(when);
     noise.startLoad = Math.max(noise.startLoad, load1());
-    if (cfg.noiseAbort && load1() > AC142.startLoadMax) throw new NotVerified(`ruido: carga ${load1().toFixed(2)} > ${AC142.startLoadMax} ${when}; se repite con la máquina más tranquila`);
+    if (cfg.noiseAbort && load1() > nb.startLoadMax) throw new NotVerified(`ruido: carga ${load1().toFixed(2)} > ${nb.startLoadMax} (N/2) ${when}; se repite con la máquina más tranquila`);
   };
 
   let cluster: TempCluster | null = null;
@@ -137,6 +153,7 @@ async function main(): Promise<number> {
   });
 
   try {
+    if (n < MIN_CORES) throw new NotVerified(`máquina con ${n} núcleos (nproc < ${MIN_CORES}): la corrida no cuenta`);
     checkStartLoad('antes de arrancar el servidor');
     cluster = await startTempCluster();
     server = await startOwnServer(
@@ -465,7 +482,7 @@ function analyze(i: AnalyzeInput) {
     sha: i.sha,
     config: i.cfg,
     official: i.official,
-    environment: { node: process.version, platform: `${os.platform()} ${os.release()}`, cpu: os.cpus()[0]?.model ?? '?', cpus: os.cpus().length, memGb: r1(os.totalmem() / 2 ** 30) },
+    environment: { node: process.version, platform: `${os.platform()} ${os.release()}`, cpu: os.cpus()[0]?.model ?? '?', cpus: os.cpus().length, cores: i.noise.cores, memGb: r1(os.totalmem() / 2 ** 30), runnerImage: runnerImage() },
     verdict,
     reason,
     noise: ev.noise,
@@ -511,6 +528,7 @@ function summaryMarkdown(r: Result): string {
     `# Estrés del servidor (AC-142) — ${r.verdict}`,
     '',
     `${r.startedAt} · SHA ${r.sha} · node ${r.environment.node} · ${r.config.bots} bots · ${r.config.minutes} × ${r.config.windowS} s${r.official ? '' : ' · corrida corta'}`,
+    `Máquina: N ${r.environment.cores} (nproc) · ${r.environment.cpu} × ${r.environment.cpus} · ${r.environment.memGb} GB · imagen ${r.environment.runnerImage}`,
     r.reason ? `Motivo: ${r.reason}` : '',
     '',
     '## Ruido de la máquina',
