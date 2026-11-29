@@ -2,7 +2,7 @@
 // - ruido (carga > 6 al empezar o > 10 en un minuto, o control con event loop p99 > 5 ms): NO VERIFICADO, nunca RECHAZADO;
 // - con el ruido dentro, una cota roja es RECHAZADO aunque falte carga (menos carga solo puede esconder un fallo);
 // - todo en verde con la carga incompleta: NO VERIFICADO; todo en verde con la carga completa: APROBADO
-import { AC142, evaluate, Measured, ServerMinute, sumUnknownRejections } from '../thresholds';
+import { AC142, evaluate, Measured, MIN_CORES, noiseBounds, ServerMinute, sumUnknownRejections } from '../thresholds';
 
 const minute = (o: Partial<ServerMinute> = {}): ServerMinute => ({
   lostTicks: 0,
@@ -19,7 +19,7 @@ const minute = (o: Partial<ServerMinute> = {}): ServerMinute => ({
 });
 
 const ok = (): Measured => ({
-  noise: { startLoad: 3, minuteLoads: Array(10).fill(5), controlEldP99: 1.2 },
+  noise: { cores: 12, startLoad: 3, minuteLoads: Array(10).fill(5), controlEldP99: 1.2 },
   response: { n: 400, p95: 95, max: 140 },
   lostOrders: 0,
   disconnects: 0,
@@ -180,5 +180,49 @@ describe('sumUnknownRejections (AC-280 d)', () => {
   test('1 aviso del segundo bot: la cota avisos-desconocidos en rojo y la corrida RECHAZADO', () => {
     const r = evaluate({ ...ok(), unknownRejections: sumUnknownRejections([{ unknownRejections: {} }, { unknownRejections: { 'Un aviso nuevo': 1 } }]) }, AC142);
     expect([r.verdict, failed(r)]).toEqual(['RECHAZADO', ['avisos-desconocidos']]);
+  });
+});
+
+// AC-142 en un runner de la CI (producto, 2026-11-29): la regla de ruido depende de N, los núcleos de la máquina (nproc). Con
+// N < 4, NO VERIFICADO por máquina; antes de arrancar, carga ≤ N/2; en cada minuto, ≤ mín(10, N − 1). Con 12, como antes
+describe('la regla de ruido según los núcleos (N)', () => {
+  test.each([
+    [12, 6, 10],
+    [16, 8, 10],
+    [8, 4, 7],
+    [4, 2, 3]
+  ])('con %i núcleos: ≤ %d al arrancar y ≤ %d en cada minuto', (cores, start, minute) => {
+    expect(noiseBounds(cores)).toEqual({ startLoadMax: start, minuteLoadMax: minute });
+  });
+
+  test('con 12 núcleos, las cotas de siempre (6 y 10)', () => {
+    const r = evaluate(ok(), AC142);
+    expect(r.noise.map((c) => [c.id, c.limit])).toEqual([
+      ['ruido-nucleos', MIN_CORES],
+      ['ruido-arranque', 6],
+      ['ruido-minuto', 10],
+      ['ruido-control', AC142.controlEldP99Ms]
+    ]);
+  });
+
+  test('con 4 núcleos: carga 2 al arrancar y 3 en cada minuto, APROBADO; 3,2 en un minuto o 2,5 al arrancar, NO VERIFICADO', () => {
+    const m = ok();
+    m.noise = { cores: 4, startLoad: 2, minuteLoads: Array(10).fill(3), controlEldP99: 1.2 };
+    expect(evaluate(m, AC142).verdict).toBe('APROBADO');
+    m.noise.minuteLoads[4] = 3.2;
+    expect([evaluate(m, AC142).verdict, failed(evaluate(m, AC142))]).toEqual(['NO VERIFICADO', ['ruido-minuto']]);
+    m.noise.minuteLoads[4] = 3;
+    m.noise.startLoad = 2.5;
+    expect([evaluate(m, AC142).verdict, failed(evaluate(m, AC142))]).toEqual(['NO VERIFICADO', ['ruido-arranque']]);
+  });
+
+  test('con menos de 4 núcleos, NO VERIFICADO por máquina, nunca RECHAZADO aunque haya rojos', () => {
+    const m = ok();
+    m.noise = { cores: 2, startLoad: 0.5, minuteLoads: Array(10).fill(1), controlEldP99: 1.2 };
+    m.minutes[3] = minute({ eldMax: 250 });
+    const r = evaluate(m, AC142);
+    expect(r.verdict).toBe('NO VERIFICADO');
+    expect(r.reason).toMatch(/máquina con 2 núcleos/);
+    expect(failed(r)).toEqual(['ruido-nucleos', 'event-loop-max']);
   });
 });
