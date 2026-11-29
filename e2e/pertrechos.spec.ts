@@ -273,7 +273,7 @@ test.describe('Pertrechos sin cargas ("pertrechos-out")', () => {
     net.reset();
     await pressAndSettle(page, '1');
     await pressAndSettle(page, '4');
-    await light.click();
+    await light.click({ force: true }); // aria-disabled (como Puerto, AC-66): el clic llega y dice por qué
     await page.waitForTimeout(300);
     expect(pwIntents(net)).toEqual([]);
     await expect(page.locator('[data-toast-key="pertrechos"]')).toHaveText('Sin Bala ligera: cómprala en el puerto');
