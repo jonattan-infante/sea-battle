@@ -1,7 +1,8 @@
 // La fila de la 1.3 con el apagado de verdad (AC-218, la verificación ampliada de AC-157): un redeploy llega como SIGTERM
 // (AC-129) a un proceso hijo real, con el mismo arranque y el mismo apagado que server/index.ts, y Postgres real. Con una
 // fila v: 2, lo que escribe el apagado es una v: 3 con la XP ganada y cada barco con sus niveles; con una v: 3, conserva las
-// familias, la que usa y los niveles de cada barco. Si el jugador no cambió nada, no escribe. persistence-rollback.test.ts
+// familias, la que usa y los niveles de cada barco; con una v: 4 (el puente 1.3.x, AC-284), escribe v: 4 con el mismo
+// stock. Si el jugador no cambió nada, no escribe. persistence-rollback.test.ts
 // prueba lo mismo en el proceso, sin señal.
 // *Cambiado a propósito con la 1.3 (AC-226 a):* el Navío activo de la fila se juega; antes se jugaba la Fragata
 // Lo que se aserta solo puede haberlo escrito el apagado, por dos cosas: el proceso no tiene guardado periódico (60 s en
@@ -77,7 +78,7 @@ async function rawRow(userId: string): Promise<string> {
 const L = V2.upgrades;
 const SHIPS = { sloop: L, schooner: L, frigate: L, line: L };
 
-describe('SIGTERM con una fila de la 1.2 o de la 1.3: el apagado escribe una v: 3 completa', () => {
+describe('SIGTERM con una fila de la 1.2, de la 1.3 o de la 1.4: el apagado escribe la fila completa', () => {
   test('(a) v: 2: con oro y XP ganados, la fila queda antes de salir en v: 3 con la XP y el oro nuevos, cada barco con sus niveles, el Navío activo y sin familia; sale con 0', async () => {
     await seed('test-nao', V2);
     const child = await start();
@@ -127,4 +128,26 @@ describe('SIGTERM con una fila de la 1.2 o de la 1.3: el apagado escribe una v: 
     expect(await exited).toEqual({ code: 0, signal: null });
     expect(await rowOf('test-uma')).toEqual(written);
   });
+
+  // El puente 1.3.x (AC-284 a): con una v: 4 de la 1.4, el apagado también escribe v: 4 con el stock tal como estaba, con la
+  // clave que ni la 1.4 conoce hoy. Un apagado que escribe v: 3 o que pierde una clave de stock cae por esta aserción
+  test('(d) v: 4 con stock: el apagado escribe el oro nuevo en v: 4 y conserva el stock entero, con shield; sale con 0', async () => {
+    const V4 = { ...V2_AS_V3, v: 4, stock: { wind: 3, powder: 0, calibrated: 57, light: 20, shield: 2 } };
+    await seed('test-ivo', V4);
+    const child = await start();
+    const i = await joinGame(child.url, { testUser: 'ivo' }, undefined, sockets);
+    expect([i.me().activeShip, i.me().family]).toEqual(['line', 'es']);
+    expect(await child.addGold('test-ivo', 100)).toBe(true);
+
+    proxy.delay(400);
+    const atDisconnect = new Promise<{ state: Record<string, unknown>; revision: number }>((resolve) => i.c.once('disconnect', async () => resolve(await rowOf('test-ivo'))));
+    const exited = child.kill('SIGTERM');
+    const written = { state: { ...V4, gold: V4.gold + 100 }, revision: 2 };
+    expect(await atDisconnect).toEqual(written);
+    expect(await exited).toEqual({ code: 0, signal: null });
+    expect(await rowOf('test-ivo')).toEqual(written);
+  });
 });
+
+// La fila V2 tal como la escribe la 1.3, con la española comprada y en uso: la base de la v: 4 de (d)
+const V2_AS_V3 = { v: 3, gold: 4321, xp: 1234, ships: SHIPS, activeShip: 'line', families: ['es'], family: 'es' };

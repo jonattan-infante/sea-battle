@@ -4,7 +4,13 @@
 // pasa no se usa ni se sobrescribe (AC-131).
 // Formato de la fila (GDD §13, «Formato de la fila (1.3)»): la 1.3 lee v: 1 (la de la 1.0, con 0 de XP), v: 2 (la de la
 // 1.1) y v: 3, y siempre escribe v: 3. Una v: 1 o v: 2 entra con los niveles de su `upgrades` en cada barco de
-// `ownedShips` y sin familia (Q35 y Q39; AC-219). Con las 5 clases jugables, ningún barco de la fila queda aparte
+// `ownedShips` y sin familia (Q35 y Q39; AC-219). Con las 5 clases jugables, ningún barco de la fila queda aparte.
+// Puente de la 1.3.x (GDD §13, «Lectura y escritura de la fila en la 1.4 y en la 1.3.x puente»; AC-284): también lee las
+// filas v: 4 de la 1.4, que son una v: 3 con `stock` (las cargas de los pertrechos), y rechaza lo mismo que la 1.4 (AC-282 c).
+// Con una v: 4 se juega como la 1.3, sin pertrechos: el `stock` no entra en el progreso, va aparte (RowCarry) y se vuelve a
+// escribir tal como estaba en la fila, con las claves que este juego no conoce, en una v: 4. El puente nunca cambia el
+// `stock`, así que el que se leyó al entrar es el de la última escritura. Una v: 3 se escribe en v: 3, y una v: 1 o v: 2, en
+// v: 3, como en la 1.3.0
 import {
   FamilyChoice,
   GOLD_CAP,
@@ -34,7 +40,7 @@ export interface SavedProgress {
 const ROW_SHIPS: readonly PlayerShipClass[] = PLAYER_SHIP_ORDER;
 const V1_SHIPS: readonly PlayerShipClass[] = ['sloop', 'brig', 'frigate'];
 
-export interface ProgressRow {
+export interface ProgressRowV3 {
   v: 3;
   gold: number;
   xp: number;
@@ -43,10 +49,35 @@ export interface ProgressRow {
   families: ShipFamily[];
   family: FamilyChoice;
 }
+// La de la 1.4 (GDD §13, «Formato de la fila (1.4)»): las 7 claves de la v: 3 y `stock`, en ese orden
+export interface ProgressRowV4 extends Omit<ProgressRowV3, 'v'> {
+  v: 4;
+  stock: RowStock;
+}
+export type ProgressRow = ProgressRowV3 | ProgressRowV4;
+
+// Las cargas de cada pertrecho, tal como están en la fila: una clave por pertrecho, conocido o no (GDD §13, (a) a (c))
+export type RowStock = Record<string, number>;
+
+// Lo que trae la fila y el puente no juega, para volver a escribirlo tal cual: con qué versión se escribe y, en una v: 4,
+// su `stock`. Una v: 1, v: 2 o v: 3, y un usuario nuevo, se escriben en v: 3 (NEW_ROW)
+export type RowCarry = { v: 3 } | { v: 4; stock: RowStock };
+export const NEW_ROW: RowCarry = Object.freeze({ v: 3 });
+
+export interface ParsedRow {
+  progress: SavedProgress;
+  carry: RowCarry;
+}
 
 const V1_KEYS = ['v', 'gold', 'upgrades', 'ownedShips', 'activeShip'];
 const V2_KEYS = [...V1_KEYS, 'xp'];
 const V3_KEYS = ['v', 'gold', 'xp', 'ships', 'activeShip', 'families', 'family'];
+const V4_KEYS = [...V3_KEYS, 'stock'];
+// El formato de `stock` (GDD §13, «Formato de la fila (1.4)»), que no fija el catálogo: un id con esta forma, como mucho 16
+// claves y en cada una un entero de 0 a 9 999. Los topes del juego (5 y 100) no son del formato: los aplica la compra de la 1.4
+const STOCK_KEY = /^[a-z][a-z0-9]{1,15}$/;
+const STOCK_MAX_KEYS = 16;
+const STOCK_MAX = 9999;
 const UPGRADE_IDS = Object.keys(UPGRADE_LEVELS) as UpgradeId[];
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -85,12 +116,24 @@ export function progressOf(p: SavedProgress): SavedProgress {
   return { gold: p.gold, xp: p.xp, ships: orderedShips(p.ships), activeShip: p.activeShip, families: [...p.families], family: p.family };
 }
 
-// Lo que se escribe en la columna state (jsonb): siempre v: 3 (AC-218), con `families` en el orden de §6. Las claves de
-// `ships` van en el orden de la tabla de ids, aunque Postgres guarde las de un objeto en el suyo (GDD §13)
-export function serializeProgress(p: SavedProgress): ProgressRow {
+// Lo que se escribe en la columna state (jsonb), con `families` en el orden de §6. Las claves de `ships` van en el orden de
+// la tabla de ids, aunque Postgres guarde las de un objeto en el suyo (GDD §13). Con la versión que se leyó (AC-284 a y b):
+// una v: 4 sigue en v: 4, con una copia del `stock` de la fila, sin quitar ni añadir claves; lo demás (y un usuario nuevo),
+// en v: 3, como en la 1.3.0 (AC-218)
+export function serializeProgress(p: SavedProgress, carry: RowCarry = NEW_ROW): ProgressRow {
   const ships: Record<string, Upgrades> = {};
   for (const [classId, levels] of Object.entries(orderedShips(p.ships))) ships[classId] = levels;
-  return { v: 3, gold: p.gold, xp: p.xp, ships, activeShip: p.activeShip, families: SHIP_FAMILIES.filter((f) => p.families.includes(f)), family: p.family };
+  const row: ProgressRowV3 = { v: 3, gold: p.gold, xp: p.xp, ships, activeShip: p.activeShip, families: SHIP_FAMILIES.filter((f) => p.families.includes(f)), family: p.family };
+  return carry.v === 4 ? { ...row, v: 4, stock: { ...carry.stock } } : row;
+}
+
+// Huella de la fila que escribe `p` con `carry`, sin depender del orden de las claves de un objeto. persistence.ts reconoce
+// con ella en la BD un intento suyo que venció en el cliente (O-42 b): con una v: 4, el `stock` también tiene que ser el
+// suyo, porque otra versión pudo escribir el mismo progreso con otro
+export function rowKey(p: SavedProgress, carry: RowCarry = NEW_ROW): string {
+  return JSON.stringify(serializeProgress(p, carry), (_key, value: unknown) =>
+    isPlainObject(value) ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, value[k]])) : value
+  );
 }
 
 // Huella para saber si cambió algo desde la última escritura (cero escrituras en reposo). No depende del orden de las
@@ -103,11 +146,46 @@ export function progressKey(p: SavedProgress): string {
   return JSON.stringify([p.gold, p.xp, ships, p.activeShip, SHIP_FAMILIES.map((f) => p.families.includes(f)), p.family]);
 }
 
-// Acepta exactamente las filas v: 1 de la 1.0, las v: 2 de la 1.1 y las v: 3 de la 1.3, y rechaza las demás como registro
-// corrupto (AC-131, AC-156 y GDD §13, «Se rechazan»). Una v: 1 o v: 2 pasa a v: 3 con la primera escritura de su jugador
-export function parseProgress(raw: unknown): SavedProgress | null {
+// Acepta exactamente las filas v: 1 de la 1.0, las v: 2 de la 1.1, las v: 3 de la 1.3 y las v: 4 de la 1.4, y rechaza las
+// demás como registro corrupto (AC-131, AC-156, AC-282 c y GDD §13, «Se rechazan»). Una v: 1 o v: 2 pasa a v: 3 con la
+// primera escritura de su jugador; una v: 4 sigue en v: 4, con su `stock` (AC-284)
+export function parseRow(raw: unknown): ParsedRow | null {
   if (!isPlainObject(raw)) return null;
-  if (raw.v === 3) return parseV3(raw);
+  if (raw.v === 4) return parseV4(raw);
+  const progress = raw.v === 3 ? parseV3(raw) : parseLegacy(raw);
+  return progress && { progress, carry: NEW_ROW };
+}
+
+// Solo el progreso que se juega
+export function parseProgress(raw: unknown): SavedProgress | null {
+  return parseRow(raw)?.progress ?? null;
+}
+
+// Una v: 4 (GDD §13, «Formato de la fila (1.4)»): las 7 claves de la v: 3 con sus reglas, y `stock`, un objeto con como
+// mucho 16 claves, cada una con la forma de un id y un entero de 0 a 9 999. Se acepta una clave que este juego no conoce y
+// no se rellenan las que faltan: el puente no juega pertrechos, solo los conserva (AC-282 d y e)
+function parseV4(raw: Record<string, unknown>): ParsedRow | null {
+  if (!hasExactKeys(raw, V4_KEYS)) return null;
+  const { stock: rawStock, ...rest } = raw;
+  const progress = parseV3({ ...rest, v: 3 });
+  const stock = parseStock(rawStock);
+  return progress && stock && { progress, carry: { v: 4, stock } };
+}
+
+// Una copia, con las claves en el orden de la fila
+function parseStock(raw: unknown): RowStock | null {
+  if (!isPlainObject(raw)) return null;
+  const keys = Object.keys(raw);
+  if (keys.length > STOCK_MAX_KEYS) return null;
+  for (const key of keys) {
+    const n = raw[key];
+    if (!STOCK_KEY.test(key) || !Number.isInteger(n) || (n as number) < 0 || (n as number) > STOCK_MAX) return null;
+  }
+  return Object.fromEntries(keys.map((key) => [key, raw[key] as number]));
+}
+
+// Una v: 1 de la 1.0 o una v: 2 de la 1.1
+function parseLegacy(raw: Record<string, unknown>): SavedProgress | null {
   if (raw.v !== 1 && raw.v !== 2) return null;
   const v2 = raw.v === 2;
   if (!hasExactKeys(raw, v2 ? V2_KEYS : V1_KEYS)) return null;

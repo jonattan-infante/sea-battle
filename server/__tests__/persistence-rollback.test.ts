@@ -293,7 +293,7 @@ function tryJoin(c: ClientSocket): Promise<{ welcome?: Welcome; error?: Notice }
 describe('AC-156 y AC-219: se rechazan las demás filas, sin tocarlas', () => {
   const V3 = rowV3({ ...PLAYED, families: ['gb'], family: 'gb' });
   test.each([
-    ['v: 4', { ...V3, v: 4 }],
+    ['una v: 4 sin stock (AC-282 c)', { ...V3, v: 4 }],
     ['una v: 2 con ships', { ...V2, ships: V3.ships }],
     ['una v: 3 con upgrades', { ...V3, upgrades: L }],
     ['una v: 3 sin families', { ...V3, families: undefined }],

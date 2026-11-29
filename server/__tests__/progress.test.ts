@@ -233,7 +233,7 @@ test.each(corrupt(v2))('se rechaza un registro v: 2 con %s', (_label, raw) => {
 test.each([
   ['sin versión', { ...valid, v: undefined }],
   ['v: 0', { ...valid, v: 0 }],
-  ['v: 4', { ...v3, v: 4 }],
+  ['una v: 4 sin stock (AC-282 c)', { ...v3, v: 4 }],
   ['v como texto', { ...v2, v: '2' }],
   ['v: 3 como texto', { ...v3, v: '3' }],
   ['v con decimales', { ...v2, v: 1.5 }],
