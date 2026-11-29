@@ -3915,3 +3915,19 @@ Jonattan, 2026-11-29: «Ya no tenemos el mac». La CI tiene el runner `macos-15`
 2. **El aviso no llegó a salir en los 5 s siguientes a la aparición del capitán,** con el reloj del servidor. Es un defecto del juego contra AC-111 (`:999`): sube a P1 y se arregla antes del PR de la versión 1.4, con un test que caiga sin el arreglo.
 3. **Otra cosa** (el tope del test, la entrada, la carga): se triagea con su familia, como O-3 de QA-75.
 4. **Si la traza caduca sin leer:** sigue en P2. En la CI del PR de la versión, un rojo o un flaky de AC-111 vuelve a producto antes del botón.
+
+**O-252, con la traza leída** (producto, 2026-11-29, más tarde; diagnóstico de dev en la traza del run 46278437556, shard 8, intento 1, sin QA)**: se acepta la propuesta de dev. Sigue en P3 y va en el mismo PR que O-240 y O-255.**
+- **Qué pasó.** Es la rama «otra cosa» de la decisión 5 de «QA-90, QA-91 y QA-92»: el fallo está en la medida, no en el juego.
+  - `checkFrames` (`e2e/under-fire.spec.ts`) esperaba la píldora en el frame 140 (t = 29,847, con `uf` en 29,85) y no la encontró.
+  - Las 166 muestras son monótonas y la cadencia ronda los 67 ms.
+  - El sync del HUD a 10 Hz (`GameApp.tsx:291`) quitó la marca cuando ya había caducado de verdad, después del vsync del frame 140 y antes de sus callbacks de rAF. La muestra le pone al frame la hora de su inicio.
+  - Ni el juego ni las reglas (a) y (b) de O-157 y O-158 tienen nada que corregir.
+- **La regla de la muestra.** Cada muestra apunta también `serverTime(performance.now())` cuando se ejecuta. Si `uf` cae entre la hora del frame y la de la muestra, ese frame vale con el estado de antes o con el de después. Solo ese frame queda ambiguo. Fuera de él, todo se aserta como hoy, y la regla (a) sigue exigiendo el estado nuevo en el primer frame cuya hora de inicio es ≥ `uf`. Vale para todos los usos de `checkFrames` en el spec, también el Puerto de AC-253.
+- **Criterio:**
+  1. El `git diff` solo toca `e2e/` y no quita ni afloja ninguna aserción fuera del frame ambiguo. El log da, por cada frame ambiguo, la hora del frame, la de la muestra y `uf`.
+  2. **Controles por aserción**, con la regla de los mutantes:
+     - un mutante que quita la píldora 1 frame antes de `uf` (por ejemplo, a `uf` − 0,1 s) cae en `checkFrames`;
+     - otro que la quita 1 frame después del primero con hora ≥ `uf` cae por la regla (a).
+  3. En local, `under-fire.spec.ts` entero sale 10 de 10 en los 2 tamaños con `--retries=0`, y en verde con `E2E_MIN_FRAME_MS=700`.
+  4. En la CI del PR, el e2e completo sale en verde a la primera.
+- **Si O-255 resulta ser un defecto del juego** (su rama 2), ese arreglo sale de este PR, que es solo de tests, y va aparte con su QA.
