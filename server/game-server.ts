@@ -21,8 +21,10 @@ import {
   parseJoin,
   parseMoveTo,
   parseRepair,
+  parseSelectAmmo,
   parseSelectFamily,
   parseSelectShip,
+  parseUsePower,
   parseViewAt
 } from '../src/game/protocol';
 import { GameEvent, Notice, ServerFrame, ShipDelta, ShipSnapshot, Welcome, World } from '../src/game/types';
@@ -48,13 +50,15 @@ import {
   playerView,
   removePlayer,
   respawn,
+  selectAmmo,
   selectFamily,
   selectShip,
   setRepair,
   shipOfPlayer,
   shipSnapshot,
   step,
-  stop
+  stop,
+  usePower
 } from '../src/game/world';
 import { drainPvpLog } from '../src/game/xp';
 import type { Identity } from './auth';
@@ -112,8 +116,18 @@ type Point = { x: number; z: number };
 // Margen para que un evento en el borde del área (p. ej. una andanada desde fuera) llegue a quien lo ve
 const EVENT_MARGIN = 60;
 // `uf` (la marca de bajo fuego, §11) es un instante: solo cambia con una andanada que afecta al barco o al zarpar.
-// `fa` (1.3): sin él, cambiar de familia no viajaría en el delta (GDD §6, AC-195)
-export const SNAPSHOT_KEYS: (keyof ShipSnapshot)[] = ['k', 'c', 'n', 'o', 'x', 'z', 'h', 's', 'hp', 'mhp', 'st', 't', 'r', 'pu', 'lv', 'uf', 'fa'];
+// `fa` (1.3): sin él, cambiar de familia no viajaría en el delta (GDD §6, AC-195). `pw` (1.4): el fin de cada poder activado,
+// que cambia al activarse y al cortarse, nunca al acabar solo (GDD §13, AC-266 a y AC-280 b)
+export const SNAPSHOT_KEYS: (keyof ShipSnapshot)[] = ['k', 'c', 'n', 'o', 'x', 'z', 'h', 's', 'hp', 'mhp', 'st', 't', 'r', 'pu', 'lv', 'uf', 'fa', 'pw'];
+
+// Igualdad de un campo del snapshot: los valores simples por identidad y `pw`, un objeto que se crea en cada snapshot, por
+// sus claves; si no, viajaría en todos los deltas
+function sameField(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k]);
+}
 
 export function createGameServer(io: Server, options: GameServerOptions): GameServer {
   const tickRate = options.tickRate ?? TICK_RATE;
@@ -222,6 +236,9 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
         previous.socket.disconnect(true);
       }
       const existing = world.players.get(userId);
+      // Entra con los pertrechos de bienvenida (AC-261): un jugador que no estaba en memoria y no trae una fila v: 4 (nuevo,
+      // invitado o con una fila v: 1 a v: 3). Una reconexión con el jugador en memoria conserva lo que tenía
+      const starter = !existing && (!stored || stored.starter === true);
       const player = addPlayer(world, userId, name ?? existing?.name ?? defaultName(userId), stored?.progress);
       if (stored !== undefined) persistence?.track(userId, stored);
       departing.delete(userId);
@@ -238,6 +255,7 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
         interestRadius: INTEREST_RADIUS,
         npcClasses: npcClasses(world)
       };
+      if (starter) welcome.starter = true;
       socket.emit(S2C.welcome, welcome);
       sendFrame(client, []); // snapshot completo inmediato
       log(`🎮 ${player.name} se unió (${clients.size} en línea)`);
@@ -327,6 +345,11 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
       if (player.family === family) return { ok: true };
       return commit(c, { ...progressOf(player), family }, () => applySelectFamily(world, userId, family), null);
     });
+    // Pertrechos (1.4; GDD §7b): activar un poder y cargar una munición no pasan por la BD ni por la tienda; valen dentro y
+    // fuera de la zona y bajo fuego (AC-267 d). Las cargas gastadas se escriben como el oro (AC-282 b), también con la BD caída
+    // cuando vuelve (AC-283)
+    on(C2S.usePower, parseUsePower, ({ power }) => usePower(world, userId, power));
+    on(C2S.selectAmmo, parseSelectAmmo, ({ ammo }) => selectAmmo(world, userId, ammo));
     on(C2S.respawn, parseEmpty, () => respawn(world, userId));
     on(C2S.viewAt, parseViewAt, ({ center }, c) => void (c.viewCenter = center)); // manda el último (≤ 2/s desde el cliente)
 
@@ -363,7 +386,7 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
       }
       let delta: ShipDelta | null = null;
       for (const key of SNAPSHOT_KEYS) {
-        if (prev[key] !== snap[key]) {
+        if (!sameField(prev[key], snap[key])) {
           delta ??= { id: snap.id };
           (delta as Record<string, unknown>)[key] = snap[key];
         }
