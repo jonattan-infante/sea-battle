@@ -9,7 +9,8 @@ on:
   # A mano, sobre cualquier rama (gh workflow run ci.yml --ref <rama> -f e2e=… -f mac=…). verify corre también, como en
   # todo evento. AC-234 (e2e): el e2e con la traza de red de cada test (traces) y, además, con la Frontend API de Clerk
   # bloqueada en el navegador (clerk-blocked), el control en el que los de invitado pasan y los @clerk caen. AC-235 (mac):
-  # lo que medía el Mac, en runners hospedados de GitHub; en un PR de versión corre solo, con la etiqueta «staging»
+  # lo que medía el Mac, en runners hospedados de GitHub; en un PR de versión corre solo, con la etiqueta «staging». AC-142
+  # (stress): la corrida de test:stress, solo a mano (job stress)
   workflow_dispatch:
     inputs:
       e2e:
@@ -26,6 +27,11 @@ on:
         description: 'AC-235 (b): el tag de la versión anterior (vacío: el último v* que no es el de package.json)'
         type: string
         default: ''
+      stress:
+        description: 'AC-142 (test:stress): no, smoke (2 min medidos, sin veredicto), official (la corrida oficial) o control (la oficial en una rama con el mutante de fuga: tiene que salir RECHAZADO por memoria-externa)'
+        type: choice
+        options: ['no', smoke, official, control]
+        default: 'no'
 
 # Por defecto solo lectura; el job de prod pide contents: write para el tag y la release
 permissions:
@@ -771,4 +777,84 @@ jobs:
             test-results/remote/**/ac235e-*.json
             qa-artifacts/remote/ac235e-*.json
           if-no-files-found: ignore
+          retention-days: 7
+
+  # AC-142: la corrida de test:stress en un runner Linux de GitHub, siempre (producto, 2026-11-29): un solo entorno hace
+  # comparables las versiones y no depende de ningún equipo. Las corridas en otra máquina son humo, sin veredicto. Solo a
+  # mano (gh workflow run ci.yml --ref <rama> -f stress=…), nunca en un PR ni en un push, y sin deploy. Servidor y bots en
+  # la misma máquina, sin navegador, con Postgres 16 (el de verify) y Node 24, y el mismo comando que en local: el build de
+  # npm run test:stress y e2e/stress/run.ts con AUTH_BYPASS=1, 20 bots testUser y 10 min medidos. La regla de ruido depende
+  # de nproc (thresholds.ts). Modos: smoke, 2 min medidos para probar el job (nunca APROBADO); official, sin variables
+  # STRESS_*; control, igual que official en una rama desechable con el mutante de fuga de 256 B por frame, y el job solo
+  # pasa si sale RECHAZADO por la cota de memoria externa
+  stress:
+    if: github.event_name == 'workflow_dispatch' && inputs.stress != 'no'
+    runs-on: ubuntu-26.04
+    # npm ci, Postgres y el build, ~6 min; la corrida, ~14 min (control, calentamiento, 10 min medidos y la salida)
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      AUTH_BYPASS: '1'
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - name: El árbol es el del SHA pedido
+        run: |
+          echo "SHA ${GITHUB_SHA} · ${GITHUB_REF_NAME} · modo ${{ inputs.stress }}"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # La imagen trae otro Postgres: el 16, de su repositorio PGDG, para el clúster temporal del arnés
+      # (server/__tests__/pg/cluster.ts lee PG_BIN), sin el servicio que arranca el paquete
+      - name: Postgres 16 y la máquina
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-16
+          sudo systemctl stop postgresql || true
+          pg_bin=/usr/lib/postgresql/16/bin
+          test -x "${pg_bin}/initdb"
+          "${pg_bin}/postgres" --version
+          echo "PG_BIN=${pg_bin}" >> "$GITHUB_ENV"
+          echo "node $(node -v) · nproc $(nproc) · $(lscpu | sed -n 's/^Model name: *//p') · $(free -g | awk '/^Mem:/{print $2}') GB · imagen ${ImageOS} ${ImageVersion} · carga $(cut -d' ' -f1-3 /proc/loadavg)" | tee -a "$GITHUB_STEP_SUMMARY"
+      # El build de npm run test:stress, con la clave de producción ficticia del build de invitado del e2e
+      - name: Build de e2e
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
+          CLERK_SECRET_KEY: sk_test_solo_para_compilar
+        run: |
+          npm run build:e2e
+          test -z "$(git status --porcelain)"
+      - name: AC-142 (${{ inputs.stress }})
+        id: run
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: sk_live_dummy
+          MODE: ${{ inputs.stress }}
+        run: |
+          if [ "$MODE" = smoke ]; then export STRESS_MINUTES=2; fi
+          set +e
+          npx tsx e2e/stress/run.ts 2>&1 | tee "$RUNNER_TEMP/stress.log"
+          code=${PIPESTATUS[0]}
+          set -e
+          dir="$(ls -d qa-artifacts/stress/*/ | tail -1)"
+          cp "$RUNNER_TEMP/stress.log" "$dir"
+          [ -f "${dir}resumen.md" ] && cat "${dir}resumen.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "Salida de run.ts: ${code} (0 APROBADO, 1 RECHAZADO, 2 NO VERIFICADO)" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$MODE" in
+            official) test "$code" -eq 0 ;;
+            smoke) test "$code" -ne 1 ;;
+            control) python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); red = [c["id"] for c in r.get("checks", []) if not c["pass"]]; print("control:", r["verdict"], red); sys.exit(0 if r["verdict"] == "RECHAZADO" and "memoria-externa" in red else 1)' "${dir}stress.json" ;;
+          esac
+      - name: Los artefactos de la corrida
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: stress-${{ inputs.stress }}
+          path: qa-artifacts/stress/
+          if-no-files-found: error
           retention-days: 7
