@@ -4,7 +4,7 @@ import { Browser, expect, Page, test } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { SHIP_CLASSES, SAFE_ZONE_RADIUS } from '../src/game/constants';
 import { SHOWCASE_POINT } from '../server/scenarios';
-import { clickWater, enterGame, me, ships, trackSocket, waitFor } from './helpers';
+import { clickWater, enterGame, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { intentNames, sailTo } from './net';
 import { startOwnServer } from './own-server';
 
@@ -171,21 +171,46 @@ test.describe('Selección táctil @mobile', () => {
 });
 
 test.describe('Navegación y zona segura', () => {
+  // O-264 (BACKLOG, «O-264: la frenada de AC-19 se mide en las instantáneas del servidor»; runs 46304503959 y 46288430158): la
+  // tasa de frenado sale de la simulación, en las instantáneas del servidor (client.onFrame, 10 Hz, con su reloj f.t), que no
+  // dependen del ritmo de frames del cliente. Con frames de 450 a 650 ms (llvmpipe), la regresión por frame se quedaba con 1
+  // muestra y daba NaN. Lo que ve el jugador sigue por frame. Con E2E_MIN_FRAME_MS, la página frena sus frames
   test('AC-19: S emite exactamente 1 stop, borra el destino y el barco frena hasta 0 con su tasa de frenado', async ({ page }) => {
     test.setTimeout(90_000);
+    if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
     const net = trackSocket(page);
     await enterGame(page, SHIPYARD);
+    const sloop = SHIP_CLASSES.sloop;
     const speed = () =>
       page.evaluate(() => {
         const rt = window.__SEA_BATTLE__!.runtime() as unknown as { client: { myShipId: string; getShip: (id: string) => { speed: number; x: number; z: number } } };
         const s = rt.client.getShip(rt.client.myShipId);
         return { v: s.speed, x: s.x, z: s.z, t: performance.now() };
       });
+    // Las instantáneas del barco propio: su velocidad (campo s, que solo viaja cuando cambia) y su hora de servidor, desde
+    // antes de zarpar; y la hora de la página a la que se pulsa S
+    await page.evaluate(() => {
+      const w = window as unknown as { __SNAPS__: { t: number; v: number; p: number }[]; __STOP_AT__: number | null };
+      w.__SNAPS__ = [];
+      w.__STOP_AT__ = null;
+      const client = window.__SEA_BATTLE__!.runtime().client;
+      let v = 0;
+      client.onFrame((f) => {
+        const mine = (f.s ?? []).find((d) => d.id === client.myShipId);
+        if (mine?.s !== undefined) v = mine.s;
+        w.__SNAPS__.push({ t: f.t, v, p: performance.now() });
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyS' && w.__STOP_AT__ === null) w.__STOP_AT__ = performance.now();
+      }, true);
+    });
+    const snaps = () => page.evaluate(() => (window as unknown as { __SNAPS__: { t: number; v: number; p: number }[] }).__SNAPS__);
     // Clic real en el agua lejos, a la derecha del barco
     await clickWater(page, 600, 0);
     const dest = await page.evaluate(() => (window.__SEA_BATTLE__!.runtime() as unknown as { clickMarker: { x: number; z: number } | null }).clickMarker);
     expect(dest).toBeTruthy();
-    await waitFor(speed, (s) => s.v > 9, 15_000, 50);
+    // Navega hasta ir a ≥ 90 % de la máxima de la clase en las instantáneas (O-264, 1)
+    await waitFor(snaps, (l) => l.length > 0 && l[l.length - 1].v >= 0.9 * sloop.maxSpeed, 20_000, 50);
 
     // Registra la velocidad renderizada en cada frame desde la pulsación
     await page.evaluate(() => {
@@ -204,26 +229,42 @@ test.describe('Navegación y zona segura', () => {
     await page.keyboard.press('KeyS');
     await page.waitForTimeout(6500);
     const samples = await page.evaluate(() => (window as unknown as { __SPEED__: { t: number; v: number }[] }).__SPEED__);
-    const v0 = samples[0].v;
-    const stopped = samples.find((s) => s.v === 0);
-    // Pendiente de la frenada (regresión lineal) en el tramo entre 1 m/s y v0 − 1 m/s
-    const mid = samples.filter((s) => s.v > 1 && s.v < v0 - 1);
-    const n = mid.length;
-    const mt = mid.reduce((a, s) => a + s.t, 0) / n;
-    const mv = mid.reduce((a, s) => a + s.v, 0) / n;
-    const slope = (mid.reduce((a, s) => a + (s.t - mt) * (s.v - mv), 0) / mid.reduce((a, s) => a + (s.t - mt) ** 2, 0)) * 1000;
+    const stopAt = await page.evaluate(() => (window as unknown as { __STOP_AT__: number | null }).__STOP_AT__);
+    const all = await snaps();
+    const stoppedAt = samples.findIndex((s) => s.v === 0);
+    const stopped = stoppedAt >= 0 ? samples[stoppedAt] : undefined;
     const end = await speed();
     await page.waitForTimeout(1500);
     const later = await speed();
     const marker = await page.evaluate(() => (window.__SEA_BATTLE__!.runtime() as unknown as { clickMarker: unknown }).clickMarker);
-    const brake = SHIP_CLASSES.sloop.brake;
-    console.log(`AC-19: ${JSON.stringify(intentNames(net))} · de ${v0.toFixed(1)} m/s a 0 en ${stopped?.t.toFixed(0)} ms · frenada ${(-slope).toFixed(2)} m/s² (clase: ${brake}) · a ${Math.hypot(later.x - dest!.x, later.z - dest!.z).toFixed(1)} m del destino`);
+
+    // La tasa, en las instantáneas (O-264, 1): v_antes es la última antes de que empiece a bajar tras la pulsación, y la
+    // regresión va en el tramo 1 < v < v_antes − 1, con ≥ 3 instantáneas
+    expect(stopAt, 'la hora de la pulsación de S').not.toBeNull();
+    const from = Math.max(0, all.findIndex((x) => x.p >= stopAt!) - 1);
+    const drop = all.findIndex((x, i) => i > from && x.v < all[i - 1].v);
+    expect(drop, 'la velocidad empieza a bajar en las instantáneas tras S').toBeGreaterThan(0);
+    const vBefore = all[drop - 1].v;
+    // Solo la frenada: hasta la primera instantánea a 0 (lo que venga después, si retoma la marcha, no entra en la tasa)
+    const zero = all.findIndex((x, i) => i >= drop && x.v === 0);
+    const band = all.slice(drop - 1, zero < 0 ? undefined : zero).filter((x) => x.v > 1 && x.v < vBefore - 1);
+    const n = band.length;
+    const mt = band.reduce((a, x) => a + x.t, 0) / n;
+    const mv = band.reduce((a, x) => a + x.v, 0) / n;
+    const slope = band.reduce((a, x) => a + (x.t - mt) * (x.v - mv), 0) / band.reduce((a, x) => a + (x.t - mt) ** 2, 0);
+    // Lo visible, por frame: tras llegar a 0, ningún frame vuelve a subir
+    const rises = stoppedAt >= 0 ? samples.slice(stoppedAt).filter((s) => s.v > 0).length : 0;
+    const brake = sloop.brake;
+    console.log(`AC-19: ${JSON.stringify(intentNames(net))} · instantáneas: v_antes ${vBefore.toFixed(1)} m/s (máx. de la clase ${sloop.maxSpeed}), ${n} en el tramo 1 < v < ${(vBefore - 1).toFixed(1)}, frenada ${(-slope).toFixed(2)} m/s² (clase: ${brake}) · por frame: a 0 en ${stopped?.t.toFixed(0)} ms, ${rises} frames por encima de 0 después · a ${Math.hypot(later.x - dest!.x, later.z - dest!.z).toFixed(1)} m del destino`);
     expect(intentNames(net)).toEqual(['stop']);
-    expect(stopped, 'la velocidad llega a 0').toBeTruthy();
+    expect(vBefore, 'v_antes ≥ 90 % de la máxima de la clase').toBeGreaterThanOrEqual(0.9 * sloop.maxSpeed);
+    expect(n, 'al menos 3 instantáneas en el tramo de la frenada').toBeGreaterThanOrEqual(3);
     expect(-slope).toBeGreaterThan(brake * 0.85);
     expect(-slope).toBeLessThan(brake * 1.15);
+    expect(stopped, 'la velocidad llega a 0').toBeTruthy();
     // El destino se borró: no retoma la marcha, sigue lejos del destino y el marcador desaparece
-    expect(Math.hypot(later.x - end.x, later.z - end.z)).toBeLessThan(0.05);
+    expect(rises, 'no retoma la marcha: la velocidad pintada no vuelve a subir tras llegar a 0').toBe(0);
+    expect(Math.hypot(later.x - end.x, later.z - end.z), 'no retoma la marcha: misma posición 1,5 s después').toBeLessThan(0.05);
     expect(Math.hypot(later.x - dest!.x, later.z - dest!.z)).toBeGreaterThan(20);
     expect(marker).toBeNull();
   });
