@@ -6,7 +6,7 @@ from contextlib import redirect_stdout
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clerk_fapi
-from clerk_fapi import is_fapi, main, report, shown, tally
+from clerk_fapi import is_clerk, is_fapi, main, report, shown, tally
 
 GUEST = 'gameplay.spec.ts:30 › Landing › AC-12 (landing): con ?full=1 se muestra "Servidor lleno"'
 CLERK = 'auth-gate.spec.ts:148 › P0 en el navegador: «Zarpar» con la sesión iniciada @clerk › con __session más viejo'
@@ -58,6 +58,26 @@ class Host(unittest.TestCase):
         self.assertEqual(shown(FAPI), 'https://welcome-cheetah-49.clerk.accounts.dev/v1/client/handshake')
 
 
+class ClerkTag(unittest.TestCase):
+    """O-191 (QA-85): @clerk cuenta solo como etiqueta, una palabra entera del título o de su describe."""
+
+    def test_la_etiqueta_en_el_test_o_en_el_describe(self):
+        self.assertTrue(is_clerk(CLERK))
+        self.assertTrue(is_clerk('gameplay.spec.ts:15 › Landing › AC-10: sin él no existe en el DOM @clerk'))
+        self.assertTrue(is_clerk('auth-gate.spec.ts:25 › P0: /game con un token que solo el handshake refresca @clerk › RSC: x'))
+        self.assertTrue(is_clerk('@clerk al principio'))
+
+    def test_un_texto_que_solo_contiene_clerk_no_exime(self):
+        for title in [
+            'clerk-js.spec.ts:8 › DT-11: pide @clerk/clerk-js@5 a su host',
+            'a.spec.ts:1 › correo x@clerk.dev',
+            'a.spec.ts:1 › @clerkish',
+            'a.spec.ts:1 › (@clerk)',
+            GUEST,
+        ]:
+            self.assertFalse(is_clerk(title), title)
+
+
 class Tally(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -103,6 +123,15 @@ class Tally(unittest.TestCase):
     def test_el_tag_del_describe_cuenta(self):
         lines, code = report({CLERK: {'requests': 1, 'fapi': [FAPI]}}, 1)
         self.assertEqual(code, 0)
+
+    def test_un_invitado_que_nombra_clerk_js_no_queda_exento(self):
+        # O-191: antes bastaba con «@clerk» en cualquier parte del título
+        title = 'clerk-js.spec.ts:8 › DT-11: la versión de @clerk/clerk-js@5 en la URL pedida'
+        write_trace(os.path.join(self.root, 'clerk-js-desktop'), 'trace.zip', [(title, [LOCAL], [FAPI])], single=True)
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn('(1 de invitado, 0 @clerk)', out)
+        self.assertIn('INVITADO (no debería): 1 · ' + title, out)
 
     def test_sin_trazas_sale_2(self):
         os.makedirs(os.path.join(self.root, 'vacio'))
