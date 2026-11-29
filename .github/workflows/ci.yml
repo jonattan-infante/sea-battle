@@ -594,3 +594,121 @@ jobs:
           name: clerk-captures-test-results
           path: test-results
           retention-days: 7
+
+  # AC-235 (e): la entrada de AC-193 (c) y AC-227 (c), AC227_RUNS=20, contra staging cuando ya sirve el SHA del PR (tras
+  # deploy-staging; solo en el PR de la versión), con el usuario de prueba de Clerk y los perfiles de red de AC-136
+  # emulados en el navegador (e2e/remote/entry.spec.ts). Primero en Linux con llvmpipe: un verde vale, porque el render
+  # por software alarga la entrada; un rojo no es concluyente, y se repite en el runner de (a) (entry-staging-mac). Nunca
+  # los 2 a la vez: el mismo usuario en 2 navegadores deja la sesión vieja en «Sesión en otra pestaña» (AC-133)
+  entry-staging:
+    needs: [ac235, deploy-staging]
+    if: needs.ac235.outputs.staging == 'true' && needs.deploy-staging.result == 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    env:
+      EGL_PLATFORM: surfaceless
+      BASE_URL: https://sea-battle-staging.up.railway.app
+      REMOTE_STAGING_HOSTS: sea-battle-staging.up.railway.app
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: OpenGL por software de Mesa (llvmpipe)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
+      - name: Staging sirve el SHA del PR
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          commit="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 -H 'Cache-Control: no-store' "$BASE_URL/healthz" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit") or "")')"
+          echo "staging sirve ${commit}; el PR es ${SHA}"
+          test "$commit" = "$SHA"
+      # La salida pasa por redact_clerk.py: el log es público. La sesión de .auth/ no se sube nunca
+      - name: La entrada contra staging (AC-235 e)
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
+          E2E_CLERK_EXTERNAL_ID: sea-battle-qa
+          AC227_RUNS: '20'
+        run: npx playwright test -c playwright.remote.config.ts entry --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
+      - name: Tapar los datos de sesión de Clerk
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py redact test-results qa-artifacts
+      - name: Comprobar que no queda ninguno
+        id: clean
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py check test-results qa-artifacts
+      - name: Las medidas
+        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: entry-staging-${{ runner.os }}
+          path: |
+            test-results/remote/**/ac235e-*.json
+            qa-artifacts/remote/ac235e-*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # AC-235 (e), la repetición: solo si en Linux salió en rojo, en el runner macOS de (a)
+  entry-staging-mac:
+    needs: entry-staging
+    if: ${{ !cancelled() && needs.entry-staging.result == 'failure' }}
+    runs-on: macos-15
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    env:
+      EGL_PLATFORM: surfaceless
+      BASE_URL: https://sea-battle-staging.up.railway.app
+      REMOTE_STAGING_HOSTS: sea-battle-staging.up.railway.app
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: OpenGL por software de Mesa (llvmpipe)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
+      - name: Staging sirve el SHA del PR
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          commit="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 -H 'Cache-Control: no-store' "$BASE_URL/healthz" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit") or "")')"
+          echo "staging sirve ${commit}; el PR es ${SHA}"
+          test "$commit" = "$SHA"
+      # La salida pasa por redact_clerk.py: el log es público. La sesión de .auth/ no se sube nunca
+      - name: La entrada contra staging (AC-235 e)
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
+          E2E_CLERK_EXTERNAL_ID: sea-battle-qa
+          AC227_RUNS: '20'
+        run: npx playwright test -c playwright.remote.config.ts entry --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
+      - name: Tapar los datos de sesión de Clerk
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py redact test-results qa-artifacts
+      - name: Comprobar que no queda ninguno
+        id: clean
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py check test-results qa-artifacts
+      - name: Las medidas
+        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: entry-staging-${{ runner.os }}
+          path: |
+            test-results/remote/**/ac235e-*.json
+            qa-artifacts/remote/ac235e-*.json
+          if-no-files-found: ignore
+          retention-days: 7
