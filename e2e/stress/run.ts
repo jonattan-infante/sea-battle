@@ -460,6 +460,9 @@ function analyze(i: AnalyzeInput) {
         use: stores.filter((x) => (x.kind === 'usePower' || x.kind === 'selectAmmo') && !x.forced).length, // O-259: sin la forzada
         intents: stores.length,
         usePower: stores.filter((x) => x.kind === 'usePower' && !x.forced).length,
+        // Producto (oficial del #137): los usos en combate y los de fuera (el Viento del de PvE al navegar), por separado
+        usePowerCombat: stores.filter((x) => x.kind === 'usePower' && !x.forced && x.combat !== false).length,
+        usePowerNav: stores.filter((x) => x.kind === 'usePower' && !x.forced && x.combat === false).length,
         forcedUsePower: stores.filter((x) => x.forced).length,
         selectAmmo: stores.filter((x) => x.kind === 'selectAmmo').length,
         buy: stores.filter((x) => x.kind === 'buy').length,
@@ -630,15 +633,15 @@ function summaryMarkdown(r: Result): string {
     '',
     '## Pertrechos por bot (O-259) y último frame (O-257)',
     '',
-    'En los 10 min medidos. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito (como mucho 1 por minuto). Rechazos D146: los de los pertrechos que el bot reconoce con refusalOf, sin «Tu barco no está a flote». Último frame: la marca de bajo fuego y el objetivo al guardarlo.',
+    'En los 10 min medidos. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito (como mucho 1 por minuto); el usePower, en combate o navegando (el Viento del de PvE sin objetivo atacado, a más de 150 m de su destino). Rechazos D146: los de los pertrechos que el bot reconoce con refusalOf, sin «Tu barco no está a flote». Último frame: la marca de bajo fuego y el objetivo al guardarlo.',
     '',
     `Total de los ${r.bots.length}: ${r.measured.load.storesRefusals} rechazos de D146 reconocidos, de ${r.measured.load.storesRefusalKeys} claves (${Object.entries(r.bots.reduce<Record<string, number>>((acc, b) => { for (const [k, n] of Object.entries(b.stores.refusalsByKey)) acc[k] = (acc[k] ?? 0) + n; return acc; }, {})).map(([k, n]) => `${k} ${n}`).join(', ') || '—'}); avisos desconocidos ${r.measured.unknownRejections}.`,
     '',
-    '| Bot | Uso | usePower | selectAmmo | A propósito | buy | Andanadas especiales | Rechazos D146 | Desconocidos | Último frame | Marca (s) / servidor (s) | Objetivo |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| Bot | Uso | usePower en combate | usePower navegando | selectAmmo | A propósito | buy | Andanadas especiales | Rechazos D146 | Desconocidos | Último frame | Marca (s) / servidor (s) | Objetivo |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...r.bots.map(
       (b) =>
-        `| ${b.bot} | ${b.stores.use} | ${b.stores.usePower} | ${b.stores.selectAmmo} | ${b.stores.forcedUsePower} | ${b.stores.buy} | ${b.stores.specialVolleys} | ${b.stores.refusals}${b.stores.refusals ? ` (${Object.entries(b.stores.refusalsByKey).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} | ${Object.values(b.unknownRejections).reduce((a, n) => a + n, 0)} | ${b.lastMe.ready ? 'listo' : 'NO LISTO'} | ${b.lastMe.uf === null ? '—' : r1(b.lastMe.uf)} / ${r1(b.lastMe.serverT)} | ${b.lastMe.target ?? 'ninguno'} |`
+        `| ${b.bot} | ${b.stores.use} | ${b.stores.usePowerCombat} | ${b.stores.usePowerNav} | ${b.stores.selectAmmo} | ${b.stores.forcedUsePower} | ${b.stores.buy} | ${b.stores.specialVolleys} | ${b.stores.refusals}${b.stores.refusals ? ` (${Object.entries(b.stores.refusalsByKey).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} | ${Object.values(b.unknownRejections).reduce((a, n) => a + n, 0)} | ${b.lastMe.ready ? 'listo' : 'NO LISTO'} | ${b.lastMe.uf === null ? '—' : r1(b.lastMe.uf)} / ${r1(b.lastMe.serverT)} | ${b.lastMe.target ?? 'ninguno'} |`
     )
   ];
   return lines.filter((l, idx) => l !== '' || lines[idx - 1] !== '').join('\n') + '\n';
