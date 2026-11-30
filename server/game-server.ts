@@ -130,6 +130,7 @@ function sameField(a: unknown, b: unknown): boolean {
 }
 
 export function createGameServer(io: Server, options: GameServerOptions): GameServer {
+  let droppedAttacksSeen = 0; // MUTANTE del 20 % (O-304)
   const tickRate = options.tickRate ?? TICK_RATE;
   const snapshotEvery = Math.max(1, Math.round(tickRate / (options.snapshotRate ?? SNAPSHOT_RATE)));
   const log = options.log ?? (() => {});
@@ -290,7 +291,11 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
 
     on(C2S.moveTo, parseMoveTo, (target) => moveTo(world, userId, target));
     on(C2S.stop, parseEmpty, () => stop(world, userId));
-    on(C2S.attack, parseAttack, ({ targetId }) => attack(world, userId, targetId));
+    // MUTANTE del 20 % (O-304, solo en esta rama desechable): el servidor pierde 1 de cada 5 attack, sin aviso
+    on(C2S.attack, parseAttack, ({ targetId }) => {
+      if (++droppedAttacksSeen % 5 === 0) return;
+      attack(world, userId, targetId);
+    });
     on(C2S.cancelAttack, parseEmpty, () => cancelAttack(world, userId));
     on(C2S.repair, parseRepair, ({ on: enabled }) => setRepair(world, userId, enabled));
     // Con progreso guardado, la compra o el cambio de barco se escribe en la BD y solo entonces se aplica y se confirma
