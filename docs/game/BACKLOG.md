@@ -4584,3 +4584,40 @@ Producto recomienda (iv). Si Jonattan no la acepta, (e) sigue sin poder salir en
   - en los 4 casos, un barrido cada 1 ms desde 250 ms antes del fin hasta 350 ms después no sube nunca.
 
   **El mutante** con el código de hoy (la salida desde 1) cae en (a) y en (d), y en el punto 3 del e2e.
+
+## La oficial del #137: NO VERIFICADO por pertrechos (2 bots de PvE con 9)
+*Lo decide producto el 2026-11-30, a pregunta del lead. Llega por la excepción de O-259 («vuelve a producto a la primera», §3 de «Aceptación y triaje de QA-97»). Dato del lead, sin QA: la oficial del run 46336410150, sobre `ba9290b`, en un runner con N = 4 (AMD EPYC 7763). Las cifras están en el comentario del #137 (`issuecomment-7266613501`). Va al final del archivo, sin notas en otras líneas.*
+
+**Lo que dio la oficial:**
+- **`carga-pertrechos` en NO VERIFICADO:** el Bot 01 y el Bot 09, los 2 de PvE, dan 9 usos (`usePower` más `selectAmmo`; 4 + 5 y 5 + 4). Los otros 8 de PvE dan de 10 a 22, y los 10 de PvP, de 30 a 52.
+- **Lo demás, en verde:**
+  - andanadas especiales: de 19 a 33 por bot;
+  - rechazos de D146: 198, de 2 claves, con 0 desconocidos;
+  - O-265: 0 huecos y los 20 bots con 10 min de disparos;
+  - O-266: esperó 15 s y arrancó con 1,87, frente a una cota de 2;
+  - O-257: los 20 últimos frames listos;
+  - las cotas, con margen: el tick p99 en 0,39 ms frente a 4, el event loop p99 en 1,57 ms frente a 5, y 0 errores;
+  - el control salió RECHAZADO por memoria externa, como debe.
+
+**Decisión: se cambia el bot de PvE, no la regla. El mínimo de 10 usos por bot sigue igual para PvE y para PvP.**
+1. **Por qué no se toca la regla:** separar el mínimo por rol o contar las andanadas especiales después de ver un 9 sería elegir el resultado, lo que la decisión de O-259 descartó de antemano (opción D, `:3964`). Relanzar sobre el mismo SHA tampoco: con 9, 9 y 10 en el límite, un verde por azar no diría nada, y la excepción de O-259 existe para no relanzar.
+2. **Por qué el bot:**
+   - Usar más pertrechos sube la carga, así que hace la prueba más dura, no más blanda. Las cotas tienen margen de sobra.
+   - Hoy el bot solo usa pertrechos en combate (`useStores`, llamado con objetivo; `e2e/stress/bot.ts:441` y `:450-467` en esta rama), y el de PvE pasa más tiempo yendo a buscar piratas o volviendo al puerto. Es la HIPÓTESIS de dev, sin verificar: tiene menos combates y más largos.
+   - Un jugador real usa el Viento justo para eso: llegar antes o volver antes (GDD §7b).
+3. **Qué cambia en el bot (lo hace el dev del #137, en el mismo PR):**
+   - el bot de PvE usa el Viento, si tiene cargas y no está en enfriamiento, también cuando navega a más de 150 m de su destino: hacia un objetivo, o hacia el puerto a reparar;
+   - todo lo demás sigue igual: los poderes en combate, la especial al empezar cada combate y la vuelta a la rasa al acabar (opción A), el rechazo forzado de 1 por minuto, que no cuenta como uso, y el bot de PvP;
+   - **Una sola guarda:** ningún `usePower` sin cargas o en enfriamiento, aparte del forzado.
+   - Si dev ve que con esto no basta y quiere añadir otro uso (por ejemplo, la munición según la distancia), lo dice en el PR antes de lanzar la oficial. Tiene que ser lo que haría un jugador, y no enviar más de 1 `selectAmmo` cada 10 s.
+4. **Criterio:**
+   - (a) En `e2e/stress/__tests__/bot.test.ts`, un bot de PvE sin objetivo, navegando a 300 m de su destino, con 1 carga de Viento y fuera de enfriamiento, envía `usePower { power: 'wind' }` en ≤ 1 decisión (250 ms). A 100 m del destino, no lo envía. Con 0 cargas o en enfriamiento, tampoco.
+   - (b) El mutante sin el Viento en la navegación cae en (a). Los unitarios de O-265 y de O-259 siguen en verde.
+   - (c) En la oficial nueva, cada bot da ≥ 10 usos, con la misma regla. El informe da, por bot, `usePower` en combate y fuera de él, y `selectAmmo`.
+   - (d) Si algún bot vuelve a quedar por debajo de 10, vuelve a producto a la primera, con las cifras de cada bot, como dice la excepción de O-259.
+
+**Qué cierra AC-280 (d), O-257, O-259, O-265 y O-266:**
+- **Una oficial nueva sobre la cabeza del #137 tras el cambio, y su control:** el SHA cambia, así que se lanzan los 2 otra vez (§3 de «QA-97»). Todo dispatch `official` sobre esa cabeza cuenta como oficial.
+- Con la oficial APROBADA y el control RECHAZADO por memoria externa, **QA lee el diff del #137 y los 2 artefactos,** y da el veredicto de AC-280 (d), O-257, O-259 (los 3 puntos de `:3967-3970`), O-265 (el punto 3 de su criterio) y O-266 (el log de la espera), además de §4.22 de QA-97.
+- **Esta oficial (`ba9290b`) no cuenta** como una de las «2 seguidas» de §3 de «QA-97»: vino a producto por la excepción, y el SHA cambia. QA la puede citar como dato: O-265 y O-266 ya funcionan en ella.
+- Si la oficial nueva sale RECHAZADA por una cota, es un rojo de verdad (§3 de «QA-97»), no un efecto del cambio del bot.
