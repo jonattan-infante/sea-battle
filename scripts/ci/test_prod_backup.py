@@ -46,7 +46,7 @@ class Recipients(unittest.TestCase):
         out = run(['--check-recipients', PUB])
         if 'PENDIENTE-DE-JONATTAN' in text:
             self.assertEqual(out.returncode, 1)
-            self.assertIn('no tiene una clave pública de age válida', out.stdout)
+            self.assertIn('es todavía el marcador: falta la de Jonattan', out.stdout)
         else:
             self.assertEqual(out.returncode, 0, out.stdout)
 
@@ -63,6 +63,7 @@ class Recipients(unittest.TestCase):
     def test_un_caracter_que_no_es_bech32(self):
         out = run(['--check-recipients', self.file(VALID[:-1] + 'b\n')])  # la b no está en bech32
         self.assertEqual(out.returncode, 1)
+        self.assertIn('no tiene una clave pública de age válida', out.stdout)
 
     def test_una_clave_real_de_age_keygen_vale(self):
         if not AGE:
