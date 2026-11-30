@@ -4788,3 +4788,126 @@ Si los 3 ya los tiene otro dev, a dev-tick no le queda nada de la 1.4 que no cho
   3. Los 250 ms se siguen asertando en ms solo con la vara única (O-280).
 - **Los 2 arreglos de la medida que hizo dev-tick** (la vuelta contada desde ≥ 17 px, y un testigo por intento en el registro del aviso) los explica su PR, y QA los lee en el diff.
 - **Quién y cuándo:** dev-tick, en el PR de O-282 (b) a (d) y O-283. Sigue siendo P3 y no es puerta.
+
+## Aceptación de QA-104 (#144: O-270, O-280 en `msBound` y AC-276), y triaje de O-295
+*Lo decide producto el 2026-11-30, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-30-104.md` (PR #144). El id O-295 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el #144 se acepta. Se fusiona después del #142**, rebasado en una rama `-v2` que resuelve los 2 conflictos. **O-270 queda cerrado.** O-295 (P3) va al PR de O-282 y O-283 de dev-tick, con la letra de O-282 (b) extendida a toda la familia.
+
+### 1. Lo que se acepta
+- **El #144 entero** (QA-104: 20 APROBADOS, 0 FALLAS y 1 NO VERIFICABLE):
+  - **O-270:** en los 8 logs reales, la ventana empieza 1-2 frames antes del aviso. Los 5 mutantes de dev caen. De los 8 de QA caen 5, y los otros 3 tocan límites sin caso, que el criterio no pedía.
+  - **La vara de O-280, exacta:** `msBound` sigue con un mínimo de 6 frames, salvo AC-111 y AC-276, con 3. Solo sale 1 `expect`, el condicional de AC-276, que pasa a `msBound` con la misma cota, y ninguna aserción en frames cambia.
+  - **La CI sale en verde a la primera.** El flaky del shard 9 no es del PR, por la regla de QA-96: QA leyó la traza, los tests del PR pasaron a la primera y el diff no toca `loop.spec.ts:487`.
+- **El NO VERIFICABLE,** AC-111 a ≥ 30 fps en local, ya estaba aceptado: no frena (§3 de «Aceptación y triaje de QA-99»).
+- **Las observaciones:**
+  - el texto del PR suma la línea «1 flaky ajeno: `[mobile] loop.spec.ts:487` (AC-127), O-295» y el 2.º conflicto. Lo hace dev-e2e en el texto del PR, sin commit;
+  - `FPS30_MS` se exporta sin ningún uso: se quita en la rama `-v2`, si queda sin uso después de la fusión con el #142.
+- **Se cierra O-270.** Se cumple la vara única en `msBound` (O-280, en lo que tocaba a este PR) y AC-276 con 3 frames.
+
+### 2. El orden: primero el #142 y después el #144
+- **El #142 va primero:** es P0 y puerta (AC-235 d y e, AC-289 paso 5), y el #144 es P3.
+- **dev-e2e rebasa el #144 sobre la v2 con el #142 dentro,** en una rama `-v2`, y resuelve los 2 conflictos como dice QA-104 (observación 2):
+  - el add/add de `e2e/cadence.ts`, con el mismo sha256 en los 2 PR;
+  - en `e2e/frame-rule.ts`, las 2 líneas del #144: el `import`, que contiene el del #142, y el comentario de `FPS30_MS`, que ya no habla de la mediana.
+- **No hace falta otro QA completo** si se cumplen 3 cosas:
+  1. `git range-diff` da los mismos commits;
+  2. la resolución es la de arriba, y QA la lee en el diff;
+  3. la CI de la cabeza nueva sale completa en verde (decisión 8 de «QA-86, QA-87 y QA-88»).
+
+### 3. O-295: el timeout de Clerk, otra vez dentro de una ventana de medida
+- **El triaje:** P3. No es un defecto del juego: el aviso vivió lo que tenía que vivir y lo quitó su temporizador (QA-104 §7). La causa más probable es la de O-282 (a), el timeout de 15 s de Clerk con la clave ficticia, que cae dentro del único frame largo de la muestra (317 ms). Es HIPÓTESIS con la coincidencia de la traza como evidencia.
+- **Es el 2.º caso, después de AD-20,** así que va **toda la familia de una vez** (la lección de O-255), y no test a test.
+- **Decisión: la letra de O-282 (b), extendida.** Todo e2e de invitado cuya ventana de medida, en frames o en ms, pueda cruzar los +15 s de la carga empieza esa ventana con Clerk ya fuera de `loading` (listo o en error), sin espera fija. El log da los 2 instantes.
+  - **La familia la enumera dev en el PR:** los e2e que usan `msBound`, `checkFrames`, `syncDue` o la cadencia, o que asertan un tiempo, y corren con la clave ficticia. Por cada uno dice si aplica y por qué.
+  - **Descartado que `enterGame` espere siempre a Clerk:** le sumaría hasta 15 s a cada e2e con la clave ficticia, en torno a 216 tests en 9 shards, para proteger unas pocas ventanas.
+  - **Descartado ampliar a 2 frames el margen de las retiradas por `setTimeout`:** ataca el síntoma (QA-104 §7, c).
+- **Lo que no cambia:** la decisión 2 de O-282 (las props inestables no abren hallazgo). O-295 sale del entorno de la CI con la clave ficticia, no de un perf, una soak o una entrada con la clave real.
+- **Quién y cuándo:** dev-tick, en el PR de O-282 (b) a (d) y O-283, que ya trae la espera a Clerk para `hud-plates`. Se rebasa después del #142 y del #144, por si la familia toca archivos de esos PR. Es P3, no es puerta, y va antes del PR de la versión 1.4 si llega. Si no llega, es un flaky conocido de la CI, con su id.
+- **Se cierra con:**
+  1. la lista de la familia en el PR, con la letra aplicada a cada test que lo necesite;
+  2. un mutante que fuerza un repintado de `GameApp` dentro de la ventana de AC-127 (lo que hace el timeout de Clerk). Con la letra nueva queda fuera de la ventana, y sin ella cae;
+  3. `loop.spec.ts:487` sale 10 de 10 en móvil con `--retries=0`, en la CI, con la regla de §2 de «Aceptación y triaje de QA-99»;
+  4. la CI del PR sale en verde a la primera.
+
+## Aceptación de QA-106 (#142: AC-235 d y e), y triaje de O-305 a O-307
+*Lo decide producto el 2026-11-30, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-30-106.md` (PR #142). Los ids O-305 a O-307 los puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el #142 se acepta y se fusiona ya, primero** (§2 de «Aceptación de QA-104»). O-305 y O-307 (a) entran antes del PR de la versión 1.4, en un PR pequeño. Sin eso, la puerta (e1) y la salvaguarda de (d) no se pueden leer bien. **Para O-307 (b) se decide ya cómo se lee un rojo de (e1) sin cadencia.** O-306 va antes del PR de la versión siguiente a la 1.4, menos su punto (b), que se hace en el de la 1.4.
+
+### 1. Lo que se acepta
+- **El #142 entero** (QA-106: 24 APROBADOS, 0 FALLAS y 1 NO VERIFICABLE):
+  - **en `ci.yml`,** (e) solo corre en `macos-15`, `entry-staging-mac` sale y los deploys quedan `skipped` en los 4 dispatches. Los 5 mutantes de `ci.yml` caen;
+  - **(e1)** sale en verde: 4 932 ms y el GLB de 51 280 B. **(e2)** cumple en casa: 20 de 20 en 366 ms. **(e3)** da NO VERIFICADO, como debe. `encoded` da 815 992 B, la cifra de QA-91, y los 2 controles separan;
+  - **(d)** da 12 verdes, 9 NO VERIFICADOS y 0 rojos, con la salvaguarda aplicada: los 9 dependen del ritmo de frames. AD-20 en `hud-plates :322` y `:349` tiene la firma de O-282 (a), Clerk a +15,9 s dentro de la ventana, y no es un rojo de verdad;
+  - **O-280:** la vara sale exacta y sus 3 mutantes caen. La CI sale en verde a la primera, con 0 flaky.
+- **El NO VERIFICABLE, O-280 (c) en el navegador:** se acepta así. QA pasó el JSON del control de dev por `gpu-verdict.ts` y da lo mismo.
+- **Los 4 verdes de QA-101 que ahora son NO VERIFICADOS:** la salvaguarda no aplica, porque aquel run no era de una versión. Es el dato de ruido de O-306.
+- **Las observaciones:**
+  - el conflicto con el #144 ya está previsto (§2 de «QA-104»);
+  - los comentarios desfasados (`ci.yml:467`, `TECH-ARCHITECTURE.md:366` y `ci-workflow.test.ts:326`) los corrige el PR de O-305 y O-307 (a);
+  - **la lista de «Límites conocidos» de (d) sale del run del PR de la versión.** La de §5 de «Decisiones de Jonattan del 2026-11-30» era de ejemplo;
+  - que (e) midiera la 1.3.1 fue una prueba del job. El PR de la versión mide el candidato.
+- **AC-235 (d) y (e) quedan con su job listo.** Su veredicto es el del run del PR de la versión (AC-289, paso 5).
+
+### 2. Hallazgos
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-305 | P3 | P3, **antes del PR de la versión 1.4** | **Se acepta (a) a (c).** El resumen de (d) es lo que lee QA para la salvaguarda 2 (un rojo funcional con la cadencia mala sigue siendo rojo), y el JSON caduca a los 7 días. Es barato | El dev del #142, en un PR pequeño con O-307 (a), después de fusionar el #142 | (a) una línea por cada error de los que no salen verdes; (b) un unitario con 2 errores aserta las 2 líneas; (c) el mutante que vuelve a `errors[0]` cae en (b) |
+| O-306 | P3 | P3. (a) y (c), **antes del PR de la versión siguiente a la 1.4.** (b), **en el PR de la 1.4** | **(a), relanzar una vez:** si la salvaguarda salta, se relanza el job de (d), y vuelve a producto solo el test que repita NO VERIFICADO. Se descarta contar el verde en cualquier run de la versión anterior, porque con 5 de 21 cambiando de estado convertiría casi cualquier test en «verde antes». **(b):** el informe de (d) del PR de la 1.4 se guarda en `docs/game/qa/` junto al QA-REPORT de la versión, con un nombre con la versión. No lleva secretos, y así no depende de ningún servicio. **(c):** la clave es proyecto, archivo y título, sin la línea | (b): QA, en el informe de la versión 1.4. (a) y (c): dev, después | (a) y (c), con los unitarios de QA-106 §7, uno de ellos con un test que cambia de línea. (b): el archivo está en el commit de docs de la versión 1.4, y el job de la versión siguiente lo recibe como 2.º argumento |
+| O-307 | P3 | P3. (a), **antes del PR de la versión 1.4.** (b), **decidido abajo** | **Se acepta el diagnóstico:** el cargador baja un modelo por frame (`ship-glb.ts:416-455`), así que la ventana de las 10 incluye el parseo y la espera hasta el frame siguiente. Un verde de (e1) vale, porque un frame lento solo sube la cifra. Un rojo, sin cadencia, no dice nada de la red | (a): el dev del #142, en el PR de O-305. (b): esta adenda | (a) el log de (e1) da la cadencia de la ventana de las 10 (de la primera petición a la última respuesta) con la vara única, y la p95 de la suma de las duraciones de red (`responseEnd − startTime`) de los 20 archivos, como en (e2) |
+
+**O-307 (b): cómo se lee un rojo de (e1)** (decidido antes de medir; precisa el punto 1 de §2 de «Decisiones de Jonattan del 2026-11-30»):
+1. **Un verde vale siempre,** con cualquier cadencia.
+2. **Un rojo con la ventana de las 10 dentro de la vara** es un rojo de verdad. Vuelve a producto antes del botón, con las salidas ya decididas: la (c) de `:361`, o volver a 1 000 000 B.
+3. **Un rojo con la ventana fuera de la vara** se relanza una vez.
+4. **Si vuelve a dar rojo fuera de la vara, decide la red:** la p95 de la suma de las duraciones de red de los 20 archivos en el hotspot.
+   - Si es ≤ 10 s, (e1) pasa **por la red**, y el texto del PR y el informe de QA lo dicen así.
+   - Si es > 10 s, es un rojo de verdad, como en el punto 2.
+5. **Por qué:**
+   - Jonattan eligió (e1) como la parte de red de (e), la que se mide sin depender del frame;
+   - la suma de duraciones es esa red, porque el cargador baja los archivos de uno en uno;
+   - con 60 fps reales, 10 esperas de frame son unos 170 ms, y no cambian lo que nota el jugador;
+   - el verde normal no cambia, y esta regla solo evita que un día lento del runner bloquee la versión por algo que no es la red.
+- **El cargador de uno en uno no abre hallazgo:** con un dispositivo a 60 fps, el coste es de unos 170 ms en la caché de las 10, y nadie lo ve. Si un perfil de un jugador real enseñara otra cosa, se revisa.
+
+## Aceptación de QA-105 (#137: la oficial de estrés de la 1.4), y triaje de O-300 a O-304
+*Lo decide producto el 2026-11-30, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-30-105.md` (PR #137). Los ids O-300 a O-304 los puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el #137 se acepta y se fusiona ya. AC-280 (d) queda hecho, y se cierran O-257, O-259, O-265, O-266 y §4.22 de QA-97.** Antes de la oficial del PR de la versión, un PR pequeño del arnés trae O-303 (el bot de PvE repone el Viento con 100 de oro), O-300 y O-304. O-301 y O-302, los 2 flaky, se arreglan antes del PR de la versión, para que su CI salga limpia.
+
+### 1. Lo que se acepta
+- **El #137 entero** (QA-105: 12 APROBADOS, 0 FALLAS y 0 NO VERIFICABLES). La oficial sobre `1196309` es válida y sale APROBADA:
+  - **AC-142:** 19 cotas en verde, 0 órdenes perdidas, el tick p99 en 0,33 ms y la respuesta p95 en 93,8 ms, con la carga en 1,31 al arrancar y ≤ 0,22 en cada minuto;
+  - **AC-280 (d):** 0 avisos desconocidos y 199 rechazos de D146 reconocidos;
+  - **O-259:** los 20 bots con ≥ 10 usos (el peor, 11);
+  - **O-265:** 0 huecos tras un `repair`, y los 20 bots disparan los 10 min;
+  - **O-266:** la espera, en el log;
+  - **O-257:** 20 de 20;
+  - **§4.22:** las salidas 0, 2 y 1 cuadran con el color del job.
+  - El control es válido. De los 12 mutantes caen 11, y q9 es O-300. La CI sale en verde, con 2 flaky que no son del PR (O-301 y O-302, por la regla de QA-96).
+- **La corrección de QA se acepta:** lo que tiene que dar 0 es `unknownRejections`, no `ruleRejections` (241 textos de D146, todos reconocidos y casi todos de los forzados).
+- **Producto corrige un dato suyo:** la oficial anterior (`ba9290b`) corrió en un AMD EPYC 9V74, no en un 7763, como dice la nota de `:4589` (QA-105, observación 2). No cambia nada, porque la regla solo mira N.
+- **AC-281 (c), como consecuencia de la decisión de Jonattan sobre (b):** AC-281 (c) es AC-235 (b) (`:3158`). Con (b) informativo, AC-281 (c) entra en el paso 2 de AC-289 como informativo y declarado en «Límites conocidos», igual que en el paso 5. No es una decisión nueva: aplica la (A) de Jonattan a la letra de E21.
+
+### 2. Hallazgos
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-303 | P3 | P3, **antes de la oficial del PR de la versión** | **(b): se cambia el bot, no la regla.** El bot de PvE va al puerto a reponer el Viento en cuanto puede pagar 1 lote (100 de oro), y no solo con 200 (`RESTOCK_FROM_GOLD`). Usar más pertrechos sube la carga, no la ablanda (`:4605`). **Descartada la (a), aceptar el riesgo:** con el mismo arnés, 1 de las 2 corridas sobre `1196309` dejó un bot en 9, y cada caída para la versión. El mínimo de 10 y la cuenta (`usePower` y `selectAmmo`, con las vueltas a la rasa) no cambian | El dev del #137, en un PR pequeño del arnés contra la v2, con O-300 y O-304 | (1) Un unitario: un bot de PvE con 0 cargas de Viento y entre 100 y 199 de oro va al puerto a comprar 1 lote de Viento; con < 100, no va. El mutante que vuelve a 200 cae. (2) El informe da, por bot, los intentos de Viento sin cargas y las compras de Viento. (3) En la oficial sobre la cabeza de ese PR, que vale como oficial de ese SHA, cada bot da ≥ 10 usos y los 20 disparan ≥ 8 min (O-265). Si no, vuelve a producto con las cifras |
+| O-300 | P3 | P3, en el mismo PR | **Se acepta (a) y (b).** Un caso con el destino a menos de 150 m que no cubra el ataque (el puerto a 130 m de QA), y la fila `test:stress` de `TECH-ARCHITECTURE.md` describe el Viento al navegar y la reposición de O-303 | Ídem | q9 (el umbral a 50 m) cae por aserción, y QA lee la fila |
+| O-304 | P3 | P3, en el mismo PR | **(a), el registro, se acepta.** **(b), decidido:** (b1) lee el primer frame con `f.t` ≥ la hora del envío en el reloj del servidor más 1 tick (50 ms), no el primero que llega. Un frame construido antes de que el servidor pudiera procesar la orden no puede reflejarla, así que contarlo como pérdida es una carrera del arnés. Una pérdida real se sigue viendo en todos los frames siguientes, así que no esconde ningún fallo. La letra de `:1266` se lee así desde hoy | Ídem | (a) `orders.jsonl` guarda el `targetId` del `attack`, la `f.t` del frame que se lee y su `cancelReason`, y lo fija un unitario. (b) Un unitario con un frame anterior a la orden más 1 tick no la da por perdida. El mutante del arnés que descarta el 20 % de las órdenes sigue saliendo RECHAZADO por pérdidas |
+| O-301 | P3 | P3, **antes del PR de la versión** | **Se acepta.** `pertrechos.spec.ts:795` fecha `shownAt` en el primer `requestAnimationFrame` tras el montaje, como `:851` y como cuenta el juego desde O-258 | dev-e2e, el dueño del archivo, en un PR pequeño después del #144-v2 | El control con el primer frame retenido ≥ 1 s hace caer el test de hoy y pasar el arreglado. `:795` sale 10 de 10 con `--retries=0` en la CI (§2 de «QA-99») |
+| O-302 | P3 | P3, **antes del PR de la versión** | **Se acepta.** `gameplay.spec.ts` espera, con un tope de 5 s, a que B tenga los 3 «Fallo», y solo entonces lee los de A. La aserción negativa sobre A se hace más fuerte | Un dev libre, en un PR pequeño | El control con `E2E_MIN_FRAME_MS` hace caer el test de hoy y pasar el arreglado. 10 de 10 con `--retries=0` en la CI |
+
+- **Por qué O-301 y O-302 antes del PR de la versión:** ese PR cambia todo el código, así que la regla de los flaky ajenos (`:4056`) no lo protege. Un flaky en su CI cuenta contra él.
+- **La orden perdida del control** (bot 18): sin el registro de O-304 no se puede atribuir. No cambia el control, que vale por la memoria externa. La HIPÓTESIS de QA (una carrera en la regla de órdenes anuladas) es justo lo que corrige (b).
+
+**E21 tras QA-105.** Hechos: lo de antes, más AC-280 (d). Siguen abiertos:
+- AC-277 (la tanda y el e2e de c);
+- AC-281 (e), la soak;
+- AC-285;
+- AC-289.
+
+AC-281 (c) queda informativo (§1).
