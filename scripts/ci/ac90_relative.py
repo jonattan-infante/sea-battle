@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-# AC-235 (b): AC-90 relativo con el método v3 (BACKLOG, «Aceptación y triaje de QA-86, QA-87 y QA-88», decisión 1; puerta
-# de la 1.4), con las trazas de Chrome que graba scripts/ci/ac90-relative.ts. Cada intento va en su carpeta (1 y, si el
+# AC-235 (b): AC-90 relativo con el método v3 (BACKLOG, «Aceptación y triaje de QA-86, QA-87 y QA-88», decisión 1), con
+# las trazas de Chrome que graba scripts/ci/ac90-relative.ts. **Informativo en la 1.4** (decisión de Jonattan del
+# 2026-11-30, «Informativo con alarma»; la verificación del método no pasó V1): el A/B es un dato que va al log y al texto
+# del PR de la versión, sin cota de puerta. Sin alarma: la de 1,25 solo se quedaba si V2 la disparaba (punto 3), y V2
+# (run 46342195008, 2 ms más por frame en B) dio 1,234. Cada intento va en su carpeta (1 y, si el
 # A/A del 1 sale de la banda, 2), con un archivo por bloque, NN-<fase>-<par>-<brazo>.json (fase warm, aa o ab; par 0 en el
 # calentamiento; brazo A, A2 o B), más blocks.jsonl (los reintentos de arranque) y attempt.json (el calentamiento y si
 # hubo medida). En la raíz, run.json da la configuración.
@@ -11,18 +14,18 @@
 #   - Después, plan(pares): por fase, ≥ 6 pares con el orden alterno dentro del par (A B, B A…; en el A/A, A A′, A′ A…), y
 #     las 2 fases intercaladas (un par del A/A, uno del A/B…). Un intento con otro orden no da medida.
 #   - Por par, el cociente p95(A′) / p95(A) en el A/A y p95(B) / p95(A) en el A/B; por fase, la mediana de sus pares.
-#   - A/A fuera de [1/1,05, 1,05]: NO VERIFICADO por ruido, no FALLA; en el intento 1 se repite la medida entera una vez
-#     (--retry-check, que lee ac90-relative.ts). La repetición depende solo del A/A.
-#   - A/B: ≤ 1,10 es OK y > 1,10 es FALLA.
+#   - A/A fuera de [1/1,05, 1,05]: NO VERIFICADO por ruido de la máquina; en el intento 1 se repite la medida entera una
+#     vez (--retry-check, que lee ac90-relative.ts). La repetición depende solo del A/A.
+#   - Con el A/A dentro: DATO, con el A/B como dato (sin cota).
 #   - Sin medida (el navegador de un bloque no arrancó tras su reintento), un bloque con menos de MIN_FRAMES frames, menos
 #     de MIN_PAIRS pares o un calentamiento corto: NO VERIFICADO.
 # El veredicto es el del último intento. El informe da además, para la verificación del método, si el A/B cae en la banda
 # del A/A (V1: con el mismo código de juego es otro A/A), la estabilidad de A (el último tercio frente al primero, la
 # regla del plan B) y, si run.json lo dice, que es el control positivo (V2).
 #
-# Escribe las tablas (también para $GITHUB_STEP_SUMMARY) y, en $GITHUB_OUTPUT, verdict=OK|FALLA|NO_VERIFICADO, aa, ab,
-# attempts y launch_retries. Sale con 1 solo en FALLA: NO VERIFICADO sale con 0 y un aviso (::warning::), porque es ruido
-# de la máquina y no del código.
+# Escribe las tablas (también para $GITHUB_STEP_SUMMARY), la línea para el texto del PR de la versión y, en $GITHUB_OUTPUT,
+# verdict=DATO|NO_VERIFICADO, aa, ab, attempts y launch_retries. Nunca sale con 1 por el A/B: NO VERIFICADO sale con 0 y un
+# aviso (::warning::). Sale con 1 solo si no existe la carpeta de la medida (el arnés no dejó nada).
 #
 # Uso: python3 -B scripts/ci/ac90_relative.py ac90 [A=<etiqueta> A2=<etiqueta> B=<etiqueta>]
 #      python3 -B scripts/ci/ac90_relative.py --plan 6         (el orden de los bloques, en JSON, para ac90-relative.ts)
@@ -36,7 +39,6 @@ import statistics
 import sys
 
 AA_MAX = 1.05
-AB_MAX = 1.10
 MIN_FRAMES = 20
 MIN_PAIRS = 6
 MIN_WARMUP_S = 300
@@ -186,10 +188,8 @@ def verdict(attempt, k):
     aa = statistics.median(r for *_, r in pairs['aa'])
     ab = statistics.median(r for *_, r in pairs['ab'])
     if max(aa, 1 / aa) > AA_MAX:
-        return 'NO_VERIFICADO', aa, ab, f'A/A {aa:.3f} fuera de [1/{AA_MAX}, {AA_MAX}]: la máquina no separa un {round((AB_MAX - 1) * 100)} %', pairs, True
-    if ab > AB_MAX:
-        return 'FALLA', aa, ab, f'A/B {ab:.3f} > {AB_MAX}', pairs, False
-    return 'OK', aa, ab, f'A/A {aa:.3f} dentro de [1/{AA_MAX}, {AA_MAX}] y A/B {ab:.3f} ≤ {AB_MAX}', pairs, False
+        return 'NO_VERIFICADO', aa, ab, f'A/A {aa:.3f} fuera de [1/{AA_MAX}, {AA_MAX}]: ruido de la máquina', pairs, True
+    return 'DATO', aa, ab, f'A/A {aa:.3f} dentro de [1/{AA_MAX}, {AA_MAX}]', pairs, False
 
 
 def stability(counted):
@@ -225,7 +225,7 @@ def attempt_lines(k, attempt, result, aa, ab, why, pairs, retry, name):
             lines.append(f'| {phase.upper()} | {pair} | {order.replace("A2", "A′")} | {pa:.3f} | {po:.3f} | {r:.3f} |')
     lines += ['',
               f'A/A = mediana de p95(A′) / p95(A) en {len(pairs["aa"])} pares = {aa:.3f} (cota [1/{AA_MAX}, {AA_MAX}])' if aa else 'A/A: —',
-              f'A/B = mediana de p95(B) / p95(A) en {len(pairs["ab"])} pares = {ab:.3f} (cota ≤ {AB_MAX})' if ab else 'A/B: —']
+              f'A/B = mediana de p95(B) / p95(A) en {len(pairs["ab"])} pares = {ab:.3f} (dato, sin cota)' if ab else 'A/B: —']
     if ab:
         inside = max(ab, 1 / ab) <= AA_MAX
         lines.append(f'V1 (con el mismo código de juego, el A/B es otro A/A): A/B {ab:.3f} {"dentro de" if inside else "fuera de"} [1/{AA_MAX}, {AA_MAX}]')
@@ -243,7 +243,9 @@ def report(root, labels=None):
     lines = []
     if run.get('bExtraMs'):
         lines += [f'**Control positivo (V2): +{run["bExtraMs"]} ms de trabajo en cada frame del brazo B, puesto por el arnés. No es una medida del candidato.**', '']
-    attempts = attempts_of(root)
+    attempts = attempts_of(root) if os.path.isdir(root) else []
+    if not attempts:
+        return lines + ['**AC-235 (b), informativo: sin medida** (no hay ningún intento: el arnés no dejó medida)'], None, None, None, 0, 0
     result, aa, ab, why, retries = 'NO_VERIFICADO', None, None, 'sin intentos', 0
     for k, folder in attempts:
         attempt = load_attempt(folder)
@@ -251,7 +253,11 @@ def report(root, labels=None):
         retries += sum(1 for r in attempt['log'].values() if r.get('launchRetries'))
         lines += attempt_lines(k, attempt, result, aa, ab, why, pairs, aa_out and k < ATTEMPTS, name) + ['']
     last = attempts[-1][0]
-    lines.append(f'**AC-90 relativo: {result.replace("_", " ")}** (intento {last} de {ATTEMPTS}; {why})')
+    comma = lambda x: f'{x:.3f}'.replace('.', ',')
+    shown = f'A/B {comma(ab)}, A/A {comma(aa)}' if ab and aa else 'sin A/B'
+    lines.append(f'**AC-235 (b), informativo: {result.replace("_", " ")}, {shown}** (intento {last} de {ATTEMPTS}; {why})')
+    note = '' if result == 'DATO' else f'; NO VERIFICADO: {why}'
+    lines += ['', f'Para el texto del PR de la versión: «AC-235 (b), informativo (sin cota en la 1.4): {shown} ({name["B"]} frente a {name["A"]}; medianas de {len(pairs["ab"])} pares, intento {last} de {ATTEMPTS}{note})».']
     return lines, result, aa, ab, len(attempts), retries
 
 
@@ -271,13 +277,16 @@ def main(argv):
     labels = dict(a.split('=', 1) for a in args[1:] if '=' in a)
     lines, result, aa, ab, attempts, retries = report(args[0], labels)
     print('\n'.join(lines))
+    if result is None:
+        print(f'::error title=AC-235 (b)::{lines[-1]}')
+        return 1
     output = os.environ.get('GITHUB_OUTPUT')
     if output:
         with open(output, 'a', encoding='utf-8') as f:
             f.write(f'verdict={result}\naa={aa or ""}\nab={ab or ""}\nattempts={attempts}\nlaunch_retries={retries}\n')
     if result == 'NO_VERIFICADO':
-        print(f'::warning title=AC-90 relativo::NO VERIFICADO: {lines[-1]}')
-    return 1 if result == 'FALLA' else 0
+        print(f'::warning title=AC-235 (b), informativo::NO VERIFICADO: {lines[-3]}')
+    return 0
 
 
 if __name__ == '__main__':
