@@ -631,3 +631,72 @@ test('O-265: los huecos de ≥ 90 s que empiezan con un repair, hasta la orden m
   ]);
   expect(repairGaps(orders, 15_000, 610_000)).toEqual([{ at: 520_000, ms: 90_000, next: 'fin' }]); // el repair de antes de la ventana no cuenta
 });
+
+// Producto (oficial del #137, 2026-11-30): el de PvE usa también el Viento al navegar sin objetivo atacado a más de 150 m de
+// su destino (un objetivo o el puerto), si tiene cargas y no está en enfriamiento. Ningún usePower sin cargas o en
+// enfriamiento, aparte del forzado
+describe('el de PvE usa el Viento al navegar a más de 150 m de su destino', () => {
+  const me = (over: Partial<PlayerView> = {}) =>
+    ({ id: 'u1', name: 'Bot 01', shipId: 'me', gold: 0, ships: { sloop: { cannons: 1, hull: 1, sails: 1 } }, activeShip: 'sloop', families: [], family: 'none', kills: 0, deaths: 0, death: null, xp: 0, stock: { wind: 1, powder: 1, calibrated: 20, light: 20 }, cd: {}, am: 'normal', ...over }) as PlayerView;
+  const winds = (s: FakeSocket) => s.sent.filter(([e, p]) => e === C2S.usePower && (p as { power: string }).power === 'wind');
+  // Un bot de PvE a 400 m del puerto, sin objetivo atacado, con un pirata a `away` m (el más cercano: su destino)
+  function sailing(away: number, over: Partial<PlayerView> = {}, own: Partial<ShipSnapshot> = {}): FakeSocket {
+    const r = botPve();
+    bot = r.bot;
+    noForced(bot);
+    (bot as unknown as { nextStopAt: number }).nextStopAt = Infinity;
+    r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 400, ...own }), ship({ id: 'n1', k: 'pirate', o: null, x: 0, z: 400 + away })], me: me(over) });
+    return r.socket;
+  }
+
+  test('a 300 m de su objetivo, con 1 carga y fuera de enfriamiento, lo envía en la 1.ª decisión (y cuenta como uso fuera de combate)', () => {
+    const s = sailing(300);
+    decideNow(bot!);
+    expect(winds(s)).toEqual([[C2S.usePower, { power: 'wind' }]]);
+    expect(bot!.storesSent.filter((x) => x.kind === 'usePower')).toEqual([expect.objectContaining({ id: 'wind', forced: false, combat: false })]);
+    decideNow(bot!); // un poder cada 5 s, como en combate: no lo repite antes de que llegue su enfriamiento
+    expect(winds(s)).toHaveLength(1);
+    expect(s.lastMoveTo()).toBeDefined(); // y en la decisión siguiente navega
+  });
+
+  test('a 100 m de su objetivo no lo envía', () => {
+    const s = sailing(100);
+    decideNow(bot!);
+    expect(winds(s)).toEqual([]);
+  });
+
+  test('con 0 cargas o en enfriamiento, tampoco (ningún usePower sin cargas o en enfriamiento)', () => {
+    for (const over of [{ stock: { wind: 0, powder: 1, calibrated: 20, light: 20 } }, { cd: { wind: 145 } }]) {
+      const s = sailing(300, over);
+      decideNow(bot!);
+      expect([over, s.sent.filter(([e]) => e === C2S.usePower)]).toEqual([over, []]);
+      bot!.stop();
+    }
+  });
+
+  test('también hacia el puerto (a 400 m), a comprar con ≥ 300 de oro, aunque tenga un pirata a 50 m', () => {
+    const s = sailing(50, { gold: 400 });
+    decideNow(bot!);
+    expect(winds(s)).toEqual([[C2S.usePower, { power: 'wind' }]]);
+  });
+
+  test('atacando (en combate) no es el Viento de navegar: los poderes los da useStores, que cuenta como uso en combate', () => {
+    const s = sailing(300, {}, { t: 'n1' });
+    decideNow(bot!);
+    expect(bot!.storesSent.filter((x) => x.kind === 'usePower' && x.combat === false)).toEqual([]);
+    expect(s.sent.some(([e]) => e === C2S.selectAmmo)).toBe(true); // la especial al empezar el combate (opción A)
+  });
+
+  test('el de PvP no lo usa al navegar', () => {
+    const socket = new FakeSocket();
+    (io as unknown as jest.Mock).mockReturnValue(socket);
+    bot = new Bot({ index: 11, url: 'http://localhost:1', name: 'Bot 11', userId: 'u1', auth: {}, role: 'pvp', seed: 1, t0: 0 });
+    bot.start();
+    socket.fire(S2C.welcome, WELCOME);
+    noForced(bot);
+    (bot as unknown as { nextStopAt: number }).nextStopAt = Infinity;
+    socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 200 }), ship({ id: 'p2', o: 'u2', x: 0, z: 500 })], me: me() });
+    decideNow(bot);
+    expect(winds(socket)).toEqual([]);
+  });
+});

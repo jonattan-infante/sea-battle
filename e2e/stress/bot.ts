@@ -6,7 +6,8 @@
 //   zarpan al acabar la cuenta atrás. Con ≥ 300 de oro vuelven al puerto y compran lo más barato que puedan pagar.
 // - Una parada medida por minuto: stop, espera a velocidad 0 y moveTo (el único moveTo con observable, AC-14 b).
 // - Pertrechos (1.4, O-259): al empezar cada combate cargan la calibrada o la ligera y, al acabarlo, vuelven a la rasa; en
-//   combate usan un poder en cuanto tienen una carga y no está en enfriamiento; compran un lote de lo que gastaron; y como
+//   combate usan un poder en cuanto tienen una carga y no está en enfriamiento; el de PvE, además, el Viento al navegar sin
+//   objetivo atacado a más de 150 m de su destino (un objetivo o el puerto); compran un lote de lo que gastaron; y como
 //   mucho 1 vez por minuto mandan a propósito un usePower que el servidor rechaza con un texto de D146 (en enfriamiento o,
 //   sin ningún poder en marcha, sin cargas).
 // - Fin (O-257): sueltan el objetivo y esperan en la zona, parados, a que caduque su marca de bajo fuego; solo entonces dan
@@ -68,6 +69,8 @@ const STALL_MIN_GAIN = 0.1;
 const BUY_FROM_GOLD = 300;
 const RESTOCK_FROM_GOLD = POWER_IDS.length * POWER_PRICE; // O-259: sin cargas de un poder, al puerto si le alcanza para los 2 lotes
 const STORES_EVERY_MS = 5000; // 1.4: en combate, un poder cada 5 s si le quedan cargas (AC-280 c y d)
+// Producto (oficial del #137, 2026-11-30): el de PvE usa también el Viento al navegar a más de 150 m de su destino
+const WIND_FROM_M = 150;
 const AMMO_RETRY_MS = 1000; // O-259 (A): sin ver el cambio de am en un frame, no manda otro selectAmmo hasta pasado 1 s
 const FORCED_EVERY_MS = 60_000; // O-259: como mucho un usePower rechazado a propósito por minuto
 // O-259: el usePower a propósito sale con el poder ya inactivo y en enfriamiento, con margen para la hora estimada del servidor
@@ -139,6 +142,7 @@ export interface StoreIntent {
   kind: 'usePower' | 'selectAmmo' | 'buy';
   id: AmmoId | StockId; // selectAmmo también a la rasa (O-259, A)
   forced: boolean; // el usePower rechazado a propósito: no cuenta como uso
+  combat?: boolean; // usePower de uso: true en combate (useStores), false navegando (el Viento del de PvE)
 }
 export interface StoreRefusal {
   at: number;
@@ -586,12 +590,14 @@ export class Bot {
         }
         return;
       }
+      if (this.windTowards(own, PORT, now)) return;
       if (now >= this.nextMoveAt) this.moveTo(towards(PORT, own, 60));
       return;
     }
     if (own.t && this.useStores(now)) return;
     if (target) {
       if (own.t !== target.id && distance(own, target) <= ATTACK_RANGE && this.canAttackNow(own, target, now)) return this.attack(target);
+      if (this.windTowards(own, target, now)) return;
       if (now >= this.nextMoveAt) this.moveTo(chasePoint(own, target));
       return;
     }
@@ -607,11 +613,24 @@ export class Bot {
     for (const power of ['powder', 'wind'] as const) {
       if (this.me.stock[power] >= 1 && (this.me.cd[power] ?? 0) <= t) {
         this.emit(C2S.usePower, { power }, null);
-        this.storeIntent('usePower', power, false);
+        this.storeIntent('usePower', power, false, true);
         return true;
       }
     }
     return false;
+  }
+
+  // Producto (oficial del #137, 2026-11-30): el de PvE usa también el Viento al navegar sin objetivo atacado a más de 150 m de
+  // su destino (un objetivo o el puerto), si tiene cargas y no está en enfriamiento: lo que hace un jugador para llegar antes
+  // (GDD §7b). Ningún usePower sin cargas o en enfriamiento. Comparte con useStores el ritmo de un poder cada 5 s, para no
+  // repetirlo antes de que un frame traiga su enfriamiento. true si lo envió
+  private windTowards(own: ShipSnapshot, dest: Vec2, now: number): boolean {
+    if (this.role !== 'pve' || own.t || !this.me || now < this.nextStoresAt || distance(own, dest) <= WIND_FROM_M) return false;
+    if (this.me.stock.wind < 1 || (this.me.cd.wind ?? 0) > this.serverNow(now)) return false;
+    this.nextStoresAt = now + STORES_EVERY_MS;
+    this.emit(C2S.usePower, { power: 'wind' }, null);
+    this.storeIntent('usePower', 'wind', false, false);
+    return true;
   }
 
   // O-259, opción A de producto: al empezar cada combate (con objetivo y la rasa cargada) carga la calibrada o, sin ella, la
@@ -649,8 +668,8 @@ export class Bot {
     return true;
   }
 
-  private storeIntent(kind: StoreIntent['kind'], id: AmmoId | StockId, forced: boolean): void {
-    this.storesSent.push({ at: this.since(), kind, id, forced });
+  private storeIntent(kind: StoreIntent['kind'], id: AmmoId | StockId, forced: boolean, combat?: boolean): void {
+    this.storesSent.push({ at: this.since(), kind, id, forced, ...(combat === undefined ? {} : { combat }) });
   }
 
   // Con un attack medido en vuelo no se repite: un duplicado que llegase taparía la pérdida del primero (el mutante M2 del
