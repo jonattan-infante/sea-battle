@@ -72,3 +72,81 @@ describe('O-260: la precisión de las andanadas del escaparate', () => {
     for (let seed = 1; seed <= 40; seed++) expect([seed, hitsOf('c', seed) >= hitsOf(undefined, seed)]).toEqual([seed, true]);
   });
 });
+
+// O-275 (QA-100), opción (b) de producto: el escaparate tira cada instante con los mismos dados para todas las municiones,
+// así que «la calibrada nunca enseña menos impactos que la rasa» se cumple por construcción y no por la semilla. Antes, la
+// captura B tiraba la rasa con las andanadas 1 a 3 del dado de la escena y la calibrada con las 4 a 6: con la semilla 11
+// cumplía, pero 309 de 1 000 semillas daban una calibrada con menos impactos en algún instante
+describe('O-275: los mismos dados en cada instante de la captura B', () => {
+  type Volley = Extract<GameEvent, { type: 'volley' }>;
+  type Shot = readonly [name: string, am: 'c' | 'l' | undefined, pf: boolean];
+  const CAPTURE_B: readonly Shot[] = [
+    ['rasa', undefined, false],
+    ['calibrada', 'c', false],
+    ['ligera', 'l', false],
+    ['polvora', undefined, true]
+  ];
+  const INSTANTS = [60, 400, 820]; // ms tras el disparo: 1-fogonazo, 2-vuelo y 3-impacto (capture-pertrechos.spec.ts)
+
+  // La secuencia de la captura B: cada munición, en su orden, con 1 andanada forzada por instante y su índice. `before`
+  // fuerza antes andanadas sin índice, que tiran con el dado de la escena. Da los impactos por munición e instante
+  function capture(seed: number, shots: readonly Shot[], instants = INSTANTS, before = 0): Record<string, number[]> {
+    const src = new SyntheticSource({ ...showcaseScene({ powers: true }), seed }, GAME_MAP.islands);
+    const volleys: Volley[] = [];
+    src.onEvent((e) => {
+      if (e.type === 'volley') volleys.push(e);
+    });
+    let now = performance.now();
+    const shoot = (instant?: number): number => {
+      const n = volleys.length;
+      now += 1500; // que acabe lo de la anterior
+      src.update(now);
+      src.fire('me', instant);
+      now += INSTANTS[0];
+      src.update(now);
+      expect(volleys.length).toBe(n + 1);
+      return volleys[n].hits;
+    };
+    for (let i = 0; i < before; i++) shoot();
+    const out: Record<string, number[]> = {};
+    for (const [name, am, pf] of shots) {
+      src.setVolley('me', am, pf);
+      out[name] = instants.map((_ms, i) => shoot(i));
+    }
+    return out;
+  }
+
+  // Las semillas en las que la calibrada da menos impactos que la rasa en algún instante, con las 3 primeras de ejemplo
+  function calibratedBelowNormal(shots: readonly Shot[], instants = INSTANTS, before = 0) {
+    const bad: string[] = [];
+    for (let seed = 1; seed <= 1000; seed++) {
+      const r = capture(seed, shots, instants, before);
+      if (r.calibrada.some((hits, i) => hits < r.rasa[i])) bad.push(`semilla ${seed}: rasa ${r.rasa.join(', ')} · calibrada ${r.calibrada.join(', ')}`);
+    }
+    return { semillas: bad.length, ejemplos: bad.slice(0, 3) };
+  }
+
+  test('con la secuencia de la captura B y las semillas 1 a 1 000, la calibrada da ≥ impactos que la rasa en cada instante', () => {
+    expect(calibratedBelowNormal(CAPTURE_B)).toEqual({ semillas: 0, ejemplos: [] });
+  });
+
+  // La ligera y la Pólvora tiran con la precisión de la rasa (volleyAccuracy): con los mismos dados, los mismos impactos
+  test('en cada instante, la ligera y la Pólvora dan los mismos impactos que la rasa (semillas 1 a 1 000)', () => {
+    const differ: number[] = [];
+    for (let seed = 1; seed <= 1000; seed++) {
+      const r = capture(seed, CAPTURE_B);
+      if (r.ligera.join() !== r.rasa.join() || r.polvora.join() !== r.rasa.join()) differ.push(seed);
+    }
+    expect(differ).toEqual([]);
+  });
+
+  // Por construcción: vale también con otro orden de municiones, con un 4.º instante y con andanadas sin índice antes
+  test('también con la calibrada antes que la rasa, un 4.º instante y 2 andanadas sin índice antes (semillas 1 a 1 000)', () => {
+    const reordered = [CAPTURE_B[1], CAPTURE_B[3], CAPTURE_B[0], CAPTURE_B[2]];
+    expect(calibratedBelowNormal(reordered, [...INSTANTS, 1200], 2)).toEqual({ semillas: 0, ejemplos: [] });
+  });
+
+  test('la semilla de hoy (11): la rasa sale como antes (7, 7, 8)', () => {
+    expect(capture(11, CAPTURE_B).rasa).toEqual([7, 7, 8]);
+  });
+});
