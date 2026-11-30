@@ -48,10 +48,12 @@ export const VOLLEY_FX = {
 
 // La intensidad de un poder (0..1) en el instante `t` del reloj del servidor, ya multiplicada por la entrada (200 ms), la
 // salida (300 ms) y, en los últimos 3 s, la onda cuadrada de 2 Hz con la fase atada al fin (§17.0): 1 si fract(2 · (fin − t))
-// ≥ 0,5 y 0,25 si no; con movimiento reducido, 0,5 fijo. end: el fin del efecto (`pw`); 0 o ausente, sin poder
+// ≥ 0,5 y 0,25 si no; con movimiento reducido, 0,5 fijo. end: el fin del efecto (`pw`); 0 o ausente, sin poder.
+// La salida del fin natural baja desde la fase de los últimos 250 ms, que es siempre la apagada (0,25; 0,5 con movimiento
+// reducido), y nunca sube (§17.3: «bajan a 0 en 300 ms»; AC-277 c). La del hundimiento la lleva fadedPowerLevel
 export function powerLevel(end: number | undefined, t: number, reducedMotion: boolean): number {
   if (!end) return 0;
-  if (t >= end) return Math.max(0, 1 - (t - end) / POWER_FX.exitS);
+  if (t >= end) return endingLevel(reducedMotion) * exitRamp(t - end);
   // Antes de la activación solo se está con un reloj algo por detrás del del servidor, o con un poder fijo de una escena de
   // prueba: entonces vale entero
   const since = t - (end - POWER_DURATION);
@@ -61,6 +63,37 @@ export function powerLevel(end: number | undefined, t: number, reducedMotion: bo
   if (reducedMotion) return entry * POWER_FX.reduced;
   const f = (2 * left) % 1;
   return entry * (f >= 0.5 ? 1 : POWER_FX.dim);
+}
+
+// El nivel justo antes del fin natural: la fase apagada de los últimos 3 s (fract(2 · (fin − t)) < 0,5 en los últimos 250 ms)
+const endingLevel = (reducedMotion: boolean) => (reducedMotion ? POWER_FX.reduced : POWER_FX.dim);
+const exitRamp = (afterEnd: number) => Math.max(0, 1 - afterEnd / POWER_FX.exitS);
+
+// El estado de un poder en un barco, para la salida (AC-277 c): el fin con el que se pintó el último frame, su intensidad y,
+// ya en la salida, el nivel del que parte. Uno por barco y poder, creado con la vista: 0 asignaciones por frame
+export interface PowerFade {
+  end: number;
+  level: number;
+  from: number | null;
+}
+export const newPowerFade = (): PowerFade => ({ end: 0, level: 0, from: null });
+
+// La intensidad con la salida desde lo que se veía. Con el mismo fin, el fin natural (powerLevel). Si el fin cambió justo
+// cuando empieza la salida (al hundirse, `pw` llega con el instante del hundimiento, ya pasado), la salida parte del último
+// nivel pintado: 1, o 0,25 si cayó en una fase apagada. Un barco que llega con el poder ya acabado parte de 0: no lo enseña
+export function fadedPowerLevel(end: number | undefined, t: number, reducedMotion: boolean, s: PowerFade): number {
+  const e = end ?? 0;
+  let level: number;
+  if (!e || t < e) {
+    level = powerLevel(e, t, reducedMotion);
+    s.from = null;
+  } else {
+    if (s.from === null) s.from = s.end === e ? endingLevel(reducedMotion) : s.level;
+    level = s.from * exitRamp(t - e);
+  }
+  s.end = e;
+  s.level = level;
+  return level;
 }
 
 // Los halos de un barco (§17.1 a §17.3): margen y velo de cada uno, en el orden en que se pintan (el de fuera primero)
