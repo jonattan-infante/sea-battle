@@ -304,7 +304,7 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(probe).toContain('gpu_real: ${{ steps.probe.outputs.gpu_real }}');
   });
 
-  test('(b) frente al tag anterior, solo en el macOS de (a), con el A/A antes del A/B y las trazas subidas', () => {
+  test('(b) frente al tag anterior, solo en el macOS de (a), con el método v3 y las trazas subidas', () => {
     const b = job('ac90-relative');
     // O-187 (QA-85; producto, 2026-11-29): Linux con llvmpipe sale de (b)
     expect(b).toMatch(/^ {4}runs-on: macos-15$/m);
@@ -314,11 +314,27 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(b).toContain('git worktree add --detach "$RUNNER_TEMP/base" "$tag"');
     expect(b).toContain('AC90_OUT="$RUNNER_TEMP/ac90" npx tsx scripts/ci/ac90-relative.ts');
     expect(b).toContain('python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90"');
+    // Informativo en la 1.4 (decisión de Jonattan del 2026-11-30): el A/B es dato; el paso no lleva cota ni alarma
+    expect(b).toContain('- name: Dato de AC-235 (b), informativo');
+    expect(b).not.toMatch(/1,10 ×|FALLA si no/);
+    expect(b).not.toContain('continue-on-error');
     expect(b).not.toMatch(/secrets\./);
     expect(b).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk');
     const script = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'ci', 'ac90-relative.ts'), 'utf8');
-    expect(script).toContain("['aa', 'A'], ['aa', 'A2'], ['aa', 'A'], ['aa', 'A2'], ['aa', 'A'], ['aa', 'A2'],");
-    expect(script).toContain("['ab', 'A'], ['ab', 'B'], ['ab', 'A'], ['ab', 'B'], ['ab', 'A'], ['ab', 'B']");
+    // Método v3 (O-188; producto, 2026-11-29): el orden de los bloques (fases intercaladas y orden alterno dentro del par)
+    // lo da ac90_relative.py --plan, con sus unitarios, y la repetición la decide --retry-check, sin repetir el calentamiento
+    expect(script).toContain("python(['--plan', String(PAIRS)])");
+    expect(script).toContain("python(['--retry-check', path.join(OUT, '1')])");
+    expect(script).toContain('if (!(PAIRS >= 6 && BLOCK_S >= 30 && WARMUP_S >= 300))');
+    expect(script).toContain("Number(process.env.AC90_WARMUP_S ?? 300)");
+    // V2, el control positivo, solo en una rama desechable: por defecto 0, y el job no lo enciende
+    expect(script).toContain('Number(process.env.AC90_B_EXTRA_MS ?? 0)');
+    // El freno de V2 va como texto (tsx envuelve las funciones con nombre en __name, que no existe en la página: el freno no
+    // corría) y el arnés comprueba en cada bloque B que corrió
+    expect(script).toContain('page.addInitScript({ content: burnScript(B_EXTRA_MS) })');
+    expect(script).not.toMatch(/addInitScript\(\(/);
+    expect(script).toContain("throw new Error(`V2: el freno de ${B_EXTRA_MS} ms no corrió en el bloque");
+    expect(b).not.toContain('AC90_B_EXTRA_MS');
     expect(script).toContain("startScene('standard', { cannonLevel: 3, families: true })");
   });
 
