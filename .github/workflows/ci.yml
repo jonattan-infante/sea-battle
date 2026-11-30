@@ -10,7 +10,8 @@ on:
   # todo evento. AC-234 (e2e): el e2e con la traza de red de cada test (traces) y, además, con la Frontend API de Clerk
   # bloqueada en el navegador (clerk-blocked), el control en el que los de invitado pasan y los @clerk caen. AC-235 (mac):
   # lo que medía el Mac, en runners hospedados de GitHub; en un PR de versión corre solo, con la etiqueta «staging». AC-142
-  # (stress): la corrida de test:stress, solo a mano (job stress)
+  # (stress): la corrida de test:stress, solo a mano (job stress). AC-236 (backup): el ensayo de la copia de prod, con una
+  # BD de mentira (job prod-backup-rehearsal)
   workflow_dispatch:
     inputs:
       e2e:
@@ -31,6 +32,11 @@ on:
         description: 'AC-142 (test:stress): no, smoke (2 min medidos, sin veredicto), official (la corrida oficial) o control (la oficial en una rama con el mutante de fuga: tiene que salir RECHAZADO por memoria-externa)'
         type: choice
         options: ['no', smoke, official, control]
+        default: 'no'
+      backup:
+        description: 'AC-236 (la copia de prod antes del deploy): no, rehearsal (el ensayo con una BD de mentira y claves de prueba) o control (una URL sin BD: el paso de la copia tiene que fallar)'
+        type: choice
+        options: ['no', rehearsal, control]
         default: 'no'
 
 # Por defecto solo lectura; el job de prod pide contents: write para el tag y la release
@@ -380,6 +386,25 @@ jobs:
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: python3 -B scripts/railway/token_check.py --env production
+      # AC-236 (puerta P0 de la 1.4; «Decisiones de Jonattan del 2026-11-30», §3): antes del deploy, la copia de
+      # player_progress de prod, restaurada a prueba en un Postgres temporal de la misma versión mayor, con sus recuentos
+      # (filas por "v" y con stock), cifrada con age (la clave pública del repo; la privada la tiene solo Jonattan) y subida
+      # como artefacto: solo el .age, 90 días. El repo es público: el volcado en claro no sale del runner. Si algo falla, el
+      # job para aquí y no despliega (AC-236 d). PROD_BACKUP_DATABASE_URL es del usuario de solo lectura sb_backup_ro
+      # (SELECT sobre player_progress) y solo la usa este paso. El ensayo es el job prod-backup-rehearsal
+      - name: Copia de player_progress (AC-236)
+        uses: ./.github/actions/prod-backup
+        with:
+          database-url: ${{ secrets.PROD_BACKUP_DATABASE_URL }}
+          recipients: .github/age/prod-backup.pub
+          out-dir: ${{ runner.temp }}/prod-backup
+      - name: Subir la copia cifrada (AC-236)
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: prod-backup-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/prod-backup/*.age
+          retention-days: 90
+          if-no-files-found: error
       - name: Desplegar el commit en prod
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
@@ -422,6 +447,70 @@ jobs:
           git tag -a "$tag" -m "Sea Battle ${tag}" "$SHA"
           git push origin "refs/tags/${tag}"
           gh release create "$tag" --verify-tag --title "Sea Battle ${tag}" --notes-file "$RUNNER_TEMP/notes.md"
+
+  # AC-236, el ensayo: el mismo composite que deploy-production (.github/actions/prod-backup), contra una BD de prod de
+  # mentira (postgres:18.6, sembrada con scripts/ci/prod-backup-seed.sql y con el usuario de solo lectura sb_backup_ro) y
+  # un par de claves de age de prueba. rehearsal: la copia entera; después descifra con la clave de prueba y comprueba el
+  # sha256 del log y los recuentos de la siembra. control: la URL apunta a un puerto sin BD; el paso de la copia tiene que
+  # fallar en la etapa «origen», sin dejar ningún .age ni nada en claro. Solo a mano, sin secretos ni environment
+  prod-backup-rehearsal:
+    if: github.event_name == 'workflow_dispatch' && inputs.backup != 'no'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      fakeprod:
+        image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+        env:
+          POSTGRES_PASSWORD: ensayo-admin
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - name: La BD de mentira, sembrada, y las claves de prueba
+        env:
+          PGPASSWORD: ensayo-admin
+        run: |
+          psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5433 -U postgres -d postgres -f scripts/ci/prod-backup-seed.sql
+          bash scripts/ci/age-install.sh "$RUNNER_TEMP/age"
+          "$RUNNER_TEMP/age/age-keygen" -o "$RUNNER_TEMP/ensayo-identidad.txt"
+          "$RUNNER_TEMP/age/age-keygen" -y "$RUNNER_TEMP/ensayo-identidad.txt" > "$RUNNER_TEMP/ensayo.pub"
+      - name: Copia de player_progress (AC-236), como en deploy-production
+        id: backup
+        continue-on-error: ${{ inputs.backup == 'control' }}
+        uses: ./.github/actions/prod-backup
+        with:
+          database-url: ${{ inputs.backup == 'control' && 'postgresql://sb_backup_ro:ensayo-solo-lectura@127.0.0.1:1/postgres' || 'postgresql://sb_backup_ro:ensayo-solo-lectura@127.0.0.1:5433/postgres' }}
+          recipients: ${{ runner.temp }}/ensayo.pub
+          out-dir: ${{ runner.temp }}/prod-backup
+          sslmode: disable
+      - name: Descifrar con la clave de prueba y comparar
+        if: inputs.backup == 'rehearsal'
+        env:
+          AGE_FILE: ${{ steps.backup.outputs.age-file }}
+          OUT: ${{ runner.temp }}/prod-backup
+        run: |
+          "$RUNNER_TEMP/age/age" --decrypt --identity "$RUNNER_TEMP/ensayo-identidad.txt" --output "$RUNNER_TEMP/descifrado.dump" "$AGE_FILE"
+          python3 -B scripts/ci/prod_backup_check.py "$OUT/ac236.json" "$RUNNER_TEMP/descifrado.dump"
+          rm -f "$RUNNER_TEMP/descifrado.dump"
+      - name: El control tiene que fallar en la etapa «origen», sin dejar nada
+        if: inputs.backup == 'control'
+        env:
+          OUTCOME: ${{ steps.backup.outcome }}
+          OUT: ${{ runner.temp }}/prod-backup
+        run: |
+          stage=$(cat "$OUT/fallo.txt" 2> /dev/null || echo ninguna)
+          echo "control: el paso de la copia sale ${OUTCOME}, en la etapa «${stage}»"
+          test "$OUTCOME" = failure
+          test "$stage" = origen
+          test -z "$(find "$OUT" "$RUNNER_TEMP" \( -name '*.age' -o -name '*.dump' -o -name 'ac236-work.*' \) -print -quit)"
+          echo "control: sin .age ni nada en claro; en deploy-production, el deploy no se habría hecho"
 
   # AC-235: lo que medía el Mac, en runners hospedados de GitHub, sin ningún equipo concreto (BACKLOG, «Triaje de QA-80»
   # §8, punto 2). Corre en el PR de una versión (hacia main, desde este repo y con la etiqueta «staging», al ponerla o en

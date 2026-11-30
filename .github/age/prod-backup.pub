@@ -1,0 +1,5 @@
+# AC-236: la clave pública de age con la que el job deploy-production cifra la copia de player_progress de prod antes de
+# cada deploy (scripts/ci/prod-backup.sh). La privada la tiene solo Jonattan. Para ponerla: `age-keygen -o <identidad>` en
+# su equipo y, aquí, la línea que da `age-keygen -y <identidad>` (empieza por age1) en lugar del marcador de abajo.
+# Mientras siga el marcador, el paso de la copia sale en rojo y el job no despliega.
+PENDIENTE-DE-JONATTAN-la-clave-publica-de-age
