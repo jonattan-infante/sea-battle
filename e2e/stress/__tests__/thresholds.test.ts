@@ -264,10 +264,13 @@ describe('O-266: la espera a que baje la carga antes de arrancar', () => {
         readsAt.push(t - t0);
         return loads[Math.min(readsAt.length - 1, loads.length - 1)];
       },
+      // Cada sueño avanza el reloj (≤ 5 s) y nunca pasa del tope: un bucle sin tope cae aquí por aserción en lugar de colgar
+      // Jest (con sueños de 0 ms, las promesas resueltas no dejan correr ni su timeout)
       sleep: async (ms: number) => {
+        expect(ms).toBeGreaterThan(0);
         expect(ms).toBeLessThanOrEqual(START_WAIT_EVERY_MS);
         t += ms;
-        if (t - t0 > START_WAIT_MAX_MS + 60_000) throw new Error('la espera no tiene tope');
+        expect(t - t0).toBeLessThanOrEqual(START_WAIT_MAX_MS);
       }
     };
   }
