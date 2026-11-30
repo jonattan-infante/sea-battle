@@ -483,10 +483,12 @@ jobs:
           "$RUNNER_TEMP/age/age-keygen" -y "$RUNNER_TEMP/ensayo-identidad.txt" > "$RUNNER_TEMP/ensayo.pub"
       - name: Copia de player_progress (AC-236), como en deploy-production
         id: backup
-        continue-on-error: ${{ inputs.backup == 'control' }}
+        # github.event.inputs y no inputs: con inputs, continue-on-error no se aplicó en el control (run 46522585664; una
+        # sonda en push con github.event_name sí lo aplica a un composite que falla). El puerto 65000 no tiene nada
+        continue-on-error: ${{ github.event.inputs.backup == 'control' }}
         uses: ./.github/actions/prod-backup
         with:
-          database-url: ${{ inputs.backup == 'control' && 'postgresql://sb_backup_ro:ensayo-solo-lectura@127.0.0.1:1/postgres' || 'postgresql://sb_backup_ro:ensayo-solo-lectura@127.0.0.1:5433/postgres' }}
+          database-url: ${{ inputs.backup == 'control' && 'postgresql://sb_backup_ro:ensayo-solo-lectura@127.0.0.1:65000/postgres' || 'postgresql://sb_backup_ro:ensayo-solo-lectura@127.0.0.1:5433/postgres' }}
           recipients: ${{ runner.temp }}/ensayo.pub
           out-dir: ${{ runner.temp }}/prod-backup
           sslmode: disable

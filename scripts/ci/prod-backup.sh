@@ -27,6 +27,10 @@ check_recipients() {
   while IFS= read -r line || [ -n "$line" ]; do
     line=${line%$'\r'}
     case "$line" in '' | '#'*) continue ;; esac
+    if [[ $line == PENDIENTE-DE-JONATTAN* ]]; then
+      echo "AC-236: la clave pública de age ($file) es todavía el marcador: falta la de Jonattan (age-keygen -y); no hay copia ni deploy"
+      return 1
+    fi
     if [[ ! $line =~ ^age1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{58}$ ]]; then
       echo "AC-236: $file no tiene una clave pública de age válida (línea «${line:0:40}»): mientras siga así, no hay copia ni deploy"
       return 1

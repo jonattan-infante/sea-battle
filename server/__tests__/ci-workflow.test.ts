@@ -649,8 +649,13 @@ describe('AC-236: la copia de prod antes del deploy', () => {
 
   test('el composite: la clave primero, el script, y al final solo queda el .age', () => {
     const names = [...ACTION.matchAll(/^ {4}- name: (.+)$/gm)].map((m) => m[1]);
-    expect(names[0]).toBe('La clave pública de age (AC-236)');
-    expect(ACTION).toContain('bash "$GITHUB_WORKSPACE/scripts/ci/prod-backup.sh" --check-recipients "$RECIPIENTS"');
+    expect(names[0]).toBe('La clave pública de age y la URL de la BD (AC-236)');
+    // Cada cosa que falta, con su mensaje, y las 2 se miran siempre
+    expect(ACTION).toContain('bash "$GITHUB_WORKSPACE/scripts/ci/prod-backup.sh" --check-recipients "$RECIPIENTS" || missing=1');
+    expect(ACTION).toContain('print("AC-236: no hay PROD_BACKUP_DATABASE_URL');
+    expect(ACTION).toContain("' || missing=1");
+    expect(ACTION).toContain('no conecta con la BD de origen');
+    expect(SCRIPT).toContain('es todavía el marcador: falta la de Jonattan');
     expect(ACTION).toContain('bash "$GITHUB_WORKSPACE/scripts/ci/age-install.sh" "$RUNNER_TEMP/age"');
     expect(ACTION).toContain('export PATH="$RUNNER_TEMP/age:$PATH" TMPDIR="$RUNNER_TEMP"');
     expect(names[names.length - 1]).toBe('En el runner solo queda el .age');
@@ -665,6 +670,16 @@ describe('AC-236: la copia de prod antes del deploy', () => {
     expect(SCRIPT).toContain('trap finish EXIT');
     expect(SCRIPT).not.toMatch(/(echo|printf)[^\n]*AC236_SRC/);
     expect(SCRIPT).not.toMatch(/set -x|set -o xtrace/);
+    // El claro no sale al log: pg_dump y age escriben en archivos, nunca a la salida
+    expect(SCRIPT).toContain('--file="\\$AC236_DUMP"');
+    expect(SCRIPT).toMatch(/age --encrypt [^\n]*--output "\$WORK\/\$name" "\$AC236_DUMP"/);
+    expect(SCRIPT).not.toMatch(/(cat|head|tail|xxd|od|base64)\s+"?\$AC236_DUMP(?![.\w])/); // el .rc de pg_dump sí se lee
+  });
+
+  test('ni el job de prod, ni el ensayo, ni el composite usan la caché de Actions', () => {
+    for (const block of [job('deploy-production'), job('prod-backup-rehearsal'), ACTION]) {
+      expect(block).not.toMatch(/actions\/cache|cache:/);
+    }
   });
 
   test('age v1.3.2 con su sha256, y la clave del repo: el marcador o una de age', () => {
@@ -684,7 +699,7 @@ describe('AC-236: la copia de prod antes del deploy', () => {
     expect(r).toMatch(/permissions:\n\s+contents: read\n/);
     expect(r).toMatch(/image: postgres:18\.\d+@sha256:[0-9a-f]{64}\n/);
     expect(r).toContain('uses: ./.github/actions/prod-backup');
-    expect(r).toContain("continue-on-error: ${{ inputs.backup == 'control' }}");
+    expect(r).toContain("continue-on-error: ${{ github.event.inputs.backup == 'control' }}");
     expect(r).toContain('python3 -B scripts/ci/prod_backup_check.py "$OUT/ac236.json" "$RUNNER_TEMP/descifrado.dump"');
     expect(r).toContain('test "$OUTCOME" = failure');
     expect(r).toContain('test "$stage" = origen');

@@ -26,35 +26,41 @@ outputs:
 runs:
   using: composite
   steps:
-    # Antes de conectar a nada: con el marcador del repo (Jonattan aún no ha puesto su clave), en rojo
-    - name: La clave pública de age (AC-236)
+    # Antes de conectar a nada, lo que hace falta y quién lo pone, cada cosa con su mensaje (las 2 se miran siempre, para
+    # que el log diga todo lo que falta): la clave pública de age del repo (mientras sea el marcador, falta la de Jonattan)
+    # y la URL de la BD (en prod, el secreto PROD_BACKUP_DATABASE_URL del environment production). GitHub ya tapa el
+    # secreto entero; esto tapa además el host, el puerto y la contraseña, que podrían salir sueltos en un error de libpq
+    # (el log del job es público). El usuario (sb_backup_ro) y la BD no son secretos y taparlos ensuciaría el log (la BD de
+    # Railway se llama railway, como scripts/railway/)
+    - name: La clave pública de age y la URL de la BD (AC-236)
       shell: bash
       env:
         RECIPIENTS: ${{ inputs.recipients }}
-      run: bash "$GITHUB_WORKSPACE/scripts/ci/prod-backup.sh" --check-recipients "$RECIPIENTS"
-    # GitHub ya tapa el secreto entero; esto tapa además el host, el puerto y la contraseña, que podrían salir sueltos en un
-    # error de libpq (el log del job es público). El usuario (sb_backup_ro) y la BD no son secretos y taparlos ensuciaría
-    # el log (la BD de Railway se llama railway, como scripts/railway/)
-    - name: La URL de la BD, tapada en el log
-      shell: bash
-      env:
         AC236_SRC: ${{ inputs.database-url }}
       run: |
+        missing=0
         python3 -B -I -c '
         import os, sys, urllib.parse
+        url = os.environ.get("AC236_SRC", "")
+        if not url.strip():
+            print("AC-236: no hay PROD_BACKUP_DATABASE_URL (la URL de la BD de origen está vacía: en prod, el secreto del environment production no existe o está vacío)")
+            sys.exit(1)
         try:
-            u = urllib.parse.urlsplit(os.environ.get("AC236_SRC", ""))
+            u = urllib.parse.urlsplit(url)
             parts = (u.hostname, u.port, u.password)
         except ValueError:
             u, parts = None, ()
         if u is None or u.scheme not in ("postgres", "postgresql") or not u.hostname:
-            print("AC-236: falta la URL de la BD de origen o no es una URL postgresql:// válida (en prod, el secreto PROD_BACKUP_DATABASE_URL)")
+            print("AC-236: PROD_BACKUP_DATABASE_URL no es una URL postgresql:// válida")
             sys.exit(1)
+        # Un valor de menos de 4 caracteres (un puerto como 1) taparía cada aparición de esas cifras en todo el log
         for part in parts:
-            if part not in (None, ""):
+            if part not in (None, "") and len(str(part)) >= 4:
                 print(f"::add-mask::{part}")
         print("AC-236: la URL de la BD de origen está; el host, el puerto y la contraseña van tapados")
-        '
+        ' || missing=1
+        bash "$GITHUB_WORKSPACE/scripts/ci/prod-backup.sh" --check-recipients "$RECIPIENTS" || missing=1
+        if [ "$missing" = 1 ]; then echo "AC-236: falta lo de arriba; no hay copia y el job no despliega"; exit 1; fi
     - name: age v1.3.2
       shell: bash
       run: bash "$GITHUB_WORKSPACE/scripts/ci/age-install.sh" "$RUNNER_TEMP/age"
@@ -72,7 +78,7 @@ runs:
         mkdir -p "$OUT"
         if ! vnum=$(psql -X -q -A -t -v ON_ERROR_STOP=1 --dbname="$AC236_SRC" -c 'SHOW server_version_num'); then
           echo origen > "$OUT/fallo.txt"
-          echo "AC-236: FALLO en la etapa «origen»: no hay conexión con la BD de origen; no hay copia y el job no despliega"
+          echo "AC-236: FALLO en la etapa «origen»: no conecta con la BD de origen (PROD_BACKUP_DATABASE_URL; el error de libpq, arriba); no hay copia y el job no despliega"
           exit 1
         fi
         major=$((vnum / 10000))
