@@ -325,6 +325,11 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(script).toContain("Number(process.env.AC90_WARMUP_S ?? 300)");
     // V2, el control positivo, solo en una rama desechable: por defecto 0, y el job no lo enciende
     expect(script).toContain('Number(process.env.AC90_B_EXTRA_MS ?? 0)');
+    // El freno de V2 va como texto (tsx envuelve las funciones con nombre en __name, que no existe en la página: el freno no
+    // corría) y el arnés comprueba en cada bloque B que corrió
+    expect(script).toContain('page.addInitScript({ content: burnScript(B_EXTRA_MS) })');
+    expect(script).not.toMatch(/addInitScript\(\(/);
+    expect(script).toContain("throw new Error(`V2: el freno de ${B_EXTRA_MS} ms no corrió en el bloque");
     expect(b).not.toContain('AC90_B_EXTRA_MS');
     expect(script).toContain("startScene('standard', { cannonLevel: 3, families: true })");
   });

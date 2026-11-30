@@ -20,13 +20,16 @@
 //
 // V2, el control positivo de la verificación del método: con AC90_B_EXTRA_MS (0 por defecto) > 0, el arnés añade ese
 // trabajo, en espera activa, en cada frame del hilo principal del renderer, solo en el brazo B (un requestAnimationFrame
-// propio, puesto antes de que cargue la página; sin tocar src/). run.json lo apunta y el informe lo dice en su 1.ª línea.
+// propio, puesto antes de que cargue la página como texto, scripts/ci/ac90-burn.ts; sin tocar src/). En cada bloque B
+// comprueba que el freno corrió (≥ 10 frames frenados, en blocks.jsonl) y, si no, sale en rojo. run.json lo apunta y el
+// informe lo dice en su 1.ª línea.
 //   AC90_A_URL=http://localhost:3200 AC90_B_URL=http://localhost:3300 AC90_OUT=ac90 npx tsx scripts/ci/ac90-relative.ts
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { chromium } from '@playwright/test';
 import { chrome } from '../../playwright.config';
+import { BURN_COUNTER, burnScript } from './ac90-burn';
 
 const A_URL = process.env.AC90_A_URL;
 const B_URL = process.env.AC90_B_URL;
@@ -60,17 +63,10 @@ async function block(arm: Arm, file: string) {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.on('dialog', (d) => void d.dismiss());
-    if (arm === 'B' && B_EXTRA_MS > 0) {
-      // V2: trabajo añadido en cada frame, dentro de la misma tarea que los requestAnimationFrame del juego
-      await page.addInitScript((ms: number) => {
-        const burn = () => {
-          const t0 = performance.now();
-          while (performance.now() - t0 < ms);
-          requestAnimationFrame(burn);
-        };
-        requestAnimationFrame(burn);
-      }, B_EXTRA_MS);
-    }
+    // V2: trabajo añadido en cada frame, dentro de la misma tarea que los requestAnimationFrame del juego (como texto: ver
+    // scripts/ci/ac90-burn.ts)
+    const burning = arm === 'B' && B_EXTRA_MS > 0;
+    if (burning) await page.addInitScript({ content: burnScript(B_EXTRA_MS) });
     try {
       await page.goto(`${url}/game`);
       await page.waitForFunction(() => window.__SEA_BATTLE__?.ready() === true, null, { timeout: READY_TIMEOUT_MS });
@@ -96,8 +92,11 @@ async function block(arm: Arm, file: string) {
     const t0 = Date.now();
     await page.waitForTimeout(BLOCK_S * 1000);
     const trace = await browser.stopTracing();
+    // V2: el freno tiene que haber corrido en el bloque; si no, el control no prueba nada y el job sale en rojo
+    const burned = burning ? await page.evaluate((k) => (window as unknown as Record<string, number>)[k] ?? 0, BURN_COUNTER) : null;
+    if (burning && !(burned! >= 10)) throw new Error(`V2: el freno de ${B_EXTRA_MS} ms no corrió en el bloque (${burned} frames frenados)`);
     fs.writeFileSync(file, trace);
-    return { seconds: (Date.now() - t0) / 1000, bytes: trace.length, ...setup };
+    return { seconds: (Date.now() - t0) / 1000, bytes: trace.length, burned, ...setup };
   } finally {
     await browser.close();
   }
@@ -117,8 +116,8 @@ async function attempt(k: number, steps: Step[]): Promise<boolean> {
       try {
         const r = await block(arm, file);
         const wallS = (Date.now() - started) / 1000;
-        fs.writeSync(log, JSON.stringify({ n, phase, pair, arm, startedAt: new Date(started).toISOString(), seconds: r.seconds, wallS, mb: r.bytes / 1e6, launchRetries: tries }) + '\n');
-        console.log(`intento ${k} · ${path.basename(file)}: ${r.seconds.toFixed(1)} s grabados (${wallS.toFixed(0)} s el bloque), ${(r.bytes / 1e6).toFixed(1)} MB de traza, ${r.ships} barcos (${r.navios} Navíos, ${r.withFamily} con familia)${tries ? `, ${tries} reintento de arranque` : ''}`);
+        fs.writeSync(log, JSON.stringify({ n, phase, pair, arm, startedAt: new Date(started).toISOString(), seconds: r.seconds, wallS, mb: r.bytes / 1e6, launchRetries: tries, ...(r.burned === null ? {} : { burnedFrames: r.burned }) }) + '\n');
+        console.log(`intento ${k} · ${path.basename(file)}: ${r.seconds.toFixed(1)} s grabados (${wallS.toFixed(0)} s el bloque), ${(r.bytes / 1e6).toFixed(1)} MB de traza, ${r.ships} barcos (${r.navios} Navíos, ${r.withFamily} con familia)${tries ? `, ${tries} reintento de arranque` : ''}${r.burned === null ? '' : `, ${r.burned} frames frenados (V2)`}`);
         return;
       } catch (e) {
         if (!(e instanceof StartupError) || tries >= 1) throw e;
