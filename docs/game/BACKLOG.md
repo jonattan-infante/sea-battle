@@ -4689,3 +4689,82 @@ Si los 3 ya los tiene otro dev, a dev-tick no le queda nada de la 1.4 que no cho
 
 **E21 tras QA-102.** Hechos: lo de antes más AC-281 (d). Siguen abiertos: AC-277, AC-280 (d) (el #137), AC-281 (c) (v3) y (e), AC-285 y AC-289.
 - dev-tick tiene libre el siguiente punto de su lista: O-275, y después O-282 (b) a (d) con O-283 («O-282 (a): los 2 commits de AD-20 vienen de Clerk», decisión 3).
+
+## AC-235 (b) v3: V1 no puede pasar, y se aplica la salida decidida antes de medir
+*Lo decide producto el 2026-11-30, a pregunta del lead. Datos del lead y de dev, sin QA: V1-1 es el run 46336415588, sobre una rama desechable con `v1.3.1` más los scripts de v3. V1-2 (46341645000) y V2 (46336418416) siguen en curso. Va al final del archivo, sin notas en otras líneas.*
+
+**Lo que dio V1-1:** «OK con 1 repetición» por la cota de 1,10, **pero no cumple V1** (`:3511`). En el intento que cuenta, el A/B, que con el mismo código es otro A/A, da **0,902**, fuera de [1/1,05, 1,05].
+- **Intento 1:** A/A 0,928 (fuera), A/B 0,992 y estabilidad de 0,847.
+- **Intento 2:** A/A 0,967 (dentro), A/B 0,902 y estabilidad de 0,950.
+- **Los cocientes por par** van de 0,73 a 1,22.
+- **HIPÓTESIS de dev,** coherente con QA-101 §3: cada bloque cae en uno de 2 estados del runner, a unos 15-17 o a unos 25-28 fps. Los bloques lentos dan un p95 por frame más alto. Por ejemplo, en el par AB-4, A da 453 frames y 12,59 ms, y B, 619 frames y 9,24 ms.
+
+**Decisión: se aplica la salida decidida antes de medir** (decisión 1 de «QA-86, QA-87 y QA-88», «Si no pasa», `:3517-3519`). **La causa es otra, no ruido aleatorio,** así que no se pasa al plan B, y (b) queda informativo en la 1.4.
+- **Por qué no es ruido aleatorio:** el intento 2 es estable (0,950 ≥ 0,90, la definición de `:3518`) y su A/A sale dentro, pero el A/B, con el mismo código, sale un 10 % fuera. Es una variable oculta por bloque, el estado del runner, la misma familia que (d) y (e3) (QA-101 §3).
+- **Por qué no el plan B:** 12 pares bajan el ruido aleatorio en √2, del ±8 % al ±5,7 %, y sigue por encima de la banda del 5 %. Además, no quita una variable por bloque.
+- **Descartado (i), comparar solo pares en el mismo estado:** un candidato más pesado pinta menos frames, así que el estado (frames o fps por bloque) puede ser justo la señal de la regresión. Filtrar por él escondería lo que (b) tiene que cazar.
+- **(ii), una métrica que no dependa de la GPU** (el JS del frame sin `renderer.render`, con `performance.measure`): no se descarta, pero no entra en la 1.4.
+  - Es un método nuevo, que pide su propia verificación: otra V1 y otra V2, unas 4 h de runner y trabajo de dev.
+  - Que no sea bimodal es HIPÓTESIS: el runner tiene 3 CPU virtuales compartidas con el proceso de la GPU (QA-101 §3.5).
+  - Lo que el coste por frame de la 1.4 añade a la GPU (los VFX de pertrechos) ya lo acotan los contadores de AC-281 (a), que no dependen de la GPU.
+  - Si Jonattan la prefiere, va como trabajo de una 1.4.x.
+
+**Lo que queda de (b) en la 1.4: informativo, con una alarma gruesa.**
+1. El job de (b) corre en el PR de la versión, como hoy, y su A/B va al log y al texto del PR.
+2. **La alarma:** si la mediana del A/B pasa de **1,25**, vuelve a producto con el log antes del botón. No es un FALLA automático.
+   - Por qué 1,25, decidido antes de ver V1-2: con el mismo código, las medianas observadas van de 0,902 a 0,992 en el A/B y de 0,928 a 0,967 en el A/A, a ≤ 10 % de 1. 1,25 es 2,5 veces esa desviación.
+3. **La alarma solo se queda si V2 la dispara:** si en V2 (2 ms añadidos en cada frame del brazo B, un +40-50 % con el p95 de 4-5 ms en reposo) la mediana del A/B da ≥ 1,25. Si no la dispara, el método no ve ni una regresión así, y (b) queda solo como dato, sin alarma.
+4. **V1-2 y V2 siguen corriendo:** V2 decide si hay alarma, y V1-2 da más muestras de los 2 estados para el informe. **V1-3 no hace falta:** V1 ya no puede pasar.
+5. **Un dato local, no puerta:** cuando la RAM lo permita, QA corre el A/B de (b) en su equipo con GPU real (la AMD Radeon de QA-95 §1), como dato de un solo equipo y no como puerta, con el precedente de SP-01. Va al informe de la versión.
+6. **El CHANGELOG** declara en «Límites conocidos»: «AC-235 (b): sin medida del coste por frame en la CI. El runner `macos-15` no tiene GPU real y sus bloques caen en 2 estados de cadencia», con el A/B del PR y, si lo hay, el dato local.
+
+**Lo que esto cambia, para Jonattan.** Es el caso que la decisión de la opción A dejó previsto (`:3985`): «si v3 no pasa su verificación ni con el plan B y (b) queda informativo, la 1.4 saldría sin ninguna medida del coste por frame, y eso cambia la premisa».
+- **El paso 5 de AC-289 pasaría a:** «(e1) en verde; (b), informativo con la alarma de 1,25 si V2 la valida; (e3), (c) y (d), en verde si hay cadencia, o NO VERIFICADOS y declarados».
+- **Lo que sí mide el coste del frame en la 1.4, sin GPU real:**
+  - los draw calls y los triángulos del peor caso (AC-281 a): 52 de 100 y 166 303 de 250 000 (QA-95 §2);
+  - los commits de React (AC-281 b);
+  - el tick (AC-281 d);
+  - la soak sin fugas (AC-281 e);
+  - la alarma gruesa, si V2 la valida.
+- **El lead se lo presenta como propuesta, con alternativas:**
+  - **(A) La de producto, recomendada:** (b) informativo con la alarma y el dato local, y el paso 5 como arriba.
+  - **(B) Un runner con GPU de pago:** ya descartado para (c) y (d). Daría (b), (c), (d) y (e3).
+  - **(C) Retrasar la 1.4** hasta tener (ii) verificado: otra V1 y otra V2, sin garantía de que pase.
+
+**Un dato más (dev-stress, sin QA), y no cambia la decisión.** Los bloques de V1-1, por estado:
+- los lentos dan una mediana de p95 de 9,40 ms, y los rápidos, de 8,37 ms, un 12 % más;
+- los pares mezclados se desvían el doble que los del mismo estado: la mediana de |cociente − 1| es 0,142 frente a 0,065;
+- el par de 0,733 tiene los 2 bloques lentos, así que el estado no explica todo el ruido.
+
+**Con esto, (i) tampoco pasaría:** estratificada, la mediana sigue en torno al ±6,5 %, por encima de la banda del 5 %, aunque se aceptara su riesgo de esconder la regresión. Confirma que la causa no es solo ruido aleatorio ni solo el estado. La alarma de 1,25 sigue: su margen es de unas 4 veces ese ±6,5 %. Sigue dependiendo de V2.
+
+**Decisión de Jonattan (2026-11-30, en respuesta a opciones; la trajo el lead): (A), «Informativo con alarma».** Es la opción que recomendaba producto.
+- **(b) corre en el PR de la versión y su A/B se publica en el texto del PR.** Si la mediana del A/B pasa de 1,25, vuelve a producto antes del botón, y eso solo vale si V2 valida la alarma (punto 3). También va el dato local con la GPU AMD de QA (punto 5), y se declara en «Límites conocidos» (punto 6).
+- **El paso 5 de AC-289 (`:3172`) queda, desde hoy:** «(e1) en verde; (b), informativo con la alarma de 1,25 si V2 la valida; (e3), (c) y (d), en verde si hay cadencia, o NO VERIFICADOS y declarados». Sustituye a la letra del punto 7 de §2 de «Decisiones de Jonattan del 2026-11-30», que pedía «(b) y (e1) en verde».
+- **Deja de estar pendiente de Jonattan:** la pregunta de (b). Las opciones (B), el runner con GPU de pago, y (C), retrasar la 1.4, quedan descartadas. (ii), una métrica que no dependa de la GPU, queda como posible trabajo de una 1.4.x, sin fecha.
+- **Pendiente:** el resultado de V2, que decide si hay alarma. Producto lo registra en 1 línea cuando llegue.
+
+## Aceptación de QA-103: O-275, hecho, y la semilla del escaparate
+*Lo decide producto el 2026-11-30, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-30-103.md` (PR #141). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el PR #141 se acepta y puede fusionarse ya en `feat/release-1-4-v2`. O-275 queda cerrado.** La semilla del escaparate se cambia en un PR pequeño aparte, para que la captura B enseñe la ventaja de la calibrada, como la lámina B.
+
+- **Se acepta entero** (QA-103: 14 APROBADOS, 0 FALLAS, 1 NO VERIFICABLE y 0 hallazgos):
+  - la garantía es por construcción: con los mismos dados, un dado < 0,75 también es < 0,9;
+  - el unitario cae con el código de hoy (309 y 420), y los mutantes de QA caen, salvo uno equivalente;
+  - sin índice, las 5 escenas de 120 s salen idénticas, y el control que rompe la ruta se detecta;
+  - la CI sale en verde a la primera, con 0 flaky.
+- **El NO VERIFICABLE,** la imagen de la captura B, va a la regresión (AC-289, paso 6), como ya estaba decidido.
+- **Las notas, sin cambio:**
+  - el log de m1 reescrito no importa, porque los mutantes de QA reproducen las cifras del PR;
+  - la base que avanzó a `4b146df` tampoco, porque la fusión sale limpia. Si GitHub obliga a rebasar, basta con la CI completa en verde (decisión 8 de «QA-86, QA-87 y QA-88»);
+  - **la garantía vale con una precisión base ≤ 0,95,** el tope: con una base mayor, la calibrada daría menos que la rasa. Hoy la base máxima es 0,8. **Queda como regla:** una versión que suba alguna precisión base por encima de 0,95 vuelve a producto antes de fusionarse.
+
+**La semilla: se cambia.** Con la semilla 11, en «3-impacto» la calibrada y la rasa dan 8 las 2, y la lámina B enseña 9 frente a 7. La captura cumple «nunca menos» (O-260), pero no comunica lo que la lámina quiere: que la calibrada acierta más.
+- **Desde O-275, cambiar la semilla ya no puede romper la regla,** y 719 de 1 000 semillas enseñan la ventaja (QA-103). No hace falta `game-ux`: no cambia la lámina ni la spec, solo se elige la captura que mejor se compara con ella.
+- **Criterio:**
+  1. La semilla nueva da, en la secuencia de la captura B, la calibrada > la rasa en «3-impacto», y ≥ en los otros 2 instantes. La ligera y la Pólvora se siguen distinguiendo por el daño.
+  2. El caso de la semilla 11 del unitario pasa a la semilla nueva y aserta el punto 1. La propiedad de las 1 000 semillas no cambia.
+  3. El PR da las cifras previstas de cada captura con la semilla nueva, para que QA las coteje en la regresión. Sustituyen a las de QA-103.
+  4. La CI sale en verde a la primera.
+- **Quién y cuándo:** dev-tick, el autor del #141, en un PR pequeño contra la v2, después de fusionar el #141 y antes de las capturas de la regresión (AC-289, paso 6). No toca `ci.yml`. QA lee el diff y el unitario.
