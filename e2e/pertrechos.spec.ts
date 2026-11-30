@@ -11,13 +11,13 @@ import { pwCards } from '../src/client/pertrechos';
 import { POWER_COOLDOWN, POWER_DURATION } from '../src/game/constants';
 import { noChargesText, powerActiveText, stockFullText } from '../src/game/pertrechos-texts';
 import type { PlayerView } from '../src/game/types';
+import { cadence, msBound } from './frame-rule';
 import { closePwWelcome, DebugShip, enterGame, glbBeforeEntry, installCommitCounter, commits, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { intents, intentNames, Net, sailTo, volleysBy } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
 const PW_INTENTS = new Set(['usePower', 'selectAmmo']);
 const pwIntents = (net: Net) => intents(net).filter((i) => PW_INTENTS.has(i.name));
-const FPS30_MS = 34;
 
 // Lo que lee el test del cliente: el estado privado, el fin de los poderes propios, el reloj del servidor y el alcance del círculo
 type Probe = { am: string; stock: Record<string, number>; cd: Record<string, number>; pw: { w?: number; p?: number } | null; t: number; range: number; target: string | null };
@@ -342,11 +342,14 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     expect(first).toBeGreaterThanOrEqual(0);
     expect(changed - first).toBeLessThanOrEqual(1);
     expect(changed).toBeGreaterThanOrEqual(first);
-    const gaps = rec.frames.slice(1).map((f, i) => f.p - rec.frames[i].p).sort((a, b) => a - b);
-    const median = gaps[Math.floor(gaps.length / 2)] ?? Infinity;
+    // Los ≤ 200 ms, con la vara única (O-280) de msBound: en la ventana del último frame que empieza antes del fin al final del
+    // frame en que cambia la ranura (la marca del siguiente), como O-270 (a). Con 3 frames de mínimo (producto, 2026-11-30): la
+    // ventana tiene 3 o 4, y con los 6 de siempre no se asertaría nunca. Sin la condición del frame de más de 100 ms: con 3-4
+    // frames, uno solo de más de 34 ms ya deja la vara por debajo del 90 %
     const ms = (rec.frames[changed].t - rec.end) * 1000;
-    console.log(`AC-276: la ranura cambió ${ms.toFixed(0)} ms después del fin (frames ${first} → ${changed}, mediana entre frames ${median.toFixed(0)} ms)`);
-    if (median <= FPS30_MS) expect(ms).toBeLessThanOrEqual(200);
+    const slotWindow = rec.frames.slice(Math.max(0, first - 1), Math.min(rec.frames.length, changed + 2));
+    console.log(`AC-276: la ranura cambió ${ms.toFixed(0)} ms después del fin (frames ${first} → ${changed})`);
+    msBound('AC-276: la ranura tras el fin (≤ 200 ms)', ms, 200, cadence(slotWindow), 3);
     await expect(wind).toHaveAttribute('data-power-block', 'cooldown');
   });
 
