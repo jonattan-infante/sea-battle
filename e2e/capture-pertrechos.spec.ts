@@ -229,14 +229,16 @@ test.describe('Capturas de pertrechos @capture', () => {
           { name: '2-vuelo', ms: 400 },
           { name: '3-impacto', ms: 820 }
         ];
+        // Cada instante con su índice: todas las municiones tiran con los mismos dados en el mismo instante, así que la calibrada
+        // nunca enseña menos impactos que la rasa, con cualquier semilla y en cualquier orden (O-275)
         for (const t of types) {
-          for (const i of instants) {
+          for (const [k, i] of instants.entries()) {
             await page.waitForTimeout(1500); // que acabe lo de la anterior
-            await page.evaluate(([am, pf]) => {
-              const scene = (window as unknown as { __scene: { setVolley(s: string, am?: string, pf?: boolean): void; fire(s: string): void } }).__scene;
+            await page.evaluate(([am, pf, instant]) => {
+              const scene = (window as unknown as { __scene: { setVolley(s: string, am?: string, pf?: boolean): void; fire(s: string, instant?: number): void } }).__scene;
               scene.setVolley('me', (am as string) || undefined, pf as boolean);
-              scene.fire('me');
-            }, [t.am ?? '', t.pf] as const);
+              scene.fire('me', instant as number);
+            }, [t.am ?? '', t.pf, k] as const);
             await page.waitForTimeout(i.ms);
             await freeze(page);
             await shot(page, vp, `B-${t.name}-${i.name}`);
