@@ -3,7 +3,8 @@
 //    los núcleos de nproc; o el control de 60 s con un bot quieto en el puerto con el event loop en p99 > 5 ms): NO VERIFICADO,
 //    nunca RECHAZADO; la corrida se repite.
 // 2. Con el ruido dentro, cualquier cota roja es RECHAZADO, aunque falte carga: menos carga solo puede esconder un fallo.
-// 3. Todo en verde pero la carga incompleta (los mínimos del «dado»): NO VERIFICADO por carga insuficiente.
+// 3. Todo en verde pero la carga incompleta (los mínimos del «dado», también los pertrechos de O-259 y los bots que no dieron su
+//    último frame listos, O-257): NO VERIFICADO por carga insuficiente.
 // 4. Todo en verde y la carga completa: APROBADO.
 import { slope } from './stats';
 
@@ -25,6 +26,12 @@ export const AC142 = {
   minNpcSinkings: 40,
   minPurchases: 10,
   minFiringMinutes: 8,
+  // O-259 (criterio final de producto, en los 10 min medidos): cada bot, ≥ 10 intenciones de uso (usePower y selectAmmo, sin
+  // la forzada) y ≥ 1 andanada especial; los 20, ≥ 20 rechazos de los pertrechos de D146 reconocidos, de ≥ 2 claves
+  minStoresUse: 10,
+  minSpecialVolleys: 1,
+  minStoresRefusals: 20,
+  minStoresRefusalKeys: 2,
   minutes: 10
 };
 export type Bounds = typeof AC142;
@@ -35,6 +42,31 @@ export type Bounds = typeof AC142;
 export const MIN_CORES = 4;
 export function noiseBounds(cores: number): { startLoadMax: number; minuteLoadMax: number } {
   return { startLoadMax: cores / 2, minuteLoadMax: Math.min(10, cores - 1) };
+}
+
+// O-266 (QA-97; producto): antes de la comprobación «antes de arrancar el servidor», la carga de 1 min se lee cada ≤ 5 s hasta
+// que es ≤ N/2, con un tope de 180 s. Esperar no es aflojar: la cota y el punto de la comprobación no cambian, y a 3 s del
+// build la media de 1 min aún medía el build y no la máquina. Si a los 180 s sigue alta, la comprobación da NO VERIFICADO
+export const START_WAIT_MAX_MS = 180_000;
+export const START_WAIT_EVERY_MS = 5_000;
+export interface LoadWait {
+  firstLoad: number; // al empezar a esperar
+  waitedS: number;
+  load: number; // con la que arranca (o la de los 180 s)
+  quiet: boolean;
+  reads: number;
+}
+export async function waitForQuietLoad(max: number, io: { load(): number; now(): number; sleep(ms: number): Promise<unknown> }): Promise<LoadWait> {
+  const t0 = io.now();
+  const firstLoad = io.load();
+  let load = firstLoad;
+  let reads = 1;
+  while (load > max && io.now() - t0 < START_WAIT_MAX_MS) {
+    await io.sleep(Math.min(START_WAIT_EVERY_MS, START_WAIT_MAX_MS - (io.now() - t0)));
+    load = io.load();
+    reads++;
+  }
+  return { firstLoad, waitedS: Math.round((io.now() - t0) / 1000), load, quiet: load <= max, reads };
 }
 
 // Una línea «📈 Métricas» del servidor (server/metrics.ts) por minuto medido
@@ -63,8 +95,10 @@ export interface Measured {
   errorLines: number; // líneas ❌ del servidor
   unsavedFrames: number; // frames con unsaved (guardado degradado, AC-132)
   unknownRejections: number; // avisos de rechazo que el bot no sabe leer, de los 20 (AC-280 d): tienen que ser 0
-  progress: { matched: number; total: number };
-  load: { pvpSinkings: number; npcSinkings: number; purchases: number; minFiringMinutes: number; roleSwap: boolean };
+  // O-257: ready, los bots que dieron su último frame listos (en la zona, parados, sin objetivo ni marca); matched, de esos, los
+  // que tienen la fila de la BD igual a su último frame. Sin estar listo no hay último frame con el que comparar
+  progress: { matched: number; ready: number; total: number };
+  load: { pvpSinkings: number; npcSinkings: number; purchases: number; minFiringMinutes: number; roleSwap: boolean; minStoresUse: number; minSpecialVolleys: number; storesRefusals: number; storesRefusalKeys: number };
 }
 
 // AC-280 (d), O-217: los avisos de rechazo que los bots no saben leer, sumados de todos los bots y de todos los textos (cada
@@ -138,7 +172,7 @@ export function evaluate(m: Measured, b: Bounds): { verdict: Verdict; reason: st
     eq('errores', 'Líneas ❌ del servidor', m.errorLines, 0),
     eq('unsaved', 'Frames con unsaved (guardado degradado)', m.unsavedFrames, 0),
     eq('avisos-desconocidos', 'Avisos de rechazo que el bot no sabe leer (AC-280 d)', m.unknownRejections, 0),
-    eq('progreso', 'Filas de la BD iguales al último frame (faltan)', m.progress.total - m.progress.matched, 0)
+    eq('progreso', 'Filas de la BD iguales al último frame, de los bots listos (faltan)', m.progress.ready - m.progress.matched, 0)
   ];
   const load = [
     ge('carga-pvp', 'Hundimientos de jugadores a manos de jugadores', m.load.pvpSinkings, b.minPvpSinkings),
@@ -146,7 +180,12 @@ export function evaluate(m: Measured, b: Bounds): { verdict: Verdict; reason: st
     ge('carga-compras', 'Compras', m.load.purchases, b.minPurchases),
     ge('carga-disparos', 'Minutos con disparos, el peor bot', m.load.minFiringMinutes, b.minFiringMinutes),
     eq('carga-roles', 'Intercambio de roles a los 5 min (1 = hecho)', m.load.roleSwap ? 1 : 0, 1),
-    eq('carga-cliente-21', 'Intento del cliente 21 a los 5 min (1 = hecho)', m.client21.tried ? 1 : 0, 1)
+    eq('carga-cliente-21', 'Intento del cliente 21 a los 5 min (1 = hecho)', m.client21.tried ? 1 : 0, 1),
+    ge('carga-pertrechos', 'Intenciones de uso de pertrechos (usePower y selectAmmo, sin la forzada), el peor bot (O-259)', m.load.minStoresUse, b.minStoresUse),
+    ge('carga-andanadas-especiales', 'Andanadas especiales, el peor bot (O-259)', m.load.minSpecialVolleys, b.minSpecialVolleys),
+    ge('carga-rechazos-pertrechos', 'Rechazos de los pertrechos de D146 reconocidos, los 20 bots (O-259)', m.load.storesRefusals, b.minStoresRefusals),
+    ge('carga-claves-rechazos', 'Claves distintas de esos rechazos (O-259)', m.load.storesRefusalKeys, b.minStoresRefusalKeys),
+    eq('listos', 'Bots que dieron su último frame en la zona, parados, sin objetivo ni marca (O-257)', m.progress.ready, m.progress.total)
   ];
   const red = checks.filter((c) => !c.pass);
   // Con ruido, las cotas se calculan igual (para diagnosticar), pero la corrida no cuenta
