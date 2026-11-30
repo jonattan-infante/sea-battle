@@ -7,7 +7,7 @@
 // comprobar aunque pinte un frame cada ~265 ms: (a) al caducar la marca, el cambio está en el primer frame tras uf; (b) lo que
 // toma el sync de 100 ms del HUD (GameApp.tsx) sale, como mucho, en el frame siguiente al primero que empieza más de 100 ms
 // después del primer frame que ve el cambio (O-158: 1 frame de margen para el commit de React). Los ms van al log, y sus
-// cotas (≤ 200 ms) solo se asertan con la escena a ≥ 30 fps en esa misma muestra (mediana entre frames ≤ 34 ms); si no,
+// cotas (≤ 200 ms) solo se asertan con la escena a ≥ 30 fps en esa misma muestra (msBound: la vara de O-280); si no,
 // quedan NO VERIFICADAS (anotación del test), no en rojo.
 // E2E_MIN_FRAME_MS frena los frames de la página para comprobarlo (e2e/helpers.ts, slowFrames)
 import fs from 'fs';
