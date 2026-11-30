@@ -466,6 +466,9 @@ function analyze(i: AnalyzeInput) {
         forcedUsePower: stores.filter((x) => x.forced).length,
         selectAmmo: stores.filter((x) => x.kind === 'selectAmmo').length,
         buy: stores.filter((x) => x.kind === 'buy').length,
+        // O-303 (QA-105): las compras de Viento respondidas y los Vientos al navegar que no salieron por no tener cargas
+        windPurchases: b.windPurchasesAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
+        windWithoutCharges: b.windWithoutChargesAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
         byId: countBy(stores, (x) => `${x.kind}:${x.id}`),
         specialVolleys: b.specialVolleysAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
         refusals: refusals.length,
@@ -633,15 +636,15 @@ function summaryMarkdown(r: Result): string {
     '',
     '## Pertrechos por bot (O-259) y último frame (O-257)',
     '',
-    'En los 10 min medidos. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito (como mucho 1 por minuto); el usePower, en combate o navegando (el Viento del de PvE sin objetivo atacado, a más de 150 m de su destino). Rechazos D146: los de los pertrechos que el bot reconoce con refusalOf, sin «Tu barco no está a flote». Último frame: la marca de bajo fuego y el objetivo al guardarlo.',
+    'En los 10 min medidos. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito (como mucho 1 por minuto); el usePower, en combate o navegando (el Viento del de PvE sin objetivo atacado, a más de 150 m de su destino). Viento: las compras de Viento respondidas (el de PvE va a reponerlo con 100 de oro, O-303) y los Vientos al navegar que no salieron por no tener cargas (como mucho 1 cada 5 s). Rechazos D146: los de los pertrechos que el bot reconoce con refusalOf, sin «Tu barco no está a flote». Último frame: la marca de bajo fuego y el objetivo al guardarlo.',
     '',
     `Total de los ${r.bots.length}: ${r.measured.load.storesRefusals} rechazos de D146 reconocidos, de ${r.measured.load.storesRefusalKeys} claves (${Object.entries(r.bots.reduce<Record<string, number>>((acc, b) => { for (const [k, n] of Object.entries(b.stores.refusalsByKey)) acc[k] = (acc[k] ?? 0) + n; return acc; }, {})).map(([k, n]) => `${k} ${n}`).join(', ') || '—'}); avisos desconocidos ${r.measured.unknownRejections}.`,
     '',
-    '| Bot | Uso | usePower en combate | usePower navegando | selectAmmo | A propósito | buy | Andanadas especiales | Rechazos D146 | Desconocidos | Último frame | Marca (s) / servidor (s) | Objetivo |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| Bot | Uso | usePower en combate | usePower navegando | selectAmmo | A propósito | buy | Compras de Viento | Viento sin cargas | Andanadas especiales | Rechazos D146 | Desconocidos | Último frame | Marca (s) / servidor (s) | Objetivo |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...r.bots.map(
       (b) =>
-        `| ${b.bot} | ${b.stores.use} | ${b.stores.usePowerCombat} | ${b.stores.usePowerNav} | ${b.stores.selectAmmo} | ${b.stores.forcedUsePower} | ${b.stores.buy} | ${b.stores.specialVolleys} | ${b.stores.refusals}${b.stores.refusals ? ` (${Object.entries(b.stores.refusalsByKey).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} | ${Object.values(b.unknownRejections).reduce((a, n) => a + n, 0)} | ${b.lastMe.ready ? 'listo' : 'NO LISTO'} | ${b.lastMe.uf === null ? '—' : r1(b.lastMe.uf)} / ${r1(b.lastMe.serverT)} | ${b.lastMe.target ?? 'ninguno'} |`
+        `| ${b.bot} | ${b.stores.use} | ${b.stores.usePowerCombat} | ${b.stores.usePowerNav} | ${b.stores.selectAmmo} | ${b.stores.forcedUsePower} | ${b.stores.buy} | ${b.stores.windPurchases} | ${b.stores.windWithoutCharges} | ${b.stores.specialVolleys} | ${b.stores.refusals}${b.stores.refusals ? ` (${Object.entries(b.stores.refusalsByKey).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} | ${Object.values(b.unknownRejections).reduce((a, n) => a + n, 0)} | ${b.lastMe.ready ? 'listo' : 'NO LISTO'} | ${b.lastMe.uf === null ? '—' : r1(b.lastMe.uf)} / ${r1(b.lastMe.serverT)} | ${b.lastMe.target ?? 'ninguno'} |`
     )
   ];
   return lines.filter((l, idx) => l !== '' || lines[idx - 1] !== '').join('\n') + '\n';
