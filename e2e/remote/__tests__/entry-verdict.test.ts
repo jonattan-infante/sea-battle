@@ -1,6 +1,6 @@
 // AC-235 (e) partido en 3 (§2 de «Decisiones de Jonattan del 2026-11-30»): (e1) puerta de la red, (e2) dato con regla del
 // barco propio y (e3) el Δ de la entrada con la vara única de cadencia
-import { E1_CACHE_MS, E2_OWN_MS, EntryRun, networkOf, profileVerdict } from '../entry-verdict';
+import { cacheFrameGaps, describeE1, E1_CACHE_MS, E2_OWN_MS, EntryRun, networkOf, profileVerdict } from '../entry-verdict';
 
 const SMOOTH = Array(30).fill(16.7);
 const BIMODAL = Array.from({ length: 30 }, (_, i) => (i % 3 === 0 ? 100 : 16.7));
@@ -20,7 +20,7 @@ test('networkOf: (e1) de la primera petición al último responseEnd; (e2) la su
     { path: '/models/a.ktx2', start: 900, end: 1100 }, // 500 ms de hueco que no cuentan
     { path: '/models/b.glb', start: 120, end: 5200 }
   ];
-  expect(networkOf(es, '/models/a.glb', '/models/a.ktx2')).toEqual({ cacheAllMs: 5100, ownNetMs: 500 });
+  expect(networkOf(es, '/models/a.glb', '/models/a.ktx2')).toEqual({ cacheAllMs: 5100, ownNetMs: 500, netSumMs: 300 + 200 + 5080 });
   expect(networkOf(es, '/models/a.glb', '/models/x.ktx2').ownNetMs).toBeNull();
   expect(networkOf(es, '/models/a.glb', null).ownNetMs).toBeNull();
 });
@@ -78,3 +78,64 @@ describe('(e3) el Δ de la entrada, con la vara única', () => {
     expect(v.e3.cadence.hoy.okShare).toBe(1);
   });
 });
+
+// O-307 (a) (QA-106; «Aceptación de QA-106», §2): el log de (e1) da la cadencia de la ventana de las 10 (de la primera
+// petición al último responseEnd) con la vara única, y la p95 de la suma de las duraciones de red de los 20 archivos, como en
+// (e2). Y el veredicto dice en cuál de los 4 casos de O-307 (b) cae: (1) verde, vale; (2) rojo con la ventana dentro de la
+// vara, rojo de verdad; (3) rojo fuera de la vara, se relanza una vez; (4) si repite fuera, decide la red (≤ 10 s, pasa por
+// la red; si no, rojo de verdad)
+describe('O-307 (a): la cadencia de la ventana de las 10 y la red', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const real = require('./fixtures/ac235e-hotspot-46337981307.json') as { summary: { e1: { cacheP95: number; ownBytes: number; pass: boolean } }; runs: EntryRun[] };
+  const net = (netSumMs: number, cache: number[]) => ({ netSumMs, cacheFrameGaps: cache });
+
+  test('networkOf suma las duraciones de red de los archivos (responseEnd − startTime), sin los huecos; sin entradas, null', () => {
+    expect(networkOf([], 'a', null).netSumMs).toBeNull();
+    expect(networkOf([{ path: 'a', start: 0, end: 10 }, { path: 'b', start: 0, end: 0 }], 'a', null).netSumMs).toBe(10); // sin responseEnd no cuenta
+  });
+
+  test('cacheFrameGaps: los frames que cubren la ventana, del último que empieza en ella o antes al primero que llega al final', () => {
+    const frames = [0, 16.7, 33.4, 150, 166.7, 400, 416.7];
+    expect(cacheFrameGaps(frames, [{ path: 'a', start: 20, end: 160 }, { path: 'b', start: 40, end: 380 }])).toEqual([16.7, 116.6, 16.7, 233.3]);
+    expect(cacheFrameGaps(frames, [])).toEqual([]);
+  });
+
+  test('el run real del hotspot (46337981307): la misma puerta y el caso 1; sin las claves nuevas, la cadencia sale sin frames', () => {
+    const e1 = profileVerdict('hotspot', real.runs).e1;
+    expect([e1.cacheP95, e1.ownBytes, e1.pass]).toEqual([real.summary.e1.cacheP95, real.summary.e1.ownBytes, real.summary.e1.pass]);
+    expect([e1.cacheP95, e1.pass]).toEqual([4932, true]);
+    expect(e1.reading.case).toBe(1);
+    expect(e1.cadence.intervals).toBe(0);
+    expect(e1.netSumP95).toBeNull();
+    expect(describeE1('hotspot', e1)).toContain('caso 1: verde, vale con cualquier cadencia');
+  });
+
+  test('caso 2: rojo con la ventana dentro de la vara, rojo de verdad', () => {
+    const e1 = profileVerdict('hotspot', runs(() => ({ cacheAllMs: 12_000, ...net(9_000, SMOOTH) }))).e1;
+    expect([e1.pass, e1.cadenceOk, e1.reading.case]).toEqual([false, true, 2]);
+    expect(describeE1('hotspot', e1)).toContain('caso 2: rojo con la ventana de las 10 dentro de la vara, rojo de verdad');
+  });
+
+  test('caso 3: rojo fuera de la vara, se relanza una vez; el texto dice qué daría el caso 4 con la red', () => {
+    const byNet = profileVerdict('hotspot', runs(() => ({ cacheAllMs: 12_000, ...net(E1_CACHE_MS, BIMODAL) }))).e1;
+    expect([byNet.pass, byNet.cadenceOk, byNet.reading.case, byNet.reading.byNetwork, byNet.netSumP95]).toEqual([false, false, 3, true, E1_CACHE_MS]);
+    expect(describeE1('hotspot', byNet)).toContain('caso 3: rojo fuera de la vara, se relanza una vez; si repite fuera de la vara, caso 4: la suma de las duraciones de red, p95 10000 ms (≤ 10000), pasa por la red');
+    const red = profileVerdict('hotspot', runs(() => ({ cacheAllMs: 12_000, ...net(E1_CACHE_MS + 1, BIMODAL) }))).e1;
+    expect([red.reading.case, red.reading.byNetwork]).toEqual([3, false]);
+    expect(describeE1('hotspot', red)).toContain('caso 4: la suma de las duraciones de red, p95 10001 ms (> 10000), rojo de verdad');
+  });
+
+  test('el GLB propio por encima es rojo de verdad con cualquier cadencia: es un tamaño de archivo', () => {
+    const e1 = profileVerdict('hotspot', runs(() => ({ ownBytes: 120_001, ...net(1_000, BIMODAL) }))).e1;
+    expect([e1.pass, e1.cadenceOk, e1.reading.case]).toEqual([false, false, 2]);
+  });
+
+  test('la cadencia y la red salen de las 20 corridas del brazo B, también donde la caché es solo dato', () => {
+    const v = profileVerdict('casa', runs((i) => net(1000 + i * 100, SMOOTH), net(99_999, BIMODAL))).e1;
+    expect(v.cadence.intervals).toBe(20 * SMOOTH.length);
+    expect(v.cadenceOk).toBe(true);
+    expect(v.netSumP95).toBe(2_800); // la 19.ª de 1000, 1100, …, 2900
+    expect(describeE1('casa', v)).toMatch(/las 10 en caché p95 6000 ms \(dato\) · ventana de las 10: 100\.0 % del tiempo en frames de ≤ 34 ms .* · suma de las duraciones de red p95 2800 ms · caso 1/);
+  });
+});
+
