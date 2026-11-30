@@ -1,9 +1,10 @@
 // Cámara (GDD §5, ART-DIRECTION §6.2–6.3): AC-23 seguimiento, AC-24 encuadre por alcance (U8, D26) y AC-25 rueda.
 // La fórmula de ppm₀ por viewport y nivel de cañón la fija el Jest de src/client/__tests__/framing.test.ts; aquí se
 // comprueba la sesión real: N1 al entrar y el cambio de R al comprar un cañón en la tienda.
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { clickWater, enterGame, me, openUpgrades, waitFor } from './helpers';
+import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 const frame = (page: Page) =>
   page.evaluate(() => {

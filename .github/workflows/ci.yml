@@ -19,9 +19,9 @@ on:
         options: ['no', traces, clerk-blocked]
         default: 'no'
       mac:
-        description: 'AC-235: no, probe (solo la sonda de GPU, a) o all (a, b y f; e necesita staging con el SHA del PR)'
+        description: 'AC-235: no, probe (solo la sonda de GPU, a), all (a, b, d y f), entry (a y e contra el commit que sirva staging, para probar el job: el veredicto de e es el del PR de la versión) o gpu (solo d, los @gpu en macOS)'
         type: choice
-        options: ['no', probe, all]
+        options: ['no', probe, all, entry, gpu]
         default: 'no'
       baseline:
         description: 'AC-235 (b): el tag de la versión anterior (vacío: el último v* que no es el de package.json)'
@@ -426,8 +426,10 @@ jobs:
   # AC-235: lo que medía el Mac, en runners hospedados de GitHub, sin ningún equipo concreto (BACKLOG, «Triaje de QA-80»
   # §8, punto 2). Corre en el PR de una versión (hacia main, desde este repo y con la etiqueta «staging», al ponerla o en
   # un push posterior, como deploy-staging) y a mano; no en cada PR. El repo es público: los runners estándar no se
-  # cobran. Este job solo decide qué corre: probe, la sonda (a); all, además (b) y (f); staging, (e), que necesita staging
-  # con el SHA del PR y por eso solo corre en el PR de la versión
+  # cobran. Este job solo decide qué corre: probe, la sonda (a); all, además (b), (d) y (f); staging, (e): en el PR de la
+  # versión, contra staging con el SHA del PR (el veredicto); a mano con mac=entry, contra el commit que sirva staging,
+  # para probar el job antes del PR de la versión (decisión 2 de «QA-90, QA-91 y QA-92»); gpu, solo (d), sin la sonda,
+  # para su run de prueba (decisión 4)
   ac235:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.mac != 'no')
@@ -442,6 +444,8 @@ jobs:
     outputs:
       all: ${{ steps.which.outputs.all }}
       staging: ${{ steps.which.outputs.staging }}
+      gpu: ${{ steps.which.outputs.gpu }}
+      probe: ${{ steps.which.outputs.probe }}
     steps:
       - name: Qué corre
         id: which
@@ -449,10 +453,12 @@ jobs:
           EVENT: ${{ github.event_name }}
           MAC: ${{ inputs.mac }}
         run: |
-          if [ "$EVENT" = pull_request ]; then all=true; staging=true; else staging=false; [ "$MAC" = all ] && all=true || all=false; fi
+          if [ "$EVENT" = pull_request ]; then all=true; staging=true; gpu=true; probe=true; else [ "$MAC" = all ] && all=true || all=false; [ "$MAC" = entry ] && staging=true || staging=false; case "$MAC" in all|gpu) gpu=true ;; *) gpu=false ;; esac; [ "$MAC" = gpu ] && probe=false || probe=true; fi
           echo "all=${all}" >> "$GITHUB_OUTPUT"
           echo "staging=${staging}" >> "$GITHUB_OUTPUT"
-          echo "AC-235: (a) sí, (b) y (f) ${all}, (e) ${staging}"
+          echo "gpu=${gpu}" >> "$GITHUB_OUTPUT"
+          echo "probe=${probe}" >> "$GITHUB_OUTPUT"
+          echo "AC-235: (a) ${probe}, (b) y (f) ${all}, (d) ${gpu}, (e) ${staging}"
 
   # AC-235 (a): ¿da GPU real el runner macOS arm64 de GitHub? Chromium con los 3 flags de Metal de AC-204 (d)
   # (playwright.config.ts) registra UNMASKED_RENDERER_WEBGL, con el Chrome del sistema y con el Chromium de Playwright. Vale
@@ -461,6 +467,7 @@ jobs:
   # 46223449245): no es GPU real, así que (c) y (d) no tienen job; si un runner la diera, se añaden detrás de este
   gpu-probe:
     needs: ac235
+    if: needs.ac235.outputs.probe == 'true'
     runs-on: macos-15
     timeout-minutes: 15
     permissions:
@@ -489,6 +496,69 @@ jobs:
         run: |
           npx tsx scripts/ci/gpu-probe.ts | tee "$RUNNER_TEMP/gpu.jsonl"
           python3 -B scripts/ci/gpu_probe.py < "$RUNNER_TEMP/gpu.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # AC-235 (d): los @gpu en el runner macOS de (a) (decisión 4 de «QA-90, QA-91 y QA-92»: sin el Mac, es donde corren), con
+  # los 3 flags de Metal de AC-204 (d) (GPU_ARGS de playwright.config.ts en darwin) y aunque la sonda dé paravirtual: no
+  # depende de gpu-probe. Cada test escribe en el log su cadencia (e2e/gpu-cadence.ts, con el registro de rAF de
+  # e2e/cadence.ts), y gpu-verdict.ts da el veredicto de cada uno con la vara única de O-280 (≥ 90 % del tiempo en frames
+  # de ≤ 34 ms): verde; rojo sin la vara, NO VERIFICADO por cadencia (no tumba el job); rojo con la vara, rojo de verdad (lo
+  # tumba). El resumen da la aserción que cae en cada uno (la salvaguarda de §5 de «Decisiones de Jonattan del
+  # 2026-11-30»). No es puerta de la
+  # versión: sin medida, (d) sigue NO VERIFICADO (AC-289, paso 5). Sin reintentos, para que cada veredicto sea el de su
+  # corrida. Sin secretos: los @gpu son de invitado y el build lleva la clave de Clerk ficticia. En el PR de la versión, y
+  # a mano con mac=gpu (solo este job, su run de prueba) o mac=all. Si pasa de 30 min, vuelve a producto
+  gpu-tests:
+    needs: ac235
+    if: needs.ac235.outputs.gpu == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Hora de inicio
+        run: echo "GPU_T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # El Chrome del runner con los 3 flags de Metal y su WebGL, al log y al resumen. Paravirtual no para el job
+      - name: Chrome, flags de Metal y WebGL del runner
+        shell: bash
+        run: |
+          npx tsx scripts/ci/webgl-renderer.ts | tee "$RUNNER_TEMP/webgl.txt"
+          for flag in --use-angle=metal --enable-gpu-rasterization --ignore-gpu-blocklist; do grep -q -- "$flag" "$RUNNER_TEMP/webgl.txt"; done
+          { echo '### WebGL del runner'; echo; cat "$RUNNER_TEMP/webgl.txt"; echo; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build de e2e
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
+          CLERK_SECRET_KEY: sk_test_solo_para_compilar
+        run: npm run build:e2e
+      # El código de Playwright no decide: un rojo con la cadencia mala no tumba el job. Lo decide el paso siguiente, con el
+      # informe JSON (sin informe, o sin ningún @gpu en él, también cae)
+      - name: Los @gpu (AC-235 d)
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: sk_live_dummy
+          PLAYWRIGHT_JSON_OUTPUT_FILE: gpu-report.json
+        run: npx playwright test --grep @gpu --retries=0 --reporter=list,json || echo "Playwright salió con $?; el veredicto, en el paso siguiente"
+      - name: Veredicto por test (AC-235 d)
+        shell: bash
+        run: npx tsx scripts/ci/gpu-verdict.ts gpu-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      # Sin datos de Clerk: invitado y clave ficticia. Las trazas y capturas son las de los que caen (retain-on-failure)
+      - name: Informe y trazas
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: gpu-tests-macos-15
+          path: |
+            gpu-report.json
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   # AC-235 (b): AC-90 relativo. El candidato (B, lo que trae el checkout) frente a la última versión publicada (A, el tag
   # anterior: el último v* que no es el de package.json, o el de la entrada baseline), en la misma máquina y el mismo job,
@@ -633,97 +703,28 @@ jobs:
           path: test-results
           retention-days: 7
 
-  # AC-235 (e): la entrada de AC-193 (c) y AC-227 (c), AC227_RUNS=20, contra staging cuando ya sirve el SHA del PR (tras
-  # deploy-staging; solo en el PR de la versión), con el usuario de prueba de Clerk y los perfiles de red de AC-136
-  # emulados en el navegador (e2e/remote/entry.spec.ts). Primero en Linux con llvmpipe: un verde vale, porque el render
-  # por software alarga la entrada; un rojo no es concluyente, y se repite en el runner de (a) (entry-staging-mac). Nunca
-  # los 2 a la vez: el mismo usuario en 2 navegadores deja la sesión vieja en «Sesión en otra pestaña» (AC-133)
+  # AC-235 (e): la entrada de AC-193 (c) y AC-227 (c), AC227_RUNS=20, contra staging con el usuario de prueba de Clerk y los
+  # perfiles de red de AC-136 emulados en el navegador (e2e/remote/entry.spec.ts). Desde la 1.4, solo en el runner macOS de
+  # (a) (decisión 2 de «QA-90, QA-91 y QA-92»): en Linux con llvmpipe el Δ mide el tope más un frame de cientos de ms, no
+  # la descarga. En el PR de la versión, tras deploy-staging, con staging en el SHA del PR: es el veredicto. A mano
+  # (mac=entry), contra el commit que sirva staging, para probar el job. Partido en 3 (decisión de Jonattan del
+  # 2026-11-30; e2e/remote/entry-verdict.ts): (e1) la red, puerta; (e2) el barco propio, dato con regla; (e3) el Δ de la
+  # entrada, con la vara única de cadencia o NO VERIFICADO sin relanzar. El log da por perfil y por brazo la cadencia con la
+  # vara, el ownOnTime y encoded (O-242)
   entry-staging:
     needs: [ac235, deploy-staging]
-    if: needs.ac235.outputs.staging == 'true' && needs.deploy-staging.result == 'success'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 240
-    # O-189 (QA-85): una medida de (e) es de un solo SHA. Un push al PR de la versión redespliega staging y lanza otra
-    # entrada con el mismo usuario QA: la nueva cancela la que esté en curso (aquí o en entry-staging-mac, el mismo grupo),
-    # en vez de correr las 2 a la vez (AC-133). El SHA se comprueba al empezar y al terminar
-    concurrency:
-      group: entry-staging
-      cancel-in-progress: true
-    permissions:
-      contents: read
-    env:
-      EGL_PLATFORM: surfaceless
-      BASE_URL: https://sea-battle-staging.up.railway.app
-      REMOTE_STAGING_HOSTS: sea-battle-staging.up.railway.app
-    steps:
-      - uses: actions/checkout@v5.1.0
-      - uses: actions/setup-node@v5.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - name: OpenGL por software de Mesa (llvmpipe)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
-      - name: Staging sirve el SHA del PR
-        env:
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          commit="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 -H 'Cache-Control: no-store' "$BASE_URL/healthz" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit") or "")')"
-          echo "staging sirve ${commit}; el PR es ${SHA}"
-          test "$commit" = "$SHA"
-      # La salida pasa por redact_clerk.py: el log es público. La sesión de .auth/ no se sube nunca
-      - name: La entrada contra staging (AC-235 e)
-        shell: bash
-        env:
-          CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
-          E2E_CLERK_EXTERNAL_ID: sea-battle-qa
-          AC227_RUNS: '20'
-        run: npx playwright test -c playwright.remote.config.ts entry --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
-      # O-189: si staging cambió de SHA durante la medida, no vale
-      - name: Staging sigue en el SHA del PR
-        env:
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          commit="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 -H 'Cache-Control: no-store' "$BASE_URL/healthz" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit") or "")')"
-          echo "staging sirve ${commit}; el PR es ${SHA}"
-          test "$commit" = "$SHA"
-      - name: Tapar los datos de sesión de Clerk
-        if: ${{ !cancelled() }}
-        run: python3 scripts/ci/redact_clerk.py redact test-results qa-artifacts
-      - name: Comprobar que no queda ninguno
-        id: clean
-        if: ${{ !cancelled() }}
-        run: python3 scripts/ci/redact_clerk.py check test-results qa-artifacts
-      - name: Las medidas
-        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
-        uses: actions/upload-artifact@v6.0.0
-        with:
-          name: entry-staging-${{ runner.os }}
-          path: |
-            test-results/remote/**/ac235e-*.json
-            qa-artifacts/remote/ac235e-*.json
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # AC-235 (e), la repetición: solo si en Linux salió en rojo, en el runner macOS de (a)
-  entry-staging-mac:
-    needs: entry-staging
-    if: ${{ !cancelled() && needs.entry-staging.result == 'failure' }}
+    if: ${{ !cancelled() && needs.ac235.outputs.staging == 'true' && (needs.deploy-staging.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: macos-15
     timeout-minutes: 240
     # O-189 (QA-85): una medida de (e) es de un solo SHA. Un push al PR de la versión redespliega staging y lanza otra
-    # entrada con el mismo usuario QA: la nueva cancela la que esté en curso (aquí o en entry-staging-mac, el mismo grupo),
-    # en vez de correr las 2 a la vez (AC-133). El SHA se comprueba al empezar y al terminar
+    # entrada con el mismo usuario QA: la nueva cancela la que esté en curso, en vez de correr las 2 a la vez (AC-133). El
+    # SHA se comprueba al empezar y al terminar
     concurrency:
       group: entry-staging
       cancel-in-progress: true
     permissions:
       contents: read
     env:
-      EGL_PLATFORM: surfaceless
       BASE_URL: https://sea-battle-staging.up.railway.app
       REMOTE_STAGING_HOSTS: sea-battle-staging.up.railway.app
     steps:
@@ -733,34 +734,39 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: OpenGL por software de Mesa (llvmpipe)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
+      # En el PR de la versión, staging tiene que servir su SHA. A mano no hay PR: se mide el commit que sirva, y se dice
       - name: Staging sirve el SHA del PR
         env:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           commit="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 -H 'Cache-Control: no-store' "$BASE_URL/healthz" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit") or "")')"
+          if [ -z "$SHA" ]; then SHA="$commit"; echo "a mano (sin PR): se mide el commit que sirve staging; no es el veredicto de una versión"; fi
           echo "staging sirve ${commit}; el PR es ${SHA}"
           test "$commit" = "$SHA"
-      # La salida pasa por redact_clerk.py: el log es público. La sesión de .auth/ no se sube nunca
+          echo "STAGING_SHA=${SHA}" >> "$GITHUB_ENV"
+      # La salida pasa por redact_clerk.py: el log es público. La sesión de .auth/ no se sube nunca. (e) va partido en 3
+      # (decisión de Jonattan del 2026-11-30; e2e/remote/entry-verdict.ts): el job cae con un rojo de (e1), la puerta, o de
+      # (e3) con la vara de cadencia cumplida. (e3) sin la vara es NO VERIFICADO, sin relanzar, y (e2) es dato con regla: los
+      # 2 van al resumen y no tumban el job
       - name: La entrada contra staging (AC-235 e)
         shell: bash
         env:
           CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
           E2E_CLERK_EXTERNAL_ID: sea-battle-qa
           AC227_RUNS: '20'
-        run: npx playwright test -c playwright.remote.config.ts entry --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
+        run: |
+          set +e
+          npx playwright test -c playwright.remote.config.ts entry --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream | tee "$RUNNER_TEMP/entry.log"
+          code=${PIPESTATUS[0]}
+          set -e
+          { echo '### AC-235 (e): la entrada contra staging'; echo; grep -E '^AC-235 \((e1|e2|e3)\)|^AC-235 \(e\): control' "$RUNNER_TEMP/entry.log" | sed 's/^/- /'; echo; } >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$code"
       # O-189: si staging cambió de SHA durante la medida, no vale
       - name: Staging sigue en el SHA del PR
-        env:
-          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           commit="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 10 -H 'Cache-Control: no-store' "$BASE_URL/healthz" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit") or "")')"
-          echo "staging sirve ${commit}; el PR es ${SHA}"
-          test "$commit" = "$SHA"
+          echo "staging sirve ${commit}; se midió ${STAGING_SHA}"
+          test "$commit" = "$STAGING_SHA"
       - name: Tapar los datos de sesión de Clerk
         if: ${{ !cancelled() }}
         run: python3 scripts/ci/redact_clerk.py redact test-results qa-artifacts

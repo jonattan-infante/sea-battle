@@ -3,13 +3,14 @@
 // de colocación la cubre src/client/__tests__/edge-chips.test.ts contra place() de la lámina; aquí, la sesión real con las
 // cajas del DOM: la del chip (forma y distancia) dentro del marco útil y a ≥ 8 px (±1) de cada [data-hud-block], y el
 // triángulo a ≤ 10° de la dirección real al barco
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { EDGE_ATTACK } from '../server/scenarios';
 import { hudLayout } from '../src/client/art';
 import type { ChipRect } from '../src/client/edge-chip-layer';
 import { USABLE_FRAME } from '../src/client/edge-chips';
 import { enterGame, hud, me, presetOptions, waitFor } from './helpers';
 import { startOwnServer } from './own-server';
+import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 type Point = { x: number; z: number };
 type Rect = { x0: number; y0: number; x1: number; y1: number };

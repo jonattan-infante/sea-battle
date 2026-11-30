@@ -6,13 +6,14 @@
 // Pulsaciones reales; la API del cliente solo prepara (navegar y dejar el ataque en un estado conocido).
 // AC-128 (H-17): Reparar y Atacar alternados (R y luego Espacio, Espacio y luego R) tienen en cuenta lo que la otra
 // intención cancela, y con el casco intacto R no anula el ataque ni el HUD sale de "atacando" (GDD §5 y §8).
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { CANNON_LEVELS, SHIP_CLASSES } from '../src/game/constants';
 import { ScenarioName, TARGET_FAN, TARGETS_POINT } from '../server/scenarios';
 import { DebugShip, enterGame, hud, me, ships, trackSocket, waitFor } from './helpers';
 import { frames, intents, Net, sailTo } from './net';
 import { installNetDelay, setNetDelay } from './net-delay';
 import { OwnServer, startOwnServer } from './own-server';
+import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 const GAPS = [80, 120, 200, 300];
 const CROSS_GAPS = [80, 120, 200]; // AC-128
