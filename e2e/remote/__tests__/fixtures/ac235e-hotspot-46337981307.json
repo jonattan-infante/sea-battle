@@ -1,0 +1,1084 @@
+{
+ "_source": "run 46337981307 (AC-235 e, macos-15, mac=entry contra staging), artefacto entry-staging-macOS, ac235e-hotspot-*.json: el perfil, el commit medido, e1 del resumen y las 40 corridas tal cual (sin las 2 claves nuevas de O-307 a)",
+ "summary": {
+  "profile": "hotspot",
+  "commit": "4c24b12a57e7af2c0073fe8e447ec43ff10126f3",
+  "e1": {
+   "cacheP95": 4932,
+   "cacheLimit": 10000,
+   "cacheGated": true,
+   "ownBytes": 51280,
+   "ownLimit": 120000,
+   "pass": true
+  }
+ },
+ "runs": [
+  {
+   "arm": "hoy",
+   "shownAt": 3832,
+   "firstFrameAt": 3431,
+   "welcomeAt": 3247,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3636,
+   "cacheAllMs": 4699,
+   "ownNetMs": 658,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    83.3,
+    83.4,
+    83.2,
+    66.7
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3586,
+   "firstFrameAt": 3222,
+   "welcomeAt": 3043,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3639,
+   "cacheAllMs": 4708,
+   "ownNetMs": 733,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.6,
+    50.1,
+    66.6,
+    16.7,
+    83.3,
+    66.6
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3793,
+   "firstFrameAt": 3389,
+   "welcomeAt": 3242,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3550,
+   "cacheAllMs": 4590,
+   "ownNetMs": 671,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    250,
+    100
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3724,
+   "firstFrameAt": 3318,
+   "welcomeAt": 3209,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3703,
+   "cacheAllMs": 4764,
+   "ownNetMs": 695,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    33.3,
+    149.9,
+    66.7,
+    16.7,
+    83.3
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3744,
+   "firstFrameAt": 3392,
+   "welcomeAt": 3209,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3718,
+   "cacheAllMs": 4793,
+   "ownNetMs": 685,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.7,
+    66.7,
+    83.3,
+    66.7
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3726,
+   "firstFrameAt": 3363,
+   "welcomeAt": 3172,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3796,
+   "cacheAllMs": 4892,
+   "ownNetMs": 637,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.6,
+    116.7,
+    16.7,
+    33.3,
+    16.7,
+    50
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3553,
+   "firstFrameAt": 3145,
+   "welcomeAt": 2953,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3761,
+   "cacheAllMs": 4887,
+   "ownNetMs": 690,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.7,
+    16.7,
+    116.6,
+    50,
+    16.7,
+    116.7
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3664,
+   "firstFrameAt": 3164,
+   "welcomeAt": 2977,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3639,
+   "cacheAllMs": 4850,
+   "ownNetMs": 686,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    83.3,
+    116.7,
+    100,
+    99.9
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3752,
+   "firstFrameAt": 3256,
+   "welcomeAt": 3082,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3431,
+   "cacheAllMs": 4644,
+   "ownNetMs": 699,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.7,
+    83.3,
+    100,
+    100,
+    83.3
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3878,
+   "firstFrameAt": 3386,
+   "welcomeAt": 3177,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3546,
+   "cacheAllMs": 4792,
+   "ownNetMs": 670,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.7,
+    83.3,
+    99.9,
+    66.7,
+    116.7
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3572,
+   "firstFrameAt": 3115,
+   "welcomeAt": 2923,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3441,
+   "cacheAllMs": 4572,
+   "ownNetMs": 656,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    100,
+    100,
+    66.7,
+    49.9,
+    16.8,
+    116.6
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3825,
+   "firstFrameAt": 3469,
+   "welcomeAt": 3291,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3668,
+   "cacheAllMs": 4784,
+   "ownNetMs": 734,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    83.4,
+    49.9,
+    83.4,
+    16.6,
+    50
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3697,
+   "firstFrameAt": 3162,
+   "welcomeAt": 3018,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3481,
+   "cacheAllMs": 4644,
+   "ownNetMs": 671,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.7,
+    133.4,
+    16.6,
+    83.3,
+    16.7,
+    50,
+    50,
+    50,
+    66.6
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3884,
+   "firstFrameAt": 3505,
+   "welcomeAt": 3223,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3640,
+   "cacheAllMs": 4849,
+   "ownNetMs": 684,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.7,
+    116.6,
+    66.7,
+    66.6
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3789,
+   "firstFrameAt": 3378,
+   "welcomeAt": 3251,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3851,
+   "cacheAllMs": 4883,
+   "ownNetMs": 677,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    33.3,
+    33.3,
+    216.7,
+    99.9
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3574,
+   "firstFrameAt": 3202,
+   "welcomeAt": 3055,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3634,
+   "cacheAllMs": 4623,
+   "ownNetMs": 650,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.7,
+    50,
+    183.3,
+    66.7
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3505,
+   "firstFrameAt": 3092,
+   "welcomeAt": 2983,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3707,
+   "cacheAllMs": 4767,
+   "ownNetMs": 648,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.6,
+    149.9,
+    83.4,
+    16.7,
+    100
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3682,
+   "firstFrameAt": 3215,
+   "welcomeAt": 3029,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3442,
+   "cacheAllMs": 4573,
+   "ownNetMs": 674,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    33.4,
+    99.9,
+    66.7,
+    16.7,
+    49.9,
+    16.7,
+    83.3,
+    50.1
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3987,
+   "firstFrameAt": 3442,
+   "welcomeAt": 3190,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3598,
+   "cacheAllMs": 4932,
+   "ownNetMs": 733,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.6,
+    66.7,
+    66.7,
+    16.6,
+    66.6,
+    100.1,
+    100
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3814,
+   "firstFrameAt": 3408,
+   "welcomeAt": 3164,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3565,
+   "cacheAllMs": 4777,
+   "ownNetMs": 735,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    100,
+    99.9,
+    50.1,
+    50
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3573,
+   "firstFrameAt": 3240,
+   "welcomeAt": 3094,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3931,
+   "cacheAllMs": 4909,
+   "ownNetMs": 654,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.7,
+    66.7,
+    66.6,
+    66.7
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3853,
+   "firstFrameAt": 3339,
+   "welcomeAt": 3161,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3528,
+   "cacheAllMs": 4743,
+   "ownNetMs": 670,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    50,
+    100,
+    66.7,
+    100,
+    16.7,
+    116.6
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3651,
+   "firstFrameAt": 3228,
+   "welcomeAt": 3059,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 4191,
+   "cacheAllMs": 5337,
+   "ownNetMs": 737,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.6,
+    66.6,
+    16.7,
+    50,
+    66.7,
+    66.6
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3609,
+   "firstFrameAt": 3198,
+   "welcomeAt": 3077,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3730,
+   "cacheAllMs": 4715,
+   "ownNetMs": 663,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.7,
+    50,
+    83.3,
+    50.1,
+    16.6,
+    50,
+    16.7,
+    16.6
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3824,
+   "firstFrameAt": 3316,
+   "welcomeAt": 3165,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3278,
+   "cacheAllMs": 4483,
+   "ownNetMs": 721,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.7,
+    116.6,
+    66.6,
+    100.1,
+    16.6,
+    50,
+    83.4
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3936,
+   "firstFrameAt": 3400,
+   "welcomeAt": 3180,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3576,
+   "cacheAllMs": 4816,
+   "ownNetMs": 657,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    33.3,
+    66.6,
+    50.1,
+    116.6,
+    100,
+    50,
+    16.7,
+    50
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3495,
+   "firstFrameAt": 2994,
+   "welcomeAt": 2795,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3442,
+   "cacheAllMs": 4592,
+   "ownNetMs": 677,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    133.3,
+    50,
+    50,
+    16.7,
+    99.9,
+    83.4
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3930,
+   "firstFrameAt": 3460,
+   "welcomeAt": 3318,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3807,
+   "cacheAllMs": 4892,
+   "ownNetMs": 634,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    133.4,
+    66.6,
+    83.4,
+    16.6,
+    100
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3917,
+   "firstFrameAt": 3498,
+   "welcomeAt": 3272,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3764,
+   "cacheAllMs": 4909,
+   "ownNetMs": 623,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.6,
+    133.5,
+    16.6,
+    83.3,
+    100
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3698,
+   "firstFrameAt": 3257,
+   "welcomeAt": 3095,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3651,
+   "cacheAllMs": 4757,
+   "ownNetMs": 682,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.7,
+    116.6,
+    116.7,
+    66.7,
+    66.6
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3513,
+   "firstFrameAt": 3167,
+   "welcomeAt": 2965,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3669,
+   "cacheAllMs": 4718,
+   "ownNetMs": 640,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.7,
+    66.6,
+    66.7,
+    133.3
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3619,
+   "firstFrameAt": 3127,
+   "welcomeAt": 2995,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3570,
+   "cacheAllMs": 4670,
+   "ownNetMs": 694,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.7,
+    50,
+    100,
+    83.3,
+    50,
+    16.7,
+    50,
+    16.6,
+    50
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3909,
+   "firstFrameAt": 3361,
+   "welcomeAt": 3200,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3602,
+   "cacheAllMs": 4838,
+   "ownNetMs": 685,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.7,
+    100,
+    50,
+    16.7,
+    83.3,
+    66.7,
+    99.9
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3850,
+   "firstFrameAt": 3326,
+   "welcomeAt": 3170,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3509,
+   "cacheAllMs": 4742,
+   "ownNetMs": 739,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.7,
+    66.6,
+    66.7,
+    16.7,
+    50,
+    66.6,
+    83.4
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3721,
+   "firstFrameAt": 3227,
+   "welcomeAt": 3055,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3540,
+   "cacheAllMs": 4695,
+   "ownNetMs": 685,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.7,
+    83.3,
+    16.7,
+    16.7,
+    16.6,
+    66.6,
+    16.7,
+    100.1,
+    99.9
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3514,
+   "firstFrameAt": 3031,
+   "welcomeAt": 2893,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3647,
+   "cacheAllMs": 4756,
+   "ownNetMs": 692,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    16.7,
+    33.3,
+    116.6,
+    16.7,
+    16.7,
+    116.7,
+    16.6,
+    66.7
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3499,
+   "firstFrameAt": 3065,
+   "welcomeAt": 2951,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3565,
+   "cacheAllMs": 4635,
+   "ownNetMs": 641,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    100,
+    100.1,
+    99.9,
+    50
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3621,
+   "firstFrameAt": 3205,
+   "welcomeAt": 3049,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3714,
+   "cacheAllMs": 4744,
+   "ownNetMs": 644,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    66.6,
+    83.4,
+    83.3,
+    16.7,
+    83.3,
+    16.6
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "B",
+   "shownAt": 3834,
+   "firstFrameAt": 3372,
+   "welcomeAt": 3135,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3581,
+   "cacheAllMs": 4779,
+   "ownNetMs": 659,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    99.9,
+    66.7,
+    133.3,
+    50
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  },
+  {
+   "arm": "hoy",
+   "shownAt": 3519,
+   "firstFrameAt": 3109,
+   "welcomeAt": 2873,
+   "withGlb": true,
+   "capped": false,
+   "ownBytes": 51280,
+   "ownTransfer": 32838,
+   "cachedAfterEntry": 3519,
+   "cacheAllMs": 4622,
+   "ownNetMs": 630,
+   "transfer": 821992,
+   "encoded": 815992,
+   "frameGaps": [
+    50,
+    100.1,
+    83.3,
+    16.7,
+    83.2,
+    16.8
+   ],
+   "encodings": [
+    ".glb: gzip",
+    ".ktx2: identity"
+   ]
+  }
+ ]
+}

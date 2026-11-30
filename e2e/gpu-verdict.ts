@@ -43,12 +43,17 @@ export interface GpuRow {
   durationS: number;
   cadence: CadenceStats | null;
   verdict: GpuVerdict;
-  failure: string | null; // la 1.ª línea del error de la aserción que cae (salvaguarda de §5: QA la lee en el log)
+  // La 1.ª línea de cada error de un test que no sale como se esperaba, en orden (salvaguarda de §5: QA las lee en el log).
+  // Con expect.soft cae más de una (O-305); vacío si sale bien o no hay mensaje
+  failures: string[];
 }
 
 const stdoutText = (r: JsonResult) => (r.stdout ?? []).map((s) => ('text' in s ? s.text : Buffer.from(s.buffer, 'base64').toString('utf8'))).join('');
 // Sin los códigos de color de la terminal, que el reporter json deja en los mensajes
 const firstLine = (m: string | undefined) => (m ?? '').replace(/\u001b\[[0-9;]*m/g, '').split('\n').find((l) => l.trim())?.trim() ?? null;
+// O-305: cada error del resultado (errors, el de cada aserción que cae) o, sin la lista, el único (error)
+const failuresOf = (r: JsonResult | undefined): string[] =>
+  (r?.errors?.length ? r.errors : r?.error ? [r.error] : []).map((e) => firstLine(e.message)).filter((l): l is string => l !== null);
 
 function cadenceOf(r: JsonResult | undefined): CadenceStats | null {
   if (!r) return null;
@@ -79,7 +84,7 @@ export function gpuRows(report: JsonReport): GpuRow[] {
           durationS: Math.round((last?.duration ?? 0) / 1000),
           cadence,
           verdict: gpuVerdict(status, t.expectedStatus, cadence),
-          failure: status === t.expectedStatus ? null : firstLine(last?.errors?.[0]?.message ?? last?.error?.message)
+          failures: status === t.expectedStatus ? [] : failuresOf(last)
         });
       }
     }
@@ -125,12 +130,16 @@ export function gpuSummary(report: JsonReport, minutes?: number, previous?: Json
     ...errors.map((e) => `\nError del informe: ${cell(e)}`)
   ];
   if (!rows.length) lines.push('', 'Ningún @gpu en el informe: no hay medida');
-  // La salvaguarda de §5: la aserción que cae en cada uno que no sale verde (un rojo en una aserción que no depende del ritmo
+  // La salvaguarda de §5: las aserciones que caen en cada uno que no sale verde (un rojo en una aserción que no depende del ritmo
   // de frames es un rojo de verdad aunque la cadencia no pase la vara: lo aplica QA mientras O-281 y O-283 no las marquen)
   const failed = rows.filter((r) => r.verdict !== 'verde' && r.verdict !== 'saltado');
   if (failed.length) {
-    lines.push('', '**La aserción que cae** (salvaguarda de §5: QA aplica la regla de las aserciones que no dependen del ritmo de frames):', '');
-    lines.push(...failed.map((r) => `- ${cell(`${r.where} ${r.title}`)} [${r.project}], ${r.verdict}: ${cell(r.failure ?? 'sin mensaje de error')} · ${describeStats(r.cadence)}`));
+    lines.push('', '**Las aserciones que caen** (salvaguarda de §5: QA aplica la regla de las aserciones que no dependen del ritmo de frames):', '');
+    // O-305: la 1.ª línea de cada error, una por línea, debajo de su test
+    for (const r of failed) {
+      lines.push(`- ${cell(`${r.where} ${r.title}`)} [${r.project}], ${r.verdict} · ${describeStats(r.cadence)}`);
+      lines.push(...(r.failures.length ? r.failures : ['sin mensaje de error']).map((f) => `  - ${cell(f)}`));
+    }
   }
   if (previous) {
     const back = regressions(rows, previous);
