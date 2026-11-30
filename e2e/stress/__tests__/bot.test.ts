@@ -154,6 +154,64 @@ test.each<[string, Partial<ServerFrame>]>([
   expect(bot.orders.map((o) => [o.kind, o.outcome])).toEqual([['attack', 'perdida']]);
 });
 
+// O-304 (b1), producto 2026-11-30: (b1) lee el primer frame con f.t ≥ la hora del envío en el reloj del servidor + 1 tick
+// (50 ms). Un frame construido antes no pudo reflejar la orden: no cuenta, ni para anularla ni para darla por perdida
+test('O-304 (b1): un frame anterior al envío + 1 tick no se lee; el siguiente, con el objetivo hundiéndose, la anula', () => {
+  const r = botAttacking(); // el attack sale con el reloj del servidor en ~100 s
+  bot = r.bot;
+  r.socket.fire(S2C.frame, { t: 100.02, s: [{ id: 'me', x: 0, z: 201 }] }); // anterior a 100 + 0,05: nada que lo anule, pero no cuenta
+  r.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'p2', st: 'sinking' }] });
+  expireNow(bot);
+  expect(bot.orders.map((o) => [o.kind, o.outcome, o.reason])).toEqual([['attack', 'anulada', 'el objetivo está hundido o hundiéndose']]);
+});
+
+test('O-304 (b1): una pérdida real se sigue viendo: sin reflejo y sin nada que la anule en el 1.er frame que cuenta, perdida', () => {
+  const r = botAttacking();
+  bot = r.bot;
+  r.socket.fire(S2C.frame, { t: 100.02, s: [{ id: 'p2', st: 'sinking' }] }); // anterior: no cuenta, aunque traiga un motivo
+  r.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'p2', st: 'alive' }] });
+  r.socket.fire(S2C.frame, { t: 100.2, s: [{ id: 'me', x: 0, z: 202 }] });
+  expireNow(bot);
+  expect(bot.orders.map((o) => [o.kind, o.outcome])).toEqual([['attack', 'perdida']]);
+});
+
+test('O-304 (a): la orden medida guarda el objetivo del attack, la f.t del frame que se lee y su cancelReason', () => {
+  const r = botAttacking();
+  bot = r.bot;
+  r.socket.fire(S2C.frame, { t: 100.02, s: [{ id: 'me', x: 0, z: 201 }] });
+  r.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'p2', z: 109 }] });
+  expireNow(bot);
+  expect(bot.orders).toEqual([expect.objectContaining({ kind: 'attack', outcome: 'anulada', targetId: 'p2', frameT: 100.1, cancelReason: 'el objetivo está en la zona segura' })]);
+  // Perdida: cancelReason null en el frame que se lee; respondida: sin frame leído
+  const p = botAttacking();
+  bot.stop();
+  bot = p.bot;
+  p.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'me', x: 0, z: 201 }] });
+  expireNow(bot);
+  expect(bot.orders).toEqual([expect.objectContaining({ outcome: 'perdida', targetId: 'p2', frameT: 100.1, cancelReason: null })]);
+  const q = botAttacking();
+  bot.stop();
+  bot = q.bot;
+  q.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'me', t: 'p2' }] });
+  expect(bot.orders).toEqual([expect.objectContaining({ outcome: 'respondida', targetId: 'p2', frameT: null, cancelReason: null })]);
+});
+
+// El mutante del 20 % (O-304): un servidor que pierde 1 de cada 5 attack. Con (b1), esas siguen saliendo perdidas
+test('O-304: con 1 de cada 5 attack perdido por el servidor, salen exactamente esas perdidas', () => {
+  const outcomes: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = botAttacking();
+    const lost = i % 5 === 4;
+    r.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'me', ...(lost ? { x: 0, z: 201 } : { t: 'p2' }) }] });
+    r.socket.fire(S2C.frame, { t: 100.2, s: [{ id: 'me', x: 0, z: 202 }] });
+    expireNow(r.bot);
+    outcomes.push(...r.bot.orders.map((o) => o.outcome));
+    r.bot.stop();
+  }
+  expect(outcomes.filter((o) => o === 'perdida')).toHaveLength(2);
+  expect(outcomes.filter((o) => o === 'respondida')).toHaveLength(8);
+});
+
 function botPve(): { bot: Bot; socket: FakeSocket } {
   const socket = new FakeSocket();
   (io as unknown as jest.Mock).mockReturnValue(socket);
@@ -435,17 +493,17 @@ test('O-259: el usePower a propósito sale también reparando', () => {
   expect(r.socket.sent.filter(([e]) => e === C2S.usePower)).toEqual([[C2S.usePower, { power: 'wind' }]]);
 });
 
-test('O-259: fuera del puerto y sin cargas de un poder, va a comprar si le sobra oro para los 2 lotes (≥ 200), y antes el lote que una mejora', () => {
+test('O-259: fuera del puerto y sin cargas de Pólvora, va a comprar si le sobra oro para los 2 lotes (≥ 200), y antes el lote que una mejora', () => {
   const r = botPve();
   bot = r.bot;
   const buying = () => (bot as unknown as { buying: { itemId: string } | null }).buying?.itemId ?? null;
-  const spent = { wind: 0, powder: 1, calibrated: 20, light: 20 };
+  const spent = { wind: 1, powder: 0, calibrated: 20, light: 20 };
   r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300 })], me: meView({ gold: 150, stock: spent }) });
   decideNow(bot);
   expect(buying()).toBeNull(); // con 150 no va al puerto
   r.socket.fire(S2C.frame, { t: 100.1, me: meView({ gold: 200, stock: spent }) });
   decideNow(bot);
-  expect(buying()).toBe('power:wind');
+  expect(buying()).toBe('power:powder');
   // Con cargas de los 2 poderes y sin la calibrada, solo va con ≥ 300 (como antes de O-259), y entonces a por el lote
   (bot as unknown as { buying: null }).buying = null;
   const ammo = { wind: 1, powder: 1, calibrated: 0, light: 20 };
@@ -632,6 +690,50 @@ test('O-265: los huecos de ≥ 90 s que empiezan con un repair, hasta la orden m
   expect(repairGaps(orders, 15_000, 610_000)).toEqual([{ at: 520_000, ms: 90_000, next: 'fin' }]); // el repair de antes de la ventana no cuenta
 });
 
+// O-303 (QA-105; producto, 2026-11-30): el de PvE sin cargas de Viento va al puerto a por 1 lote de Viento en cuanto puede
+// pagarlo (100 de oro), y no solo con los 200 de los 2 lotes. El de PvP sigue con los 200
+describe('O-303: el de PvE repone el Viento con 100 de oro', () => {
+  const buying = () => (bot as unknown as { buying: { itemId: string } | null }).buying?.itemId ?? null;
+  const noWind = { wind: 0, powder: 1, calibrated: 20, light: 20 };
+
+  test.each<[number, string | null]>([
+    [99, null],
+    [100, 'power:wind'],
+    [150, 'power:wind'],
+    [199, 'power:wind']
+  ])('fuera del puerto, con 0 cargas de Viento y %i de oro: %s', (gold, want) => {
+    const r = botPve();
+    bot = r.bot;
+    noForced(bot);
+    r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300 })], me: meView({ gold, stock: noWind }) });
+    decideNow(bot);
+    expect(buying()).toBe(want);
+  });
+
+  test('ya en el puerto compra el lote de Viento, y la compra cuenta como compra de Viento', () => {
+    const r = botPve();
+    bot = r.bot;
+    noForced(bot);
+    r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 70 })], me: meView({ gold: 120, stock: noWind }) });
+    decideNow(bot);
+    expect(r.socket.sent.filter(([e]) => e === C2S.buy)).toEqual([[C2S.buy, { itemId: 'power:wind' }]]);
+    r.socket.fire(S2C.frame, { t: 100.1, me: meView({ gold: 20, stock: { ...noWind, wind: 1 } }) });
+    expect(bot.windPurchasesAt).toHaveLength(1);
+  });
+
+  test('el de PvP, con 0 cargas de Viento y 150 de oro, no va (sigue con los 200)', () => {
+    const socket = new FakeSocket();
+    (io as unknown as jest.Mock).mockReturnValue(socket);
+    bot = new Bot({ index: 11, url: 'http://localhost:1', name: 'Bot 11', userId: 'u1', auth: {}, role: 'pvp', seed: 1, t0: 0 });
+    bot.start();
+    socket.fire(S2C.welcome, WELCOME);
+    noForced(bot);
+    socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300 })], me: meView({ gold: 150, stock: noWind }) });
+    decideNow(bot);
+    expect(buying()).toBeNull();
+  });
+});
+
 // Producto (oficial del #137, 2026-11-30): el de PvE usa también el Viento al navegar sin objetivo atacado a más de 150 m de
 // su destino (un objetivo o el puerto), si tiene cargas y no está en enfriamiento. Ningún usePower sin cargas o en
 // enfriamiento, aparte del forzado
@@ -685,6 +787,25 @@ describe('el de PvE usa el Viento al navegar a más de 150 m de su destino', () 
     decideNow(bot!);
     expect(bot!.storesSent.filter((x) => x.kind === 'usePower' && x.combat === false)).toEqual([]);
     expect(s.sent.some(([e]) => e === C2S.selectAmmo)).toBe(true); // la especial al empezar el combate (opción A)
+  });
+
+  // O-300 (QA-105): hacia un objetivo atacable el ataque va antes; hacia el puerto, el umbral de 150 m es el que decide
+  test('O-300: hacia el puerto a 130 m (fuera del puerto, por debajo de 150 m) no lo envía, y navega', () => {
+    const s = sailing(500, { gold: 400 }, { z: 130 });
+    decideNow(bot!);
+    expect(winds(s)).toEqual([]);
+    expect(s.lastMoveTo()).toBeDefined();
+  });
+
+  test('O-303: sin cargas, cuenta el intento de Viento al navegar, como mucho 1 cada 5 s, sin enviar nada', () => {
+    const s = sailing(300, { stock: { wind: 0, powder: 1, calibrated: 20, light: 20 } });
+    decideNow(bot!);
+    decideNow(bot!);
+    expect(winds(s)).toEqual([]);
+    expect(bot!.windWithoutChargesAt).toHaveLength(1);
+    (bot as unknown as { nextWindMissAt: number }).nextWindMissAt = 0; // pasados los 5 s
+    decideNow(bot!);
+    expect(bot!.windWithoutChargesAt).toHaveLength(2);
   });
 
   test('el de PvP no lo usa al navegar', () => {
