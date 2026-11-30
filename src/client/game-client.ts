@@ -530,7 +530,9 @@ function interpolate(entity: Entity, renderTime: number, nowMs: number): void {
   render.underFireUntil = s.uf ?? 0;
   render.level = s.lv ?? null;
   render.family = s.fa ?? null;
-  render.powers = s.pw ?? null;
+  // AC-277 (c): los poderes, de la última muestra recibida, como el HUD (ownPowers): el efecto sale en el primer frame tras el
+  // mensaje que trae `pw`, sin esperar a que la interpolación alcance esa muestra. Su fin ya va con el reloj del servidor
+  render.powers = samples[samples.length - 1].snap.pw ?? null;
   if (s.st === 'sinking' && render.state !== 'sinking') render.sinkingSince = nowMs;
   if (s.st === 'alive') render.sinkingSince = 0;
   render.state = s.st;

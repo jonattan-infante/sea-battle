@@ -28,7 +28,7 @@ import { DAMAGE_FX, Effects, RENDER_ORDER, rgba } from './vfx/effects';
 import { makeRing, RING_MODE, RingSpec } from './vfx/rings';
 import { VolleyRandom, volleySide } from './vfx/volley';
 import { BallStyle } from './vfx/balls';
-import { halosOf, POWER_FX, powerLevel, specialTrail, VOLLEY_FX, volleyArc } from './vfx/powers';
+import { fadedPowerLevel, halosOf, newPowerFade, POWER_FX, PowerFade, specialTrail, VOLLEY_FX, volleyArc } from './vfx/powers';
 import { damageScene, galleryScene, heroScene, islandsForScene, SceneName, showcaseScene, standardScene, SyntheticSource } from './synthetic-scene';
 
 const deg = Math.PI / 180;
@@ -144,6 +144,8 @@ interface ShipView extends LabelTarget {
   // 1.4 (VFX-SPEC §17): la intensidad de cada poder en este frame (entrada, salida y últimos 3 s) y sus emisores
   wind: number;
   powder: number;
+  windFade: PowerFade; // AC-277 c: de dónde parte la salida de cada poder (vfx/powers.ts, fadedPowerLevel)
+  powderFade: PowerFade;
   gustDist: number;
   gustSide: 1 | -1;
   gustAt: number; // s del reloj de VFX de la última ráfaga
@@ -1714,7 +1716,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
       lastX: ship.x, lastZ: ship.z, hitAt: -Infinity, lastDamagedAt: -Infinity, heel: 1, emergeAt: -Infinity, sinkFx: false,
       sinkRingAcc: 0, sprayAcc: 0, debris: false, fireUnder: [false, false, false], shieldEnd: -Infinity, wasProtected: false,
       lastHp: ship.hp, repairGain: 0, repairClock: 0, smokeSlot: false, fireSlot: false,
-      wind: 0, powder: 0, gustDist: 0, gustSide: 1, gustAt: -Infinity, powderAcc: 0
+      wind: 0, powder: 0, windFade: newPowerFade(), powderFade: newPowerFade(), gustDist: 0, gustSide: 1, gustAt: -Infinity, powderAcc: 0
     };
   }
 
@@ -1783,8 +1785,8 @@ export class GameRuntime implements OverlayHost, ChipHost {
       const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(2 * Math.PI * 2 * t)); // VFX §12
       fx.uShield.value = prot ? pulse : Math.max(0, 1 - (now - view.shieldEnd) / 300) * pulse;
       // 1.4 (§17.0, §17.1): la intensidad de cada poder con el reloj del servidor, igual en todos los clientes (VFX-29)
-      view.wind = s.state === 'dead' ? 0 : powerLevel(s.powers?.w, serverTime, this.reducedMotion);
-      view.powder = s.state === 'dead' ? 0 : powerLevel(s.powers?.p, serverTime, this.reducedMotion);
+      view.wind = s.state === 'dead' ? 0 : fadedPowerLevel(s.powers?.w, serverTime, this.reducedMotion, view.windFade);
+      view.powder = s.state === 'dead' ? 0 : fadedPowerLevel(s.powers?.p, serverTime, this.reducedMotion, view.powderFade);
       fx.uWind.value = view.wind;
     }
     this.shipShadows.end();
