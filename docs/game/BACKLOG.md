@@ -4650,3 +4650,21 @@ Producto recomienda (iv). Si Jonattan no la acepta, (e) sigue sin poder salir en
 3. **O-282 (b) a (d) y O-283, P3, en un solo PR** (`e2e/hud-plates.spec.ts` y `e2e/damage-vfx.spec.ts`). Antes, dev mira si el #142 toca esos 2 specs, por la línea de `import` de la cadencia. Si los toca, espera a que se fusione.
 
 Si los 3 ya los tiene otro dev, a dev-tick no le queda nada de la 1.4 que no choque: lo demás que falta toca `ci.yml` (O-267, O-268 y AC-236) o es de QA o del lead.
+
+**O-270 con la vara única: 2 puntos de dev-e2e** (producto, 2026-11-30, más tarde; dato de dev-e2e, sin QA)
+1. **Se acepta el caso (c2).**
+   - Con la vara única, el caso (c) del criterio de O-270 (un frame de 2 s entre la llegada y el aviso) ya cae por tiempo: el tiempo en frames buenos se queda en el 64 %, por debajo del 90 %. Así, el mutante M3, sin la condición del frame más largo, ya no puede caer ahí.
+   - **(c2):** 1 frame de 300 ms en una ventana de 5,6 s, con el 95 % del tiempo en frames buenos. Pasa la vara, y solo lo deja en NO VERIFICADA la condición de ningún frame de más de 100 ms. M3 cae en (c2).
+   - **(c) se queda** como caso de la vara.
+   - Los demás siguen cayendo donde decía el criterio, comprobado por producto con la cuenta:
+     - M1 en (b): con la ventana desde la llegada, el frame de 2 s queda fuera y se asertaría;
+     - M2 en (d): sin el frame del aviso de 600 ms, el tiempo bueno pasa del 22 al 100 %;
+     - M4 en (e): con 2 frames, solo lo para el mínimo de 3.
+2. **`pertrechos.spec.ts:345-349` (AC-276) entra en la vara única, en el mismo PR de O-270.**
+   - Hoy aplica la regla de O-157 con su propia mediana de todos los frames grabados, y con su propio `FPS30_MS` (`:20`). Una sola vara quiere decir una sola función: la cota de 200 ms del fin de la ranura pasa por `msBound`, con su mínimo de frames por defecto. La ventana va del último frame que empieza antes del fin al final del frame en que cambia la ranura, como en O-270 (a). Las aserciones en frames de `:340-344` no cambian.
+   - **Toda la familia de una vez** (la lección de O-255): dev busca en `e2e/` los demás sitios que deciden si se asertan unos ms con su propia estadística de cadencia, sin pasar por `msBound`, y los pasa a ella o dice en el PR por qué no. Según el `grep` de producto, `FPS30_MS` solo sale en `frame-rule.ts` y en `pertrechos.spec.ts`. La de AC-235 (d) y (e) vive en `e2e/cadence.ts` y va en el #142.
+   - **Criterio:** en la CI del PR, los 200 ms de AC-276 salen NO VERIFICADOS, como hoy en llvmpipe, y los frames siguen en verde. Un unitario de la vara (el de O-280 b, en `msBound`) cubre la decisión. El `git diff` no quita ninguna aserción en frames.
+3. **La corrida de AC-111 a ≥ 30 fps en local quedó NO VERIFICADA** (dato de dev-e2e). Las ventanas tienen 3 o 4 frames a 24-30 fps efectivos, y en 3 repeticiones nunca se asertaron las 2 páginas a la vez.
+   - Como se decidió (§3 de «Aceptación y triaje de QA-99»), no frena el PR de O-270, y el NO VERIFICABLE de QA-99 §4.22 sigue así.
+   - La lógica de esa rama la cubren los unitarios (a) a (e) y (c2) y sus 4 mutantes.
+   - QA puede repetirla cuando la máquina esté libre, y no es puerta de nada.
