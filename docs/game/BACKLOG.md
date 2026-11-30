@@ -4671,3 +4671,21 @@ Si los 3 ya los tiene otro dev, a dev-tick no le queda nada de la 1.4 que no cho
    - Como se decidió (§3 de «Aceptación y triaje de QA-99»), no frena el PR de O-270, y el NO VERIFICABLE de QA-99 §4.22 sigue así.
    - La lógica de esa rama la cubren los unitarios (a) a (e) y (c2) y sus 4 mutantes.
    - QA puede repetirla cuando la máquina esté libre, y no es puerta de nada.
+
+## Aceptación de QA-102: AC-281 (d), hecho
+*Lo decide producto el 2026-11-30, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-30-102.md` (PR #139). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el PR #139 se acepta y puede fusionarse ya en `feat/release-1-4-v2`. AC-281 (d) queda hecho.** Ninguna de las 4 notas de QA frena nada. Solo la 3 deja una regla para el futuro.
+
+- **Se acepta entero** (QA-102: 13 APROBADOS, 0 FALLAS, 1 NO VERIFICABLE y 0 hallazgos):
+  - el test mide (d) con el método y la cota de AC-03, y en la CI da 0,636 y 0,539 ms con pertrechos, frente a la cota de 4;
+  - M3 y los 5 mutantes de QA caen en las guardas de uso, y M1 y M2 caen por la cota;
+  - la CI sale en verde a la primera, con `test:map11` y 0 flaky.
+- **El NO VERIFICABLE de las corridas locales** (carga de 4,6 a 5,0): no hace falta repetirlas. El método de AC-03 toma el menor de 3 p99 porque la carga de la máquina solo suma tiempo (DT-05), así que un verde con carga es una cota superior y vale como prueba. Además, la CI ya dio la medida.
+- **Nota 1, no disparan los 20** (12 de 20 en el mapa 1.1 y 18 de 20 en el 1.0): **sin cambio.** (d) pide la carga de AC-03 con pertrechos, y la cumple: los 20 activan y acaban los 2 poderes, y toda andanada de jugador sale especial. Con la sonda de combate denso, la diferencia va de −0,083 a +0,014 ms (QA-102 §4.13). La carga de los 20 disparando es la de AC-281 (a), en el cliente, y la de AC-280 (d), en el servidor.
+- **Nota 2, el comentario del tope de 60 s:** es inexacto pero no hace daño. Se corrige si el #139 se vuelve a tocar antes de fusionar. Si no, en el siguiente PR que toque `src/game/__tests__/architecture.test.ts`. No frena.
+- **Nota 3, un coste que solo aparezca al acabar un poder queda fuera del p99. Pasa a ser regla para el futuro:** el PR que añada a `step` lógica que corra al acabar un poder suma, en el test de (d), una aserción del tick más caro de esas transiciones con la misma cota de 4 ms. Hoy `step` no hace nada al acabar un poder (QA-102 §4.6), así que no aplica.
+- **Nota 4, las citas de línea del PR:** no hace nada. QA-102 §4.9 y §4.10 dejan las buenas.
+
+**E21 tras QA-102.** Hechos: lo de antes más AC-281 (d). Siguen abiertos: AC-277, AC-280 (d) (el #137), AC-281 (c) (v3) y (e), AC-285 y AC-289.
+- dev-tick tiene libre el siguiente punto de su lista: O-275, y después O-282 (b) a (d) con O-283 («O-282 (a): los 2 commits de AD-20 vienen de Clerk», decisión 3).
