@@ -1,4 +1,4 @@
-# Unitarios de ac90_relative.py (AC-235 b), sin navegador: trazas de Chrome sintéticas.
+# Unitarios de ac90_relative.py (AC-235 b, método v3), sin navegador: trazas de Chrome sintéticas.
 # python3 -B -m unittest discover -s scripts/ci
 import io, json, os, sys, tempfile, unittest
 from contextlib import redirect_stdout
@@ -6,7 +6,7 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ac90_relative import frame_tasks, load, main, pct, verdict
+from ac90_relative import attempts_of, frame_tasks, load_attempt, main, pct, plan, verdict
 
 RENDERER, GPU, MAIN, COMP = 10, 11, 1, 2
 
@@ -61,64 +61,219 @@ class FrameTasks(unittest.TestCase):
         self.assertEqual(pct(list(range(1, 21)), 0.95), 19)
 
 
-def write_blocks(folder, aa_a, aa_a2, ab_a, ab_b, frames=60):
-    plan = [('aa', 'A', aa_a), ('aa', 'A2', aa_a2)] * 3 + [('ab', 'A', ab_a), ('ab', 'B', ab_b)] * 3
-    for i, (phase, arm, work) in enumerate(plan):
-        with open(os.path.join(folder, f'{i + 1:02d}-{phase}-{arm}.json'), 'w') as f:
-            json.dump(trace(work, frames=frames), f)
+
+def write_attempt(folder, work, pairs=6, warmup_s=306.0, warm=('A', 'B') * 3, status='medida', reason=None, frames=60,
+                  order=None, retries=None):
+    """Un intento con el plan de v3: `warm` bloques de calentamiento y después plan(pairs). work(fase, par, brazo) da las
+    duraciones de las RunTask del bloque. `order` sustituye al plan (para probar uno que no es el de v3) y `retries`
+    da {n: reintentos de arranque}."""
+    os.makedirs(folder, exist_ok=True)
+    seq = [('warm', 0, arm) for arm in warm] + list(order if order is not None else plan(pairs))
+    log = []
+    for i, (phase, pair, arm) in enumerate(seq):
+        n = i + 1
+        with open(os.path.join(folder, f'{n:02d}-{phase}-{pair}-{arm}.json'), 'w') as f:
+            json.dump(trace(work(phase, pair, arm), frames=frames), f)
+        log.append({'n': n, 'phase': phase, 'pair': pair, 'arm': arm, 'seconds': 30.0, 'wallS': 51.0,
+                    'launchRetries': (retries or {}).get(n, 0)})
+    with open(os.path.join(folder, 'blocks.jsonl'), 'w') as f:
+        f.write(''.join(json.dumps(r) + '\n' for r in log))
+    with open(os.path.join(folder, 'attempt.json'), 'w') as f:
+        json.dump({'attempt': int(os.path.basename(folder)) if os.path.basename(folder).isdigit() else 1,
+                   'warmupS': warmup_s, 'warmBlocks': len(warm), 'status': status, 'reason': reason}, f)
+
+
+def write_run(root, b_extra_ms=0):
+    with open(os.path.join(root, 'run.json'), 'w') as f:
+        json.dump({'pairs': 6, 'blockS': 30, 'settleS': 15, 'warmupS': 300, 'bExtraMs': b_extra_ms}, f)
+
+
+def arms(a=2.0, a2=2.0, b=2.0):
+    """work(): el mismo trabajo en todos los pares; el calentamiento, lento (no cuenta)."""
+    return lambda phase, pair, arm: [9.0] if phase == 'warm' else [{'A': a, 'A2': a2, 'B': b}[arm]]
+
+
+class Plan(unittest.TestCase):
+    def test_fases_intercaladas_y_orden_alterno_dentro_del_par(self):
+        p = plan(6)
+        self.assertEqual(len(p), 24)
+        self.assertEqual(p[:8], [('aa', 1, 'A'), ('aa', 1, 'A2'), ('ab', 1, 'A'), ('ab', 1, 'B'),
+                                 ('aa', 2, 'A2'), ('aa', 2, 'A'), ('ab', 2, 'B'), ('ab', 2, 'A')])
+        # un par del A/A, uno del A/B, otro del A/A…
+        self.assertEqual([ph for ph, _, _ in p[::2]], ['aa', 'ab'] * 6)
+        # A primero en los pares impares y el otro brazo primero en los pares (A B, B A…; A A′, A′ A…)
+        for ph, k, arm in p[::2]:
+            self.assertEqual(arm, 'A' if k % 2 else {'aa': 'A2', 'ab': 'B'}[ph])
+
+    def test_main_plan_da_el_json_para_ac90_relative_ts(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(['ac90_relative.py', '--plan', '6']), 0)
+        self.assertEqual([tuple(x) for x in json.loads(out.getvalue())], plan(6))
 
 
 class Verdict(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = self.tmp.name
+        write_run(self.dir)
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def attempt(self, k=1, **kw):
+        folder = os.path.join(self.dir, str(k))
+        kw.setdefault('work', arms())
+        if k > 1:
+            kw.setdefault('warm', ())
+            kw.setdefault('warmup_s', 0.0)
+        write_attempt(folder, **kw)
+        return folder
 
     def run_main(self):
         out = io.StringIO()
         gh = os.path.join(self.dir, 'gh_output')
         with mock.patch.dict(os.environ, {'GITHUB_OUTPUT': gh}), redirect_stdout(out):
-            code = main(['ac90_relative.py', self.dir, 'A=v1.3.0', 'B=candidato'])
+            code = main(['ac90_relative.py', self.dir, 'A=v1.3.0', 'A2=v1.3.0 otra vez', 'B=candidato'])
         with open(gh) as f:
             return code, out.getvalue(), f.read()
 
     def test_ok(self):
-        write_blocks(self.dir, [2.0], [2.04], [2.0], [2.2])  # A/A 1,02; A/B 1,10
+        self.attempt(work=arms(2.0, 2.04, 2.2))  # A/A 1,02; A/B 1,10
         code, out, gh = self.run_main()
         self.assertEqual(code, 0)
         self.assertIn('verdict=OK', gh)
-        self.assertIn('A/A = p95(A′) / p95(A) = 1.020', out)
-        self.assertIn('A/B = p95(B) / p95(A) = 1.100', out)
-        self.assertIn('| 08 | AB | candidato | 60 |', out)
+        self.assertIn('attempts=1', gh)
+        self.assertIn('A/A = mediana de p95(A′) / p95(A) en 6 pares = 1.020', out)
+        self.assertIn('A/B = mediana de p95(B) / p95(A) en 6 pares = 1.100', out)
+        self.assertIn('Calentamiento: 6 bloques (A B A B A B), 306 s', out)
+        self.assertIn('| 07 | AA | 1 | v1.3.0 | 60 |', out)  # el 1.er bloque que cuenta, tras los 6 de calentamiento
+        self.assertIn('| AB | 2 | B A | 2.000 | 2.200 | 1.100 |', out)  # orden alterno en el par 2
         self.assertIn('**AC-90 relativo: OK**', out)
 
     def test_falla(self):
-        write_blocks(self.dir, [2.0], [2.0], [2.0], [2.3])
+        self.attempt(work=arms(2.0, 2.0, 2.3))
         code, out, gh = self.run_main()
         self.assertEqual(code, 1)
         self.assertIn('verdict=FALLA', gh)
 
-    def test_ruido_es_no_verificado_y_no_falla(self):
-        write_blocks(self.dir, [2.0], [2.2], [2.0], [3.0])  # A/A 1,10: no separa, aunque A/B sea 1,5
+    def test_el_cociente_es_la_mediana_de_los_pares(self):
+        # 2 pares del A/B muy altos (3,0) y 4 en 2,1: la mediana (1,05) no se mueve por ellos; la media sí lo haría
+        work = lambda ph, k, arm: [9.0] if ph == 'warm' else [3.0 if (ph, arm) == ('ab', 'B') and k <= 2 else 2.1 if arm == 'B' else 2.0]
+        self.attempt(work=work)
+        result, aa, ab, *_ = verdict(load_attempt(os.path.join(self.dir, '1')), 1)
+        self.assertEqual(result, 'OK')
+        self.assertAlmostEqual(ab, 1.05)
+
+    def test_aa_fuera_en_el_intento_1_pide_repetir_y_sin_repeticion_es_no_verificado(self):
+        self.attempt(work=arms(2.0, 2.2, 3.0))  # A/A 1,10: no separa, aunque A/B sea 1,5
+        result, aa, ab, why, pairs, aa_out = verdict(load_attempt(os.path.join(self.dir, '1')), 1)
+        self.assertEqual((result, aa_out), ('NO_VERIFICADO', True))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            main(['ac90_relative.py', '--retry-check', os.path.join(self.dir, '1')])
+        self.assertEqual(out.getvalue().strip(), 'retry=true')
         code, out, gh = self.run_main()
         self.assertEqual(code, 0)
         self.assertIn('verdict=NO_VERIFICADO', gh)
         self.assertIn('::warning title=AC-90 relativo::', out)
 
     def test_el_aa_por_debajo_tambien_es_ruido(self):
-        write_blocks(self.dir, [2.2], [2.0], [2.0], [2.0])  # A′ más rápido que A en un 9 %
-        self.assertEqual(verdict(load(self.dir))[0], 'NO_VERIFICADO')
+        self.attempt(work=arms(2.2, 2.0, 2.0))  # A′ más rápido que A en un 9 %
+        self.assertEqual(verdict(load_attempt(os.path.join(self.dir, '1')), 1)[0], 'NO_VERIFICADO')
+
+    def test_la_repeticion_decide_y_no_repite_el_calentamiento(self):
+        self.attempt(1, work=arms(2.0, 2.2, 2.0))  # A/A 1,10: fuera
+        self.attempt(2, work=arms(2.0, 2.02, 2.1))  # A/A 1,01 y A/B 1,05
+        code, out, gh = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertIn('verdict=OK', gh)
+        self.assertIn('attempts=2', gh)
+        self.assertIn('Intento 1 de 2', out)
+        self.assertIn('se repite la medida entera', out)
+        self.assertIn('Intento 2 de 2', out)
+        self.assertIn('Sin calentamiento: la repetición no lo repite', out)
+        self.assertIn('**AC-90 relativo: OK** (intento 2', out)
+
+    def test_la_repeticion_con_el_aa_fuera_otra_vez_es_no_verificado(self):
+        self.attempt(1, work=arms(2.0, 2.2, 2.0))
+        self.attempt(2, work=arms(2.0, 1.8, 2.0))
+        code, out, gh = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+
+    def test_la_repeticion_depende_solo_del_aa(self):
+        self.attempt(work=arms(2.0, 2.0, 2.5))  # FALLA con el A/A dentro: no se repite
+        out = io.StringIO()
+        with redirect_stdout(out):
+            main(['ac90_relative.py', '--retry-check', os.path.join(self.dir, '1')])
+        self.assertEqual(out.getvalue().strip(), 'retry=false')
+
+    def test_calentamiento_corto_es_no_verificado(self):
+        self.attempt(warmup_s=250.0, warm=('A', 'B') * 2)
+        result, aa, ab, why, *_ = verdict(load_attempt(os.path.join(self.dir, '1')), 1)
+        self.assertEqual(result, 'NO_VERIFICADO')
+        self.assertIn('calentamiento de 250 s < 300 s', why)
+
+    def test_un_orden_que_no_es_el_de_v3_es_no_verificado(self):
+        # el de v2: primero todo el A/A y después todo el A/B, con A siempre primero
+        v2 = [('aa', k, arm) for k in range(1, 7) for arm in ('A', 'A2')] + [('ab', k, arm) for k in range(1, 7) for arm in ('A', 'B')]
+        self.attempt(order=v2)
+        result, aa, ab, why, *_ = verdict(load_attempt(os.path.join(self.dir, '1')), 1)
+        self.assertEqual((result, aa), ('NO_VERIFICADO', None))
+        self.assertIn('orden de los bloques no es el de v3', why)
+
+    def test_sin_medida_si_el_navegador_no_arranca_tras_su_reintento(self):
+        self.attempt(status='sin-medida', reason='el navegador del bloque 12 no arrancó tras su reintento', order=plan(6)[:5], retries={11: 1})
+        code, out, gh = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+        self.assertIn('sin medida: el navegador del bloque 12 no arrancó tras su reintento', out)
+        self.assertIn('Reintentos de arranque: 1 (bloque 11)', out)
+
+    def test_los_reintentos_de_arranque_se_cuentan(self):
+        self.attempt(retries={9: 1, 20: 1})
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=OK', gh)
+        self.assertIn('launch_retries=2', gh)
+        self.assertIn('Reintentos de arranque: 2 (bloques 09 y 20)', out)
 
     def test_pocos_frames_es_no_verificado(self):
-        write_blocks(self.dir, [2.0], [2.0], [2.0], [2.0], frames=10)
-        result, aa, ab, why, _ = verdict(load(self.dir))
+        self.attempt(frames=10)
+        result, aa, ab, why, *_ = verdict(load_attempt(os.path.join(self.dir, '1')), 1)
         self.assertEqual((result, aa), ('NO_VERIFICADO', None))
         self.assertIn('mínimo 20', why)
 
-    def test_sin_bloques_es_no_verificado(self):
-        self.assertEqual(verdict(load(self.dir))[0], 'NO_VERIFICADO')
+    def test_pocos_pares_es_no_verificado(self):
+        self.attempt(pairs=5)
+        result, aa, ab, why, *_ = verdict(load_attempt(os.path.join(self.dir, '1')), 1)
+        self.assertEqual(result, 'NO_VERIFICADO')
+        self.assertIn('mínimo 6 por fase', why)
+
+    def test_sin_intento_es_no_verificado(self):
+        os.makedirs(os.path.join(self.dir, '1'))
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+        self.assertIn('el intento no terminó', out)
+
+    def test_control_positivo_v2_se_ve_en_el_informe(self):
+        write_run(self.dir, b_extra_ms=2)
+        self.attempt(work=arms(4.0, 4.0, 6.0))
+        code, out, gh = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn('Control positivo (V2): +2 ms de trabajo en cada frame del brazo B', out)
+
+    def test_v1_y_estabilidad_en_el_informe(self):
+        # A más lento en el primer tercio (2,4) que en el último (2,0): un 20 % (no estables), y A/B 1,01
+        work = lambda ph, k, arm: [9.0] if ph == 'warm' else [2.4 if k <= 2 and arm != 'B' else 2.0 if arm != 'B' else (2.424 if k <= 2 else 2.02)]
+        self.attempt(work=work)
+        code, out, gh = self.run_main()
+        self.assertIn('V1 (con el mismo código de juego, el A/B es otro A/A): A/B 1.010 dentro de [1/1.05, 1.05]', out)
+        self.assertIn('Estabilidad: p95 de A en el último tercio / en el primero = 0.833 (no estables: ≥ 10 %)', out)
+
+    def test_attempts_of_sin_subcarpetas_es_un_intento(self):
+        write_attempt(self.dir, arms())
+        self.assertEqual(attempts_of(self.dir), [(1, self.dir)])
 
 
 if __name__ == '__main__':
