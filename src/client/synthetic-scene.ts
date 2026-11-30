@@ -78,6 +78,7 @@ interface Motion {
 
 interface Duel extends SceneDuel {
   next: number;
+  instant?: number; // O-275: el índice del instante de la andanada forzada que viene (fire)
 }
 
 // Las islas de una escena: las de la bienvenida del cliente conectado, que son las que manda el servidor (con el mapa por
@@ -108,6 +109,9 @@ export class SyntheticSource implements RenderSource {
   private readonly pending: { at: number; event: GameEvent }[] = [];
   private readonly listeners = new Set<(e: GameEvent) => void>();
   private readonly rng: () => number;
+  // O-275: los dados de cada instante de las andanadas forzadas, por barco (1 número por cañón). Salen del dado de la escena
+  // una sola vez, en el orden de los índices, y valen para todas las municiones de ese instante
+  private readonly instantDice = new Map<string, number[][]>();
   private readonly powered: { ship: RenderShip; spec: NonNullable<SceneShip['powers']>; phase: number }[] = [];
   private readonly t0 = performance.now();
   private time = 0;
@@ -177,9 +181,24 @@ export class SyntheticSource implements RenderSource {
     }
   }
 
-  // Fuerza la andanada de un barco en el próximo frame (capturas deterministas)
-  fire(shooterId: string): void {
-    for (const d of this.duels) if (d.shooter === shooterId) d.next = this.time;
+  // Fuerza la andanada de un barco en el próximo frame (capturas deterministas). Con `instant` (un entero ≥ 0), la andanada
+  // tira con los dados de ese instante, los mismos para todas las municiones (O-275, la captura B): como la calibrada tiene
+  // más precisión que la rasa, nunca da menos impactos en el mismo instante, con cualquier semilla y en cualquier orden. Sin
+  // `instant`, con el dado de la escena, como antes
+  fire(shooterId: string, instant?: number): void {
+    for (const d of this.duels) {
+      if (d.shooter !== shooterId) continue;
+      d.next = this.time;
+      if (instant !== undefined && Number.isInteger(instant) && instant >= 0) d.instant = instant;
+      else delete d.instant;
+    }
+  }
+
+  private diceOf(shooterId: string, instant: number, cannons: number): number[] {
+    let dice = this.instantDice.get(shooterId);
+    if (!dice) this.instantDice.set(shooterId, (dice = []));
+    while (dice.length <= instant) dice.push(Array.from({ length: cannons }, () => this.rng()));
+    return dice[instant];
   }
 
   // La munición y la Pólvora de las andanadas de un barco (1.4; las capturas de la lámina B, D135)
@@ -194,6 +213,8 @@ export class SyntheticSource implements RenderSource {
   }
 
   private volley(d: Duel, t: number): void {
+    const instant = d.instant;
+    delete d.instant; // solo la andanada forzada
     const shooter = this.byId.get(d.shooter);
     const target = this.byId.get(d.target);
     if (!shooter || !target) return;
@@ -204,8 +225,9 @@ export class SyntheticSource implements RenderSource {
     // duelo como la de los cañones (O-260: la calibrada acierta más, lámina B) y volleyDamage (O-228)
     const ammo: AmmoId = d.am === 'c' ? 'calibrated' : d.am === 'l' ? 'light' : NORMAL_AMMO;
     const accuracy = volleyAccuracy(d.accuracy, ammo);
+    const dice = instant !== undefined ? this.diceOf(d.shooter, instant, cannons) : null;
     let hits = 0;
-    for (let i = 0; i < cannons; i++) if (this.rng() < accuracy) hits++;
+    for (let i = 0; i < cannons; i++) if ((dice ? dice[i] : this.rng()) < accuracy) hits++;
     const distance = Math.hypot(target.x - shooter.x, target.z - shooter.z);
     const duration = distance / CANNONBALL_SPEED;
     const damage = volleyDamage((stats.cannon ?? CANNON_LEVELS[CANNON_LEVELS.length - 1]).damage, ammo, d.pf === true);
