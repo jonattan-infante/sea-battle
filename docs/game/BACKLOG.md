@@ -4562,3 +4562,25 @@ Producto recomienda (iv). Si Jonattan no la acepta, (e) sigue sin poder salir en
 3. **El fin:** el efecto se apaga en el primer frame con el reloj del servidor ≥ `pw.w`, en A y en B.
 4. **Un unitario** de que el efecto lee el `pw` de la última muestra y no el de la interpolada. **El mutante** que vuelve a `s.pw` de la muestra alcanzada cae en el unitario y en el punto 1 del e2e.
 5. **Va en el mismo PR que el e2e** (dev-e2e), contra la v2. El `git diff` de `src/` es solo ese cambio y su unitario, y la CI del PR sale en verde a la primera.
+
+**El destello al final del poder (producto, 2026-11-30, más tarde).** *Dato de dev-e2e, sin QA: el Viento visto desde B, en local con frames de ~18 ms (`ac277c-frames.json`). Queda en nivel 0,25 de left +0,233 a +0,015, la fase apagada de los últimos 250 ms. En left −0,006 salta a 0,98, y luego baja a 0 en 300 ms. La causa está en `powerLevel` (`src/client/vfx/powers.ts:54`): con `t >= end` devuelve `1 − (t − end) / 0,3`, sin el `m` del parpadeo.*
+- **Es un defecto contra la spec, no una decisión de arte.** VFX-SPEC §17.3 dice «`uWind` y α0 bajan a 0 en 300 ms» (`VFX-SPEC.md:328`), y subir a 0,98 no es bajar. La spec no cambia.
+- **Decisión: la (a) de dev, generalizada.** La salida de 300 ms baja de forma monótona, desde el nivel del último frame antes del fin hasta 0, y nunca sube.
+  - En el fin natural sin *reduced motion*, ese nivel es siempre 0,25: los últimos 250 ms son la fase apagada de la onda de 2 Hz atada al fin (`VFX-SPEC.md:306`). Es la fórmula de dev: 0,25 × (1 − (t − fin) / 0,3).
+  - Con *reduced motion* es 0,5, porque `m` está fijo en 0,5 los últimos 3 s.
+  - **Al hundirse,** `pw` llega con el instante del hundimiento (`VFX-SPEC.md:305`), y la salida parte del nivel que se veía con el fin anterior. Lo normal es 1, que se desvanece en 300 ms con la placa. Si el hundimiento cae en una fase apagada, parte de 0,25. La fórmula de dev sola daría aquí un salto hacia abajo, de 1 a 0,25. Cómo se guarda el nivel de partida lo decide dev.
+- **Descartadas:** la (b), apagarse sin salida, contradice los 300 ms de VFX-SPEC §17.0 y §17.3. La (c), asertar el destello, deja un error visible justo cuando el jugador mira cómo acaba el poder.
+- **El punto 3 del criterio queda así:** en A y en B, en el primer frame con el reloj del servidor ≥ `pw.w`:
+  - el nivel es ≤ el del frame anterior, y ≤ 0,25 en el fin natural sin *reduced motion*;
+  - desde ahí no sube en ningún frame;
+  - es 0 en el primer frame con el reloj del servidor ≥ `pw.w` + 0,3 s.
+
+  Son reglas en frames, así que valen con cualquier cadencia.
+- **El punto 5 se amplía:** el `git diff` de `src/` suma el cambio de `powerLevel` (`src/client/vfx/powers.ts`) y sus casos en `src/client/vfx/__tests__/powers.test.ts`, en el mismo PR:
+  - (a) fin natural: 0,25 justo antes y en el fin, 0,125 a +0,15 s y 0 a +0,3 s;
+  - (b) con *reduced motion*: 0,5, 0,25 y 0;
+  - (c) hundimiento con el nivel en 1: sale de 1 y baja a 0 en 300 ms;
+  - (d) hundimiento en una fase apagada: sale de 0,25;
+  - en los 4 casos, un barrido cada 1 ms desde 250 ms antes del fin hasta 350 ms después no sube nunca.
+
+  **El mutante** con el código de hoy (la salida desde 1) cae en (a) y en (d), y en el punto 3 del e2e.
