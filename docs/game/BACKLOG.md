@@ -4539,3 +4539,26 @@ Producto recomienda (iv). Si Jonattan no la acepta, (e) sigue sin poder salir en
 ### 8. E21 y la 1.4 tras estas decisiones
 - **E21, sin cambios en lo hecho.** Siguen abiertos: AC-277 (la tanda, ya con el visto bueno, y el e2e de c); AC-280 (d) (el #129); AC-281 (c) (v3), (d) y (e); AC-285 y AC-289.
 - **AC-289 sigue con sus 10 pasos.** Cambia la letra del 5 (§2 punto 7). El 9 queda desbloqueado en la decisión, y le faltan las 2 acciones de Jonattan y el job.
+
+## AC-277 (c): el «primer frame» es el primero tras recibir el mensaje que trae `pw`
+*Lo decide producto el 2026-11-30, a pregunta del lead, con la duda de dev-e2e mientras escribe el e2e de 2 contextos (sin QA). Es de producto, porque es la letra de AC-277 (c). VFX-SPEC §17.0 (`VFX-SPEC.md:304`) ya dice «desde el primer frame que trae `pw`», así que no cambia nada del arte. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: la opción 2 de dev.** En el cliente que mira, el efecto del poder (las velas con `uWind` y el halo) sale en el primer frame de render tras recibir el mensaje del servidor que trae `pw`. No espera a que la interpolación alcance esa muestra.
+- **Lo que hay hoy:** `interpolate` toma `render.powers` de la muestra ya alcanzada (`src/client/game-client.ts:533`), así que el efecto sale unos 100 ms después de recibirlo, más hasta 100 ms de cuantización. En cambio, el HUD propio lee la última muestra, sin retraso (`ownPowers()`, `:286-290`; AC-276).
+- **Por qué la 2:**
+  - es lo que dice la letra: «frame» en «el primer frame que trae `pw`» es el mensaje del servidor, como en AC-276;
+  - el fin natural y la fase de los últimos 3 s ya van con el reloj del servidor. Con la opción 1, el principio iría 100 ms por detrás del fin, y la entrada de 200 ms nunca se vería entera: el efecto aparece ya al 75 %;
+  - el desfase con la posición interpolada no se ve. Un poder no mueve el barco de golpe: el Viento sube la velocidad a 2,5 m/s² (AC-263), así que en 100 ms la diferencia es de 0,25 m/s.
+- **Lo que cambia el código:** el efecto lee el `pw` de la última muestra recibida de cada barco, como el HUD. Los demás campos discretos de `interpolate` no cambian.
+- **Un efecto que se acepta:** si un barco se hunde con un poder activo, el efecto se apaga unos 100 ms antes de que empiece a verse el hundimiento, porque `pw.w` pasa al instante del hundimiento (AC-266 a) y se compara con el reloj del servidor. Es el mismo adelanto que ya tiene el fin natural a los 15 s.
+
+**Segunda duda: 2 contextos, no 3.** AC-277 (c) dice «e2e con 2 contextos»: A activa y B mira, y se comprueba la fase entre los 2.
+- Es el precedente de O-227 en VFX-30 («Aceptación y triaje de QA-90, QA-91 y QA-92», `:3736`): cada contexto con WebGL por software ocupa unos 6 núcleos, y un tercero no añade nada. La fase sale de `pw.w` y del reloj del servidor de cada cliente, así que 2 clientes ya prueban que coinciden. Un poder no tiene blanco que haga de tercera vista.
+- «Los 3 clientes de AC-277 (c)» de VFX-29 (`VFX-SPEC.md:372`) se lee como «los clientes del e2e de AC-277 (c)». Si `game-ux` quiere ajustar el texto de su spec, es suyo.
+
+**Criterio de AC-277 (c), con esto:**
+1. **En B, el efecto sale en el primer frame de render tras recibir el mensaje con `pw`.** El e2e apunta el frame de la recepción con el gancho de los e2e, y aserta que el primer frame posterior ya pinta las velas con `uWind` > 0 y el halo. Es una regla en frames, así que vale con cualquier cadencia.
+2. **Los últimos 3 s:** A y B están en la misma fase (± 1 frame de cada página), con el factor 4 de α de VFX-29. Con *reduced motion*, α queda fijo a la mitad.
+3. **El fin:** el efecto se apaga en el primer frame con el reloj del servidor ≥ `pw.w`, en A y en B.
+4. **Un unitario** de que el efecto lee el `pw` de la última muestra y no el de la interpolada. **El mutante** que vuelve a `s.pw` de la muestra alcanzada cae en el unitario y en el punto 1 del e2e.
+5. **Va en el mismo PR que el e2e** (dev-e2e), contra la v2. El `git diff` de `src/` es solo ese cambio y su unitario, y la CI del PR sale en verde a la primera.
