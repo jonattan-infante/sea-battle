@@ -4235,3 +4235,307 @@ dev           PR del job con O-267 y O-268, contra la v2; QA lo lee con sus 6 mu
 
 - Si QA pide un cambio en el #129 después de lanzar los dispatches, el SHA cambia, y la oficial y el control se repiten (§3).
 - **E21 tras QA-97, sin cambios en lo hecho.** Siguen abiertos: AC-277, AC-280 (d) (O-257, O-259 y ahora O-265), AC-281 (c) a (e), AC-285 y AC-289.
+
+## Aceptación y triaje de QA-99
+*Lo decide producto el 2026-11-29, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-29-99.md` (PR #132, `681c419` sobre `feat/release-1-4-v2`; sin commitear, en la rama `docs/qa-97`, desde `4535f73`). Los ids O-270 y O-271 los puso QA y no chocan: producto los buscó en `docs/` y solo salen en ese informe. Son dato del lead, sin QA: que dev ya corrigió el texto del PR (O-271), la nota de dev sobre la espera antes de la llegada del evento (2,01 s en un caso) y la cadencia de 60 fps del run de prueba de AC-235 (d) en el runner `macos-15`. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el PR #132 se acepta y puede fusionarse ya en `feat/release-1-4-v2`,** en cuanto el lead compruebe el texto corregido (O-271). Cierra O-262, O-263, O-264 y el flaky de AC-19. Desde hoy, la letra «en local» de las repeticiones y los mutantes de e2e se cumple también en la CI, como regla y no solo mientras falte RAM (§2). La rama de AC-111 a ≥ 30 fps se acepta por revisión y se ejecuta con O-270 (§3). O-270 sigue en P3: la ventana de la cadencia empieza en la aparición del capitán en el servidor e incluye el frame del aviso, y los ms solo se asertan si ningún frame pasa de 100 ms; el mínimo de 3 frames se confirma (§4). Lo hace un dev libre en un PR de tests después del #132, antes del PR de la versión 1.4.
+
+### 1. Lo que se acepta
+- **El #132 entero** (QA-99: 19 APROBADOS, 1 FALLA documental y 2 NO VERIFICABLES, que se deciden en §2 y §3).
+  - Los 3 arreglos cumplen su criterio en el diff, ni más ni menos (§4.3, §4.7, §4.12 y §4.13).
+  - La CI del PR (46322138438) sale en verde a la primera: 122 suites y 2 815 tests en `verify`, y 213 passed, 0 flaky y 0 failed en el e2e. La regla de los flaky ajenos (`:4056`) no se aplica, porque no hay ninguno.
+  - Los 5 mutantes caen cada uno en su aserción, leídos en los logs de GitHub (§4.4, §4.9 y §4.14).
+  - Las repeticiones con `--retries=0`: `pertrechos` 20 de 20, AC-19 10 de 10 y los 2 controles a 700 ms en verde (§4.5, §4.9 y §4.15).
+  - Ningún test se debilita: se quitan 4 líneas con `expect` y se añaden 12. De las quitadas, 2 vuelven idénticas, y las otras 2 las sustituye lo que deciden O-262 (a) y O-263 (§4.17).
+- **La familia de O-262: solo entra `pertrechos:212`.** Producto acepta el barrido de dev y de QA (§4.6). `xp-hud.spec.ts:236` queda fuera de la letra: no es un `expect.poll` y no consta ningún flaky. Pasa a vigilancia con la regla de AC-204 (`:580`): si sale flaky una vez, se abre como hallazgo P3 con el arreglo de O-262, que observa desde antes con un `MutationObserver`.
+- **La holgura de 0,05 m/s de `rises`** (§4.13): aceptada. La HIPÓTESIS de QA a ≥ 80 fps no abre hallazgo, porque la misma posición 1,5 s después caza lo mismo, como hizo con M3.
+- **Se cierran** O-262, O-263 y O-264. Con O-264 se cierran también el flaky de AC-19 de la tabla de QA-96 y su parte de la fila 9 de `:2189`. Las 4 ramas de O-255 (`:3914-3917`) no cambian. Lo que queda de AC-111 es O-270.
+- **Por qué fusionar ya:**
+  - O-270 no cambia ningún veredicto de hoy: las 6 lecturas de AC-111 son NO VERIFICADA;
+  - O-271 es el texto del PR;
+  - la CI del PR de la versión 1.4 necesita estos 3 arreglos dentro para salir limpia.
+
+### 2. «En local» en las repeticiones y los mutantes de e2e: vale la CI (regla)
+**Se acepta la equivalencia de QA-99 §4.21 para O-262 (c) y O-264 (4), y queda como regla general, no solo mientras la RAM no dé.**
+- **Por qué siempre:**
+  - los flaky de esta familia salen en la CI, con llvmpipe, que es donde se repitieron: es el entorno más exigente para lo que protege la letra (QA-99 §4.21);
+  - «No debemos depender de un equipo puntual» (Jonattan, 2026-11-17), el mismo motivo de la decisión de AC-142 (`:4114`);
+  - la RAM de esta máquina la comparten varias sesiones.
+- **La regla.** Donde una letra pide una repetición de e2e «en local» (N de N con `--retries=0`, o en verde con `E2E_MIN_FRAME_MS`) o la regla de los mutantes (`:579`), vale igual una corrida en la CI, en una rama desechable, si se cumplen estas 5 condiciones:
+  1. La desechable va 1 commit por delante del SHA que se evalúa y 0 por detrás, y solo cambia `.github/workflows/ci.yml` y, en la de mutantes, el script que los aplica. QA lo comprueba con la comparación de GitHub, como en QA-99 §1, y el sha256 del script va en el informe.
+  2. Las pasadas llevan `--retries=0` y el proyecto que pide la letra, y eligen el test por su título, porque los números de línea cambian (QA-99 §3).
+  3. El log de cada pasada da su SHA y su resumen de Playwright. En los mutantes, el build comprueba los tipos antes de correr, y solo cuenta el rojo por aserción (QA-99 §4.16).
+  4. Los rojos de `verify` en la desechable solo pueden ser los tests de `ci-workflow.test.ts` que leen `ci.yml` (QA-99 §4.19), y ningún job de deploy corre (QA-97 §4.15).
+  5. **Lo que solo se ve a ≥ 30 fps no pasa a verificado por correr en la CI.** Las cotas en ms de la regla de O-157 quedan NO VERIFICADAS, como dice la regla. Para verificarlas hace falta una corrida en local con GPU, o en el runner `macos-15` si da la cadencia.
+- **En local sigue valiendo,** con su log.
+- **No cambian** la decisión 8 de «QA-86, QA-87 y QA-88» (la CI completa del PR en verde antes de QA) ni la regla de los flaky ajenos (`:4056`): la desechable no sustituye a la CI del PR.
+- **Efecto inmediato:** los mutantes de O-252 y O-255 (QA-98, `:4058`) ya no esperan a la RAM, y QA puede correrlos así.
+
+### 3. La rama de AC-111 a ≥ 30 fps: aceptada por revisión, y se ejecuta con O-270
+- **Se acepta por revisión para fusionar el #132** (QA-99 §4.7 y §4.22). O-263 se cerraba con el log y los 2 controles (`:4066`), y los 2 pasan.
+- **No se queda sin ejecutar.** O-270 cambia justo esa rama, así que su criterio (§4, puntos 1 y 3) la prueba con un unitario y con 1 corrida a ≥ 30 fps. Si ningún entorno llega a la cadencia, queda NO VERIFICADA y no frena nada, como cualquier cota en ms de la regla de O-157.
+
+### 4. Hallazgos
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-270 | P3 | P3 | **Se aceptan (a) y (b).** En (c), la ventana empieza en la aparición, no en la llegada. En (d), se confirma el mínimo de 3 frames, con una condición más: ningún frame de más de 100 ms (abajo) | Un dev libre (lo asigna el lead), en un PR de tests contra la v2, después de fusionar el #132. Antes del PR de la versión 1.4. No es puerta de AC-289: si no llega, QA lee con la regla provisional de abajo | Abajo |
+| O-271 | P3 | P3 | **Se acepta.** Dev ya corrigió el texto (dato del lead). Los valores buenos, del run 46320528925: **sin freno, 3,72 y 3,79 s; a 700 ms, 1,09 y 1,43 s** | El lead, antes de fusionar el #132 | `gh pr view 132 --json body` da 3,72 y 3,79 s en la entrada sin freno, y 1,09 y 1,43 s en la de 700 ms. Con eso, cerrado |
+
+**El retraso más alto de AC-111 visto en la CI es 3,79 s,** sin freno, a 1,21 s de la cota de 5 s (QA-99 §3). Con llvmpipe no se aserta, así que no abre nada. QA lo sigue apuntando en cada informe hasta el PR de la versión (O-263, `:4066`).
+
+**O-270: la ventana de la cadencia de AC-111** (decidido antes de medir; sustituye la primera viñeta de la regla de O-263, `:4070`, y precisa la segunda, `:4071`):
+- **La ventana cubre el mismo intervalo que el retraso que se aserta:** va de la aparición del capitán en el servidor a la entrada del aviso, con el frame del aviso entero.
+  - Empieza en el último frame que empieza antes de la aparición, pasada al reloj de la página con el desfase de `serverTime()`. Acaba en la marca del frame siguiente al del aviso (`enterAt + 1`), que es O-270 (a).
+  - **Por qué desde la aparición y no desde la llegada:** el retraso se cuenta desde la aparición en el servidor. La llegada la fecha el cliente al procesar el mensaje, así que una parada del hilo principal la retrasa, y una ventana que empieza en la llegada no la ve por construcción (la nota de dev: 2,01 s antes de la llegada en un caso). Con 3 frames rápidos después, un retraso de más de 5 s se leería como la rama 2 de O-255 sin serlo.
+  - **La HIPÓTESIS del reloj de QA-99 §7,** que `serverTime()` no salta, sigue en pie. La sostiene el diseño de `clockOffset`, y en la CI el servidor está en la misma máquina.
+- **Los ms se asertan solo si la página no se paró en toda la ventana:** ≥ 3 frames, mediana entre frames ≤ 34 ms (la vara de O-157) **y ningún frame de más de 100 ms** (el margen de O-158). Si falta cualquiera de las 3, NO VERIFICADA. La regla en frames se sigue asertando siempre, sin cambios.
+  - **Por qué el frame más largo:** la mediana no ve una parada suelta. 300 frames de 17 ms y 1 de 2 s dan una mediana de 17 ms, y esos 2 s explican el retraso sin ningún defecto del juego.
+  - **Lo que se pierde:** un retraso del servidor de más de 5 s en una corrida con una parada de la página queda NO VERIFICADA en lugar de rojo. Es lo que ya pasa hoy en todas las corridas de la CI. Con GPU, QA-96 midió el aviso a 0,05-0,10 s, así que una parada de más de 100 ms dentro de la ventana será rara.
+- **Se confirma el mínimo de 3 frames.** Con menos, un retraso de más de 5 s exigiría frames de más de 2,5 s, que nunca es ≥ 30 fps, así que el mínimo no esconde ningún rojo. Y evita lo que describe QA-99 §4.11: 2 frames de 17 ms con un frame del aviso de ≥ 0,53 s.
+- **El log da, por página:**
+  - la aparición, la llegada y el aviso, en el reloj de la página;
+  - los ms de la aparición a la llegada y de la llegada al aviso, estos últimos con `performance.now()` en el `MutationObserver` (O-270 b);
+  - la ventana: sus frames, la mediana, el más largo y si los ms se asertaron.
+- **Regla provisional, hasta que entre el arreglo:** si una corrida aserta los ms y da más de 5 s, QA no la lee como la rama 2 hasta comprobar en la traza que ningún frame entre la aparición y el aviso pasó de 100 ms. Si no puede comprobarlo, es NO VERIFICADA.
+
+**Criterio de cierre de O-270:**
+1. **Un unitario en Jest** de la función que decide si los ms se asertan (dónde vive lo decide dev), con frames sintéticos de 17 ms:
+   - (a) 330 frames desde la aparición y el aviso a 5,6 s: se asertan, y sale el rojo de la rama 2;
+   - (b) lo mismo, con 1 frame de 2 s antes de la llegada: NO VERIFICADA;
+   - (c) lo mismo, con el frame de 2 s entre la llegada y el aviso: NO VERIFICADA;
+   - (d) 10 frames y el del aviso de 600 ms: NO VERIFICADA, y el log da 600 ms como el más largo;
+   - (e) 2 frames en total, con 30 ms de retraso: NO VERIFICADA.
+2. **Mutantes de control,** con la regla de los mutantes, en local o en la CI según §2:
+   - (M1) la ventana desde la llegada, como hoy: cae (b);
+   - (M2) sin el frame del aviso: cae (d);
+   - (M3) sin la condición del frame más largo: cae (c);
+   - (M4) sin el mínimo de 3 frames: cae (e).
+3. **1 corrida a ≥ 30 fps del test de AC-111 (`captain.spec.ts`),** en local con GPU o en el runner `macos-15`, que dio 60 fps en el run de prueba de AC-235 (d) (dato del lead). El log da los ms asertados y en verde en las 2 páginas. Cierra el NO VERIFICABLE de QA-99 §4.22. Si no llega a la cadencia, queda NO VERIFICADA y no frena nada (§3).
+4. **El `git diff` solo toca `e2e/`** y el unitario, no quita ninguna aserción y no cambia la regla en frames. La CI del PR sale en verde a la primera.
+
+### 5. Orden y responsables
+
+```
+ahora        el lead comprueba el texto del #132 (O-271) y lo fusiona en la v2
+   |         (base distinta de main: no dispara ningún deploy)
+   |
+   |-- dev   O-270, en un PR de tests contra la v2: unitario, 4 mutantes y 1 corrida a >= 30 fps
+   |
+   |-- QA    los mutantes de O-252 y O-255 (QA-98), ya con la regla de §2
+   |
+antes del PR de la versión 1.4: QA lee el PR de O-270
+```
+
+- **E21 tras QA-99, sin cambios en lo hecho.** Siguen abiertos: AC-277, AC-280 (d) (O-257, O-259, O-265 y O-266), AC-281 (c) a (e), AC-285 y AC-289.
+
+### 6. AC-235 (e) sin cadencia en ningún runner: la red, en verde; el Δ de la entrada, NO VERIFICADO declarado (producto, 2026-11-29, más tarde)
+*A pregunta del lead, con el run de prueba 46324049191 del PR #134 (`-f mac=entry`, `macos-15`, staging en `4c24b12`; dato del lead, sin QA): NO VERIFICADO por cadencia en los 2 intentos. Mediana entre frames del brazo B en el intento 1: casa 50,1 ms, hotspot 83,3 ms y hotspot malo 66,6 ms. Δ del p95: casa −46 ms (−16 en el intento 2) y hotspot −194 ms. Aplica la regla 3 de la decisión 2 de «QA-90, QA-91 y QA-92» (`:3776`). Sustituye esa decisión en lo que dice abajo.*
+
+**Lo que el dato refuta.** La decisión 2 eligió macOS porque allí la entrada tenía frames cortos. No los tiene: el runner `macos-15` pinta la entrada a 12-20 fps, con su GPU paravirtual. Con la letra de hoy, (e) no sale en verde en ningún runner, y AC-289 (paso 5) la pide en verde.
+
+**Por qué el Δ no se puede leer con frames lentos, en ninguna dirección:**
+- un rojo no es concluyente: la entrada se abre en el frame siguiente al tope (`:1777`), y ese frame puede durar cientos de ms;
+- un verde tampoco: con el hilo principal lento, el brazo A tarda más en lo suyo y la descarga del brazo B se esconde detrás. Es lo que enseña este run: con los modelos, la entrada sale 194 ms **más rápida** en el hotspot, lo que no puede ser coste de la descarga;
+- lo único que el Δ ve y el resto no es el coste del primer frame con el modelo (parseo, subida a la GPU y shaders), y eso pide GPU real.
+
+| Opción | Qué mide | Decisión |
+|---|---|---|
+| (i) La descarga con Resource Timing | La red, sin el frame | **Elegida para la parte de red** (abajo) |
+| (ii) Cota = tope + frame medido | El tope otra vez, no la descarga. La decisión 2 ya la descartó para Linux, y un verde con el hilo lento no es conservador (el −194 ms) | Descartada |
+| (iii) (e) entera NO VERIFICADA | Nada | Descartada: renuncia también a lo que sí se mide sin GPU |
+| **(iv) (e) se parte en 2: la red, puerta en verde; el Δ, con cadencia o NO VERIFICADO declarado** | Lo que se puede medir sin GPU real, como puerta; lo que la pide, declarado, con el criterio de la opción A de Jonattan (`:3977`) | **Elegida** |
+
+**La letra de (e) desde hoy** (mismo job de macOS, 3 perfiles, 20 corridas por brazo y el `commit` de staging comprobado antes y después; sin cambios en eso):
+1. **(e1) La red, puerta (en verde para AC-289, paso 5):**
+   - las 10 combinaciones en caché en ≤ 10 s por el hotspot, medido con Resource Timing desde la primera petición de las 10 hasta el `responseEnd` de la última (p95 de las 20 corridas). Es igual o más estricto que contar desde la entrada si las descargas empiezan antes, y deja fuera el hilo principal si empiezan después. Dato de la 1.3: 2 543 ms (`:1780`);
+   - el GLB propio ≤ 120 000 B en archivo;
+   - los bytes de las 10 en archivo ≤ 1 020 000 los sigue fijando `src/client/models/__tests__/ship-glb.test.ts:818` en `verify`. El job da `encoded` y `transfer` como dato (O-242).
+2. **(e2) La red del barco propio, dato con regla:** por corrida, la suma de las duraciones en Resource Timing (`responseEnd − startTime`) del GLB propio y de su KTX2, sin el hueco entre las 2 peticiones. En casa, ≥ 19 de 20 corridas ≤ 500 ms. Si sale menos, es un hallazgo P2 de una 1.4.x, con las salidas de AC-193 (c), como el «19 de 20» de la decisión 3 (`:3786`), al que sustituye. En el hotspot y en el hotspot malo, solo dato.
+3. **(e3) El Δ del p95 de la entrada ≤ 517 ms en casa y en el hotspot,** con su cadencia en el log:
+   - con la mediana del brazo B ≤ 34 ms, cuenta como hasta hoy: verde, o rojo de verdad que vuelve a producto;
+   - con la mediana > 34 ms, **NO VERIFICADO, sin relanzar,** y el CHANGELOG lo declara en «Límites conocidos» junto a (c) y (d), con el Δ y la cadencia de cada perfil. No frena. El tope en sí lo siguen probando los e2e de la CI con la descarga abortada y tardía (`ship-glb.spec.ts:260` y `:284`).
+4. Un run que GitHub no asigna o cancela no cuenta y se relanza, como hasta hoy. Un rojo de (e1) vuelve a producto con el log antes del botón.
+
+**Controles (antes de que (e1) cuente, en el #134):**
+- **Positivo:** 1 run con 600 ms de espera añadida por el arnés a las peticiones de `/models/` solo en el brazo B, sin tocar `src/`. (e2) da 0 de 20 corridas ≤ 500 ms en casa, y la caché del hotspot crece en consecuencia en el log.
+- **Independencia del frame:** la mediana de (e2) en casa con la página frenada (`E2E_MIN_FRAME_MS=700`, si el arnés de la entrada lo admite) difiere ≤ 20 % de la de sin freno. Si el arnés no lo admite, dev lo dice en el PR y QA lo valora.
+
+**La cota de descarga.** Se hizo definitiva con el verde de macOS de `4c24b12` (Δ 41, −43 y 15 ms; decisión 3), cuando no se medía la cadencia. Con este run, que aquel verde se diera con frames cortos es HIPÓTESIS sin dato. **1 020 000 B sigue vigente, y su condición pasa a ser (e1) en verde en el PR de la versión 1.4.** Hasta entonces, el margen de 4 193 B no se gasta. Si (e1) sale en rojo, vuelve a producto: las salidas ya decididas son la (c) de `:361` y volver a 1 000 000 B.
+
+**Quién y cuándo:** dev, en el #134, que ya es el PR de (e) y toca `ci.yml`. QA-101, o el QA del #134, lee el diff, los 2 controles y 1 run de (e) con la letra nueva.
+
+**Lo que cambia una puerta de prod, para Jonattan.** AC-289 (paso 5) decía «(b) y (e) en verde». Pasa a «(b) y (e1) en verde; (e3) en verde si hay cadencia, o NO VERIFICADO declarado». No contradice la letra de su decisión del 2026-11-29 («Opción A para la GPU»), que no nombraba (e), pero extiende su criterio a una puerta. El lead se lo presenta como propuesta, con estas alternativas:
+- (B) el runner de GPU de pago, ya descartado para (c) y (d), que también daría (e3);
+- (iii) (e) entera NO VERIFICADA, sin la puerta de red.
+
+Producto recomienda (iv). Si Jonattan no la acepta, (e) sigue sin poder salir en verde y la 1.4 queda bloqueada en el paso 5.
+
+**Sin QA-101.** Producto decide sin el análisis del runner de QA-101, que no estaba en `docs/game/qa/` al decidir. La decisión no depende de él: aunque QA-101 confirme o desmienta la GPU paravirtual, la cadencia medida (50 a 83 ms) ya deja el Δ sin lectura. Si QA-101 trae un modo del runner con frames ≤ 34 ms durante la entrada, (e3) vuelve a poder dar verde por la primera viñeta del punto 3, sin cambiar esta letra.
+
+## Aceptación y triaje de QA-100
+*Lo decide producto el 2026-11-29, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-11-29-100.md` (PR #135, `d230a9e` sobre `feat/release-1-4-v2`; sin commitear, en la rama `docs/qa-97`). El id O-275 lo puso QA. Dato del lead: el #132 ya está fusionado y la v2 está en `53a771d`. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el PR #135 se acepta y puede fusionarse ya en `feat/release-1-4-v2`.** Cierra O-258 y O-256, y O-260 en lo que pide su fila. O-275 sigue en P3 con la opción (b) de QA: el escaparate tira cada instante con los mismos dados para todas las municiones, así que «nunca menos» pasa a cumplirse por construcción. Lo hace un dev libre antes de las capturas de la regresión (AC-289, paso 6). La captura B y `test:perf` se verifican en esa regresión.
+
+### 1. Lo que se acepta
+- **El #135 entero** (QA-100: 16 APROBADOS, 0 FALLAS y 1 NO VERIFICABLE).
+  - La CI 46324251590 sale en verde a la primera: 122 suites y 2 819 tests en `verify`, y 213 passed, 0 flaky y 0 failed en el e2e.
+  - Los 3 arreglos cumplen su criterio en el diff (§4.6, §4.11 y §4.16).
+  - Ningún test se debilita: 0 líneas con `expect` quitadas y 10 añadidas (§4.4).
+  - Los mutantes de QA caen por aserción (m1, m2, m3, m5 y m6). El único superviviente, m4, es equivalente (§4.6).
+- **La fusión con el #132 ya dentro:** QA-100 §4.5 da `git merge-tree` limpio contra `681c419` y contra la base de entonces, y el único archivo común es `pertrechos.spec.ts`, en otras líneas. Si GitHub obliga a rebasar el #135 sobre `53a771d`, la CI de la cabeza nueva tiene que salir completa en verde (decisión 8 de «QA-86, QA-87 y QA-88»). No hace falta otro QA si `git range-diff` da los mismos 3 commits.
+- **La nota del control de O-258** (984 y 986 ms, no ≥ 1 s): se acepta sin relanzar. `slowFrames` retiene ≥ 1 000 ms entre frames, no desde el montaje (QA-100 §4.8). «Hoy» cae con 488 ms de margen sobre la tolerancia, así que relanzar con 1 100 ms no cambia nada.
+- **La nota de O-256** (6 líneas y no 4): se acepta. Las 2 que sobran son texto de producto, y una es la propia fila de O-256, que contiene el patrón (QA-100 §4.16). Ninguna línea da a entender que el test existe en la 1.4.
+- **La propiedad de las 40 semillas no caza el defecto original:** se acepta como dice QA (§4.13). Lo caza el dado fijo de §4.12, y la propiedad protege de lo contrario. Con O-275 (b), además cubre la captura.
+- **Se cierran** O-258 y O-256. **O-260 se cierra en su fila**, menos la captura B, que se compara con la lámina B en la regresión (AC-289, paso 6). Su garantía pasa a O-275.
+- **Para dev, sin hallazgo:** el texto del PR cita los logs del control con una ruta absoluta de su máquina. Se cambia por la ruta relativa al repo antes de fusionar: el repo es público.
+
+### 2. Lo que va a la regresión de la 1.4 (AC-289, paso 6)
+- **La captura B frente a la lámina B,** con O-275 dentro. QA compara la imagen y comprueba que la calibrada no enseña menos impactos que la rasa en ningún instante.
+- **`test:perf` con AC-281 (a):** el PR cambia los impactos de las calibradas de la escena estándar. HIPÓTESIS de QA: no mueve las draw calls ni P_CONTACT, porque las balas por andanada son las mismas y los pools están preasignados (QA-100 §4.3). Si la regresión da más de 100 draw calls o P_CONTACT por encima de 96, vuelve a producto.
+
+### 3. Hallazgos
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-275 | P3 | P3 | **Opción (b):** cada instante del escaparate se tira con los mismos dados para todas las municiones; por ejemplo, un dado sembrado con la semilla de la escena y el índice del instante. **Descartada (a) sola:** fija la semilla 11, así que garantiza una captura y no la regla, y cae al cambiar el orden o la semilla aunque la regla se siga cumpliendo. Se queda como la verificación de (b), con 1 000 semillas | Un dev libre, contra la v2. Antes de las capturas de la regresión (AC-289, paso 6). No toca `ci.yml` | Abajo |
+
+**Criterio de cierre de O-275:**
+1. **Un unitario con la secuencia de la captura B** (`capture-pertrechos.spec.ts:219-243`: rasa, calibrada, ligera y Pólvora, 3 instantes cada una) con las semillas 1 a 1 000. En las 1 000, la calibrada da ≥ impactos que la rasa en cada instante.
+2. **El mutante que vuelve a la secuencia compartida de hoy** cae en ese unitario (QA-100: 309 de 1 000 semillas en rojo).
+3. **La escena estándar con los pertrechos (AC-281 a) no cambia:** si el cambio solo toca el escaparate, las andanadas de la escena estándar salen iguales, una a una, que con `d230a9e` (como en el test de comparación de QA-100 §4.3). Si dev necesita tocarla, lo dice en el PR, y la regresión mide AC-281 (a) con `test:perf`.
+4. **Los 5 casos de O-228, el dado fijo de O-260 y la propiedad de las 40 semillas** siguen en verde.
+5. **La CI del PR** sale en verde a la primera.
+
+**AC-111, para la vigilancia de O-263:** el log de QA-100 da 1,78 y 1,90 s (A y B), sin cadencia, porque su base no tenía el #132.
+
+## Decisiones de Jonattan del 2026-11-30, y aceptación y triaje de QA-98 y QA-101
+*Lo registra y decide producto el 2026-11-30, a pregunta del lead. Las 3 decisiones son de Jonattan, en respuesta a opciones, y las trajo el lead. La única cita literal es «Partir (e) en 3»; las demás son dato del lead. Los informes son `docs/game/qa/QA-REPORT-2026-11-29-98.md` (los mutantes de O-252 y O-255, sobre `f4f296d`) y `-101.md` (AC-235 d, run 46325148287, con el dato de (e) del run 46324049191). Los ids O-280 a O-283 los puso QA-101. Sin commitear, en la rama `docs/qa-97`. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **AC-235 (e) se parte en 3**, como propuso producto (§6 de «Aceptación y triaje de QA-99»). El paso 5 de AC-289 pasa a «(b) y (e1) en verde». La letra definitiva está en §2.
+- **AC-277 (a) y (b) tienen el visto bueno** a la tanda de 5 evaluadores con Sonnet.
+- **AC-236 queda decidido:** volcado cifrado con age como artefacto de GitHub, con 90 días de retención, y un usuario de solo lectura (§3). A Jonattan le quedan 2 acciones: crear ese usuario con su secreto y dar la clave pública.
+- **QA-98 se acepta:** O-252 y O-255 no se reabren.
+- **QA-101 se acepta:** el run de (d) no cuenta, y los 6 rojos no son defectos del juego.
+- **Desde hoy hay una sola vara de cadencia:** ≥ 90 % del tiempo de la ventana en frames de ≤ 34 ms. Sustituye a «mediana ≤ 34 ms» en (d), en (e3) y en la regla de O-157 (O-280, §5).
+- **(d) queda como dice la opción A de Jonattan:** los `@gpu` en verde se verifican, y los NO VERIFICADOS por cadencia van a «Límites conocidos» con su nombre. Nada de esto cambia una decisión de Jonattan.
+- **Se corrige un dato:** el runner `macos-15` no da ≥ 30 fps (§7).
+
+### 1. Las decisiones de Jonattan (registro)
+
+| Pregunta | Decisión de Jonattan (2026-11-30) | Lo que cambia |
+|---|---|---|
+| AC-235 (e) sin cadencia en ningún runner (§6 de «QA-99») | **«Partir (e) en 3»**: la propuesta (iv) de producto, tal cual | AC-289, paso 5: «(b) y (e1) en verde» (§2) |
+| AC-277 (a) y (b): la tanda de evaluadores-agente | **Visto bueno** a la tanda de 5 evaluadores con Sonnet cuando estén las capturas, sin volver a preguntarle | La condición «con el visto bueno previo de Jonattan a la tanda» (`:3152`) queda cumplida para esa tanda. Si hiciera falta otra tras un cambio, se le vuelve a pedir |
+| AC-236: la credencial de la BD de prod y dónde se guarda el volcado (`:2998`) | **Artefacto de GitHub cifrado con age.** La clave pública va en el repo, la privada la tiene solo Jonattan, con 90 días de retención y ningún servicio nuevo. Jonattan crea un usuario de **solo lectura** en la BD de prod y lo guarda como secreto del environment `production` | Se responde la pregunta abierta de AC-236. La letra, en §3 |
+
+**Deja de estar pendiente de Jonattan:** la decisión de (e), el visto bueno de AC-277 y la pregunta de AC-236. **Sigue pendiente:** crear el usuario de solo lectura con su secreto, dar la clave pública de age (§3) y el botón de cada versión.
+
+### 2. AC-235 (e): la letra definitiva
+*Sustituye a la letra de (e) de la decisión 2 de «QA-90, QA-91 y QA-92» (`:3773-3779`). El porqué está en §6 de «Aceptación y triaje de QA-99». No cambian: el job en el runner `macos-15`, los 3 perfiles, las 20 corridas por brazo, el `commit` de staging comprobado antes y después, y que un run que GitHub no asigna o cancela se relanza.*
+
+1. **(e1) La red. Puerta: tiene que salir en verde para AC-289 (paso 5).**
+   - Las 10 combinaciones en caché en ≤ 10 s por el hotspot, medido con Resource Timing desde la primera petición de las 10 hasta el `responseEnd` de la última. Es el p95 de las 20 corridas.
+   - El GLB propio ≤ 120 000 B en archivo.
+   - Los bytes de las 10 en archivo, ≤ 1 020 000, los fija `src/client/models/__tests__/ship-glb.test.ts:818` en `verify`. El job da `encoded` y `transfer` como dato (O-242).
+   - Un rojo de (e1) vuelve a producto con el log antes del botón. Las salidas ya decididas son la (c) de `:361` y volver a 1 000 000 B.
+2. **(e2) La red del barco propio. Dato con regla.**
+   - Por corrida, se suman las duraciones en Resource Timing (`responseEnd − startTime`) del GLB propio y de su KTX2, sin el hueco entre las 2 peticiones.
+   - En casa, ≥ 19 de 20 corridas tienen que dar ≤ 500 ms. Si salen menos, es un hallazgo P2 de una 1.4.x, con las salidas de AC-193 (c).
+   - En el hotspot y en el hotspot malo, solo dato. Sustituye al «19 de 20» de la decisión 3 (`:3786`).
+3. **(e3) El Δ del p95 de la entrada ≤ 517 ms en casa y en el hotspot.**
+   - La cadencia de cada perfil sale de las ventanas de entrada de las 20 corridas del brazo B, con la vara única (§5).
+   - Si pasa la vara, cuenta como hasta hoy: verde, o rojo de verdad que vuelve a producto.
+   - Si no la pasa, es **NO VERIFICADO, sin relanzar,** y el CHANGELOG lo declara en «Límites conocidos» junto a (c) y (d), con el Δ y la cadencia de cada perfil. No frena.
+   - El tope en sí lo siguen probando los e2e de la CI con la descarga abortada y tardía (`ship-glb.spec.ts:260` y `:284`).
+4. **El log** da, por perfil y por brazo, la cadencia con la vara única (el % del tiempo en frames de ≤ 34 ms, el p50, el p90 y el máximo), además de `ownOnTime`, `encoded` y `transfer`.
+5. **Controles, antes de que (e1) cuente:**
+   - **Positivo:** 1 run con 600 ms de espera añadida por el arnés a las peticiones de `/models/`, solo en el brazo B y sin tocar `src/`. Tiene que dar 0 de 20 corridas ≤ 500 ms en (e2) en casa.
+   - **Independencia del frame:** la mediana de (e2) en casa, con la página frenada (`E2E_MIN_FRAME_MS=700`), difiere ≤ 20 % de la de sin freno. Si el arnés remoto no tiene freno, dev se lo añade.
+6. **La cota de descarga:** 1 020 000 B sigue vigente, y su condición es (e1) en verde en el PR de la versión 1.4. Hasta entonces, el margen de 4 193 B no se gasta.
+7. **AC-289, paso 5, desde hoy:** «(b) y (e1) en verde; (e3) en verde si pasa la vara de cadencia, o NO VERIFICADO declarado; (c) y (d), como en la opción A (`:3977`)».
+8. **Quién y cuándo:** dev, en el #134, antes del PR de la versión 1.4. El QA del #134 lee el diff, los 2 controles y 1 run de (e) con esta letra.
+
+### 3. AC-236: la letra con la decisión de Jonattan
+*Responde la pregunta abierta de AC-236 (`:2998`). (a), (b) y (d) no cambian. En la 1.4, los recuentos son las filas por `"v"` (3 y 4) y las que tienen `stock` (AC-289, paso 9).*
+- **La credencial:** un usuario de **solo lectura** en la BD de prod, que crea Jonattan y guarda como secreto del environment `production`. Solo lo usa el paso del volcado, y nunca sale en el log.
+- **(c) Dónde se guarda:**
+  - el volcado se cifra con age y se sube como artefacto de GitHub, con `retention-days: 90`;
+  - la clave pública va en el repo, en la ruta que elija dev, y el job la toma de ahí;
+  - la clave privada solo la tiene Jonattan;
+  - no hay ningún servicio nuevo.
+- **El repo es público, así que el artefacto se trata como público:**
+  - solo se sube el `.age`;
+  - el volcado en claro no sale del runner y se borra al acabar el paso;
+  - la restauración de (b) se hace sobre el volcado en claro, antes de cifrarlo.
+- **Verificación**, que se suma a la de AC-236 (el log con la restauración y los recuentos, y el control con una URL de BD falsa que hace fallar el job antes del deploy):
+  1. `ci-workflow.test.ts` fija que el artefacto del volcado solo sube archivos `.age`, con 90 días de retención, y que el `if:` de `deploy-production` no cambia (O-268 b).
+  2. Un unitario o un paso de la CI cifra y descifra con un par de claves de prueba, y el contenido sale idéntico. Así se prueba el mecanismo sin la clave de Jonattan.
+  3. El log da el sha256 del volcado en claro y el del `.age`, sin datos de jugadores.
+  4. **Recomendado, no puerta:** tras el primer deploy de la 1.4, Jonattan descifra el artefacto con su clave y comprueba que el sha256 coincide con el del log. Es la única prueba de que la clave pública del repo es la suya.
+- **Quién y cuándo:**
+  - **Jonattan:** crea el usuario de solo lectura con su secreto y da la clave pública (`age-keygen`).
+  - **Dev:** cambia el job `deploy-production` en `ci.yml` después del #134, coordinado con O-268.
+  - **QA** lee el diff y el control. Es puerta de la 1.4 (AC-289, paso 9).
+
+### 4. QA-98: aceptado
+- **Se acepta entero** (10 APROBADOS):
+  - `early` y `late` de O-252 caen por aserción en `under-fire.spec.ts`;
+  - el de O-255 cae en `captain.spec.ts`;
+  - los 3 controles pasan con las banderas apagadas;
+  - las páginas fueron a 60 fps, con mediana de 17 ms y un registro de un solo modo, así que la vara única también se cumple.
+- **O-252 y O-255 no se reabren.** Queda hecho el punto de los mutantes de control de «Aceptación y triaje de QA-96» (`:4058`).
+- **La nota de QA-98 §4.10 se acepta:** si `early` se repite en la CI y sobrevive, es NO VERIFICADO por cadencia (condición 5 de §2 de «QA-99») y no reabre O-252. Se repite en local con GPU, y no en `macos-15` (§7). `late` no tiene ese límite.
+
+### 5. QA-101: el run de (d) no cuenta, y la vara única de cadencia (O-280)
+- **Se acepta el veredicto:** el job cumple la letra de la decisión 4, pero la vara no mide lo que la decisión quiere (QA-101 §3).
+  - La mediana da 16,7 ms en los 21 tests, con la escena el 74 % del tiempo en frames de ≥ 34 ms y un p90 de 92 a 103 ms.
+  - La distribución tiene 2 modos, y la mediana cuenta frames, no tiempo.
+  - **0 de los 6 rojos son defectos del juego.** Los 6 son de la clase (b) más la (c) (QA-101 §4).
+- **La observación (9)** (el run corrió sobre la rama del #134, con `verify` en paralelo): se acepta. Valen la rama que tenga el job y `verify` en otro runner. Sustituye a «sobre `main` con solo este job» de la decisión 4 (`:3812`).
+- **La vara única de cadencia, desde hoy:** **≥ 90 % del tiempo de la ventana medida en frames de ≤ 34 ms**, es decir, la suma de los intervalos de ≤ 34 ms entre la suma de todos.
+  - Se elige el tiempo y no el p90 porque O-157 pregunta si la escena iba a ≥ 30 fps durante lo medido, y eso es tiempo.
+  - Con marcas de rAF en múltiplos de 16,67 ms, un intervalo de 33,4 ms (2 vsyncs, 30 fps) cuenta como bueno.
+  - **Dónde se aplica:**
+    - (d), con la ventana de todo el test hasta que O-281 y O-283 den ventanas por aserción;
+    - (e3), con las ventanas de entrada del brazo B (§2);
+    - la regla de O-157, en `msBound` (`e2e/frame-rule.ts`), en lugar de «mediana ≤ 34 ms».
+  - **O-270 se queda con sus 2 condiciones más** (≥ 3 frames y ningún frame de más de 100 ms), porque aserta un solo retraso. Su criterio pasa de «mediana ≤ 34 ms» a la vara única.
+  - **Por qué no cambia ningún veredicto de hoy fuera de (d):** en la CI con llvmpipe los frames son todos largos (O-264), y en local todos cortos (QA-90, QA-98). Con una distribución de un solo modo, las 2 estadísticas dicen lo mismo.
+- **La salvaguarda de (d):**
+  - un `@gpu` que salió verde en el run de (d) de la versión anterior y ahora da NO VERIFICADO vuelve a producto con el run, antes del botón. La primera referencia es el run de la 1.4;
+  - un rojo en una aserción que no depende del ritmo de frames (una intención de más, un cruce en px² o la secuencia de estados) es un rojo de verdad aunque la cadencia no pase la vara;
+  - mientras O-281 y O-283 no marquen esas aserciones, QA lee en el log la aserción que cae y aplica esta regla.
+- **(d) con la opción A de Jonattan (`:3981`), sin cambios en su decisión:**
+  - los `@gpu` que salgan en verde quedan verificados en esa versión;
+  - los que den NO VERIFICADO por cadencia van a «Límites conocidos» con su nombre;
+  - con este run serían 15 verificados y 6 en la lista: D25 (`damage-vfx :108`), AD-32 en 1440×900 y en 390×844 (`hud-plates :322` y `:349`), AC-125 con Espacio ×2 y con Esc ×2 (`input-toggle :300` y `:337`) y AC-128 (a) (`input-toggle :514`).
+  - (d) sigue siendo P1 y no es puerta.
+- **Antes de contar, un run de prueba nuevo** de (d) con la vara única (O-280 d). QA coteja la lista de los 21 con su veredicto y su cadencia.
+
+### 6. Hallazgos
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-280 | P2 | P2 de la 1.4 | **Se acepta, con la vara de tiempo** (§5). (f): (e3) usa la misma | dev, en el #134, con la letra de (e). El cambio de `msBound`, en el PR de O-270 | (a) `e2e/cadence.ts` escribe por test el % del tiempo en frames de ≤ 34 ms, el p50, el p90, el máximo y los fps efectivos. (b) Un unitario del veredicto con una muestra de 2 modos (1 de cada 3 intervalos de 100 ms y el resto de 16,7) da NO VERIFICADO, y con la mediana daría rojo: es el mutante que cae. (c) El control en el navegador de QA-101 (1 de cada 3 frames frenado unos 100 ms, con un rojo forzado) da NO VERIFICADO. (d) El run de prueba nuevo da los 6 de QA-101 como NO VERIFICADOS o verdes, y cualquier rojo con la vara cumplida vuelve a producto. (e) La salvaguarda de §5, en el log del job |
+| O-281 | P3 | P3, en una 1.4.x | **Se acepta (a) a (d).** Una ronda con menos de 10 frames es NO VERIFICADA, y las condiciones funcionales se siguen asertando. Va toda la familia: `:300`, `:337`, `:450`, `:514` y `:710`. No es puerta: sin él, los 3 de `input-toggle` van a «Límites conocidos» | dev, después del PR de la versión 1.4, o antes si hay un dev libre | Los 4 puntos de QA-101 §9, con el mutante de la intención doble cayendo también con `E2E_MIN_FRAME_MS=700` |
+| O-282 | P3 | P3. **(a) antes del PR de la versión 1.4** | **Se acepta.** El diagnóstico va primero: si los 2 commits vienen del declutter o de las placas, es un rojo de verdad de AD-20, P2 de la 1.4. Puede hacerse en la CI con llvmpipe, donde salen los mismos 2 commits (QA-75, O-2) | (a) dev, antes del PR de la versión 1.4. (b) a (d), en una 1.4.x | (a) Qué componente y qué cambio pintan los 2 commits, con `Profiler` o con el nombre de la fibra, en una corrida con la clave ficticia. (b) a (d), como en QA-101 §9 |
+| O-283 | P3 | P3, en una 1.4.x | **Se acepta.** En D25, la (a) de QA: NO VERIFICADO si algún frame de los últimos 3,4 s pasa de 100 ms. En la vuelta de AD-32, la regla (b) de O-157 con el margen de O-158, y los ms solo con la vara única. Con los 2 mutantes de QA. Sin él, los 3 van a «Límites conocidos» | dev, después del PR de la versión 1.4 | Los 3 puntos de QA-101 §9 |
+
+- **D25 no es un defecto:** el tope de 0,1 s del paso de efectos es deliberado (`runtime.ts:1530-1531`), y VFX-SPEC §6 no pide la tasa con frames de más de 100 ms (QA-101 §4.1). Si `game-ux` quiere esa tasa también por debajo de 10 fps, es un cambio de su spec, no un hallazgo.
+- **El coste de los minutos de macOS** (criterio 8 de QA-101, NO VERIFICABLE): el repo es público, según QA-101 §10. No frena nada, y producto no lo plantea a Jonattan salvo que la facturación de la cuenta diga otra cosa.
+
+### 7. Corrección: el runner `macos-15` no da ≥ 30 fps
+- **Lo que producto escribió mal:**
+  - la condición 5 de §2 de «Aceptación y triaje de QA-99» admitía, para las cotas en ms, «el runner `macos-15` si da la cadencia»;
+  - el punto 3 del criterio de O-270 lo daba como entorno a ≥ 30 fps, por «60 fps en el run de prueba de AC-235 (d)» (dato del lead).
+- **El dato que lo contradice:** esos 60 fps eran la mediana de 16,7 ms, y la escena iba el 74 % del tiempo por debajo de 30 fps, con 26-27 fps efectivos (QA-101 §3). En la entrada, la mediana ya era de 50 a 83 ms (QA-101 §3.3).
+- **Desde hoy:** el entorno a ≥ 30 fps es **el local con GPU**, o cualquier otro que pase la vara única en la corrida, con el log que lo enseñe. `macos-15` solo cuenta si la pasa, y hoy no la pasa.
+  - El punto 3 de O-270 se hace en local con GPU. Si la RAM no lo permite antes del PR de la versión, queda NO VERIFICADA y no frena (§3 de «QA-99»).
+
+### 8. E21 y la 1.4 tras estas decisiones
+- **E21, sin cambios en lo hecho.** Siguen abiertos: AC-277 (la tanda, ya con el visto bueno, y el e2e de c); AC-280 (d) (el #129); AC-281 (c) (v3), (d) y (e); AC-285 y AC-289.
+- **AC-289 sigue con sus 10 pasos.** Cambia la letra del 5 (§2 punto 7). El 9 queda desbloqueado en la decisión, y le faltan las 2 acciones de Jonattan y el job.
