@@ -118,7 +118,50 @@ export const slowFrames = (target: { addInitScript: Page['addInitScript'] }, ms:
     window.cancelAnimationFrame = (id: number) => void queue.delete(id);
   }, ms);
 
+// O-282 (b) y O-295: Clerk fuera de `loading`. Con la clave ficticia de los e2e de invitado (un host .invalid), clerk-js no
+// carga y, al acabar su timeout de 15 s (`scriptLoadTimeout`, @clerk/shared), el estado de ClerkProvider pasa a `error` y
+// repinta GameApp y la raíz de R3F: 2 commits de React y, con llvmpipe, un frame largo (~300 ms en la CI). Eso a unos +15 s
+// de la carga, o más tarde si la página tarda en montar ClerkProvider. Una ventana de medida (en frames, en ms o de commits)
+// que cruce ese instante puede fallar en falso: AD-20 (O-282 a) y AC-127 (O-295). Esos tests abren la ventana tras
+// clerkSettled. El script anota el instante del timeout, que es el del cambio a `error`; con una clave real, `ready` se lee de
+// window.Clerk. enterGame lo instala en cada página (sin esperar a nada: esperar siempre sumaría hasta 15 s a cada e2e)
+const clerkWatched = new WeakSet<Page>();
+export async function installClerkWatch(page: Page): Promise<void> {
+  if (clerkWatched.has(page)) return;
+  clerkWatched.add(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __clerkOut?: { at: number; how: string } };
+    const error = console.error.bind(console);
+    console.error = (...args: unknown[]) => {
+      if (!w.__clerkOut && args.some((a) => String(a).includes('failed_to_load_clerk_js_timeout'))) w.__clerkOut = { at: performance.now(), how: 'error (failed_to_load_clerk_js_timeout)' };
+      error(...args);
+    };
+  });
+}
+
+// Espera, por condición y no un tiempo fijo, a que Clerk salga de `loading`, y luego 2 frames para que React vacíe el commit de
+// ese cambio. Si ya salió, solo los 2 frames. El log da los 2 instantes (desde la carga de la página): el de Clerk y el de
+// la ventana. Pide installClerkWatch antes de navegar (enterGame lo hace)
+export async function clerkSettled(page: Page, label: string): Promise<{ outAt: number; startAt: number }> {
+  const out = await waitFor(
+    () =>
+      page.evaluate(() => {
+        const w = window as unknown as { __clerkOut?: { at: number; how: string }; Clerk?: { loaded?: boolean; status?: string } };
+        const c = w.Clerk;
+        if (!w.__clerkOut && c && (c.loaded || c.status === 'ready' || c.status === 'degraded')) w.__clerkOut = { at: performance.now(), how: `listo (${c.status ?? 'loaded'})` };
+        return w.__clerkOut ?? null;
+      }),
+    (o) => o !== null,
+    40_000
+  );
+  if (!out) throw new Error(`${label}: Clerk sigue en loading a los 40 s (¿falta installClerkWatch antes de navegar?)`);
+  const startAt = await page.evaluate(() => new Promise<number>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now())))));
+  console.log(`${label}: Clerk sale de loading a +${(out.at / 1000).toFixed(2)} s (${out.how}); la ventana empieza a +${(startAt / 1000).toFixed(2)} s`);
+  return { outAt: out.at, startAt };
+}
+
 export async function enterGame(page: Page, base = ''): Promise<void> {
+  await installClerkWatch(page);
   const dialogs: string[] = [];
   page.on('dialog', (d) => {
     dialogs.push(d.message());
