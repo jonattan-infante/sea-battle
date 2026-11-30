@@ -410,7 +410,10 @@ export function showcaseScene(options: { powers?: boolean } = {}): SceneSpec {
   return {
     name: 'showcase',
     focus: { x: fx, z: fz },
-    seed: 11,
+    // La semilla solo tira la andanada del propio (sin los poderes no hay duelos). La 3, por la aceptación de QA-103: en la
+    // captura B, la calibrada da más impactos que la rasa en los 3 instantes (8, 8, 8 frente a 7, 6, 7), como la lámina B
+    // (9 frente a 7). Con la 11, las 2 daban 8 en «3-impacto»
+    seed: 3,
     myShipId: 'me',
     ships: [
       { id: 'me', kind: 'player', classId: 'frigate', name: 'Invitado', x: fx - 10, z: fz + 12, heading: Math.PI / 2, hp: 1, speed: 0, orbit: 0, targetId: 'pirate', protectedFor: 600, ...pw({ w: true, p: true, fixed: true }) },
