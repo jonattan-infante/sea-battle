@@ -167,8 +167,10 @@ async function record(page: Page, shipId: string): Promise<void> {
 
 const recording = (page: Page) => page.evaluate(() => (window as unknown as { __AC277__: Recording }).__AC277__);
 
-// La salida tras el fin (VFX-SPEC §17.0 y §17.3): de 1 a 0 en 300 ms con el reloj del servidor
-const exitLevel = (afterEnd: number) => Math.max(0, 1 - afterEnd / EXIT_S);
+// La salida tras el fin natural (VFX-SPEC §17.0 y §17.3; adenda de AC-277 c, «El destello al final del poder»): baja en
+// 300 ms, con el reloj del servidor, desde el nivel de la fase de los últimos 250 ms (la apagada: 0,25, o 0,5 con reduced
+// motion), y nunca sube
+const exitLevel = (afterEnd: number, reduced: boolean) => (reduced ? REDUCED : DIM) * Math.max(0, 1 - afterEnd / EXIT_S);
 
 // Los frames con el reloj del servidor de updateShips. Uno sin él es uno en que el runtime no movió los barcos (en pausa)
 const drawn = (r: Recording) => r.frames.filter((f) => Number.isFinite(f.t));
@@ -211,7 +213,7 @@ function checkPower(label: string, r: Recording, k: Power, end: number, remote: 
     const since = f.t - act;
     if (left <= 0) {
       if (after < 0) after = i;
-      const exit = exitLevel(-left);
+      const exit = exitLevel(-left, f.rm);
       expect(f.level[k], ctx(i)).toBeCloseTo(exit, 6);
       if (exit === 0) expect(f.halo[k], ctx(i)).toBe(-1);
       else expect(f.halo[k], ctx(i)).toBeCloseTo(HALO_ALPHA * exit, 4);
@@ -235,6 +237,17 @@ function checkPower(label: string, r: Recording, k: Power, end: number, remote: 
   }
   expect(ending, `${label} ${NAME[k]}: frames en los últimos 3 s`).toBeGreaterThanOrEqual(0);
   expect(after, `${label} ${NAME[k]}: frames tras el fin`).toBeGreaterThanOrEqual(0);
+
+  // (3) El fin, en el primer frame con el reloj del servidor ≥ pw: el nivel no sube respecto al frame anterior (y es ≤ 0,25 en
+  // el fin natural sin reduced motion), desde ahí no sube en ningún frame, y es 0 en el primero con el reloj ≥ pw + 0,3 s
+  const zero = frames.findIndex((f) => f.t >= end + EXIT_S);
+  expect(frames[after].level[k], ctx(after)).toBeLessThanOrEqual(frames[after - 1].level[k]);
+  if (!frames[after].rm) expect(frames[after].level[k], ctx(after)).toBeLessThanOrEqual(DIM);
+  for (let i = after + 1; i < frames.length; i++) expect(frames[i].level[k], ctx(i)).toBeLessThanOrEqual(frames[i - 1].level[k]);
+  expect(zero, `${label} ${NAME[k]}: un frame con el reloj ≥ pw + 0,3 s`).toBeGreaterThan(after);
+  expect(frames[zero].level[k], ctx(zero)).toBe(0);
+  expect(frames[zero].halo[k], ctx(zero)).toBe(-1);
+  log.push(`${NAME[k]}, fin: ${frames[after - 1].level[k]} en el último frame antes (left ${(end - frames[after - 1].t).toFixed(3)} s) → ${frames[after].level[k].toFixed(4)} en el primero con el reloj ≥ pw (frame ${after}) → 0 en el ${zero}, sin subir`);
 
   // (2) Los últimos 3 s se distinguen (VFX-29): las 2 fases con el α de pico en un factor 4 (± 15 %), o con reduced motion α
   // fijo a la mitad. Con frames de ≥ 250 ms una fase puede caer entre 2 frames: entonces solo vale lo de cada frame, arriba
