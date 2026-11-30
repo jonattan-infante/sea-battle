@@ -323,8 +323,9 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
   });
 
   // *Cambiado a propósito con la 1.4 (decisión 2 de «QA-90, QA-91 y QA-92»):* (e) corre siempre en el runner macOS de (a),
-  // sin Linux primero, con la cadencia al log (NO VERIFICADO con el brazo B a menos de 30 fps, que se relanza una vez). A
-  // mano (mac=entry), contra el commit que sirva staging, para probar el job; el veredicto es el del PR de la versión
+  // sin Linux primero, con la cadencia al log: (e3) da NO VERIFICADO sin relanzar si las ventanas del brazo B no pasan la
+  // vara única (O-280), y un rojo de (e1) se lee con la cadencia de su ventana (O-307 b). A mano (mac=entry), contra el commit
+  // que sirva staging, para probar el job; el veredicto es el del PR de la versión
   test('(e) solo en macos-15, tras deploy-staging en el PR de la versión o a mano con mac=entry, con el SHA de staging al empezar y al terminar', () => {
     const e = job('entry-staging');
     expect(CI).not.toMatch(/^ {2}entry-staging-mac:$/m);

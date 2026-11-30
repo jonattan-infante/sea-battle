@@ -463,8 +463,9 @@ jobs:
   # AC-235 (a): ¿da GPU real el runner macOS arm64 de GitHub? Chromium con los 3 flags de Metal de AC-204 (d)
   # (playwright.config.ts) registra UNMASKED_RENDERER_WEBGL, con el Chrome del sistema y con el Chromium de Playwright. Vale
   # como GPU real si nombra una GPU de Apple y no SwiftShader, llvmpipe ni un dispositivo paravirtual (scripts/ci/gpu_probe.py).
-  # No falla si no la hay: es un dato, y lo leerían (c) y (d). En macos-15-arm64 da «Apple Paravirtual device» (run
-  # 46223449245): no es GPU real, así que (c) y (d) no tienen job; si un runner la diera, se añaden detrás de este
+  # No falla si no la hay: es un dato. En macos-15-arm64 da «Apple Paravirtual device» (run 46223449245): no es GPU real,
+  # así que (c), AC-90 absoluto, no tiene job y queda NO VERIFICADO en cada versión; (d) corre igual en gpu-tests, que no
+  # depende de esta sonda
   gpu-probe:
     needs: ac235
     if: needs.ac235.outputs.probe == 'true'
@@ -502,8 +503,8 @@ jobs:
   # depende de gpu-probe. Cada test escribe en el log su cadencia (e2e/gpu-cadence.ts, con el registro de rAF de
   # e2e/cadence.ts), y gpu-verdict.ts da el veredicto de cada uno con la vara única de O-280 (≥ 90 % del tiempo en frames
   # de ≤ 34 ms): verde; rojo sin la vara, NO VERIFICADO por cadencia (no tumba el job); rojo con la vara, rojo de verdad (lo
-  # tumba). El resumen da la aserción que cae en cada uno (la salvaguarda de §5 de «Decisiones de Jonattan del
-  # 2026-11-30»). No es puerta de la
+  # tumba). El resumen da la 1.ª línea de cada aserción que cae en cada uno, una por línea (O-305; la salvaguarda de §5 de
+  # «Decisiones de Jonattan del 2026-11-30»). No es puerta de la
   # versión: sin medida, (d) sigue NO VERIFICADO (AC-289, paso 5). Sin reintentos, para que cada veredicto sea el de su
   # corrida. Sin secretos: los @gpu son de invitado y el build lleva la clave de Clerk ficticia. En el PR de la versión, y
   # a mano con mac=gpu (solo este job, su run de prueba) o mac=all. Si pasa de 30 min, vuelve a producto
@@ -710,7 +711,8 @@ jobs:
   # (mac=entry), contra el commit que sirva staging, para probar el job. Partido en 3 (decisión de Jonattan del
   # 2026-11-30; e2e/remote/entry-verdict.ts): (e1) la red, puerta; (e2) el barco propio, dato con regla; (e3) el Δ de la
   # entrada, con la vara única de cadencia o NO VERIFICADO sin relanzar. El log da por perfil y por brazo la cadencia con la
-  # vara, el ownOnTime y encoded (O-242)
+  # vara, el ownOnTime y encoded (O-242), y en (e1) la cadencia de la ventana de las 10, la p95 de la suma de las duraciones
+  # de red y en cuál de los 4 casos de O-307 (b) cae un rojo (el 3.º se relanza una vez, a mano)
   entry-staging:
     needs: [ac235, deploy-staging]
     if: ${{ !cancelled() && needs.ac235.outputs.staging == 'true' && (needs.deploy-staging.result == 'success' || github.event_name == 'workflow_dispatch') }}
