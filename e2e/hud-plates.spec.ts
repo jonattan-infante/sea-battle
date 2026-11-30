@@ -10,7 +10,7 @@
 import { expect, Page } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { cadenceStats, describeStats, passesCadence } from './cadence';
-import { commits, enterGame, installCommitCounter, MIN_FRAME_MS, slowFrames, waitFor } from './helpers';
+import { clerkSettled, commits, enterGame, installCommitCounter, MIN_FRAME_MS, slowFrames } from './helpers';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 const EMPTY = `http://localhost:${PORTS.empty}`;
@@ -65,39 +65,12 @@ function expectReturn(label: string, r: ReturnMeasure, bound: number): void {
   test.info().annotations.push({ type: 'NO VERIFICADA', description: why });
 }
 
-// O-282 (b): AD-20 cuenta los commits desde que Clerk sale de `loading`. Con la clave ficticia del job (un host .invalid),
-// clerk-js no carga y, al acabar su timeout de 15 s (`scriptLoadTimeout`, @clerk/shared), el estado de ClerkProvider pasa a
-// `error` y repinta GameApp y la raíz de R3F: 2 commits que caían en la ventana cuando esta duraba lo que sus frames (el
-// diagnóstico de O-282 a). Con una clave real, pasa a `ready` al cargar. El script anota el instante del timeout, que es el del
-// cambio a `error`; `ready` se lee de window.Clerk. La espera es por condición, no fija
-async function installClerkWatch(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __clerkOut?: { at: number; how: string } };
-    const error = console.error.bind(console);
-    console.error = (...args: unknown[]) => {
-      if (!w.__clerkOut && args.some((a) => String(a).includes('failed_to_load_clerk_js_timeout'))) w.__clerkOut = { at: performance.now(), how: 'error (failed_to_load_clerk_js_timeout)' };
-      error(...args);
-    };
-  });
-}
-
-// c0: cuando Clerk ya salió de `loading` y tras 2 frames, para que React vacíe el commit de ese cambio. El log da los 2 instantes
-// (ms desde la carga de la página)
+// O-282 (b): AD-20 cuenta los commits desde que Clerk sale de `loading` (clerkSettled, e2e/helpers.ts): el timeout de
+// Clerk con la clave ficticia repinta GameApp y la raíz de R3F, 2 commits que caían en la ventana (el diagnóstico de O-282 a)
 async function commitsSinceClerk(page: Page, label: string): Promise<number> {
-  const out = await waitFor(
-    () =>
-      page.evaluate(() => {
-        const w = window as unknown as { __clerkOut?: { at: number; how: string }; Clerk?: { loaded?: boolean; status?: string } };
-        const c = w.Clerk;
-        if (!w.__clerkOut && c && (c.loaded || c.status === 'ready' || c.status === 'degraded')) w.__clerkOut = { at: performance.now(), how: `listo (${c.status ?? 'loaded'})` };
-        return w.__clerkOut ?? null;
-      }),
-    (o) => o !== null,
-    40_000
-  );
-  const at = await page.evaluate(() => new Promise<number>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now())))));
+  await clerkSettled(page, `AD-20 ${label}`);
   const c0 = await commits(page);
-  console.log(`AD-20 ${label}: Clerk sale de loading a +${(out!.at / 1000).toFixed(2)} s (${out!.how}); c0 = ${c0} commits a +${(at / 1000).toFixed(2)} s`);
+  console.log(`AD-20 ${label}: c0 = ${c0} commits`);
   return c0;
 }
 
@@ -122,7 +95,6 @@ interface PathResult {
 async function setup(page: Page): Promise<void> {
   if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS); // el control de O-283: frames largos, como el runner
   await installCommitCounter(page);
-  await installClerkWatch(page);
   await enterGame(page, EMPTY);
   await page.mouse.move(5, 450); // sin hover sobre barcos ni el HUD
   await page.evaluate(() => {

@@ -10,7 +10,7 @@ import { TARGET_FAN, TARGETS_POINT } from '../server/scenarios';
 import { TOAST_MS } from '../src/client/hud-store';
 import { CANNON_LEVELS, SHIP_CLASSES } from '../src/game/constants';
 import { cadence, msBound, REACT_COMMIT_FRAMES, syncDue } from './frame-rule';
-import { commits, DebugShip, enterGame, hud, installCommitCounter, me, MIN_FRAME_MS, openUpgrades, ships, slowFrames, trackSocket, waitFor } from './helpers';
+import { clerkSettled, commits, DebugShip, enterGame, hud, installCommitCounter, me, MIN_FRAME_MS, openUpgrades, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { events, intentNames, intents, sailTo, shipName, volleysBy } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -492,6 +492,9 @@ test.describe('Puerto', () => {
     await sailTo(page, 0, 170);
     await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x, s.z) > 125, 45_000, 250);
     await expect(port).toBeDisabled();
+    // O-295: los toques y la vida del aviso, con Clerk ya fuera de `loading`. Su timeout con la clave ficticia (+15 s) caía dentro
+    // de la vida del aviso, y su frame largo dejaba la retirada 2 frames tarde (QA-104 §7)
+    await clerkSettled(page, 'AC-127');
     // Hora del último toque y, desde ahí, el instante en que el aviso sale del DOM visible (MutationObserver: no depende
     // del ritmo de frames del render por software)
     await page.evaluate(() => {
