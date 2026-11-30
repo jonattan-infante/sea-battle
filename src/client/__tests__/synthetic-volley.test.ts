@@ -1,6 +1,6 @@
 // O-228 (QA-90), lámina B (D135): el escaparate sintético aplica la Pólvora y la Bala ligera al daño como el servidor
 // (volleyDamage, src/game/stats.ts), para que la captura «B-polvora-3-impacto» enseñe el «más fuerte» de GDD §7b, punto 2
-import { CANNON_LEVELS, GAME_MAP, NORMAL_AMMO } from '../../game/constants';
+import { ACCURACY_CAP, CANNON_LEVELS, GAME_MAP, NORMAL_AMMO } from '../../game/constants';
 import { volleyAccuracy, volleyDamage } from '../../game/stats';
 import type { GameEvent } from '../../game/types';
 import { showcaseScene, SyntheticSource } from '../synthetic-scene';
@@ -146,7 +146,19 @@ describe('O-275: los mismos dados en cada instante de la captura B', () => {
     expect(calibratedBelowNormal(reordered, [...INSTANTS, 1200], 2)).toEqual({ semillas: 0, ejemplos: [] });
   });
 
-  test('la semilla de hoy (11): la rasa sale como antes (7, 7, 8)', () => {
-    expect(capture(11, CAPTURE_B).rasa).toEqual([7, 7, 8]);
+  // Aceptación de QA-103: la semilla del escaparate enseña la ventaja de la calibrada, como la lámina B (9 frente a 7). En
+  // «3-impacto», la calibrada da más impactos que la rasa (con la 11 daban 8 las 2), y la rasa acierta alguna en cada
+  // instante, para que la ligera (38 por bala) y la Pólvora (60) se distingan de ella (48) por el daño. Las cifras son las que
+  // QA coteja en las capturas de la regresión
+  test('la semilla del escaparate (3): la calibrada da más impactos que la rasa en «3-impacto» y ≥ en los otros 2', () => {
+    const scene = showcaseScene({ powers: true });
+    expect(scene.seed).toBe(3);
+    // La garantía de O-275 vale con una precisión base ≤ ACCURACY_CAP: con una mayor, la calibrada daría menos que la rasa
+    for (const d of scene.duels) expect(d.accuracy).toBeLessThanOrEqual(ACCURACY_CAP);
+    const r = capture(scene.seed, CAPTURE_B);
+    expect(r).toEqual({ rasa: [7, 6, 7], calibrada: [8, 8, 8], ligera: [7, 6, 7], polvora: [7, 6, 7] });
+    expect(r.calibrada[2]).toBeGreaterThan(r.rasa[2]);
+    r.calibrada.forEach((hits, i) => expect(hits).toBeGreaterThanOrEqual(r.rasa[i]));
+    r.rasa.forEach((hits) => expect(hits).toBeGreaterThan(0));
   });
 });
