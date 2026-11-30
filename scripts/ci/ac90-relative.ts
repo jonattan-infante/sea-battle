@@ -1,5 +1,5 @@
-// AC-235 (b): AC-90 relativo con el método v3 (BACKLOG, «Aceptación y triaje de QA-86, QA-87 y QA-88», decisión 1; puerta
-// de la 1.4). El candidato (B) frente a la última versión publicada (A, el tag anterior), en la misma máquina y el mismo
+// AC-235 (b): AC-90 relativo con el método v3 (BACKLOG, «Aceptación y triaje de QA-86, QA-87 y QA-88», decisión 1;
+// informativo en la 1.4, decisión de Jonattan del 2026-11-30). El candidato (B) frente a la última versión publicada (A, el tag anterior), en la misma máquina y el mismo
 // job, en el peor caso de AC-197 (20 Navíos con familia y los 20 NPC, en combate: la escena estándar con
 // { cannonLevel: 3, families: true }):
 //   1. Calentamiento de AC90_WARMUP_S (300) s al empezar, con bloques de A y de B alternos, que no cuentan.
@@ -7,7 +7,7 @@
 //      el A/A, A A′, A′ A…) y las 2 fases intercaladas (un par del A/A, uno del A/B…). El orden lo da `ac90_relative.py
 //      --plan`, que es también el que lo comprueba al dar el veredicto.
 //   3. Si el navegador de un bloque no arranca, un reintento. Si vuelve a fallar, el intento acaba sin medida
-//      (attempt.json con status sin-medida) y el veredicto es NO VERIFICADO.
+//      (attempt.json con status sin-medida) y el dato es NO VERIFICADO.
 //   4. Si el A/A del intento 1 sale de [1/1,05, 1,05] (`ac90_relative.py --retry-check`), la medida entera se repite una
 //      vez, sin repetir el calentamiento. La repetición depende solo del A/A.
 // Cada intento va en AC90_OUT/<k>/: la traza de Chrome (devtools.timeline) de cada bloque, como NN-<fase>-<par>-<brazo>.json

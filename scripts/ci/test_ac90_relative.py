@@ -138,31 +138,37 @@ class Verdict(unittest.TestCase):
         with open(gh) as f:
             return code, out.getvalue(), f.read()
 
-    def test_ok(self):
+    def test_dato(self):
         self.attempt(work=arms(2.0, 2.04, 2.2))  # A/A 1,02; A/B 1,10
         code, out, gh = self.run_main()
         self.assertEqual(code, 0)
-        self.assertIn('verdict=OK', gh)
+        self.assertIn('verdict=DATO', gh)
         self.assertIn('attempts=1', gh)
         self.assertIn('A/A = mediana de p95(A′) / p95(A) en 6 pares = 1.020', out)
-        self.assertIn('A/B = mediana de p95(B) / p95(A) en 6 pares = 1.100', out)
+        self.assertIn('A/B = mediana de p95(B) / p95(A) en 6 pares = 1.100 (dato, sin cota)', out)
         self.assertIn('Calentamiento: 6 bloques (A B A B A B), 306 s', out)
         self.assertIn('| 07 | AA | 1 | v1.3.0 | 60 |', out)  # el 1.er bloque que cuenta, tras los 6 de calentamiento
         self.assertIn('| AB | 2 | B A | 2.000 | 2.200 | 1.100 |', out)  # orden alterno en el par 2
-        self.assertIn('**AC-90 relativo: OK**', out)
+        self.assertIn('**AC-235 (b), informativo: DATO, A/B 1,100, A/A 1,020** (intento 1 de 2;', out)
+        self.assertIn('Para el texto del PR de la versión: «AC-235 (b), informativo (sin cota en la 1.4): A/B 1,100, A/A 1,020 (candidato frente a v1.3.0; medianas de 6 pares, intento 1 de 2)».', out)
 
-    def test_falla(self):
-        self.attempt(work=arms(2.0, 2.0, 2.3))
+    def test_un_ab_alto_es_dato_y_no_falla(self):
+        # Informativo en la 1.4 (decisión de Jonattan del 2026-11-30): sin cota de puerta y sin alarma (V2 dio 1,234 < 1,25)
+        self.attempt(work=arms(2.0, 2.0, 3.0))  # A/B 1,5
         code, out, gh = self.run_main()
-        self.assertEqual(code, 1)
-        self.assertIn('verdict=FALLA', gh)
+        self.assertEqual(code, 0)
+        self.assertIn('verdict=DATO', gh)
+        self.assertIn('ab=1.5', gh)
+        self.assertIn('A/B 1,500, A/A 1,000', out)
+        self.assertNotIn('FALLA', out)
+        self.assertNotIn('::error', out)
 
     def test_el_cociente_es_la_mediana_de_los_pares(self):
         # 2 pares del A/B muy altos (3,0) y 4 en 2,1: la mediana (1,05) no se mueve por ellos; la media sí lo haría
         work = lambda ph, k, arm: [9.0] if ph == 'warm' else [3.0 if (ph, arm) == ('ab', 'B') and k <= 2 else 2.1 if arm == 'B' else 2.0]
         self.attempt(work=work)
         result, aa, ab, *_ = verdict(load_attempt(os.path.join(self.dir, '1')), 1)
-        self.assertEqual(result, 'OK')
+        self.assertEqual(result, 'DATO')
         self.assertAlmostEqual(ab, 1.05)
 
     def test_aa_fuera_en_el_intento_1_pide_repetir_y_sin_repeticion_es_no_verificado(self):
@@ -176,7 +182,8 @@ class Verdict(unittest.TestCase):
         code, out, gh = self.run_main()
         self.assertEqual(code, 0)
         self.assertIn('verdict=NO_VERIFICADO', gh)
-        self.assertIn('::warning title=AC-90 relativo::', out)
+        self.assertIn('::warning title=AC-235 (b), informativo::NO VERIFICADO: **AC-235 (b), informativo: NO VERIFICADO, A/B 1,500, A/A 1,100**', out)
+        self.assertIn('intento 1 de 2; NO VERIFICADO: A/A 1.100 fuera de [1/1.05, 1.05]: ruido de la máquina)».', out)
 
     def test_el_aa_por_debajo_tambien_es_ruido(self):
         self.attempt(work=arms(2.2, 2.0, 2.0))  # A′ más rápido que A en un 9 %
@@ -187,13 +194,13 @@ class Verdict(unittest.TestCase):
         self.attempt(2, work=arms(2.0, 2.02, 2.1))  # A/A 1,01 y A/B 1,05
         code, out, gh = self.run_main()
         self.assertEqual(code, 0)
-        self.assertIn('verdict=OK', gh)
+        self.assertIn('verdict=DATO', gh)
         self.assertIn('attempts=2', gh)
         self.assertIn('Intento 1 de 2', out)
         self.assertIn('se repite la medida entera', out)
         self.assertIn('Intento 2 de 2', out)
         self.assertIn('Sin calentamiento: la repetición no lo repite', out)
-        self.assertIn('**AC-90 relativo: OK** (intento 2', out)
+        self.assertIn('**AC-235 (b), informativo: DATO, A/B 1,050, A/A 1,010** (intento 2', out)
 
     def test_la_repeticion_con_el_aa_fuera_otra_vez_es_no_verificado(self):
         self.attempt(1, work=arms(2.0, 2.2, 2.0))
@@ -203,7 +210,7 @@ class Verdict(unittest.TestCase):
         self.assertIn('verdict=NO_VERIFICADO', gh)
 
     def test_la_repeticion_depende_solo_del_aa(self):
-        self.attempt(work=arms(2.0, 2.0, 2.5))  # FALLA con el A/A dentro: no se repite
+        self.attempt(work=arms(2.0, 2.0, 2.5))  # A/B alto con el A/A dentro: no se repite
         out = io.StringIO()
         with redirect_stdout(out):
             main(['ac90_relative.py', '--retry-check', os.path.join(self.dir, '1')])
@@ -234,7 +241,7 @@ class Verdict(unittest.TestCase):
     def test_los_reintentos_de_arranque_se_cuentan(self):
         self.attempt(retries={9: 1, 20: 1})
         code, out, gh = self.run_main()
-        self.assertIn('verdict=OK', gh)
+        self.assertIn('verdict=DATO', gh)
         self.assertIn('launch_retries=2', gh)
         self.assertIn('Reintentos de arranque: 2 (bloques 09 y 20)', out)
 
@@ -253,14 +260,23 @@ class Verdict(unittest.TestCase):
     def test_sin_intento_es_no_verificado(self):
         os.makedirs(os.path.join(self.dir, '1'))
         code, out, gh = self.run_main()
+        self.assertEqual(code, 0)
         self.assertIn('verdict=NO_VERIFICADO', gh)
         self.assertIn('el intento no terminó', out)
+
+    def test_sin_ningun_intento_sale_en_rojo(self):
+        # El arnés no dejó medida: es lo único que tumba el paso
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(['ac90_relative.py', os.path.join(self.dir, 'no-existe')])
+        self.assertEqual(code, 1)
+        self.assertIn('::error title=AC-235 (b)::**AC-235 (b), informativo: sin medida**', out.getvalue())
 
     def test_control_positivo_v2_se_ve_en_el_informe(self):
         write_run(self.dir, b_extra_ms=2)
         self.attempt(work=arms(4.0, 4.0, 6.0))
         code, out, gh = self.run_main()
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)
         self.assertIn('Control positivo (V2): +2 ms de trabajo en cada frame del brazo B', out)
 
     def test_v1_y_estabilidad_en_el_informe(self):

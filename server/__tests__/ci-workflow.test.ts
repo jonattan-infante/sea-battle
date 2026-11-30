@@ -314,6 +314,10 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(b).toContain('git worktree add --detach "$RUNNER_TEMP/base" "$tag"');
     expect(b).toContain('AC90_OUT="$RUNNER_TEMP/ac90" npx tsx scripts/ci/ac90-relative.ts');
     expect(b).toContain('python3 -B scripts/ci/ac90_relative.py "$RUNNER_TEMP/ac90"');
+    // Informativo en la 1.4 (decisión de Jonattan del 2026-11-30): el A/B es dato; el paso no lleva cota ni alarma
+    expect(b).toContain('- name: Dato de AC-235 (b), informativo');
+    expect(b).not.toMatch(/1,10 ×|FALLA si no/);
+    expect(b).not.toContain('continue-on-error');
     expect(b).not.toMatch(/secrets\./);
     expect(b).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk');
     const script = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'ci', 'ac90-relative.ts'), 'utf8');
