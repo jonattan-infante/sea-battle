@@ -8,12 +8,17 @@
 // Por perfil, AC227_RUNS corridas por brazo, alternas: «hoy» (la misma entrada sin esperar al modelo propio, con
 // shipGlb.waiting anulado; la del puerto sigue) y B (la espera real, con su tope). Cada corrida, en un contexto nuevo (sin
 // caché HTTP) con la sesión de .auth/ y el barco guardado en el navegador, como el jugador que vuelve (la predicción
-// acierta, opción A). Cotas: Δ p95 de la entrada (B − hoy) ≤ 517 ms en casa y en el hotspot; el GLB propio ≤ 120 000 B; y
-// las 10 combinaciones en caché ≤ 10 s tras la entrada por el hotspot. Desde la 1.4 cuenta solo en el runner macOS (decisión
-// 2 de «QA-90, QA-91 y QA-92»): en Linux con llvmpipe el Δ mide el tope más un frame de cientos de ms, no la descarga. La
-// cadencia va al log: la mediana entre frames de cada brazo durante la entrada; si la del brazo B pasa de 34 ms (menos de
-// 30 fps, la vara de O-157), la medida es NO VERIFICADA, ni verde ni roja. También `encoded` (O-242), la suma de
-// encodedBodySize de los 20 archivos, comparable con los bytes de cuerpo de un curl (`transfer` añade ~300 B por respuesta).
+// acierta, opción A). Desde la 1.4 cuenta solo en el runner macOS (decisión 2 de «QA-90, QA-91 y QA-92»), y (e) va partido en
+// 3 (decisión de Jonattan del 2026-11-30; e2e/remote/entry-verdict.ts):
+//   (e1) puerta: las 10 combinaciones en caché ≤ 10 s por el hotspot (Resource Timing) y el GLB propio ≤ 120 000 B;
+//   (e2) dato con regla: la red del barco propio (GLB + KTX2) ≤ 500 ms en ≥ 19 de 20 corridas en casa; si no, hallazgo P2;
+//   (e3) el Δ p95 de la entrada (B − hoy) ≤ 517 ms en casa y en el hotspot si las ventanas de entrada del brazo B pasan la
+//        vara única (O-280: ≥ 90 % del tiempo en frames de ≤ 34 ms); si no, NO VERIFICADO sin relanzar, que no frena.
+// El log da, por perfil y por brazo, la cadencia con la vara, `ownOnTime`, `encoded` (O-242, la suma de encodedBodySize de
+// los 20 archivos, comparable con los bytes de cuerpo de un curl) y `transfer` (añade ~300 B por respuesta).
+// Controles (§2, punto 5): AC235E_MODELS_DELAY_MS añade esa espera a las peticiones de /models/ solo en el brazo B (el
+// positivo, con 600: 0 de 20 en (e2) en casa), y E2E_MIN_FRAME_MS frena los frames de la página (helpers.ts, slowFrames: la
+// mediana de (e2) en casa con 700 tiene que diferir ≤ 20 % de la de sin freno).
 //
 // Fuera de test:remote por defecto: AC227_RUNS=20 BASE_URL=https://… npx playwright test -c playwright.remote.config.ts entry
 // (AC227_PROFILES=casa,hotspot para elegir perfiles). En la CI, el job entry-staging del PR de la versión.
@@ -22,8 +27,9 @@ import path from 'path';
 import { Browser, expect, test } from '@playwright/test';
 import { NO_FAMILY } from '../../src/game/constants';
 import { SHIP_GLB } from '../../src/client/models/ship-glb';
-import { entryOf, waitFor } from '../helpers';
-import { CADENCE_MAX_MS, CADENCE_NOT_VERIFIED, entryFrameGaps, medianGap, recordFrames } from '../cadence';
+import { entryOf, MIN_FRAME_MS, slowFrames, waitFor } from '../helpers';
+import { CADENCE_NOT_VERIFIED, describeStats, entryFrameGaps, recordFrames } from '../cadence';
+import { EntryRun, networkOf, pct, profileVerdict } from './entry-verdict';
 import { baseUrl, notVerified, stateFile } from './env';
 import { health, saveRun, waitForGame } from './game';
 
@@ -37,6 +43,7 @@ const PROFILES = {
 type Profile = keyof typeof PROFILES;
 const CHOSEN = (process.env.AC227_PROFILES?.split(',') ?? Object.keys(PROFILES)) as Profile[];
 const COTA = 1_020_000;
+const MODELS_DELAY_MS = Number(process.env.AC235E_MODELS_DELAY_MS ?? 0); // el control positivo de (e2), solo en el brazo B
 
 const MODELS = path.join(__dirname, '..', '..', 'public');
 const LAST_SHIP = 'sea-battle-last-ship:';
@@ -56,9 +63,10 @@ interface Own {
   storageKey: string; // sea-battle-last-ship:user:<id>
   value: string; // «clase:familia»
   glb: string;
+  ktx2: string | null; // la que nombra su GLB: con él, la red del barco propio de (e2)
 }
 
-interface Run {
+interface Run extends EntryRun {
   arm: 'hoy' | 'B';
   shownAt: number;
   firstFrameAt: number;
@@ -73,11 +81,6 @@ interface Run {
   frameGaps: number[]; // ms entre frames durante la entrada (de firstFrameAt a shownAt)
   encodings: string[];
 }
-
-const pct = (xs: number[], p: number) => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)];
-};
 
 const url = () => baseUrl();
 const newContext = (browser: Browser) => browser.newContext({ baseURL: url().origin, storageState: stateFile(url()), viewport: { width: 1440, height: 900 } });
@@ -101,7 +104,7 @@ async function learnOwnShip(browser: Browser): Promise<Own> {
     if (fam === NO_FAMILY) throw notVerified(`AC-235 (e): el barco activo del usuario de prueba (${classId}) no lleva familia; la entrada no espera a ningún modelo propio`);
     const glb = SHIP_GLB[value as keyof typeof SHIP_GLB];
     if (!glb) throw notVerified(`AC-235 (e): ${value} no tiene GLB en SHIP_GLB`);
-    return { storageKey, value, glb };
+    return { storageKey, value, glb, ktx2: ktx2Of(glb) };
   } finally {
     await ctx.close();
   }
@@ -111,6 +114,14 @@ async function once(browser: Browser, own: Own, profile: Profile, arm: Run['arm'
   const ctx = await newContext(browser);
   try {
     const page = await ctx.newPage();
+    // El control de independencia del frame: la página pinta como mucho un frame cada E2E_MIN_FRAME_MS (antes que el registro)
+    if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
+    // El control positivo de (e2): una espera añadida por el arnés a las peticiones de /models/, solo en el brazo B
+    if (arm === 'B' && MODELS_DELAY_MS > 0)
+      await page.route('**/models/**', async (route) => {
+        await new Promise((r) => setTimeout(r, MODELS_DELAY_MS));
+        await route.continue();
+      });
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', { offline: false, ...PROFILES[profile] });
@@ -154,7 +165,7 @@ async function once(browser: Browser, own: Own, profile: Profile, arm: Run['arm'
     const timing = await waitFor(
       () =>
         page.evaluate((files) => {
-          const es = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map((e) => ({ path: new URL(e.name).pathname, end: e.responseEnd, transfer: e.transferSize, encoded: e.encodedBodySize, body: e.decodedBodySize }));
+          const es = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map((e) => ({ path: new URL(e.name).pathname, start: e.startTime, end: e.responseEnd, transfer: e.transferSize, encoded: e.encodedBodySize, body: e.decodedBodySize }));
           const w = window as unknown as { __WELCOME_AT__: number; __SEA_BATTLE_FRAMES__: number[] };
           return { done: files.filter((f) => es.some((e) => e.path === f && e.end > 0)).length, es: es.filter((e) => files.includes(e.path)), welcomeAt: w.__WELCOME_AT__, frames: [...w.__SEA_BATTLE_FRAMES__] };
         }, FILES),
@@ -173,6 +184,7 @@ async function once(browser: Browser, own: Own, profile: Profile, arm: Run['arm'
       ownBytes: ownEntry?.body ?? -1,
       ownTransfer: ownEntry?.transfer ?? -1,
       cachedAfterEntry: Math.round(Math.max(...timing.es.map((e) => e.end)) - entry.shownAt),
+      ...networkOf(timing.es, own.glb, own.ktx2),
       transfer: timing.es.reduce((n, e) => n + e.transfer, 0),
       encoded: timing.es.reduce((n, e) => n + e.encoded, 0),
       frameGaps: entryFrameGaps(timing.frames, entry.firstFrameAt, entry.shownAt),
@@ -189,11 +201,13 @@ test.describe('AC-235 (e): la entrada de AC-227 (c) contra el despliegue', () =>
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(180_000);
     own = await learnOwnShip(browser);
-    console.log(`AC-235 (e): barco activo del usuario de prueba ${own.value} (${own.glb})${own.value.startsWith('line:') ? '' : ' · no es el Navío: no es el GLB más pesado'}`);
+    console.log(`AC-235 (e): barco activo del usuario de prueba ${own.value} (${own.glb} + ${own.ktx2 ?? 'sin KTX2'})${own.value.startsWith('line:') ? '' : ' · no es el Navío: no es el GLB más pesado'}`);
+    if (MODELS_DELAY_MS > 0) console.log(`AC-235 (e): control positivo de (e2), +${MODELS_DELAY_MS} ms en /models/ en el brazo B; no es una medida de la versión`);
+    if (MIN_FRAME_MS > 0) console.log(`AC-235 (e): control de independencia del frame, E2E_MIN_FRAME_MS=${MIN_FRAME_MS}; no es una medida de la versión`);
   });
 
   for (const profile of CHOSEN) {
-    test(`${profile}: Δ p95 de la entrada, GLB propio y las 10 en caché`, async ({ browser }, info) => {
+    test(`${profile}: (e1) la red, (e2) el barco propio y (e3) el Δ de la entrada`, async ({ browser }, info) => {
       test.setTimeout(RUNS * 2 * 150_000);
       const h = await health(url());
       const runs: Run[] = [];
@@ -203,35 +217,46 @@ test.describe('AC-235 (e): la entrada de AC-227 (c) contra el despliegue', () =>
       if (after.commit !== h.commit) throw notVerified(`AC-235 (e): staging pasó de ${h.commit} a ${after.commit} durante la medida`);
       const of = (arm: Run['arm']) => runs.filter((r) => r.arm === arm);
       const shown = (arm: Run['arm']) => of(arm).map((r) => r.shownAt);
+      const v = profileVerdict(profile, runs);
       const summary = {
         profile,
         host: url().host,
         commit: h.commit ?? null,
         own: own.value,
         runs: RUNS,
+        controls: { modelsDelayMsB: MODELS_DELAY_MS, minFrameMs: MIN_FRAME_MS },
+        e1: v.e1,
+        e2: v.e2,
+        e3: { ...v.e3, cadenceText: { hoy: describeStats(v.e3.cadence.hoy), B: describeStats(v.e3.cadence.B) } },
         entry: { hoy: { p50: pct(shown('hoy'), 50), p95: pct(shown('hoy'), 95) }, B: { p50: pct(shown('B'), 50), p95: pct(shown('B'), 95) } },
-        deltaP95: pct(shown('B'), 95) - pct(shown('hoy'), 95),
         ownOnTime: `${of('B').filter((r) => r.withGlb && !r.capped).length} de ${RUNS}`,
         ownBytes: Math.max(...runs.map((r) => r.ownBytes)),
         ownTransfer: Math.max(...runs.map((r) => r.ownTransfer)),
         cachedAfterEntry: { p50: pct(runs.map((r) => r.cachedAfterEntry), 50), p95: pct(runs.map((r) => r.cachedAfterEntry), 95) },
         transfer: { min: Math.min(...runs.map((r) => r.transfer)), max: Math.max(...runs.map((r) => r.transfer)) },
         encoded: { min: Math.min(...runs.map((r) => r.encoded)), max: Math.max(...runs.map((r) => r.encoded)) },
-        // La mediana de los ms entre frames de todas las corridas del brazo, durante la entrada
-        cadence: { hoy: medianGap(of('hoy').flatMap((r) => r.frameGaps)), B: medianGap(of('B').flatMap((r) => r.frameGaps)), maxB: CADENCE_MAX_MS },
         encodings: [...new Set(runs.flatMap((r) => r.encodings))],
         onDisk: ON_DISK,
         cota: COTA
       };
       console.log(`AC-235 (e) ${profile}: ${JSON.stringify(summary)}`);
+      console.log(
+        [
+          `AC-235 (e1) ${profile}: ${v.e1.pass ? 'verde' : 'ROJO'} · GLB propio ${v.e1.ownBytes} B (≤ ${v.e1.ownLimit}) · las 10 en caché p95 ${v.e1.cacheP95} ms${v.e1.cacheGated ? ` (≤ ${v.e1.cacheLimit}, puerta)` : ' (dato)'}`,
+          `AC-235 (e2) ${profile}: ${v.e2.onTime} de ${v.e2.of} corridas del brazo B ≤ 500 ms, mediana ${v.e2.median} ms${v.e2.rule ? (v.e2.rule.pass ? ` · cumple (≥ ${v.e2.rule.min})` : ` · NO CUMPLE (≥ ${v.e2.rule.min}): hallazgo P2 de una 1.4.x`) : ' (dato)'}`,
+          `AC-235 (e3) ${profile}: Δ p95 ${v.e3.deltaP95} ms (≤ ${v.e3.limit}) → ${v.e3.verdict} · cadencia del brazo B: ${summary.e3.cadenceText.B} · del brazo hoy: ${summary.e3.cadenceText.hoy}`
+        ].join('\n')
+      );
       fs.writeFileSync(info.outputPath(`ac235e-${profile}.json`), JSON.stringify({ summary, runs }, null, 1));
       saveRun(`ac235e-${profile}`, url().host, { summary, runs });
-      // Con el brazo B a menos de 30 fps, la medida no dice nada de la descarga: ni verde ni roja (se relanza una vez)
-      if (!(summary.cadence.B <= CADENCE_MAX_MS))
-        throw notVerified(`AC-235 (e) ${profile}: ${CADENCE_NOT_VERIFIED}, la mediana entre frames del brazo B es ${summary.cadence.B} ms (> ${CADENCE_MAX_MS})`);
-      expect(summary.ownBytes).toBeLessThanOrEqual(120_000);
-      if (profile !== 'hotspot-malo') expect(summary.deltaP95).toBeLessThanOrEqual(517);
-      if (profile === 'hotspot') expect(summary.cachedAfterEntry.p95).toBeLessThanOrEqual(10_000);
+      // (e1), la puerta: no depende de la cadencia
+      expect(v.e1.ownBytes, 'AC-235 (e1): el GLB propio').toBeLessThanOrEqual(v.e1.ownLimit);
+      if (v.e1.cacheGated) expect(v.e1.cacheP95, 'AC-235 (e1): las 10 en caché por el hotspot, p95').toBeLessThanOrEqual(v.e1.cacheLimit);
+      // (e3): con la vara cumplida, verde o rojo de verdad; sin ella, NO VERIFICADO sin relanzar (no tumba el job)
+      if (v.e3.verdict === 'NO VERIFICADO por cadencia') {
+        const why = `AC-235 (e3) ${profile}: ${CADENCE_NOT_VERIFIED}, sin relanzar (Δ p95 ${v.e3.deltaP95} ms; cadencia del brazo B: ${summary.e3.cadenceText.B})`;
+        test.info().annotations.push({ type: 'NO VERIFICADO', description: why });
+      } else if (v.e3.gated) expect(v.e3.deltaP95, 'AC-235 (e3): Δ p95 de la entrada').toBeLessThanOrEqual(v.e3.limit);
     });
   }
 });

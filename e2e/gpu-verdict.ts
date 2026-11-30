@@ -1,7 +1,8 @@
-// AC-235 (d) (decisión 4 de «QA-90, QA-91 y QA-92»): el veredicto por test de los @gpu en el runner macOS, leído del informe
-// JSON de Playwright (reporter json): el estado de cada test y la cadencia que adjunta e2e/gpu-cadence.ts («cadence»; si
-// falta, la línea del log). Lo usa scripts/ci/gpu-verdict.ts en el job gpu-tests de ci.yml
-import { CADENCE_ATTACHMENT, CADENCE_MAX_MS, CADENCE_NOT_VERIFIED, GpuCadence, gpuVerdict, GpuVerdict, isRed } from './cadence';
+// AC-235 (d) (decisión 4 de «QA-90, QA-91 y QA-92», con la vara única de O-280 y la salvaguarda de §5 de «Decisiones de
+// Jonattan del 2026-11-30»): el veredicto por test de los @gpu en el runner macOS, leído del informe JSON de Playwright
+// (reporter json): el estado de cada test y la cadencia que adjunta e2e/gpu-cadence.ts («cadence»; si falta, la línea del
+// log). Lo usa scripts/ci/gpu-verdict.ts en el job gpu-tests de ci.yml
+import { CADENCE_ATTACHMENT, CADENCE_NOT_VERIFIED, CadenceStats, describeStats, GpuCadence, gpuVerdict, GpuVerdict, isRed } from './cadence';
 
 // Lo que usa de la forma del informe (playwright/lib/reporters/json.js, 1.56): los tags van sin la @ y el cuerpo de un
 // adjunto, en base64
@@ -10,6 +11,8 @@ interface JsonResult {
   duration: number;
   attachments?: { name: string; body?: string }[];
   stdout?: ({ text: string } | { buffer: string })[];
+  errors?: { message?: string }[];
+  error?: { message?: string };
 }
 interface JsonTest {
   projectName: string;
@@ -38,18 +41,25 @@ export interface GpuRow {
   title: string;
   status: string;
   durationS: number;
-  cadence: GpuCadence | null;
+  cadence: CadenceStats | null;
   verdict: GpuVerdict;
+  failure: string | null; // la 1.ª línea del error de la aserción que cae (salvaguarda de §5: QA la lee en el log)
 }
 
 const stdoutText = (r: JsonResult) => (r.stdout ?? []).map((s) => ('text' in s ? s.text : Buffer.from(s.buffer, 'base64').toString('utf8'))).join('');
+// Sin los códigos de color de la terminal, que el reporter json deja en los mensajes
+const firstLine = (m: string | undefined) => (m ?? '').replace(/\u001b\[[0-9;]*m/g, '').split('\n').find((l) => l.trim())?.trim() ?? null;
 
-function cadenceOf(r: JsonResult | undefined): GpuCadence | null {
+function cadenceOf(r: JsonResult | undefined): CadenceStats | null {
   if (!r) return null;
   const att = r.attachments?.find((a) => a.name === CADENCE_ATTACHMENT && a.body);
-  if (att) return JSON.parse(Buffer.from(att.body!, 'base64').toString('utf8')) as GpuCadence;
-  const m = /mediana entre frames (\S+) ms en (\d+) intervalos/.exec(stdoutText(r));
-  return m ? { median: m[1] === '—' ? null : Number(m[1]), intervals: Number(m[2]), maxMs: CADENCE_MAX_MS } : null;
+  if (att) {
+    const c = JSON.parse(Buffer.from(att.body!, 'base64').toString('utf8')) as GpuCadence;
+    return { intervals: c.intervals, okShare: c.okShare, p50: c.p50, p90: c.p90, max: c.max, fps: c.fps };
+  }
+  // La línea del log (describeStats): «74.0 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 100 / máx. 280 ms, 26.8 fps, 1038 intervalos»
+  const m = /([\d.]+) % del tiempo en frames de ≤ \d+ ms \(vara[^)]*\), p50 (\S+) \/ p90 (\S+) \/ máx\. (\S+) ms, (\S+) fps, (\d+) intervalos/.exec(stdoutText(r));
+  return m ? { okShare: Number(m[1]) / 100, p50: Number(m[2]), p90: Number(m[3]), max: Number(m[4]), fps: Number(m[5]), intervals: Number(m[6]) } : null;
 }
 
 export function gpuRows(report: JsonReport): GpuRow[] {
@@ -68,7 +78,8 @@ export function gpuRows(report: JsonReport): GpuRow[] {
           status,
           durationS: Math.round((last?.duration ?? 0) / 1000),
           cadence,
-          verdict: gpuVerdict(status, t.expectedStatus, cadence?.median ?? NaN)
+          verdict: gpuVerdict(status, t.expectedStatus, cadence),
+          failure: status === t.expectedStatus ? null : firstLine(last?.errors?.[0]?.message ?? last?.error?.message)
         });
       }
     }
@@ -78,25 +89,57 @@ export function gpuRows(report: JsonReport): GpuRow[] {
   return rows;
 }
 
+const key = (r: GpuRow) => `${r.project}|${r.where}|${r.title}`;
+
+// La salvaguarda de §5: un @gpu verde en el run de (d) de la versión anterior que ahora da NO VERIFICADO vuelve a producto
+// con el run, antes del botón. Sin run de referencia (la 1.4 es la primera), el resumen lo dice
+export function regressions(rows: GpuRow[], previous: JsonReport): GpuRow[] {
+  const before = new Map(gpuRows(previous).map((r) => [key(r), r.verdict]));
+  return rows.filter((r) => r.verdict === CADENCE_NOT_VERIFIED && before.get(key(r)) === 'verde');
+}
+
 // El resumen para el log y el del paso: la tabla de cada test y si el job cae. Cae con un rojo de verdad (también sin
-// cadencia), con un error del informe o sin ningún @gpu; un NO VERIFICADO por cadencia no lo tumba
-export function gpuSummary(report: JsonReport, minutes?: number): { text: string; fail: boolean } {
+// cadencia), con un error del informe o sin ningún @gpu; un NO VERIFICADO por cadencia no lo tumba. Con `previous` (el
+// informe del run de (d) de la versión anterior), da la salvaguarda
+export function gpuSummary(report: JsonReport, minutes?: number, previous?: JsonReport): { text: string; fail: boolean } {
   const rows = gpuRows(report);
   const count = (v: GpuVerdict) => rows.filter((r) => r.verdict === v).length;
   const reds = rows.filter((r) => isRed(r.verdict)).length;
   const errors = (report.errors ?? []).map((e) => (e.message ?? '').split('\n')[0]);
   const cell = (s: string) => s.replace(/\|/g, '\\|');
+  const n = (x: number | null | undefined) => (x === null || x === undefined ? '—' : String(Math.round(x * 10) / 10));
   const lines = [
     '### AC-235 (d): los @gpu en macos-15',
     '',
     `${rows.length} tests (la lista de la decisión 4 son 21) · verdes ${count('verde')} · ${CADENCE_NOT_VERIFIED} ${count(CADENCE_NOT_VERIFIED)} · rojos ${reds} · saltados ${count('saltado')}` +
       (minutes === undefined ? '' : ` · ${minutes} min desde el checkout${minutes > 30 ? ': pasa de 30 min, vuelve a producto (decisión 4)' : ' (la vara: 30)'}`),
     '',
-    '| # | Proyecto | Test | Estado | Mediana entre frames (ms) | Intervalos | Duración (s) | Veredicto |',
-    '|---|---|---|---|---|---|---|---|',
-    ...rows.map((r, i) => `| ${i + 1} | ${r.project} | ${cell(`${r.where} ${r.title}`)} | ${r.status} | ${r.cadence?.median ?? '—'} | ${r.cadence?.intervals ?? 0} | ${r.durationS} | ${r.verdict} |`),
+    'La vara única (O-280): un rojo es de verdad si ≥ 90 % del tiempo del test va en frames de ≤ 34 ms; si no, NO VERIFICADO por cadencia.',
+    '',
+    '| # | Proyecto | Test | Estado | % del tiempo en frames ≤ 34 ms | p50 (ms) | p90 (ms) | Máx. (ms) | fps | Intervalos | Duración (s) | Veredicto |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...rows.map(
+      (r, i) =>
+        `| ${i + 1} | ${r.project} | ${cell(`${r.where} ${r.title}`)} | ${r.status} | ${r.cadence?.okShare == null ? '—' : n(r.cadence.okShare * 100)} | ${n(r.cadence?.p50)} | ${n(r.cadence?.p90)} | ${n(r.cadence?.max)} | ${n(r.cadence?.fps)} | ${r.cadence?.intervals ?? 0} | ${r.durationS} | ${r.verdict} |`
+    ),
     ...errors.map((e) => `\nError del informe: ${cell(e)}`)
   ];
   if (!rows.length) lines.push('', 'Ningún @gpu en el informe: no hay medida');
+  // La salvaguarda de §5: la aserción que cae en cada uno que no sale verde (un rojo en una aserción que no depende del ritmo
+  // de frames es un rojo de verdad aunque la cadencia no pase la vara: lo aplica QA mientras O-281 y O-283 no las marquen)
+  const failed = rows.filter((r) => r.verdict !== 'verde' && r.verdict !== 'saltado');
+  if (failed.length) {
+    lines.push('', '**La aserción que cae** (salvaguarda de §5: QA aplica la regla de las aserciones que no dependen del ritmo de frames):', '');
+    lines.push(...failed.map((r) => `- ${cell(`${r.where} ${r.title}`)} [${r.project}], ${r.verdict}: ${cell(r.failure ?? 'sin mensaje de error')} · ${describeStats(r.cadence)}`));
+  }
+  if (previous) {
+    const back = regressions(rows, previous);
+    lines.push(
+      '',
+      back.length
+        ? `**Salvaguarda: ${back.length} verdes en la versión anterior dan ahora ${CADENCE_NOT_VERIFIED}; vuelven a producto con el run:** ${back.map((r) => cell(`${r.where} ${r.title} [${r.project}]`)).join('; ')}`
+        : `Salvaguarda: ningún verde de la versión anterior da ahora ${CADENCE_NOT_VERIFIED}`
+    );
+  } else lines.push('', 'Salvaguarda: sin run de referencia de la versión anterior (la primera referencia es el run de la 1.4)');
   return { text: lines.join('\n'), fail: reds > 0 || errors.length > 0 || rows.length === 0 };
 }
