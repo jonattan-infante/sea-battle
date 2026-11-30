@@ -1,11 +1,28 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import * as C from '../constants';
 import { PlayerShipClass } from '../constants';
-import { World } from '../types';
+import { GameEvent, World } from '../types';
 import { createRng } from '../vec';
 import { maxHpFor as statsMaxHpFor } from '../stats';
-import { addPlayer, attack, createWorld, drainEvents, maxHpFor, moveTo, setRepair, shipOfPlayer, spawnCaptain, step } from '../world';
+import {
+  addPlayer,
+  attack,
+  createWorld,
+  drainEvents,
+  isPowerActive,
+  loadedAmmo,
+  maxHpFor,
+  moveTo,
+  selectAmmo,
+  setRepair,
+  shipOfPlayer,
+  spawnCaptain,
+  step,
+  stockWith,
+  usePower
+} from '../world';
 import { DT, percentile } from './helpers';
 
 const GAME_DIR = path.join(__dirname, '..');
@@ -99,16 +116,98 @@ describe('E0 — Arquitectura de la simulación', () => {
     expect(serialize(scripted(78))).not.toBe(a);
   });
 
+  // AC-281 (d): lo que hicieron los pertrechos en los 2 000 ticks medidos, sin el calentamiento. Sale igual en las 3
+  // repeticiones, porque la simulación es determinista y solo cambia la carga de la máquina
+  type PertrechosUse = {
+    activations: number;
+    ends: number;
+    minActivations: number; // el mínimo por jugador y poder: con ≥ 1, los 20 activan los 2 poderes dentro de lo medido
+    minEnds: number; // lo mismo con los poderes que se acaban
+    allActiveTicks: number; // ticks con los 40 poderes activos a la vez
+    specialVolleys: number;
+    specialTicks: number; // ticks con al menos una andanada de munición especial
+    powderVolleys: number;
+  };
+
+  // AC-281 (d): los 20 jugadores usan los pertrechos de la 1.4 (GDD §7b) además de las intenciones de AC-03, con un
+  // generador propio para no tocar la secuencia de AC-03. Cada uno sale con el tope de cargas (5 de cada poder y 100 de
+  // cada munición), así que no se queda sin ellas en los 110 s:
+  // - activa cada poder en cuanto puede (sin el poder activo y sin enfriamiento). Los 20 activan los 2 a la vez cada 45 s
+  //   y se les acaban a la vez 15 s después: el peor caso, con los 40 poderes activos en el mismo tick hasta un tercio del
+  //   tiempo (menos si alguno se hunde, porque hundirse acaba sus poderes y hundido no puede activarlos);
+  // - todas sus andanadas salen con munición especial: la mitad carga la calibrada y la otra mitad la ligera, y cada uno
+  //   cambia a la otra ~1 vez cada 10 s, o en cuanto se le acabe la cargada (con 100 cargas, no pasa)
+  // Las intenciones se aplican fuera del tiempo medido, como las de AC-03
+  function pertrechosDriver(world: World) {
+    const prng = createRng(11);
+    const ids = [...world.players.keys()];
+    for (const [i, id] of ids.entries()) {
+      world.players.get(id)!.stock = stockWith({ wind: C.POWER_STOCK_MAX, powder: C.POWER_STOCK_MAX, calibrated: C.AMMO_STOCK_MAX, light: C.AMMO_STOCK_MAX });
+      expect(selectAmmo(world, id, i % 2 ? 'calibrated' : 'light')).toEqual({ ok: true });
+    }
+    const keys = ids.flatMap((id) => C.POWER_IDS.map((power) => `${id}:${power}`));
+    const activations = new Map(keys.map((k) => [k, 0]));
+    const ends = new Map(keys.map((k) => [k, 0]));
+    const active = new Map(keys.map((k) => [k, false]));
+    const use: PertrechosUse = { activations: 0, ends: 0, minActivations: 0, minEnds: 0, allActiveTicks: 0, specialVolleys: 0, specialTicks: 0, powderVolleys: 0 };
+    return {
+      intents(measured: boolean) {
+        for (const id of ids) {
+          const player = world.players.get(id)!;
+          for (const power of C.POWER_IDS) {
+            if (!usePower(world, id, power).ok || !measured) continue;
+            use.activations++;
+            activations.set(`${id}:${power}`, activations.get(`${id}:${power}`)! + 1);
+          }
+          if (loadedAmmo(player) === C.NORMAL_AMMO || prng() < 1 / (10 * C.TICK_RATE)) selectAmmo(world, id, player.ammo === 'calibrated' ? 'light' : 'calibrated');
+        }
+      },
+      observe(events: GameEvent[], measured: boolean) {
+        let on = 0;
+        for (const id of ids) {
+          const player = world.players.get(id)!;
+          for (const power of C.POWER_IDS) {
+            const key = `${id}:${power}`;
+            const now = isPowerActive(world, player, power);
+            if (measured && active.get(key) && !now) {
+              use.ends++;
+              ends.set(key, ends.get(key)! + 1);
+            }
+            active.set(key, now);
+            if (now) on++;
+          }
+        }
+        if (!measured) return;
+        if (on === keys.length) use.allActiveTicks++;
+        let special = false;
+        for (const e of events) {
+          if (e.type !== 'volley') continue;
+          if (e.am) {
+            use.specialVolleys++;
+            special = true;
+          }
+          if (e.pf) use.powderVolleys++;
+        }
+        if (special) use.specialTicks++;
+      },
+      use(): PertrechosUse {
+        return { ...use, minActivations: Math.min(...activations.values()), minEnds: Math.min(...ends.values()) };
+      }
+    };
+  }
+
   // p50 y p99 del tick en 2 000 ticks (tras 200 de calentamiento del JIT) con 20 jugadores con intenciones aleatorias,
   // 20 NPC y el jefe (H-305; con el I2 encendido, el peor caso). Mismas semillas en cada llamada: la carga de la simulación
-  // es idéntica y solo cambia la de la máquina. Con el mapa que se le pase: el de hoy (1.0) o el de la 1.1 (C3)
-  function tickTimes(map: C.MapDef): { p50: number; p99: number } {
+  // es idéntica y solo cambia la de la máquina. Con el mapa que se le pase: el de hoy (1.0) o el de la 1.1 (C3). Con
+  // `pertrechos`, los jugadores los usan además (AC-281 d); sin él, AC-03 corre como antes
+  function tickTimes(map: C.MapDef, pertrechos = false): { p50: number; p99: number; use: PertrechosUse | null } {
     const world = createWorld({ seed: 3, i2: true, map });
     const boss = spawnCaptain(world);
     expect(boss).not.toBeNull();
     const rng = createRng(5);
     for (let i = 0; i < 20; i++) addPlayer(world, `p${i}`, `P${i}`);
     for (const s of world.ships.values()) s.protectedUntil = 0;
+    const driver = pertrechos ? pertrechosDriver(world) : null;
     const times: number[] = [];
     for (let t = 0; t < 2000 + 200; t++) {
       // Cada jugador envía en promedio ~1 intención/s
@@ -123,12 +222,14 @@ describe('E0 — Arquitectura de la simulación', () => {
           if (near) attack(world, id, near.id);
         }
       }
+      driver?.intents(t >= 200);
       const t0 = performance.now();
       step(world, DT);
-      drainEvents(world);
+      const events = drainEvents(world);
       if (t >= 200) times.push(performance.now() - t0);
+      driver?.observe(events, t >= 200);
     }
-    return { p50: percentile(times, 50), p99: percentile(times, 99) };
+    return { p50: percentile(times, 50), p99: percentile(times, 99), use: driver ? driver.use() : null };
   }
 
   // DT-05: la carga ajena de la máquina (otro Jest en paralelo) solo suma tiempo a un tick, nunca lo resta, así que el
@@ -143,6 +244,34 @@ describe('E0 — Arquitectura de la simulación', () => {
     console.log(`AC-03: p99 ${runs.map((r) => r.p99.toFixed(3)).join(' · ')} ms (p50 ${runs.map((r) => r.p50.toFixed(3)).join(' · ')} ms) → menor ${best.toFixed(3)} ms (mapa ${id})`);
     expect(best).toBeLessThanOrEqual(4);
   });
+
+  // AC-281 (d): el mismo método y la misma cota que AC-03, con los 20 usando los pertrechos (pertrechosDriver). La regla de
+  // carga de AC-03 vale igual: un rojo con carga media > ~12 no cuenta y se repite; por eso el log da la carga. Con 60 s de
+  // tope, un tick que se encarece acaba en la aserción de la cota, con sus 3 p99 en el log, y no en los 5 s de Jest
+  test.each([
+    [`del juego (${C.GAME_MAP.id})`, C.GAME_MAP],
+    ['1.0 (E-1)', C.MAP_1_0]
+  ])('AC-03: (AC-281 d) con el mapa %s y los 20 jugadores usando pertrechos (los 2 poderes, que se activan y se acaban, y munición especial), el menor de 3 p99 del tick (2 000 ticks cada uno) es ≤ 4 ms', (id, map) => {
+    const load = [os.loadavg()[0]];
+    const runs = [tickTimes(map, true), tickTimes(map, true), tickTimes(map, true)];
+    load.push(os.loadavg()[0]);
+    const best = Math.min(...runs.map((r) => r.p99));
+    const use = runs[0].use!;
+    console.log(
+      `AC-03 con pertrechos (AC-281 d): p99 ${runs.map((r) => r.p99.toFixed(3)).join(' · ')} ms (p50 ${runs.map((r) => r.p50.toFixed(3)).join(' · ')} ms) → menor ${best.toFixed(3)} ms (mapa ${id}); ` +
+        `pertrechos en lo medido ${JSON.stringify(use)}; carga ${load.map((l) => l.toFixed(2)).join(' → ')}`
+    );
+    // Los pertrechos se usan de verdad, y lo mismo en las 3 repeticiones
+    for (const r of runs) expect(r.use).toEqual(use);
+    expect(use.minActivations).toBeGreaterThanOrEqual(1);
+    expect(use.minEnds).toBeGreaterThanOrEqual(1);
+    expect(use.powderVolleys).toBeGreaterThan(0);
+    // percentile toma s[⌊0,99·n⌋]: con ≥ 20 de los 2 000 ticks más caros que X, el p99 pasa de X. Así, un coste por poder
+    // activo o por andanada especial no puede quedarse fuera del p99
+    expect(use.allActiveTicks).toBeGreaterThanOrEqual(20);
+    expect(use.specialTicks).toBeGreaterThanOrEqual(20);
+    expect(best).toBeLessThanOrEqual(4);
+  }, 60_000);
 
   test('AC-04: las constantes coinciden con las tablas del GDD (§4, §6, §7, §8, §9, §10, §11, §12, §13)', () => {
     // §4 Mundo
