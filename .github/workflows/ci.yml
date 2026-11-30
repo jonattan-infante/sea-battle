@@ -499,9 +499,11 @@ jobs:
 
   # AC-235 (d): los @gpu en el runner macOS de (a) (decisión 4 de «QA-90, QA-91 y QA-92»: sin el Mac, es donde corren), con
   # los 3 flags de Metal de AC-204 (d) (GPU_ARGS de playwright.config.ts en darwin) y aunque la sonda dé paravirtual: no
-  # depende de gpu-probe. Cada test escribe en el log la mediana entre frames de su corrida (e2e/gpu-cadence.ts, con el
-  # registro de rAF de e2e/cadence.ts), y gpu-verdict.ts da el veredicto de cada uno: verde; rojo con la mediana > 34 ms,
-  # NO VERIFICADO por cadencia (no tumba el job); rojo con la cadencia buena, rojo de verdad (lo tumba). No es puerta de la
+  # depende de gpu-probe. Cada test escribe en el log su cadencia (e2e/gpu-cadence.ts, con el registro de rAF de
+  # e2e/cadence.ts), y gpu-verdict.ts da el veredicto de cada uno con la vara única de O-280 (≥ 90 % del tiempo en frames
+  # de ≤ 34 ms): verde; rojo sin la vara, NO VERIFICADO por cadencia (no tumba el job); rojo con la vara, rojo de verdad (lo
+  # tumba). El resumen da la aserción que cae en cada uno (la salvaguarda de §5 de «Decisiones de Jonattan del
+  # 2026-11-30»). No es puerta de la
   # versión: sin medida, (d) sigue NO VERIFICADO (AC-289, paso 5). Sin reintentos, para que cada veredicto sea el de su
   # corrida. Sin secretos: los @gpu son de invitado y el build lleva la clave de Clerk ficticia. En el PR de la versión, y
   # a mano con mac=gpu (solo este job, su run de prueba) o mac=all. Si pasa de 30 min, vuelve a producto
@@ -705,9 +707,10 @@ jobs:
   # perfiles de red de AC-136 emulados en el navegador (e2e/remote/entry.spec.ts). Desde la 1.4, solo en el runner macOS de
   # (a) (decisión 2 de «QA-90, QA-91 y QA-92»): en Linux con llvmpipe el Δ mide el tope más un frame de cientos de ms, no
   # la descarga. En el PR de la versión, tras deploy-staging, con staging en el SHA del PR: es el veredicto. A mano
-  # (mac=entry), contra el commit que sirva staging, para probar el job. El log da la cadencia (la mediana entre frames de
-  # cada brazo), el ownOnTime de cada perfil y encoded (O-242). Con el brazo B a menos de 30 fps, NO VERIFICADO: se
-  # relanza una vez y, si se repite, vuelve a producto con el log
+  # (mac=entry), contra el commit que sirva staging, para probar el job. Partido en 3 (decisión de Jonattan del
+  # 2026-11-30; e2e/remote/entry-verdict.ts): (e1) la red, puerta; (e2) el barco propio, dato con regla; (e3) el Δ de la
+  # entrada, con la vara única de cadencia o NO VERIFICADO sin relanzar. El log da por perfil y por brazo la cadencia con la
+  # vara, el ownOnTime y encoded (O-242)
   entry-staging:
     needs: [ac235, deploy-staging]
     if: ${{ !cancelled() && needs.ac235.outputs.staging == 'true' && (needs.deploy-staging.result == 'success' || github.event_name == 'workflow_dispatch') }}
@@ -741,8 +744,10 @@ jobs:
           echo "staging sirve ${commit}; el PR es ${SHA}"
           test "$commit" = "$SHA"
           echo "STAGING_SHA=${SHA}" >> "$GITHUB_ENV"
-      # La salida pasa por redact_clerk.py: el log es público. La sesión de .auth/ no se sube nunca. Con el brazo B a menos
-      # de 30 fps (NO VERIFICADO por cadencia, e2e/cadence.ts) se relanza una vez; si se repite, el job cae con el log
+      # La salida pasa por redact_clerk.py: el log es público. La sesión de .auth/ no se sube nunca. (e) va partido en 3
+      # (decisión de Jonattan del 2026-11-30; e2e/remote/entry-verdict.ts): el job cae con un rojo de (e1), la puerta, o de
+      # (e3) con la vara de cadencia cumplida. (e3) sin la vara es NO VERIFICADO, sin relanzar, y (e2) es dato con regla: los
+      # 2 van al resumen y no tumban el job
       - name: La entrada contra staging (AC-235 e)
         shell: bash
         env:
@@ -750,17 +755,12 @@ jobs:
           E2E_CLERK_EXTERNAL_ID: sea-battle-qa
           AC227_RUNS: '20'
         run: |
-          for attempt in 1 2; do
-            set +e
-            npx playwright test -c playwright.remote.config.ts entry --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream | tee "$RUNNER_TEMP/entry-${attempt}.log"
-            code=${PIPESTATUS[0]}
-            set -e
-            if [ "$code" -ne 0 ] && [ "$attempt" = 1 ] && grep -q 'NO VERIFICADO por cadencia' "$RUNNER_TEMP/entry-1.log"; then
-              echo "AC-235 (e): NO VERIFICADO por cadencia en el intento 1; se relanza una vez"
-              continue
-            fi
-            exit "$code"
-          done
+          set +e
+          npx playwright test -c playwright.remote.config.ts entry --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream | tee "$RUNNER_TEMP/entry.log"
+          code=${PIPESTATUS[0]}
+          set -e
+          { echo '### AC-235 (e): la entrada contra staging'; echo; grep -E '^AC-235 \((e1|e2|e3)\)|^AC-235 \(e\): control' "$RUNNER_TEMP/entry.log" | sed 's/^/- /'; echo; } >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$code"
       # O-189: si staging cambió de SHA durante la medida, no vale
       - name: Staging sigue en el SHA del PR
         run: |

@@ -1,9 +1,12 @@
-// La cadencia de frames (la vara de O-157), común a AC-235 (e) y (d) en el runner macOS (decisiones 2 y 4 de «QA-90, QA-91 y
-// QA-92»): un registro de requestAnimationFrame en la página (recordFrames, para addInitScript) y su lectura. Con frames
-// largos, una medida en ms dice lo que dura un frame, no lo que mide: con la mediana entre frames por encima de 34 ms
-// (menos de 30 fps) la medida es NO VERIFICADA, ni verde ni roja
+// La cadencia de frames, común a AC-235 (e) y (d) en el runner macOS y a la regla de O-157: un registro de
+// requestAnimationFrame en la página (recordFrames, para addInitScript), su lectura y la vara única de O-280 (producto,
+// 2026-11-30, §5 de «Decisiones de Jonattan del 2026-11-30»): la ventana medida pasa si ≥ 90 % de su tiempo va en frames de
+// ≤ 34 ms (la suma de los intervalos de ≤ 34 ms entre la suma de todos). Es tiempo y no frames: en el runner macOS, tras
+// cada frame largo llega uno corto, y la mediana caía en los cortos con la escena el 74 % del tiempo por debajo de 30 fps
+// (QA-101 §3). Con marcas de rAF en múltiplos de 16,67 ms, un intervalo de 33,4 ms (2 vsyncs, 30 fps) cuenta como bueno. Una
+// medida en ms con la vara sin pasar es NO VERIFICADA, ni verde ni roja
 export const CADENCE_MAX_MS = 34;
-// El texto que busca el job entry-staging (ci.yml) para relanzar la medida de (e) una vez
+export const CADENCE_OK_SHARE = 0.9;
 export const CADENCE_NOT_VERIFIED = 'NO VERIFICADO por cadencia';
 
 export interface FrameRecorder {
@@ -57,29 +60,49 @@ export function entryFrameGaps(frames: readonly number[], firstFrameAt: number, 
   return inEntry.slice(1).map((t, i) => Math.round((t - inEntry[i]) * 10) / 10);
 }
 
-// La mediana de los ms entre frames (el percentil 50 por arriba, como pct de entry.spec.ts); NaN sin datos
-export function medianGap(gaps: readonly number[]): number {
-  if (!gaps.length) return NaN;
+// La cadencia de una ventana, de sus ms entre frames: el reparto del tiempo (okShare, la fracción del tiempo en frames de
+// ≤ 34 ms), el p50, el p90 y el máximo (percentiles por arriba, como pct de entry.spec.ts) y los fps efectivos (intervalos
+// entre segundos). Sin intervalos, todo null
+export interface CadenceStats {
+  intervals: number;
+  okShare: number | null;
+  p50: number | null;
+  p90: number | null;
+  max: number | null;
+  fps: number | null;
+}
+export function cadenceStats(gaps: readonly number[]): CadenceStats {
+  if (!gaps.length) return { intervals: 0, okShare: null, p50: null, p90: null, max: null, fps: null };
   const s = [...gaps].sort((a, b) => a - b);
-  return s[Math.ceil(s.length / 2) - 1];
+  const at = (q: number) => s[Math.max(0, Math.ceil(q * s.length) - 1)];
+  const total = s.reduce((a, b) => a + b, 0);
+  const ok = s.filter((g) => g <= CADENCE_MAX_MS).reduce((a, b) => a + b, 0);
+  const r = (x: number) => Math.round(x * 10) / 10;
+  return { intervals: s.length, okShare: total > 0 ? ok / total : null, p50: at(0.5), p90: at(0.9), max: s[s.length - 1], fps: total > 0 ? r((s.length * 1000) / total) : null };
 }
 
-// El veredicto de un @gpu en el runner macOS (AC-235 d, decisión 4): verde si pasa; si cae, NO VERIFICADO por cadencia con
-// la mediana por encima de 34 ms, y rojo de verdad con la cadencia buena. Un rojo sin cadencia medida (cayó antes de pintar
-// un frame) cuenta como rojo: no se tapa ningún fallo
+// La vara única: ≥ 90 % del tiempo de la ventana en frames de ≤ 34 ms. Sin intervalos no pasa (no hay medida)
+export const passesCadence = (c: CadenceStats | null | undefined): boolean => !!c && c.okShare !== null && c.okShare >= CADENCE_OK_SHARE;
+export const describeStats = (c: CadenceStats | null | undefined): string =>
+  !c || c.okShare === null
+    ? 'sin frames'
+    : `${(c.okShare * 100).toFixed(1)} % del tiempo en frames de ≤ ${CADENCE_MAX_MS} ms (vara ≥ ${CADENCE_OK_SHARE * 100} %), p50 ${c.p50} / p90 ${c.p90} / máx. ${c.max} ms, ${c.fps} fps, ${c.intervals} intervalos`;
+
+// El veredicto de un @gpu en el runner macOS (AC-235 d, decisión 4, con la vara única de O-280): verde si pasa; si cae, NO
+// VERIFICADO por cadencia si su ventana no pasa la vara, y rojo de verdad si la pasa. Un rojo sin cadencia medida (cayó
+// antes de pintar un frame) cuenta como rojo: no se tapa ningún fallo
 export type GpuVerdict = 'verde' | 'saltado' | typeof CADENCE_NOT_VERIFIED | 'rojo' | 'rojo sin cadencia';
-export function gpuVerdict(status: string, expectedStatus: string, median: number): GpuVerdict {
+export function gpuVerdict(status: string, expectedStatus: string, c: CadenceStats | null | undefined): GpuVerdict {
   if (status === expectedStatus) return status === 'skipped' ? 'saltado' : 'verde';
-  if (Number.isNaN(median)) return 'rojo sin cadencia';
-  return median > CADENCE_MAX_MS ? CADENCE_NOT_VERIFIED : 'rojo';
+  if (!c || !c.intervals) return 'rojo sin cadencia';
+  return passesCadence(c) ? 'rojo' : CADENCE_NOT_VERIFIED;
 }
 export const isRed = (v: GpuVerdict) => v === 'rojo' || v === 'rojo sin cadencia';
 
 // Lo que e2e/gpu-cadence.ts deja de cada @gpu: el adjunto del informe JSON y la línea del log
 export const CADENCE_ATTACHMENT = 'cadence';
 export const CADENCE_LOG = 'AC-235 (d) cadencia';
-export interface GpuCadence {
-  intervals: number; // ms entre frames registrados
-  median: number | null; // null sin frames
-  maxMs: number;
+export interface GpuCadence extends CadenceStats {
+  maxMs: number; // la vara: CADENCE_MAX_MS
+  okShareMin: number; // y CADENCE_OK_SHARE
 }

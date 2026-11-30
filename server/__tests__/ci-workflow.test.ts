@@ -347,9 +347,11 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(steps[before]).toContain('echo "STAGING_SHA=${SHA}" >> "$GITHUB_ENV"');
     expect(steps[measure + 1]).toMatch(/^name: Staging sigue en el SHA del PR\n/);
     expect(steps[measure + 1]).toContain('test "$commit" = "$STAGING_SHA"');
-    // NO VERIFICADO por cadencia: un solo intento más, y solo por eso
-    expect(steps[measure]).toContain('for attempt in 1 2; do');
-    expect(steps[measure]).toContain(`[ "$attempt" = 1 ] && grep -q 'NO VERIFICADO por cadencia' "$RUNNER_TEMP/entry-1.log"`);
+    // (e) partido en 3 (decisión de Jonattan del 2026-11-30): un solo intento; (e3) sin la vara es NO VERIFICADO sin relanzar.
+    // *Cambiado a propósito:* antes se relanzaba una vez por cadencia. El resumen da las líneas de (e1), (e2) y (e3)
+    expect(steps[measure]).not.toContain('for attempt');
+    expect(steps[measure]).not.toContain('NO VERIFICADO por cadencia');
+    expect(steps[measure]).toContain(`grep -E '^AC-235 \\((e1|e2|e3)\\)|^AC-235 \\(e\\): control' "$RUNNER_TEMP/entry.log"`);
     expect(steps[measure]).toContain('exit "$code"');
     const gate = job('ac235');
     expect(gate).toContain('if [ "$EVENT" = pull_request ]; then all=true; staging=true;');
@@ -396,8 +398,8 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
       expect(withSecret).toHaveLength(1);
       expect(withSecret[0]).toContain('CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}');
       expect(withSecret[0]).toContain('shell: bash');
-      // (e) guarda además la salida ya tapada en RUNNER_TEMP, que no se sube, para ver si relanza por cadencia
-      expect(withSecret[0]).toMatch(/2>&1 \| python3 -u scripts\/ci\/redact_clerk\.py stream( \| tee "\$RUNNER_TEMP\/entry-\$\{attempt\}\.log")?$/m);
+      // (e) guarda además la salida ya tapada en RUNNER_TEMP, que no se sube, para el resumen de (e1), (e2) y (e3)
+      expect(withSecret[0]).toMatch(/2>&1 \| python3 -u scripts\/ci\/redact_clerk\.py stream( \| tee "\$RUNNER_TEMP\/entry\.log")?$/m);
       const check = steps.findIndex((s) => s.includes('redact_clerk.py check'));
       expect(steps[check - 1]).toContain('redact_clerk.py redact');
       const uploads = steps.map((s, i) => [s, i] as const).filter(([s]) => s.includes('actions/upload-artifact'));
