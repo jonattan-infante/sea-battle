@@ -1,8 +1,9 @@
 // Humo y fuego de vida baja en móvil (VFX-SPEC §0.4 y §6, D32): son información de daño (AC-104), así que no se
 // recortan con la calidad baja (tasa y vida completas). A cambio, humo en ≤ 12 barcos y fuego en ≤ 4, los más cercanos
 // al centro de la pantalla. Escenas sintéticas del runtime (src/client/synthetic-scene.ts) en el proyecto móvil.
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { enterGame } from './helpers';
+import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 const PUFF = 7; // SHAPE.puff: bocanada de humo de daño (P_ALPHA)
 const FLAME = 8; // SHAPE.damageFlame: cuerpo de llama en P_ALPHA (el núcleo va en P_ADD)

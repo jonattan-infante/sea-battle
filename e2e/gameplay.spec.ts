@@ -1,4 +1,4 @@
-import { Browser, expect, Page, test } from '@playwright/test';
+import { Browser, expect, Page } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { HINTS } from '../src/client/hints';
 import { SHIP_CLASSES } from '../src/game/constants';
@@ -6,6 +6,7 @@ import { AMBUSH_POINT, BLIND_GUNNER_POINT, SHOWCASE_POINT } from '../server/scen
 import { clickWater, dialogsOf, enterGame, expectMoored, hud, me, ships, trackSocket, waitFor } from './helpers';
 import { intentNames } from './net';
 import { OwnServer, startOwnServer } from './own-server';
+import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 // Agua abierta dentro de la zona segura, al norte del puerto de D92 (el borde de su unión llega a z = 30): ahí empiezan las
 // pruebas del clic que antes salían del anillo de aparición de la 1.0 (AC-210)

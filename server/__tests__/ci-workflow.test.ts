@@ -268,7 +268,9 @@ describe('AC-234: e2e de invitado sin Clerk', () => {
 // staging, tras deploy-staging; (f) las capturas de Clerk, tapadas. Ningún secreto de Railway, y los de Clerk solo en
 // el paso que los usa
 describe('AC-235: lo que medía el Mac, en la CI', () => {
-  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging', 'entry-staging-mac'];
+  // *Cambiado a propósito con la 1.4 (decisiones 2 y 4 de «QA-90, QA-91 y QA-92»):* (e) solo en macOS, sin
+  // entry-staging-mac, y (d), los @gpu en macOS (gpu-tests)
+  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging', 'gpu-tests'];
   const stepsOf = (name: string) => job(name).split(/\n {6}- /);
 
   test('ac235: el PR de una versión (hacia main, desde este repo, con la etiqueta staging) o a mano; nunca cualquier PR', () => {
@@ -284,7 +286,8 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(gate).toMatch(/permissions: \{\}/);
     for (const name of JOBS.slice(1, 4)) expect(job(name)).toMatch(/^ {4}needs: ac235$/m);
     for (const name of ['ac90-relative', 'clerk-captures']) expect(job(name)).toContain("if: needs.ac235.outputs.all == 'true'");
-    expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all\]\n {8}default: 'no'$/m);
+    // entry: (e) a mano; gpu: solo (d), para su run de prueba
+    expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all, entry, gpu\]\n {8}default: 'no'$/m);
     // O-186 (QA-85): un solo workflow_dispatch, con e2e (AC-234) primero y después mac y baseline. *Cambiado a propósito con
     // AC-142 en la CI:* al final, stress
     expect(CI.match(/^ {2}workflow_dispatch:$/gm)).toHaveLength(1);
@@ -294,6 +297,7 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
 
   test('(a) en macos-15, con la clasificación de gpu_probe.py y sin fallar si no hay GPU real', () => {
     const probe = job('gpu-probe');
+    expect(probe).toContain("if: needs.ac235.outputs.probe == 'true'"); // todo menos mac=gpu
     expect(probe).toContain('runs-on: macos-15');
     expect(probe).toContain('npx tsx scripts/ci/gpu-probe.ts | tee "$RUNNER_TEMP/gpu.jsonl"');
     expect(probe).toContain('python3 -B scripts/ci/gpu_probe.py < "$RUNNER_TEMP/gpu.jsonl"');
@@ -318,38 +322,84 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(script).toContain("startScene('standard', { cannonLevel: 3, families: true })");
   });
 
-  test('(e) tras deploy-staging, con staging en el SHA del PR, Linux primero y el macOS solo si Linux cae', () => {
+  // *Cambiado a propósito con la 1.4 (decisión 2 de «QA-90, QA-91 y QA-92»):* (e) corre siempre en el runner macOS de (a),
+  // sin Linux primero, con la cadencia al log (NO VERIFICADO con el brazo B a menos de 30 fps, que se relanza una vez). A
+  // mano (mac=entry), contra el commit que sirva staging, para probar el job; el veredicto es el del PR de la versión
+  test('(e) solo en macos-15, tras deploy-staging en el PR de la versión o a mano con mac=entry, con el SHA de staging al empezar y al terminar', () => {
     const e = job('entry-staging');
+    expect(CI).not.toMatch(/^ {2}entry-staging-mac:$/m);
+    expect(e).toMatch(/^ {4}runs-on: macos-15$/m);
+    expect(e).not.toMatch(/llvmpipe|libegl|EGL_PLATFORM/);
     expect(e).toMatch(/^ {4}needs: \[ac235, deploy-staging\]$/m);
-    expect(e).toContain("if: needs.ac235.outputs.staging == 'true' && needs.deploy-staging.result == 'success'");
-    expect(e).toContain('test "$commit" = "$SHA"');
+    expect(e).toContain("if: ${{ !cancelled() && needs.ac235.outputs.staging == 'true' && (needs.deploy-staging.result == 'success' || github.event_name == 'workflow_dispatch') }}");
     expect(e).toContain("AC227_RUNS: '20'");
     expect(e).toContain('REMOTE_STAGING_HOSTS: sea-battle-staging.up.railway.app');
-    const mac = job('entry-staging-mac');
-    expect(mac).toContain("if: ${{ !cancelled() && needs.entry-staging.result == 'failure' }}");
-    expect(mac).toContain('runs-on: macos-15');
     // O-189 (QA-85): un push durante la medida cancela la que esté en curso, en vez de lanzar otra con el mismo usuario
     // QA a la vez, y el SHA de staging se comprueba al empezar y al terminar
-    for (const j of [e, mac]) {
-      expect(j).toMatch(/^ {4}concurrency:\n {6}group: entry-staging\n {6}cancel-in-progress: true$/m);
-      const steps = j.split(/\n {6}- /);
-      const measure = steps.findIndex((s) => s.startsWith('name: La entrada contra staging'));
-      expect(steps.findIndex((s) => s.startsWith('name: Staging sirve el SHA del PR'))).toBeLessThan(measure);
-      expect(steps[measure + 1]).toMatch(/^name: Staging sigue en el SHA del PR\n/);
-      expect(steps[measure + 1]).toContain('test "$commit" = "$SHA"');
-    }
+    expect(e).toMatch(/^ {4}concurrency:\n {6}group: entry-staging\n {6}cancel-in-progress: true$/m);
+    const steps = e.split(/\n {6}- /);
+    const measure = steps.findIndex((x) => x.startsWith('name: La entrada contra staging'));
+    const before = steps.findIndex((x) => x.startsWith('name: Staging sirve el SHA del PR'));
+    expect(before).toBeLessThan(measure);
+    expect(steps[before]).toContain('SHA: ${{ github.event.pull_request.head.sha }}');
+    expect(steps[before]).toContain('test "$commit" = "$SHA"');
+    expect(steps[before]).toContain('if [ -z "$SHA" ]; then SHA="$commit";'); // a mano, el que sirva staging
+    expect(steps[before]).toContain('echo "STAGING_SHA=${SHA}" >> "$GITHUB_ENV"');
+    expect(steps[measure + 1]).toMatch(/^name: Staging sigue en el SHA del PR\n/);
+    expect(steps[measure + 1]).toContain('test "$commit" = "$STAGING_SHA"');
+    // (e) partido en 3 (decisión de Jonattan del 2026-11-30): un solo intento; (e3) sin la vara es NO VERIFICADO sin relanzar.
+    // *Cambiado a propósito:* antes se relanzaba una vez por cadencia. El resumen da las líneas de (e1), (e2) y (e3)
+    expect(steps[measure]).not.toContain('for attempt');
+    expect(steps[measure]).not.toContain('NO VERIFICADO por cadencia');
+    expect(steps[measure]).toContain(`grep -E '^AC-235 \\((e1|e2|e3)\\)|^AC-235 \\(e\\): control' "$RUNNER_TEMP/entry.log"`);
+    expect(steps[measure]).toContain('exit "$code"');
     const gate = job('ac235');
-    expect(gate).toContain('if [ "$EVENT" = pull_request ]; then all=true; staging=true;'); // a mano, nunca (e)
+    expect(gate).toContain('if [ "$EVENT" = pull_request ]; then all=true; staging=true;');
+    expect(gate).toContain('[ "$MAC" = entry ] && staging=true || staging=false;'); // a mano, solo con mac=entry
+  });
+
+  // AC-235 (d) (decisión 4): los @gpu en el runner macOS de (a), aunque la sonda dé paravirtual, con la cadencia de cada test
+  // al log y el veredicto de gpu-verdict.ts (un NO VERIFICADO por cadencia no tumba el job; un rojo de verdad, sí)
+  test('(d) los @gpu en macos-15 sin depender de la sonda, sin reintentos, con el veredicto por test y sin secretos', () => {
+    const d = job('gpu-tests');
+    expect(d).toMatch(/^ {4}needs: ac235$/m); // no gpu-probe: corre aunque dé paravirtual
+    expect(d).toContain("if: needs.ac235.outputs.gpu == 'true'");
+    expect(d).toMatch(/^ {4}runs-on: macos-15$/m);
+    // Sin los comentarios del job siguiente, que job() arrastra (el de ac90-relative cita llvmpipe)
+    expect(d.split('\n').filter((l) => !/^ {2}#/.test(l)).join('\n')).not.toMatch(/llvmpipe|ubuntu|EGL_PLATFORM|secrets\./);
+    expect(d).toContain('for flag in --use-angle=metal --enable-gpu-rasterization --ignore-gpu-blocklist; do grep -q -- "$flag" "$RUNNER_TEMP/webgl.txt"; done');
+    expect(d).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk');
+    const steps = stepsOf('gpu-tests');
+    const run = steps.findIndex((x) => x.startsWith('name: Los @gpu (AC-235 d)'));
+    expect(steps[run]).toContain('npx playwright test --grep @gpu --retries=0 --reporter=list,json ||');
+    expect(steps[run]).toContain('PLAYWRIGHT_JSON_OUTPUT_FILE: gpu-report.json');
+    expect(steps[run + 1]).toMatch(/^name: Veredicto por test \(AC-235 d\)\n/);
+    expect(steps[run + 1]).toContain('shell: bash'); // pipefail: el tee no tapa el código de salida
+    expect(steps[run + 1]).toContain('npx tsx scripts/ci/gpu-verdict.ts gpu-report.json | tee -a "$GITHUB_STEP_SUMMARY"');
+    expect(d).toMatch(/retention-days: 7$/m);
+    // La sonda de GPU de los GPU_ARGS de darwin: los 3 flags de Metal de AC-204 (d)
+    const config = fs.readFileSync(path.join(__dirname, '..', '..', 'playwright.config.ts'), 'utf8');
+    expect(config).toContain("? ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist']");
+    const gate = job('ac235');
+    expect(gate).toContain('then all=true; staging=true; gpu=true; probe=true;'); // en el PR de la versión
+    expect(gate).toContain('case "$MAC" in all|gpu) gpu=true ;; *) gpu=false ;; esac; [ "$MAC" = gpu ] && probe=false || probe=true;');
+    // Los specs con @gpu toman test de e2e/gpu-cadence.ts, que deja la cadencia de cada uno
+    const e2e = path.join(__dirname, '..', '..', 'e2e');
+    for (const f of fs.readdirSync(e2e).filter((n) => n.endsWith('.spec.ts'))) {
+      const src = fs.readFileSync(path.join(e2e, f), 'utf8');
+      if (/test\([`'"][^\n]*@gpu/.test(src)) expect([f, src.includes("import { test } from './gpu-cadence';")]).toEqual([f, true]);
+    }
   });
 
   test('los secretos de Clerk solo en el paso que los usa, salida por redact_clerk.py, y nada se sube sin tapar y comprobar', () => {
-    for (const name of ['clerk-captures', 'entry-staging', 'entry-staging-mac']) {
+    for (const name of ['clerk-captures', 'entry-staging']) {
       const steps = stepsOf(name);
       const withSecret = steps.filter((s) => /secrets\./.test(s));
       expect(withSecret).toHaveLength(1);
       expect(withSecret[0]).toContain('CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}');
       expect(withSecret[0]).toContain('shell: bash');
-      expect(withSecret[0]).toMatch(/2>&1 \| python3 -u scripts\/ci\/redact_clerk\.py stream$/m);
+      // (e) guarda además la salida ya tapada en RUNNER_TEMP, que no se sube, para el resumen de (e1), (e2) y (e3)
+      expect(withSecret[0]).toMatch(/2>&1 \| python3 -u scripts\/ci\/redact_clerk\.py stream( \| tee "\$RUNNER_TEMP\/entry\.log")?$/m);
       const check = steps.findIndex((s) => s.includes('redact_clerk.py check'));
       expect(steps[check - 1]).toContain('redact_clerk.py redact');
       const uploads = steps.map((s, i) => [s, i] as const).filter(([s]) => s.includes('actions/upload-artifact'));

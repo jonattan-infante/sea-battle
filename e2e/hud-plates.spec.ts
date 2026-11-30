@@ -6,9 +6,10 @@
 // ≥ 16 px vuelve con opacidad 1 en ≤ 250 ms. Servidor sin NPC: 0 commits de React durante el recorrido (AD-20).
 // D41: los avisos también son bloques. El recorrido pasa por la columna de avisos con «Zona segura» visible, y un aviso
 // que entra sobre una placa quieta la oculta desde el primer frame en que se pinta (y vuelve en ≤ 250 ms cuando sale).
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { commits, enterGame, installCommitCounter } from './helpers';
+import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 const EMPTY = `http://localhost:${PORTS.empty}`;
 
