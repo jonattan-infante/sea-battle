@@ -1,0 +1,90 @@
+{
+ "_source": "run 46337978636 (AC-235 d, macos-15), artefacto gpu-tests-macos-15, gpu-report.json: solo hud-plates.spec.ts:322 y :349, con su último resultado (estado, duración, adjunto de cadencia y errores; en las pilas, la ruta del runner pasa a relativa)",
+ "suites": [
+  {
+   "title": "hud-plates.spec.ts",
+   "specs": [],
+   "suites": [
+    {
+     "title": "recorte",
+     "specs": [
+      {
+       "title": "AD-32 (1440×900): ninguna placa se cruza con el minimapa, su pie del sector, la barra de acciones ni los avisos (también uno que entra); vuelve en ≤ 250 ms @gpu",
+       "file": "hud-plates.spec.ts",
+       "line": 322,
+       "tags": [
+        "gpu"
+       ],
+       "tests": [
+        {
+         "projectName": "desktop",
+         "expectedStatus": "passed",
+         "results": [
+          {
+           "status": "failed",
+           "duration": 35463,
+           "attachments": [
+            {
+             "name": "cadence",
+             "contentType": "application/json",
+             "body": "eyJpbnRlcnZhbHMiOjkzMCwib2tTaGFyZSI6MC4zNTcxNTY2NzU3MDQ3MTMxNiwicDUwIjoxNi43LCJwOTAiOjgzLjMsIm1heCI6NDk5LjksImZwcyI6MjcuNywibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+            }
+           ],
+           "errors": [
+            {
+             "message": "Error: action-bar: vuelta en ≤ 250 ms\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m250\u001b[39m\nReceived:    \u001b[31m254.10000000003492\u001b[39m\n\n  309 |     expect.soft(r.minSep, `${r.block}: separación ≥ 8 px ±1 (${r.worst})`).toBeGreaterThanOrEqual(7);\n  310 |     expect.soft(r.returnMs, `${r.block}: vuelta con opacidad 1`).not.toBeNull();\n> 311 |     expect.soft(r.returnMs ?? Infinity, `${r.block}: vuelta en ≤ 250 ms`).toBeLessThanOrEqual(250);\n      |                                                                           ^\n  312 |     if (desktop) {\n  313 |       expect.soft(r.minimap?.coordsInside, 'el sector queda dentro del minimapa').toBe(true);\n  314 |       expect.soft(Math.abs((r.minimap?.w ?? 0) - 184), 'minimapa de 184 px de ancho (±4, AD-16)').toBeLessThanOrEqual(4);\n    at expectAd32 (e2e/hud-plates.spec.ts:311:75)\n    at e2e/hud-plates.spec.ts:331:5"
+            },
+            {
+             "message": "Error: AD-20: 0 commits de React durante el recorrido\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n\n  316 |     }\n  317 |   }\n> 318 |   expect.soft(commitDelta, 'AD-20: 0 commits de React durante el recorrido').toBe(0);\n      |                                                                              ^\n  319 | }\n  320 |\n  321 | test.describe('Placas y HUD', () => {\n    at expectAd32 (e2e/hud-plates.spec.ts:318:78)\n    at e2e/hud-plates.spec.ts:331:5"
+            }
+           ],
+           "stdout": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "title": "AD-32 (390×844) @mobile: ninguna placa se cruza con el minimapa, Atacar ni los avisos (también uno que entra); vuelve en ≤ 250 ms @gpu",
+       "file": "hud-plates.spec.ts",
+       "line": 349,
+       "tags": [
+        "mobile:",
+        "gpu"
+       ],
+       "tests": [
+        {
+         "projectName": "mobile",
+         "expectedStatus": "passed",
+         "results": [
+          {
+           "status": "failed",
+           "duration": 39121,
+           "attachments": [
+            {
+             "name": "cadence",
+             "contentType": "application/json",
+             "body": "eyJpbnRlcnZhbHMiOjk5Niwib2tTaGFyZSI6MC4zMTQ1Nzc0OTA4NDQxNTk3LCJwNTAiOjE2LjcsInA5MCI6NjYuOCwibWF4IjoyMDAsImZwcyI6MjYuNywibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+            }
+           ],
+           "errors": [
+            {
+             "message": "Error: AD-20: 0 commits de React durante el recorrido\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n\n  316 |     }\n  317 |   }\n> 318 |   expect.soft(commitDelta, 'AD-20: 0 commits de React durante el recorrido').toBe(0);\n      |                                                                              ^\n  319 | }\n  320 |\n  321 | test.describe('Placas y HUD', () => {\n    at expectAd32 (e2e/hud-plates.spec.ts:318:78)\n    at e2e/hud-plates.spec.ts:358:5"
+            },
+            {
+             "message": "Error: aviso 1: la placa vuelve en ≤ 250 ms cuando el aviso sale\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m250\u001b[39m\nReceived:    \u001b[31m277.4000000000233\u001b[39m\n\n  291 |     expect.soft(r.violations, `aviso ${i + 1}: placa oculta desde el primer frame del aviso (${r.worst})`).toBe(0);\n  292 |     expect.soft(r.unmarked, `aviso ${i + 1}: el aviso es un bloque del HUD (data-hud-block, D41) en todos sus frames`).toBe(0);\n> 293 |     expect.soft(r.returnMs ?? Infinity, `aviso ${i + 1}: la placa vuelve en ≤ 250 ms cuando el aviso sale`).toBeLessThanOrEqual(250);\n      |                                                                                                             ^\n  294 |   }\n  295 | }\n  296 |\n    at expectEntering (e2e/hud-plates.spec.ts:293:109)\n    at e2e/hud-plates.spec.ts:359:5"
+            }
+           ],
+           "stdout": []
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "errors": []
+}

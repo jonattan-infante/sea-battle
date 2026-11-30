@@ -29,7 +29,7 @@ import { NO_FAMILY } from '../../src/game/constants';
 import { SHIP_GLB } from '../../src/client/models/ship-glb';
 import { entryOf, MIN_FRAME_MS, slowFrames, waitFor } from '../helpers';
 import { CADENCE_NOT_VERIFIED, describeStats, entryFrameGaps, recordFrames } from '../cadence';
-import { EntryRun, networkOf, pct, profileVerdict } from './entry-verdict';
+import { cacheFrameGaps, describeE1, EntryRun, networkOf, pct, profileVerdict } from './entry-verdict';
 import { baseUrl, notVerified, stateFile } from './env';
 import { health, saveRun, waitForGame } from './game';
 
@@ -188,6 +188,7 @@ async function once(browser: Browser, own: Own, profile: Profile, arm: Run['arm'
       transfer: timing.es.reduce((n, e) => n + e.transfer, 0),
       encoded: timing.es.reduce((n, e) => n + e.encoded, 0),
       frameGaps: entryFrameGaps(timing.frames, entry.firstFrameAt, entry.shownAt),
+      cacheFrameGaps: cacheFrameGaps(timing.frames, timing.es), // O-307 (a): la ventana de las 10
       encodings: [...encodings]
     };
   } finally {
@@ -242,7 +243,7 @@ test.describe('AC-235 (e): la entrada de AC-227 (c) contra el despliegue', () =>
       console.log(`AC-235 (e) ${profile}: ${JSON.stringify(summary)}`);
       console.log(
         [
-          `AC-235 (e1) ${profile}: ${v.e1.pass ? 'verde' : 'ROJO'} · GLB propio ${v.e1.ownBytes} B (≤ ${v.e1.ownLimit}) · las 10 en caché p95 ${v.e1.cacheP95} ms${v.e1.cacheGated ? ` (≤ ${v.e1.cacheLimit}, puerta)` : ' (dato)'}`,
+          describeE1(profile, v.e1), // O-307: la cadencia de la ventana de las 10, la red y el caso de (b)
           `AC-235 (e2) ${profile}: ${v.e2.onTime} de ${v.e2.of} corridas del brazo B ≤ 500 ms, mediana ${v.e2.median} ms${v.e2.rule ? (v.e2.rule.pass ? ` · cumple (≥ ${v.e2.rule.min})` : ` · NO CUMPLE (≥ ${v.e2.rule.min}): hallazgo P2 de una 1.4.x`) : ' (dato)'}`,
           `AC-235 (e3) ${profile}: Δ p95 ${v.e3.deltaP95} ms (≤ ${v.e3.limit}) → ${v.e3.verdict} · cadencia del brazo B: ${summary.e3.cadenceText.B} · del brazo hoy: ${summary.e3.cadenceText.hoy}`
         ].join('\n')
