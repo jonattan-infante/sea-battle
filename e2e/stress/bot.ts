@@ -7,20 +7,21 @@
 // - Una parada medida por minuto: stop, espera a velocidad 0 y moveTo (el único moveTo con observable, AC-14 b).
 // - Pertrechos (1.4, O-259): al empezar cada combate cargan la calibrada o la ligera y, al acabarlo, vuelven a la rasa; en
 //   combate usan un poder en cuanto tienen una carga y no está en enfriamiento; el de PvE, además, el Viento al navegar sin
-//   objetivo atacado a más de 150 m de su destino (un objetivo o el puerto); compran un lote de lo que gastaron; y como
+//   objetivo atacado a más de 150 m de su destino (un objetivo o el puerto); compran un lote de lo que gastaron (el de PvE,
+//   el de Viento en cuanto puede pagarlo, O-303); y como
 //   mucho 1 vez por minuto mandan a propósito un usePower que el servidor rechaza con un texto de D146 (en enfriamiento o,
 //   sin ningún poder en marcha, sin cargas).
 // - Fin (O-257): sueltan el objetivo y esperan en la zona, parados, a que caduque su marca de bajo fuego; solo entonces dan
 //   su último frame (lastMe), porque el barco sigue 10 s en el mundo tras desconectarse (AC-96).
 // Cada orden medida (attack, repair, respawn, buy y el moveTo de la parada) va sola en vuelo y se cierra con el primer
 // frame que la refleja (respondida), con un aviso del servidor (rechazada por una regla) o, pasado 1 s, como perdida. Un
-// attack sin reflejo queda anulado solo si el primer frame tras el envío ya muestra una condición con la que una regla lo
-// termina sin aviso (O1 de AC-142, `cancelReason`); un moveTo o un repair, si el barco se hunde antes (caso b2, O-27), y
+// attack sin reflejo queda anulado solo si el frame que se lee, el primero construido ≥ 1 tick después del envío en el reloj
+// del servidor (O-304 b1), ya muestra una condición con la que una regla lo termina sin aviso (O1 de AC-142, `cancelReason`); un moveTo o un repair, si el barco se hunde antes (caso b2, O-27), y
 // un respawn o un buy, nunca. Una cubeta local igual a la del servidor (AC-06) marca las órdenes que la excederían:
 // serían culpa del bot, no del servidor
 import { performance } from 'perf_hooks';
 import { io, Socket } from 'socket.io-client';
-import { ATTACK_MAX_DISTANCE, INTENT_BURST, INTENT_RATE_PER_SECOND, MAX_UPGRADE_LEVEL, NORMAL_AMMO, AmmoId, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, POWER_COOLDOWN, POWER_DURATION, POWER_IDS, POWER_PRICE, SAFE_ZONE_RADIUS, SHIP_CLASSES, SPECIAL_AMMO_IDS, StockId, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
+import { ATTACK_MAX_DISTANCE, INTENT_BURST, INTENT_RATE_PER_SECOND, MAX_UPGRADE_LEVEL, NORMAL_AMMO, AmmoId, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, POWER_COOLDOWN, POWER_DURATION, POWER_IDS, POWER_PRICE, SAFE_ZONE_RADIUS, SHIP_CLASSES, SPECIAL_AMMO_IDS, StockId, TICK_RATE, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
 import { activeLevels, levelsOf, stockPrice } from '../../src/game/stats';
 import { C2S, S2C, shopItemId } from '../../src/game/protocol';
 import type { Notice, PlayerView, ServerFrame, ShipSnapshot, Welcome } from '../../src/game/types';
@@ -38,6 +39,11 @@ export interface OrderRecord {
   outcome: Outcome;
   latencyMs?: number;
   reason?: string;
+  // O-304 (a), solo en un attack: su objetivo, la f.t del frame que leyó (b1) (null si ninguno contó antes del cierre) y lo
+  // que dio cancelReason en él (null: nada que lo anulase, o ningún frame leído)
+  targetId?: string;
+  frameT?: number | null;
+  cancelReason?: string | null;
 }
 
 export interface BotConfig {
@@ -68,6 +74,11 @@ const STALL_WINDOW_MS = 10_000;
 const STALL_MIN_GAIN = 0.1;
 const BUY_FROM_GOLD = 300;
 const RESTOCK_FROM_GOLD = POWER_IDS.length * POWER_PRICE; // O-259: sin cargas de un poder, al puerto si le alcanza para los 2 lotes
+// O-303 (QA-105; producto, 2026-11-30): el de PvE sin cargas de Viento va al puerto a por 1 lote de Viento con lo que cuesta
+// (100), y no solo con los 200 de RESTOCK_FROM_GOLD: así usa el Viento al navegar. El de PvP y la Pólvora siguen con los 200
+const WIND_RESTOCK_FROM_GOLD = POWER_PRICE;
+// O-304 (b1), producto 2026-11-30: un frame cuenta si se construyó ≥ 1 tick después del envío en el reloj del servidor
+const READ_AFTER_S = 1 / TICK_RATE;
 const STORES_EVERY_MS = 5000; // 1.4: en combate, un poder cada 5 s si le quedan cargas (AC-280 c y d)
 // Producto (oficial del #137, 2026-11-30): el de PvE usa también el Viento al navegar a más de 150 m de su destino
 const WIND_FROM_M = 150;
@@ -128,7 +139,9 @@ interface Pending {
   targetId?: string;
   repairWas?: boolean;
   item?: ShopChoice;
-  cancelReason?: string | null; // attack: lo que mostró el primer frame tras el envío (undefined: aún no llegó)
+  cancelReason?: string | null; // attack: lo que mostró el frame que se lee (undefined: aún no llegó ninguno que cuente)
+  sentT?: number; // O-304 (b1): la hora del envío en el reloj del servidor (serverNow)
+  frameT?: number; // O-304 (a): la f.t del frame que se leyó
 }
 
 // Una mejora lleva su barco (1.3; GDD §13): el bot mejora el que navega. Un lote de pertrechos lleva sus cargas de antes, para
@@ -165,10 +178,14 @@ export interface ExitState {
 // (STARTER_STOCK), así que 0 es que las gastó
 export function spentLot(me: Pick<PlayerView, 'gold' | 'stock'>): ShopChoice | null {
   for (const id of SPENT_ORDER) {
-    const price = stockPrice(id);
-    if ((me.stock[id] ?? 0) === 0 && price <= me.gold) return { itemId: shopItemId({ kind: 'stock', id }), price, stock: { id, before: 0 } };
+    if ((me.stock[id] ?? 0) === 0 && stockPrice(id) <= me.gold) return stockLot(id);
   }
   return null;
+}
+
+// El lote de un pertrecho que se tiene a 0
+function stockLot(id: StockId): ShopChoice {
+  return { itemId: shopItemId({ kind: 'stock', id }), price: stockPrice(id), stock: { id, before: 0 } };
 }
 
 // Lo más barato que puede pagar (mejoras del barco activo al nivel siguiente, con su precio por barco, y barcos que no tiene)
@@ -250,6 +267,9 @@ export class Bot {
   readonly pvpDeathsAt: number[] = []; // hundido por un jugador (lo cuenta la víctima)
   readonly npcKillsAt: number[] = []; // NPC hundido por este bot (lo cuenta quien hunde)
   readonly purchasesAt: number[] = [];
+  readonly windPurchasesAt: number[] = []; // O-303: compras de Viento respondidas
+  readonly windWithoutChargesAt: number[] = []; // O-303: el Viento al navegar que no salió por no tener cargas (≤ 1 cada 5 s)
+  private nextWindMissAt = 0;
   readonly unsavedAt: number[] = [];
   readonly disconnects: { at: number; reason: string }[] = [];
   readonly ruleRejections: Record<string, number> = {}; // avisos de órdenes de carga (objetivo protegido, etc.)
@@ -428,7 +448,11 @@ export class Bot {
     switch (p.kind) {
       case 'attack':
         if (next?.t === p.targetId) this.settle('respondida', ms);
-        else if (p.cancelReason === undefined) p.cancelReason = this.cancelReason(p.targetId!, next, f.t);
+        else if (p.cancelReason === undefined && f.t >= (p.sentT ?? 0) + READ_AFTER_S) {
+          // O-304 (b1): el primer frame construido ≥ 1 tick después del envío; uno anterior no pudo reflejarlo
+          p.cancelReason = this.cancelReason(p.targetId!, next, f.t);
+          p.frameT = f.t;
+        }
         return; // sin reflejo, se decide pasado 1 s (expire)
       case 'repair':
         if (next && next.r !== p.repairWas) this.settle('respondida', ms);
@@ -443,6 +467,7 @@ export class Bot {
         if (f.me && hasItem(f.me, p.item!)) {
           this.settle('respondida', ms);
           this.purchasesAt.push(this.since(now));
+          if (p.item!.stock?.id === 'wind') this.windPurchasesAt.push(this.since(now));
           this.buying = null;
         }
         return; // la compra se aplica aunque el barco se esté hundiendo
@@ -472,7 +497,8 @@ export class Bot {
     const p = this.pending;
     if (!p) return;
     this.pending = null;
-    this.orders.push({ kind: p.kind, at: this.since(p.at), outcome, latencyMs, reason });
+    const attack = p.kind === 'attack' ? { targetId: p.targetId, frameT: p.frameT ?? null, cancelReason: p.cancelReason ?? null } : {};
+    this.orders.push({ kind: p.kind, at: this.since(p.at), outcome, latencyMs, reason, ...attack });
   }
 
   // ---- Órdenes ----
@@ -498,7 +524,7 @@ export class Bot {
       this.orders.push({ kind: measured.kind, at: this.since(now), outcome: 'excede-cubeta' });
       return;
     }
-    this.pending = { ...measured, at: now };
+    this.pending = { ...measured, at: now, sentT: this.serverNow(now) };
   }
 
   private moveTo(target: Vec2, measured = false): void {
@@ -513,7 +539,7 @@ export class Bot {
     else this.settle('perdida');
   }
 
-  // O1 (AC-142): condiciones, comprobables con el primer frame tras el envío, con las que el servidor acepta el attack y
+  // O1 (AC-142): condiciones, comprobables con el frame que se lee (O-304 b1: el primero construido ≥ 1 tick tras el envío), con las que el servidor acepta el attack y
   // una regla de AC-34 o AC-93 lo termina en el tick siguiente sin aviso (world.ts:685; O-26). null: ninguna, y entonces
   // un attack sin reflejo es perdido
   private cancelReason(targetId: string, own: ShipSnapshot | undefined, t: number): string | null {
@@ -579,6 +605,7 @@ export class Bot {
       const lot = spentLot(this.me);
       const powerSpent = POWER_IDS.some((p) => this.me!.stock[p] === 0);
       if (this.me.gold >= BUY_FROM_GOLD) this.buying = lot ?? cheapestAffordable(this.me);
+      else if (this.role === 'pve' && this.me.stock.wind === 0 && this.me.gold >= WIND_RESTOCK_FROM_GOLD) this.buying = stockLot('wind');
       else if (lot && (inPort || (powerSpent && this.me.gold >= RESTOCK_FROM_GOLD))) this.buying = lot;
     }
     if (this.buying) {
@@ -626,7 +653,15 @@ export class Bot {
   // repetirlo antes de que un frame traiga su enfriamiento. true si lo envió
   private windTowards(own: ShipSnapshot, dest: Vec2, now: number): boolean {
     if (this.role !== 'pve' || own.t || !this.me || now < this.nextStoresAt || distance(own, dest) <= WIND_FROM_M) return false;
-    if (this.me.stock.wind < 1 || (this.me.cd.wind ?? 0) > this.serverNow(now)) return false;
+    if (this.me.stock.wind < 1) {
+      // O-303: el intento sin cargas va al informe, como mucho 1 cada 5 s; no se envía nada
+      if (now >= this.nextWindMissAt) {
+        this.nextWindMissAt = now + STORES_EVERY_MS;
+        this.windWithoutChargesAt.push(this.since(now));
+      }
+      return false;
+    }
+    if ((this.me.cd.wind ?? 0) > this.serverNow(now)) return false;
     this.nextStoresAt = now + STORES_EVERY_MS;
     this.emit(C2S.usePower, { power: 'wind' }, null);
     this.storeIntent('usePower', 'wind', false, false);
