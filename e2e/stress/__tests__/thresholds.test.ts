@@ -2,7 +2,7 @@
 // - ruido (carga > 6 al empezar o > 10 en un minuto, o control con event loop p99 > 5 ms): NO VERIFICADO, nunca RECHAZADO;
 // - con el ruido dentro, una cota roja es RECHAZADO aunque falte carga (menos carga solo puede esconder un fallo);
 // - todo en verde con la carga incompleta: NO VERIFICADO; todo en verde con la carga completa: APROBADO
-import { AC142, evaluate, Measured, MIN_CORES, noiseBounds, ServerMinute, sumUnknownRejections } from '../thresholds';
+import { AC142, evaluate, Measured, MIN_CORES, noiseBounds, ServerMinute, START_WAIT_EVERY_MS, START_WAIT_MAX_MS, sumUnknownRejections, waitForQuietLoad } from '../thresholds';
 
 const minute = (o: Partial<ServerMinute> = {}): ServerMinute => ({
   lostTicks: 0,
@@ -30,8 +30,8 @@ const ok = (): Measured => ({
   errorLines: 0,
   unsavedFrames: 0,
   unknownRejections: 0,
-  progress: { matched: 20, total: 20 },
-  load: { pvpSinkings: 25, npcSinkings: 60, purchases: 14, minFiringMinutes: 9, roleSwap: true }
+  progress: { matched: 20, ready: 20, total: 20 },
+  load: { pvpSinkings: 25, npcSinkings: 60, purchases: 14, minFiringMinutes: 9, roleSwap: true, minStoresUse: 12, minSpecialVolleys: 3, storesRefusals: 60, storesRefusalKeys: 2 }
 });
 
 const failed = (r: ReturnType<typeof evaluate>) => [...r.noise, ...r.checks, ...r.load].filter((c) => !c.pass).map((c) => c.id);
@@ -60,7 +60,7 @@ describe('veredicto de AC-142', () => {
     ['errores', (m: Measured) => (m.errorLines = 1)],
     ['unsaved', (m: Measured) => (m.unsavedFrames = 3)],
     ['avisos-desconocidos', (m: Measured) => (m.unknownRejections = 1)], // AC-280 d (O-202): un aviso que el bot no sabe leer
-    ['progreso', (m: Measured) => (m.progress = { matched: 19, total: 20 })]
+    ['progreso', (m: Measured) => (m.progress = { matched: 19, ready: 20, total: 20 })]
   ])('una cota roja (%s) con la carga dentro de los límites: RECHAZADO', (id, breakIt) => {
     const m = ok();
     breakIt(m);
@@ -123,7 +123,12 @@ describe('veredicto de AC-142', () => {
     ['carga-compras', (m: Measured) => (m.load.purchases = 9)],
     ['carga-disparos', (m: Measured) => (m.load.minFiringMinutes = 7)],
     ['carga-roles', (m: Measured) => (m.load.roleSwap = false)],
-    ['carga-cliente-21', (m: Measured) => (m.client21 = { tried: false, full: false })]
+    ['carga-cliente-21', (m: Measured) => (m.client21 = { tried: false, full: false })],
+    ['carga-pertrechos', (m: Measured) => (m.load.minStoresUse = 9)], // O-259: ≥ 10 intenciones de uso por bot
+    ['carga-andanadas-especiales', (m: Measured) => (m.load.minSpecialVolleys = 0)], // O-259: ≥ 1 andanada especial por bot
+    ['carga-rechazos-pertrechos', (m: Measured) => (m.load.storesRefusals = 19)], // O-259: ≥ 20 rechazos de D146 en total
+    ['carga-claves-rechazos', (m: Measured) => (m.load.storesRefusalKeys = 1)], // O-259: de ≥ 2 claves distintas
+    ['listos', (m: Measured) => (m.progress = { matched: 19, ready: 19, total: 20 })] // O-257: un bot sin dar su último frame
   ])('todo en verde con la carga incompleta (%s): NO VERIFICADO', (id, breakIt) => {
     const m = ok();
     breakIt(m);
@@ -224,5 +229,70 @@ describe('la regla de ruido según los núcleos (N)', () => {
     expect(r.verdict).toBe('NO VERIFICADO');
     expect(r.reason).toMatch(/máquina con 2 núcleos/);
     expect(failed(r)).toEqual(['ruido-nucleos', 'event-loop-max']);
+  });
+});
+
+// O-257 (QA-95): la fila de la BD se compara con el último frame solo si el bot lo dio listo (en la zona, parado, sin objetivo
+// ni marca). Una fila distinta de un bot listo es un fallo del servidor; un bot que no llegó listo no tiene con qué comparar
+describe('progreso y bots listos (O-257)', () => {
+  test('una fila distinta de un bot listo: RECHAZADO por progreso, aunque otro no llegara listo', () => {
+    const m = ok();
+    m.progress = { matched: 18, ready: 19, total: 20 };
+    const r = evaluate(m, AC142);
+    expect([r.verdict, failed(r)]).toEqual(['RECHAZADO', ['progreso', 'listos']]);
+  });
+
+  test('los 20 listos y las 20 filas iguales: la cota de progreso en verde con 0 que faltan', () => {
+    const r = evaluate(ok(), AC142);
+    expect(r.checks.find((c) => c.id === 'progreso')).toMatchObject({ value: 0, limit: 0, pass: true });
+    expect(r.load.find((c) => c.id === 'listos')).toMatchObject({ value: 20, limit: 20, pass: true });
+  });
+});
+
+// O-266 (QA-97): antes de la comprobación «antes de arrancar el servidor», la carga de 1 min se lee cada ≤ 5 s hasta que
+// es ≤ N/2, con un tope de 180 s. La cota y el punto de la comprobación no cambian. Reloj y carga falsos, con N = 4
+describe('O-266: la espera a que baje la carga antes de arrancar', () => {
+  function fakeIo(loads: number[]) {
+    let t = 1_000_000;
+    const t0 = t;
+    const readsAt: number[] = [];
+    return {
+      readsAt,
+      t0,
+      now: () => t,
+      load: () => {
+        readsAt.push(t - t0);
+        return loads[Math.min(readsAt.length - 1, loads.length - 1)];
+      },
+      // Cada sueño avanza el reloj (≤ 5 s) y nunca pasa del tope: un bucle sin tope cae aquí por aserción en lugar de colgar
+      // Jest (con sueños de 0 ms, las promesas resueltas no dejan correr ni su timeout)
+      sleep: async (ms: number) => {
+        expect(ms).toBeGreaterThan(0);
+        expect(ms).toBeLessThanOrEqual(START_WAIT_EVERY_MS);
+        t += ms;
+        expect(t - t0).toBeLessThanOrEqual(START_WAIT_MAX_MS);
+      }
+    };
+  }
+
+  test('con 2,6, 2,3 y 1,9 arranca en la 3.ª lectura y apunta la espera', async () => {
+    const io = fakeIo([2.6, 2.3, 1.9]);
+    const w = await waitForQuietLoad(noiseBounds(4).startLoadMax, io);
+    expect(w).toEqual({ firstLoad: 2.6, waitedS: 10, load: 1.9, quiet: true, reads: 3 });
+    expect(io.readsAt).toEqual([0, 5_000, 10_000]);
+  });
+
+  test('con 2,5 fija da la carga alta a los 180 s, ni antes ni después', async () => {
+    const io = fakeIo([2.5]);
+    const w = await waitForQuietLoad(noiseBounds(4).startLoadMax, io);
+    expect(START_WAIT_MAX_MS).toBe(180_000);
+    expect(w).toMatchObject({ firstLoad: 2.5, waitedS: 180, load: 2.5, quiet: false });
+    expect(io.readsAt[io.readsAt.length - 1]).toBe(180_000);
+    expect(io.now() - io.t0).toBe(180_000);
+  });
+
+  test('ya tranquila, no espera', async () => {
+    const io = fakeIo([1.2]);
+    expect(await waitForQuietLoad(2, io)).toEqual({ firstLoad: 1.2, waitedS: 0, load: 1.2, quiet: true, reads: 1 });
   });
 });
