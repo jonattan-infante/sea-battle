@@ -4768,3 +4768,23 @@ Si los 3 ya los tiene otro dev, a dev-tick no le queda nada de la 1.4 que no cho
   3. El PR da las cifras previstas de cada captura con la semilla nueva, para que QA las coteje en la regresión. Sustituyen a las de QA-103.
   4. La CI sale en verde a la primera.
 - **Quién y cuándo:** dev-tick, el autor del #141, en un PR pequeño contra la v2, después de fusionar el #141 y antes de las capturas de la regresión (AC-289, paso 6). No toca `ci.yml`. QA lee el diff y el unitario.
+
+## AC-235 (b): V2 no valida la alarma, y el margen de O-283 (b)
+*Lo decide producto el 2026-11-30, a pregunta del lead. Datos de dev-stress y de dev-tick, sin QA. Va al final del archivo, sin notas en otras líneas.*
+
+**1. V2b no valida la alarma, así que (b) queda solo como dato.**
+- **El V2 válido es el V2b** (run 46342195008). El primero no valía: el freno no llegó a correr, por un fallo del arnés que se arregló en `8c5baf4`. En el V2b, el freno corrió en los 14 bloques B, y los 12 pares dan B > A.
+- **El intento que cuenta es el 2:** A/A 0,969, dentro de la banda, y **A/B 1,234, por debajo de 1,25.** El intento 1 fue NO VERIFICADO (A/A 0,949, con A/B 1,266).
+- **Por el punto 3 de la adenda de (b), la alarma no se queda.** Es la condición que eligió Jonattan («informativo con alarma si V2 la valida»), así que el resultado no cambia su decisión: la cumple. **El paso 5 de AC-289 se lee: «(e1) en verde; (b), informativo; (e3), (c) y (d), en verde si hay cadencia, o NO VERIFICADOS y declarados».** El A/B del PR de la versión se publica como dato, sin ninguna regla que lo lea, y el dato local con la GPU AMD sigue.
+- **No se pone otra cifra, como 1,20:** cualquier cifra elegida después de ver 1,234 sería elegir el resultado, y además reharía la condición de Jonattan. Lo que dejó dev-stress en el #138 ((b) informativo, sin alarma) es lo correcto.
+- **Lo que producto corrige de lo suyo:** la premisa de V2, «un +40-50 % con el p95 de 4-5 ms en reposo», no era cierta. En la escena medida, con los 41 barcos, el p95 de A ronda los 9,3 ms, así que 2 ms son en torno a un +23 %. Las 2 cifras eran de producto, sacadas de un dato de dev de la verificación anterior (`:3484`) en otra fase.
+- **Como dato:** el método sí ve los +2 ms con la cota de 1,10 (FALLA). Con la variable oculta del runner, no da una medida fiable de regresiones menores, que es por lo que (b) ya era informativo.
+
+**2. O-283 (b): la vuelta de las placas va sin el margen de O-158.** Es la opción (i) de dev-tick.
+- **Por qué:** el margen de 1 frame de O-158 (`REACT_COMMIT_FRAMES`) existe por el commit de React que llega después del sync del HUD. Las placas no son de React: van por el ticker y un fundido CSS. Ese margen no tiene motivo aquí, y con él la regla solo distingue retrasos de más de unos 2 frames: el mutante del fundido de 400 ms sobrevive con frames de 100 y de 150 ms.
+- **Criterio, que se suma al de O-283:**
+  1. Con `slowFrames` (o `E2E_MIN_FRAME_MS`) a 17, 50, 100 y 150 ms, la base sale en verde y el mutante de `hudFadeMs: 400` cae por la regla en frames en las 4 cadencias.
+  2. **1 control más a 300 ms:** la base sigue en verde. El mutante puede sobrevivir ahí (150 ms de diferencia es menos de 1 frame), y el log lo dice. Si la base cae a 300 ms, vuelve a producto antes de fusionar, porque los frames del runner `macos-15` llegan a 280-441 ms (QA-101 §3).
+  3. Los 250 ms se siguen asertando en ms solo con la vara única (O-280).
+- **Los 2 arreglos de la medida que hizo dev-tick** (la vuelta contada desde ≥ 17 px, y un testigo por intento en el registro del aviso) los explica su PR, y QA los lee en el diff.
+- **Quién y cuándo:** dev-tick, en el PR de O-282 (b) a (d) y O-283. Sigue siendo P3 y no es puerta.
