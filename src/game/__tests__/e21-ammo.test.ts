@@ -1,6 +1,6 @@
 // E21 — Munición especial (GDD §7 y §7b; BACKLOG H-2103): elegir munición, Bala calibrada, Bala ligera, que se acabe y que
 // el modelo de combate no cambie. Los pertrechos se dan con el escenario de prueba, sin pasar por la tienda
-import { CANNON_LEVELS, PlayerShipClass, TICK_RATE } from '../constants';
+import { ACCURACY_CAP, CANNON_LEVELS, PlayerShipClass, SHIP_CLASSES, TICK_RATE } from '../constants';
 import { parseSelectAmmo, parseUsePower } from '../protocol';
 import { volleyAccuracy, volleyDamage } from '../stats';
 import { GameEvent, Player, Ship, Upgrades, World } from '../types';
@@ -241,5 +241,17 @@ describe('E21 — AC-286 (c): la fórmula de la andanada (GDD §7b, «Daño y re
     expect(CANNON_LEVELS.map((c) => volleyAccuracy(c.accuracy, 'light'))).toEqual([0.7, 0.75, 0.8]);
     expect(volleyAccuracy(0.85, 'calibrated')).toBe(0.95);
     expect(volleyAccuracy(0.9, 'calibrated')).toBe(0.95);
+  });
+
+  // Regla de la aceptación de QA-103: ninguna precisión base pasa del tope (0,95). Con una mayor, el tope dejaría la calibrada
+  // por debajo de la rasa. Una versión que suba alguna por encima vuelve a producto antes de fusionarse
+  test('ninguna precisión base, de los cañones del jugador ni de las clases de NPC, pasa de ACCURACY_CAP (0,95)', () => {
+    const bases = [
+      ...CANNON_LEVELS.map((c) => [c.label, c.accuracy] as const),
+      ...Object.entries(SHIP_CLASSES).flatMap(([id, s]) => (s.cannon ? [[id, s.cannon.accuracy] as const] : []))
+    ];
+    expect(ACCURACY_CAP).toBe(0.95);
+    expect(bases.filter(([, a]) => a > ACCURACY_CAP)).toEqual([]);
+    expect(bases.filter(([, a]) => volleyAccuracy(a, 'calibrated') < a)).toEqual([]);
   });
 });
