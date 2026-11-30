@@ -4621,3 +4621,32 @@ Producto recomienda (iv). Si Jonattan no la acepta, (e) sigue sin poder salir en
 - Con la oficial APROBADA y el control RECHAZADO por memoria externa, **QA lee el diff del #137 y los 2 artefactos,** y da el veredicto de AC-280 (d), O-257, O-259 (los 3 puntos de `:3967-3970`), O-265 (el punto 3 de su criterio) y O-266 (el log de la espera), además de §4.22 de QA-97.
 - **Esta oficial (`ba9290b`) no cuenta** como una de las «2 seguidas» de §3 de «QA-97»: vino a producto por la excepción, y el SHA cambia. QA la puede citar como dato: O-265 y O-266 ya funcionan en ella.
 - Si la oficial nueva sale RECHAZADA por una cota, es un rojo de verdad (§3 de «QA-97»), no un efecto del cambio del bot.
+
+## O-282 (a): los 2 commits de AD-20 vienen de Clerk
+*Lo decide producto el 2026-11-30, a pregunta del lead, con el diagnóstico de dev-tick (sin QA): 5 corridas locales de una copia de `hud-plates`, con un hook de DevTools que anota las fibras repintadas y los hooks que cambian en cada commit (log `o282-corrida-5.log`, en `qa-artifacts/mutants/logs/`, ignorado por git). Va al final del archivo, sin notas en otras líneas.*
+
+**Lo que dice el diagnóstico:**
+- **El commit 10** (+15,44 s en escritorio y +15,28 s en móvil) solo cambia el estado del proveedor interno de `ClerkProvider` (`@clerk/clerk-react` 5.61.10), que pasa de `loading` a `error`. Cae en el mismo milisegundo que `failed_to_load_clerk_js_timeout`: el timeout de 15 s salta con la clave ficticia del job. `GameApp` se repinta, y con él el HUD.
+- **El commit 11,** 1 ms después, es la raíz de R3F, sin ningún cambio de estado.
+- **La hipótesis B de QA-101 (la protección) queda descartada:** «Listo» sale 110-130 ms después, sin commit propio, porque la cuenta atrás va por ref.
+- **Por qué solo cae en la CI:** el timeout de Clerk y la protección son 2 temporizadores de 15 s desde la carga. La ventana del recorrido dura 14,1 y 19,5 s en el runner, y cruza los +15,5 s; en local dura 7,0 y 8,6 s.
+
+**Decisión 1: O-282 (a) se cierra. No es el P2 de AD-20: es el caso (b) de QA-101 §9.**
+- El recorrido de placas no pinta nada. Lo que pinta es un cambio de autenticación ajeno a las placas, que cae dentro de la ventana solo porque la ventana dura lo que duran sus frames.
+- **Con la clave real,** Clerk cambia de estado al cargar, antes de la entrada y del recorrido, así que AD-20 no está en riesgo para el jugador.
+- **O-282 (b), la letra elegida:** el test toma `c0` con Clerk ya fuera de `loading`, listo o en error, y aserta 0 commits desde ahí. Cómo detecta ese estado lo decide dev, pero no puede ser una espera fija. El log da el instante en que Clerk sale de `loading` y el de `c0`.
+  - Descartado contar solo los commits que dispara el recorrido: pide atribuir fibras desde el test con interioridades de React, y eso es frágil.
+  - Descartado darle al job una clave de Clerk que no haga timeout: cambia todos los e2e y la garantía de AC-234 (los e2e de invitado sin Clerk) para arreglar 1 test.
+- **(c) y (d) siguen igual:** el mutante que fuerza un `setState` del HUD durante el recorrido sigue cayendo en AD-20, y el test de movimiento reducido (`:335`) mide sus commits en lugar del 0 fijo.
+- **Prioridad:** P3, como estaba. (b) a (d) pueden hacerse ya, porque solo tocan `e2e/hud-plates.spec.ts`. Con la vara única, AD-32 sigue NO VERIFICADO por cadencia en `macos-15` mientras no entre O-283, y en local pasa.
+
+**Decisión 2: las props inestables de `<Canvas>` y del `Hud` no abren hallazgo.**
+- No hay ningún dato de coste para el jugador. Con la clave real, Clerk cambia de estado al cargar, y al iniciar o cerrar sesión, que no pasa en partida. Son 2 commits sueltos, no por frame, así que no chocan con la regla 3 de `CLAUDE.md` ni con AC-83 ni con AC-85.
+- **Vuelve a producto como hallazgo** si un test de perf, la soak o la entrada enseñan un commit o un tirón atribuible a un cambio de estado de Clerk en partida.
+
+**Decisión 3: lo que hace dev-tick ahora,** en este orden, cogiendo lo primero que no tenga nadie. Nada de esto toca `ci.yml` ni los archivos del #137 (`e2e/stress/`), del #142 (los jobs de AC-235 y `e2e/cadence.ts`) ni de los PR de dev-e2e (`captain.spec.ts`, `frame-rule.ts` y el e2e de AC-277 c):
+1. **AC-281 (d), P0 y puerta:** el tick de AC-03 con los 20 jugadores usando poderes y munición especial, p99 ≤ 4 ms, en `src/game/__tests__/architecture.test.ts` (`tickTimes`, `:105-132`, hoy sin `usePower` ni `selectAmmo`). Con un mutante que quita los pertrechos de la carga y deja el log sin ellos.
+2. **O-275, P3, antes de las capturas de la regresión (AC-289, paso 6):** los mismos dados por instante en el escaparate (`src/client/synthetic-scene.ts`), con el criterio de «Aceptación y triaje de QA-100».
+3. **O-282 (b) a (d) y O-283, P3, en un solo PR** (`e2e/hud-plates.spec.ts` y `e2e/damage-vfx.spec.ts`). Antes, dev mira si el #142 toca esos 2 specs, por la línea de `import` de la cadencia. Si los toca, espera a que se fusione.
+
+Si los 3 ya los tiene otro dev, a dev-tick no le queda nada de la 1.4 que no choque: lo demás que falta toca `ci.yml` (O-267, O-268 y AC-236) o es de QA o del lead.
