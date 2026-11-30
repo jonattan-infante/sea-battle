@@ -72,3 +72,59 @@ describe('O-260: la precisión de las andanadas del escaparate', () => {
     for (let seed = 1; seed <= 40; seed++) expect([seed, hitsOf('c', seed) >= hitsOf(undefined, seed)]).toEqual([seed, true]);
   });
 });
+
+// O-275 (QA-100; BACKLOG, «Aceptación y triaje de QA-100»): la secuencia de la captura B (capture-pertrechos.spec.ts, test «A y
+// B»: rasa, calibrada, ligera y Pólvora, 3 instantes cada una y una andanada nueva por instante, en un escaparate recién
+// creado) con las semillas 1 a 1 000. El escaparate tira el instante n de cada munición con los mismos dados, así que la
+// calibrada (0,9) nunca da menos impactos que la rasa (0,75) por construcción, no por la semilla. Con una sola secuencia del
+// dado para todas las andanadas, 309 de las 1 000 semillas daban una calibrada con menos impactos en algún instante (QA-100)
+describe('O-275: la captura B tira cada instante con los mismos dados para todas las municiones', () => {
+  const TYPES = [
+    ['rasa', undefined, false],
+    ['calibrada', 'c', false],
+    ['ligera', 'l', false],
+    ['Pólvora', undefined, true]
+  ] as const;
+
+  // Los impactos de cada andanada, por munición, en el orden de la captura
+  function captureB(seed: number): Record<string, number[]> {
+    const src = new SyntheticSource({ ...showcaseScene({ powers: true }), seed }, GAME_MAP.islands);
+    const hits: Record<string, number[]> = {};
+    let current = '';
+    src.onEvent((e) => {
+      if (e.type === 'volley') hits[current].push(e.hits);
+    });
+    let now = performance.now();
+    for (const [name, am, pf] of TYPES) {
+      current = name;
+      hits[name] = [];
+      for (let instant = 0; instant < 3; instant++) {
+        now += 1500; // la captura espera 1,5 s a que acabe lo de la anterior
+        src.setVolley('me', am, pf);
+        src.fire('me');
+        now += 10;
+        src.update(now);
+        now += 900; // el impacto (95 m a 120 m/s)
+        src.update(now);
+      }
+    }
+    return hits;
+  }
+
+  test('con las semillas 1 a 1 000, la calibrada da ≥ impactos que la rasa en cada instante', () => {
+    const bad: string[] = [];
+    for (let seed = 1; seed <= 1000; seed++) {
+      const b = captureB(seed);
+      for (const [name] of TYPES) expect([seed, name, b[name].length]).toEqual([seed, name, 3]);
+      if (b.calibrada.some((h, i) => h < b.rasa[i])) bad.push(`semilla ${seed}: rasa ${b.rasa.join(', ')} · calibrada ${b.calibrada.join(', ')}`);
+    }
+    expect({ semillas: bad.length, ejemplos: bad.slice(0, 3) }).toEqual({ semillas: 0, ejemplos: [] });
+  });
+
+  test('el instante n de cada munición usa los mismos dados: con la precisión de la rasa, la ligera y la Pólvora dan lo mismo que la rasa', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const b = captureB(seed);
+      expect([seed, b.ligera, b['Pólvora']]).toEqual([seed, b.rasa, b.rasa]);
+    }
+  });
+});

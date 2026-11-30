@@ -56,6 +56,9 @@ export interface SceneSpec {
   duels: SceneDuel[];
   seed: number;
   captureAt?: number; // s de escena en los que la composición queda como se diseñó (capturas)
+  // O-275: la andanada n de cada munición de un duelo se tira con los mismos dados (la n-ésima tanda del dado de la escena),
+  // así que, con la misma n, más precisión nunca da menos impactos. Solo el escaparate de la lámina B
+  sameDice?: true;
   myShipId?: string; // barco "propio" (anillo propio, placa propia, alcance del objetivo)
 }
 
@@ -78,6 +81,8 @@ interface Motion {
 
 interface Duel extends SceneDuel {
   next: number;
+  shots: Map<string, number>; // sameDice: andanadas tiradas con cada munición (`am` y `pf`)
+  rolls: number[][]; // sameDice: los dados de la andanada n, sacados del dado de la escena la primera vez que se necesitan
 }
 
 // Las islas de una escena: las de la bienvenida del cliente conectado, que son las que manda el servidor (con el mapa por
@@ -134,7 +139,7 @@ export class SyntheticSource implements RenderSource {
       this.byId.set(s.id, ship);
       this.motions.push({ ship, x0: s.x, z0: s.z, heading0: s.heading, speed: s.speed, orbit: s.orbit });
     }
-    this.duels = spec.duels.map((d) => ({ ...d, next: d.offset }));
+    this.duels = spec.duels.map((d) => ({ ...d, next: d.offset, shots: new Map(), rolls: [] }));
   }
 
   update(nowMs: number): void {
@@ -204,8 +209,9 @@ export class SyntheticSource implements RenderSource {
     // duelo como la de los cañones (O-260: la calibrada acierta más, lámina B) y volleyDamage (O-228)
     const ammo: AmmoId = d.am === 'c' ? 'calibrated' : d.am === 'l' ? 'light' : NORMAL_AMMO;
     const accuracy = volleyAccuracy(d.accuracy, ammo);
+    const dice = this.spec.sameDice ? this.rollsFor(d, cannons) : null;
     let hits = 0;
-    for (let i = 0; i < cannons; i++) if (this.rng() < accuracy) hits++;
+    for (let i = 0; i < cannons; i++) if ((dice ? dice[i] : this.rng()) < accuracy) hits++;
     const distance = Math.hypot(target.x - shooter.x, target.z - shooter.z);
     const duration = distance / CANNONBALL_SPEED;
     const damage = volleyDamage((stats.cannon ?? CANNON_LEVELS[CANNON_LEVELS.length - 1]).damage, ammo, d.pf === true);
@@ -216,6 +222,18 @@ export class SyntheticSource implements RenderSource {
     const impact: GameEvent = { type: 'impact', shipId: target.id, byShipId: shooter.id, damage: hits * damage, hits, misses: cannons - hits, pos: { x: target.x, z: target.z } };
     this.pending.push({ at: t + duration, event: impact });
     this.pending.sort((a, b) => a.at - b.at);
+  }
+
+  // O-275: los dados de la andanada n de esta munición en el duelo, los mismos para todas las municiones. La n-ésima tanda sale
+  // del dado de la escena la primera vez que alguna munición llega a esa n, así que depende solo de la semilla y de n
+  private rollsFor(d: Duel, cannons: number): number[] {
+    const key = `${d.am ?? ''}|${d.pf ? 'pf' : ''}`;
+    const n = d.shots.get(key) ?? 0;
+    d.shots.set(key, n + 1);
+    while (d.rolls.length <= n) d.rolls.push([]);
+    const rolls = d.rolls[n];
+    while (rolls.length < cannons) rolls.push(this.rng());
+    return rolls;
   }
 
   private emit(event: GameEvent): void {
@@ -389,6 +407,7 @@ export function showcaseScene(options: { powers?: boolean } = {}): SceneSpec {
     name: 'showcase',
     focus: { x: fx, z: fz },
     seed: 11,
+    sameDice: true, // O-275: la captura B tira la rasa, la calibrada, la ligera y la Pólvora con los mismos dados en cada instante
     myShipId: 'me',
     ships: [
       { id: 'me', kind: 'player', classId: 'frigate', name: 'Invitado', x: fx - 10, z: fz + 12, heading: Math.PI / 2, hp: 1, speed: 0, orbit: 0, targetId: 'pirate', protectedFor: 600, ...pw({ w: true, p: true, fixed: true }) },
