@@ -1,0 +1,128 @@
+# AC-236: la copia de player_progress antes de un deploy (BACKLOG, AC-236, y «Decisiones de Jonattan del 2026-11-30», §3).
+# Lo usan el job deploy-production de ci.yml, antes del deploy, y el ensayo prod-backup-rehearsal, con una BD de mentira.
+# Cada paso que falla para el job, así que en deploy-production un fallo deja el deploy sin hacer (AC-236 d). Este
+# composite no sube nada: deja el .age en out-dir y el job lo sube (solo el .age, 90 días; ci-workflow.test.ts lo fija).
+# El volcado en claro vive en un directorio temporal de RUNNER_TEMP (0700) y scripts/ci/prod-backup.sh lo borra al salir.
+name: Copia de player_progress (AC-236)
+description: Volcado lógico de player_progress, restaurado en un Postgres temporal de la misma versión mayor, con sus recuentos, y cifrado con age
+inputs:
+  database-url:
+    description: La URL de la BD de origen (en prod, el secreto PROD_BACKUP_DATABASE_URL del environment production)
+    required: true
+  recipients:
+    description: El archivo con la clave pública de age (en prod, .github/age/prod-backup.pub)
+    required: true
+  out-dir:
+    description: La carpeta donde queda el .age (y ac236.json, con los recuentos)
+    required: true
+  sslmode:
+    description: El sslmode de libpq si la URL no trae el suyo (require en prod; disable en el ensayo, que es local)
+    required: false
+    default: require
+outputs:
+  age-file:
+    description: La ruta del .age
+    value: ${{ steps.only-age.outputs.age_file }}
+runs:
+  using: composite
+  steps:
+    # Antes de conectar a nada, lo que hace falta y quién lo pone, cada cosa con su mensaje (las 2 se miran siempre, para
+    # que el log diga todo lo que falta): la clave pública de age del repo (mientras sea el marcador, falta la de Jonattan)
+    # y la URL de la BD (en prod, el secreto PROD_BACKUP_DATABASE_URL del environment production). GitHub ya tapa el
+    # secreto entero; esto tapa además el host, el puerto y la contraseña, que podrían salir sueltos en un error de libpq
+    # (el log del job es público). El usuario (sb_backup_ro) y la BD no son secretos y taparlos ensuciaría el log (la BD de
+    # Railway se llama railway, como scripts/railway/)
+    - name: La clave pública de age y la URL de la BD (AC-236)
+      shell: bash
+      env:
+        RECIPIENTS: ${{ inputs.recipients }}
+        AC236_SRC: ${{ inputs.database-url }}
+      run: |
+        missing=0
+        python3 -B -I -c '
+        import os, sys, urllib.parse
+        url = os.environ.get("AC236_SRC", "")
+        if not url.strip():
+            print("AC-236: no hay PROD_BACKUP_DATABASE_URL (la URL de la BD de origen está vacía: en prod, el secreto del environment production no existe o está vacío)")
+            sys.exit(1)
+        try:
+            u = urllib.parse.urlsplit(url)
+            parts = (u.hostname, u.port, u.password)
+        except ValueError:
+            u, parts = None, ()
+        if u is None or u.scheme not in ("postgres", "postgresql") or not u.hostname:
+            print("AC-236: PROD_BACKUP_DATABASE_URL no es una URL postgresql:// válida")
+            sys.exit(1)
+        # Un valor de menos de 4 caracteres (un puerto como 1) taparía cada aparición de esas cifras en todo el log
+        for part in parts:
+            if part not in (None, "") and len(str(part)) >= 4:
+                print(f"::add-mask::{part}")
+        print("AC-236: la URL de la BD de origen está; el host, el puerto y la contraseña van tapados")
+        ' || missing=1
+        bash "$GITHUB_WORKSPACE/scripts/ci/prod-backup.sh" --check-recipients "$RECIPIENTS" || missing=1
+        if [ "$missing" = 1 ]; then echo "AC-236: falta lo de arriba; no hay copia y el job no despliega"; exit 1; fi
+    - name: age v1.3.2
+      shell: bash
+      run: bash "$GITHUB_WORKSPACE/scripts/ci/age-install.sh" "$RUNNER_TEMP/age"
+    # Los binarios de Postgres de la versión mayor de la BD de origen: la imagen del runner trae el 18 (del PGDG, sin su
+    # repositorio en apt, como dice el job stress); si el origen es de otra, se instala esa con el PGDG
+    - name: Postgres de la misma versión mayor que la BD de origen
+      id: pg
+      shell: bash
+      env:
+        AC236_SRC: ${{ inputs.database-url }}
+        OUT: ${{ inputs.out-dir }}
+        PGSSLMODE: ${{ inputs.sslmode }}
+        PGCONNECT_TIMEOUT: '20'
+      run: |
+        mkdir -p "$OUT"
+        if ! vnum=$(psql -X -q -A -t -v ON_ERROR_STOP=1 --dbname="$AC236_SRC" -c 'SHOW server_version_num'); then
+          echo origen > "$OUT/fallo.txt"
+          echo "AC-236: FALLO en la etapa «origen»: no conecta con la BD de origen (PROD_BACKUP_DATABASE_URL; el error de libpq, arriba); no hay copia y el job no despliega"
+          exit 1
+        fi
+        major=$((vnum / 10000))
+        bin="/usr/lib/postgresql/${major}/bin"
+        if [ ! -x "$bin/initdb" ]; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq --no-install-recommends "postgresql-${major}" > /dev/null
+        fi
+        "$bin/pg_dump" --version
+        echo "AC-236: la BD de origen es de PostgreSQL ${major} (${vnum}); los binarios, de ${bin}"
+        echo "bin=${bin}" >> "$GITHUB_OUTPUT"
+    - name: Volcado, restauración, recuentos y cifrado (scripts/ci/prod-backup.sh)
+      shell: bash
+      env:
+        AC236_SRC: ${{ inputs.database-url }}
+        AC236_RECIPIENTS: ${{ inputs.recipients }}
+        AC236_OUT: ${{ inputs.out-dir }}
+        PG_BIN: ${{ steps.pg.outputs.bin }}
+        PGSSLMODE: ${{ inputs.sslmode }}
+        PGCONNECT_TIMEOUT: '20'
+      run: |
+        export PATH="$RUNNER_TEMP/age:$PATH" TMPDIR="$RUNNER_TEMP"
+        bash "$GITHUB_WORKSPACE/scripts/ci/prod-backup.sh"
+    # Lo que sale del paso: un .age y los recuentos; nada en claro, ni en out-dir ni en RUNNER_TEMP
+    - name: En el runner solo queda el .age
+      id: only-age
+      shell: bash
+      env:
+        OUT: ${{ inputs.out-dir }}
+      run: |
+        for f in "$OUT"/*; do
+          case "$(basename "$f")" in
+            *.age | ac236.json | resumen.md) ;;
+            *) echo "AC-236: archivo inesperado en la salida: $(basename "$f")"; exit 1 ;;
+          esac
+        done
+        ages=("$OUT"/*.age)
+        if [ "${#ages[@]}" -ne 1 ] || [ ! -s "${ages[0]}" ]; then echo "AC-236: tiene que quedar exactamente 1 .age"; exit 1; fi
+        if [ -n "$(find "$RUNNER_TEMP" "$OUT" \( -name 'ac236-work.*' -o -name '*.dump' \) -print -quit)" ]; then
+          echo "AC-236: queda un volcado en claro en el runner"; exit 1
+        fi
+        cat "$OUT/resumen.md" >> "$GITHUB_STEP_SUMMARY"
+        rm -f "$OUT/resumen.md"
+        echo "AC-236: en ${OUT} queda solo $(basename "${ages[0]}") (y ac236.json, con los recuentos)"
+        echo "age_file=${ages[0]}" >> "$GITHUB_OUTPUT"

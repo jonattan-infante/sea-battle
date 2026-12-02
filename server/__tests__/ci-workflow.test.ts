@@ -62,10 +62,12 @@ describe('despliegue automático (DT-16)', () => {
     expect(job('deploy-production')).toMatch(/permissions:\n\s+contents: write/);
   });
 
+  // Las del repo (./.github/actions/, AC-236) van con el commit del propio checkout; las de fuera, fijadas
   test('las acciones van fijadas a una versión exacta', () => {
     const uses = [...CI.matchAll(/uses: (\S+)/g)].map((m) => m[1]);
     expect(uses.length).toBeGreaterThan(0);
-    for (const ref of uses) expect(ref).toMatch(/@(v\d+\.\d+\.\d+|[0-9a-f]{40})$/);
+    for (const ref of uses.filter((u) => !u.startsWith('./.github/actions/'))) expect(ref).toMatch(/@(v\d+\.\d+\.\d+|[0-9a-f]{40})$/);
+    expect(uses.filter((u) => u.startsWith('./')).every((u) => /^\.\/\.github\/actions\/[a-z-]+$/.test(u))).toBe(true);
   });
 
   test('el secreto solo va a los pasos que lo usan, nunca a un echo', () => {
@@ -292,7 +294,7 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     // AC-142 en la CI:* al final, stress
     expect(CI.match(/^ {2}workflow_dispatch:$/gm)).toHaveLength(1);
     const dispatch = CI.slice(CI.indexOf('\n  workflow_dispatch:\n'), CI.indexOf('\npermissions:'));
-    expect([...dispatch.matchAll(/^ {6}([a-z0-9_]+):$/gm)].map((m) => m[1])).toEqual(['e2e', 'mac', 'baseline', 'stress']);
+    expect([...dispatch.matchAll(/^ {6}([a-z0-9_]+):$/gm)].map((m) => m[1])).toEqual(['e2e', 'mac', 'baseline', 'stress', 'backup']);
   });
 
   test('(a) en macos-15, con la clasificación de gpu_probe.py y sin fallar si no hay GPU real', () => {
@@ -585,5 +587,122 @@ describe('AC-142: el job stress', () => {
     expect(upload).toContain('if: ${{ !cancelled() }}');
     expect(upload).toContain('path: qa-artifacts/stress/');
     expect(upload).toMatch(/retention-days: 7$/m);
+  });
+});
+
+// AC-236 (puerta P0 de la 1.4; «Decisiones de Jonattan del 2026-11-30», §3): la copia de player_progress de prod, en el job
+// de prod y antes del deploy. El repo es público, así que el artefacto se trata como público: solo sube el .age, con 90
+// días; el volcado en claro no sale del runner; y un fallo para el job antes del deploy
+describe('AC-236: la copia de prod antes del deploy', () => {
+  const ROOT = path.join(__dirname, '..', '..');
+  const ACTION = fs.readFileSync(path.join(ROOT, '.github', 'actions', 'prod-backup', 'action.yml'), 'utf8');
+  const SCRIPT = fs.readFileSync(path.join(ROOT, 'scripts', 'ci', 'prod-backup.sh'), 'utf8');
+  const steps = (name: string) => job(name).split(/\n {6}- /);
+  const step = (name: string, title: string) => {
+    const found = steps(name).filter((s) => s.includes(`name: ${title}`));
+    expect(found).toHaveLength(1);
+    return found[0];
+  };
+
+  test('en deploy-production, después de probar el token y antes del deploy: la copia y la subida del .age', () => {
+    const prod = job('deploy-production');
+    const token = prod.indexOf('token_check.py --env production');
+    const copy = prod.indexOf('- name: Copia de player_progress (AC-236)');
+    const upload = prod.indexOf('- name: Subir la copia cifrada (AC-236)');
+    const deploy = prod.indexOf('deploy.py --env production');
+    expect(token).toBeGreaterThan(-1);
+    expect(copy).toBeGreaterThan(token);
+    expect(upload).toBeGreaterThan(copy);
+    expect(deploy).toBeGreaterThan(upload);
+  });
+
+  test('la copia usa el composite, el secreto de solo lectura y la clave pública del repo', () => {
+    const copy = step('deploy-production', 'Copia de player_progress (AC-236)');
+    expect(copy).toContain('uses: ./.github/actions/prod-backup');
+    expect(copy).toContain('database-url: ${{ secrets.PROD_BACKUP_DATABASE_URL }}');
+    expect(copy).toContain('recipients: .github/age/prod-backup.pub');
+    expect(copy).toContain('out-dir: ${{ runner.temp }}/prod-backup');
+    expect(copy).not.toContain('sslmode'); // en prod, el de por defecto del composite: require
+    expect(ACTION).toMatch(/^ {2}sslmode:\n(?: {4}.*\n)*? {4}default: require\n/m);
+    // El secreto solo llega a ese paso
+    expect(CI.match(/secrets\.PROD_BACKUP_DATABASE_URL/g)).toHaveLength(1);
+  });
+
+  test('el artefacto solo sube archivos .age, con 90 días, y falla si no hay ninguno', () => {
+    const upload = step('deploy-production', 'Subir la copia cifrada (AC-236)');
+    expect(upload).toContain('uses: actions/upload-artifact@v6.0.0');
+    expect(upload).toMatch(/^ {10}path: \$\{\{ runner\.temp \}\}\/prod-backup\/\*\.age$/m);
+    expect(upload).toMatch(/^ {10}retention-days: 90$/m);
+    expect(upload).toMatch(/^ {10}if-no-files-found: error$/m);
+    expect(job('deploy-production').match(/upload-artifact/g)).toHaveLength(1);
+    expect(ACTION).not.toContain('upload-artifact'); // el composite no sube nada
+  });
+
+  test('un fallo para el job antes del deploy: sin continue-on-error ni if en los pasos; el if del job, intacto', () => {
+    const prod = job('deploy-production');
+    expect(prod).not.toContain('continue-on-error');
+    expect(prod.split('\n').filter((l) => /^\s{6,}(-\s+)?if:/.test(l))).toEqual([]);
+    expect(prod.split('\n').filter((l) => /^ {4}if:/.test(l))).toEqual(["    if: github.event_name == 'push' && github.ref == 'refs/heads/main'"]);
+    expect(ACTION).not.toContain('continue-on-error');
+    expect(ACTION.split('\n').filter((l) => /^\s+if:/.test(l))).toEqual([]);
+  });
+
+  test('el composite: la clave primero, el script, y al final solo queda el .age', () => {
+    const names = [...ACTION.matchAll(/^ {4}- name: (.+)$/gm)].map((m) => m[1]);
+    expect(names[0]).toBe('La clave pública de age y la URL de la BD (AC-236)');
+    // Cada cosa que falta, con su mensaje, y las 2 se miran siempre
+    expect(ACTION).toContain('bash "$GITHUB_WORKSPACE/scripts/ci/prod-backup.sh" --check-recipients "$RECIPIENTS" || missing=1');
+    expect(ACTION).toContain('print("AC-236: no hay PROD_BACKUP_DATABASE_URL');
+    expect(ACTION).toContain("' || missing=1");
+    expect(ACTION).toContain('no conecta con la BD de origen');
+    expect(SCRIPT).toContain('es todavía el marcador: falta la de Jonattan');
+    expect(ACTION).toContain('bash "$GITHUB_WORKSPACE/scripts/ci/age-install.sh" "$RUNNER_TEMP/age"');
+    expect(ACTION).toContain('export PATH="$RUNNER_TEMP/age:$PATH" TMPDIR="$RUNNER_TEMP"');
+    expect(names[names.length - 1]).toBe('En el runner solo queda el .age');
+    expect(ACTION).not.toMatch(/secrets\./);
+  });
+
+  test('el script: la misma foto para los números y el volcado, cifra con age y borra el claro; nunca imprime la URL', () => {
+    expect(SCRIPT).toContain('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;');
+    expect(SCRIPT).toContain('--snapshot="\\$AC236_SNAPSHOT"');
+    expect(SCRIPT).toContain('age --encrypt --recipients-file "$AC236_RECIPIENTS"');
+    expect(SCRIPT).toContain('rm -rf "$WORK"');
+    expect(SCRIPT).toContain('trap finish EXIT');
+    expect(SCRIPT).not.toMatch(/(echo|printf)[^\n]*AC236_SRC/);
+    expect(SCRIPT).not.toMatch(/set -x|set -o xtrace/);
+    // El claro no sale al log: pg_dump y age escriben en archivos, nunca a la salida
+    expect(SCRIPT).toContain('--file="\\$AC236_DUMP"');
+    expect(SCRIPT).toMatch(/age --encrypt [^\n]*--output "\$WORK\/\$name" "\$AC236_DUMP"/);
+    expect(SCRIPT).not.toMatch(/(cat|head|tail|xxd|od|base64)\s+"?\$AC236_DUMP(?![.\w])/); // el .rc de pg_dump sí se lee
+  });
+
+  test('ni el job de prod, ni el ensayo, ni el composite usan la caché de Actions', () => {
+    for (const block of [job('deploy-production'), job('prod-backup-rehearsal'), ACTION]) {
+      expect(block).not.toMatch(/actions\/cache|cache:/);
+    }
+  });
+
+  test('age v1.3.2 con su sha256, y la clave del repo: el marcador o una de age', () => {
+    const install = fs.readFileSync(path.join(ROOT, 'scripts', 'ci', 'age-install.sh'), 'utf8');
+    expect(install).toContain('version=v1.3.2');
+    expect(install).toMatch(/sha256=[0-9a-f]{64}\n/);
+    expect(install).toContain('sha256sum --check');
+    const pub = fs.readFileSync(path.join(ROOT, '.github', 'age', 'prod-backup.pub'), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+    expect(pub).toHaveLength(1);
+    expect(pub[0]).toMatch(/^(PENDIENTE-DE-JONATTAN-la-clave-publica-de-age|age1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{58})$/);
+  });
+
+  test('el ensayo: solo a mano, sin secretos ni environment, con el mismo composite y la BD de mentira fijada por digest', () => {
+    const r = job('prod-backup-rehearsal');
+    expect(r).toContain("if: github.event_name == 'workflow_dispatch' && inputs.backup != 'no'");
+    expect(r).not.toMatch(/secrets\.|environment:/);
+    expect(r).toMatch(/permissions:\n\s+contents: read\n/);
+    expect(r).toMatch(/image: postgres:18\.\d+@sha256:[0-9a-f]{64}\n/);
+    expect(r).toContain('uses: ./.github/actions/prod-backup');
+    expect(r).toContain("continue-on-error: ${{ github.event.inputs.backup == 'control' }}");
+    expect(r).toContain('python3 -B scripts/ci/prod_backup_check.py "$OUT/ac236.json" "$RUNNER_TEMP/descifrado.dump"');
+    expect(r).toContain('test "$OUTCOME" = failure');
+    expect(r).toContain('test "$stage" = origen');
+    expect(CI).toMatch(/^ {6}backup:\n {8}description: [^\n]+\n {8}type: choice\n {8}options: \['no', rehearsal, control\]\n {8}default: 'no'$/m);
   });
 });
