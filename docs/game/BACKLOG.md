@@ -5562,3 +5562,47 @@ Las 2, 3 y 4 no frenan nada:
 - **2. Una corrida local marcada como `official`:** en el siguiente PR que toque `run.ts`, el informe dice «humo (fuera del runner)» cuando no corre en el runner. No afecta a la CI.
 - **3. La comprobación del primer frame no tiene unitario:** se acepta. La letra de 6 (a) (`:5432`) la cubre `seed.test.ts`, y en la corrida se ve en el log y en las cargas al cambiar de rol. Si un PR vuelve a tocar `run.ts`, se suma el unitario.
 - **4. `goldEarned` cuenta de menos** si en el mismo frame entran una recompensa y una compra: se acepta como dato. No cambia la conclusión: de 0 a 121 de oro en una mitad de PvP, frente a 375 a 829 en una de PvE.
+
+## Aceptación de QA-118 (#160: A12, `xp-hud.spec.ts:371` partido), y la regla del verde por cabeza
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-118.md` (PR #160, `97c4777`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #160 se acepta, y el lead puede fusionarlo en `feat/release-1-4-v2`** (B4), después del #159. Con su fusión, A12 queda hecho.
+- **Se acepta la regla de QA sobre el verde a la primera, contado por cabeza,** con sus 4 condiciones. No vale en el PR de la versión.
+- **La observación 1** se corrige en el texto del PR. **La 2** va al siguiente PR que toque `xp-hud.spec.ts`, y no frena.
+
+### 1. QA-118: el #160 se acepta
+- **Cumple los 5 puntos de A12** (`:5515`; QA-118: 14 APROBADOS):
+  - (1) las aserciones de AC-153 son byte a byte las de antes, y ninguna espera cambia de plazo. El tope de 360 s por test es el tiempo total del test, no una espera, como en `:5500`;
+  - (2) ningún test abre más de 2 páginas;
+  - AC-153 no se debilita: las medidas del panel salen idénticas en los 3 tamaños, y cada observador mira desde el mismo punto de antes (QA-118 §3);
+  - (3) 30 de 30 con `--retries=0` en la CI, con la desechable dentro de las 5 condiciones de §2 de «QA-99»;
+  - (4) la CI de `97c4777` sale en verde al primer intento, con 0 reintentos (abajo, §2);
+  - (5) el tiempo, en el texto del PR, que cuadra con los logs.
+- **El rojo de la 1.ª cabeza (`7a6b461`) tiene la causa atribuida:** el orden de los amarres en el vertical. QA lo reproduce sin navegador, y en el mismo runner da 0 de 12 sin el arreglo y 11 de 11 con él (QA-118 §4).
+- **El orden con el #159:** la letra de A12 decía «después de fusionar el #159», y el #160 sale de `926ccc1`. Se acepta así: tocan archivos distintos, los 2 de test, y `merge-tree` sale limpio (QA-118, observación 3).
+  - El lead fusiona primero el #159 y después el #160.
+  - No hace falta otra CI con los 2 dentro antes del PR de la versión. La primera será la del siguiente PR contra la v2, o la del PR de la versión.
+  - Si algo cae ahí por la combinación, se lee con la regla del rojo ajeno (`:5179-5185`). Si no es ajeno, vuelve a producto.
+- **La desechable 2** (`test/a12-ci-passes-throwaway-2`, en `origin`) la borra el lead, como dice su `ci.yml`.
+
+### 2. El verde a la primera, contado por cabeza (regla)
+**Se acepta la propuesta de QA (QA-118 §7) como regla.** Generaliza O-158 (`:2302`, «el SHA que cuenta es el que lleva también su arreglo») y la lectura de `:4944`, «la CI de la cabeza nueva sale completa en verde a la primera».
+
+**La regla:** en un PR, un rojo de un test del propio PR en una cabeza anterior no cuenta contra el «verde a la primera» de la cabeza nueva si se cumplen 4 cosas:
+1. la causa está atribuida con evidencia: la traza, un guion reproducible o la captura;
+2. el commit nuevo ataca esa causa, sin subir plazos de espera ni quitar o aflojar aserciones, y QA lo lee en el diff;
+3. las N de N que pida la letra corren sobre la cabeza nueva;
+4. la CI de la cabeza nueva sale en el intento 1, con 0 reintentos.
+
+- **Si la causa no se atribuye,** o el rojo era intermitente y sin causa, cuenta, y vuelve a producto.
+- **No vale en el PR de la versión** (`:4904`): ese PR cambia todo el código.
+- **Por qué no es aflojar:** lo que protege «a la primera» es no relanzar hasta sacar un verde (`:4056`). Aquí no se relanza nada: se corrige la causa, y la cabeza nueva pasa sola.
+- **Recomendado, no regla:** lanzar la CI del PR después de las N de N de la desechable, no a la vez. Así, un rojo determinista sale en la desechable y no en la CI del PR (QA-118 §7).
+
+**Con esta regla, el #160 cumple su punto (4).**
+
+### 3. Las observaciones
+- **1. El texto del PR** dice que ningún e2e abre más de 2 páginas, y en su árbol `danger-mark.spec.ts:153` aún abre 3 hasta que entre el #159. Se corrige en el texto, sin commit, con la redacción de QA: «Con este PR y el #159, ningún e2e abre más de 2 páginas a la vez, salvo `:413`».
+- **2. El vertical depende del orden de los amarres** (`world.rng()` con la semilla 1): no es nuevo, porque el test de 4 páginas ya dependía de eso, y ahora lo explica su comentario. **Se acepta la propuesta de QA,** en el siguiente PR que toque `xp-hud.spec.ts`: antes del toque, comprobar que el punto de B cae dentro del viewport del observador, con un mensaje como «B fuera de la pantalla del observador». Solo mejora el diagnóstico, y no frena nada.
+- **3 y 4:** en §1.
