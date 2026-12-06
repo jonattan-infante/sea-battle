@@ -5471,3 +5471,48 @@ Las 2 protegen veredictos de la versión. La 1 protege que una oficial de AC-142
 - las 2 tandas en la CI, en una rama desechable, con las 5 condiciones de §2 de «QA-99» (`:4265-4270`).
 
 Si alguna pasada válida no separa, vuelve a producto con los logs.
+
+## Aceptación de QA-116 (#159: el arnés de O-193), O-313 y `xp-hud.spec.ts:371`
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-116.md` (PR #159). El id O-313 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #159 se acepta** y se fusiona en `feat/release-1-4-v2` (B4) **en cuanto dev corrija el texto del PR** y `DIAGNOSTICO.md`. Con su fusión, **O-193 queda cerrado.**
+- **O-313 es P3,** en una 1.4.x o en el siguiente PR que toque `GameApp.tsx`.
+- **`xp-hud.spec.ts:371` cuenta para la excepción de `:5277`, y se parte.** Va en un PR aparte, en el bloque A (A12), antes del PR de la versión.
+
+### 1. QA-116: el #159 se acepta
+- **Cumple los 6 puntos de cierre de `:5268-5277`** (15 APROBADOS):
+  - **(B), sin debilitar nada:** las mismas aserciones, el `MutationObserver` byte a byte igual, las mismas esperas y la misma cañonera comprobada, ahora en cada tamaño;
+  - **la comprobación local de §2** cae en la 1.ª lectura del id nuevo y no espera a que «vuelva». Así no tapa una reentrada, y los 3 mutantes de QA (e1 a e3) caen;
+  - **el control cae en los 3 tamaños** en `orderReached`, no en la espera del puesto, y lleva el volcado;
+  - **los 2 Jest:** los 2 mutantes de dev caen, y de los 9 de QA caen 8. q7 es O-313;
+  - **30 de 30 con `--retries=0` en la CI,** 10 por tamaño, con la desechable dentro de las 5 condiciones de §2 de «QA-99»;
+  - **la CI 47611648453** sale en verde a la primera, con 0 flaky;
+  - **la familia,** con la misma lista que el PR.
+- **La FALLA es del texto, no del código.** El panel no se va «dentro del bloqueo, a la vez que el oro». Sigue hasta el final del bloqueo, el oro cambia a los 416,01 s y el panel se va antes de los 416,27 s, en un commit posterior (QA-116 §8). No cambia el mecanismo ni ninguna decisión: §3 (ii) de `:5261-5266` y el caso 2 de la guarda siguen valiendo.
+  - **Se corrige** con la redacción de QA (QA-116 §9, observación 1), en el texto del PR y en `DIAGNOSTICO.md`, sin commit.
+  - **El lead fusiona cuando esté corregido.** No hace falta otro QA.
+- **Se acepta también la corrección de QA a QA-114 §3.2:** el panel no se fue a los 410,6-411 s.
+- **Con la fusión, O-193 se cierra.** A11 de la lista de `:5023` queda hecho.
+
+**Las observaciones 2, 3 y 5:**
+- **2 y 3** (que `orderReached` reescribe cualquier error y pierde el original; y que el Jest de AC-96 corta a los 5 s antes de su propia espera de 8 s): solo cambian el mensaje, no el veredicto. Se corrigen en el siguiente PR que toque `danger-mark.spec.ts` o `ac96-guest-reconnect.test.ts`: el error original como `cause`, y el tope de ese Jest por encima de los 8 s. No frenan.
+- **5** (el tope de 360 s, ahora por tamaño): se acepta. Es el tiempo total de un test, no una espera medida, que es lo que descartaba `:5155`, y cada test tarda en torno a 1 min en la CI.
+
+### 2. O-313: la guarda del panel copia la condición de `GameApp.tsx`
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-313 | P3 | P3 | **Se acepta la propuesta de QA.** La condición de deselección de un objetivo que se hunde (`DESELECT_SUNK_MS` y la condición de `GameApp.tsx:300`) pasa a una función pura, que usan `GameApp.tsx` y la guarda. Hoy la guarda cubre el cliente (q8, q9 y m2), pero no el HUD: si el HUD dejara de enseñar «Hundido», ningún Jest lo vería. Que lo cacen los 3 e2e del hundimiento es HIPÓTESIS sin ejecutar. **No frena el #159:** la letra de la guarda (`:5266`) se cumple | dev, en una 1.4.x o en el siguiente PR que toque `GameApp.tsx`. No es puerta | El mutante q7 de QA-116 (`DESELECT_SUNK_MS = 0`) cae por aserción en la guarda. Los casos de hoy siguen en verde |
+
+### 3. `xp-hud.spec.ts:371`: cuenta para la excepción, y se parte aparte (A12)
+- **Sí cuenta.** La excepción de `:5277` dice «salvo que alguno haya caído por lo mismo», y `:371` cayó por lo mismo. En QA-75 (H-1, `:1978`), `danger-mark.spec.ts:152` y `xp-hud.spec.ts:371` agotaron juntos los 30 s de la entrada desde la 2.ª página, con varias páginas WebGL por CPU. Su hermano de entonces es el que dio O-193 en la 1.4.
+- **No consta otra caída desde H-1,** pero es el único e2e con 4 páginas a la vez (QA-116 §7), el más expuesto de la familia. Además, en la CI del PR de la versión un flaky cuenta contra él (`:4904`).
+- **No va en el #159,** que ya está aprobado: cambiaría su cabeza y repetiría su CI y su QA. Va en un PR pequeño aparte, antes del PR de la versión.
+
+| Qué | Prioridad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **A12.** Partir `xp-hud.spec.ts:371` (AC-153) con el patrón de (B) de O-193: cada test con las páginas que necesitan sus aserciones, y ninguno con más de 2 a la vez | **P2 de la 1.4, en el bloque A** | El dev del #159 (ya conoce el patrón), contra la v2, después de fusionar el #159 | (1) Las aserciones de AC-153 son las de hoy, sin quitar ni aflojar ninguna, y ninguna espera cambia de plazo. (2) Ningún test abre más de 2 páginas a la vez. (3) Los tests nuevos salen 10 de 10 con `--retries=0` en la CI, con las 5 condiciones de §2 de «QA-99». (4) La CI del PR sale en verde a la primera. (5) El PR da el tiempo de los tests nuevos frente al de hoy |
+
+- **`xp-hud.spec.ts:413`** (AC-152 en PvP, 3 páginas) **se queda como está:** necesita 3 jugadores y no ha caído. Si cae, se trata igual.
+- **La lista de `:5023` suma A12.** Bloquea la CI del PR de la versión, como A11.
