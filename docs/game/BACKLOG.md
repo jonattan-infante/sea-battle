@@ -5208,3 +5208,20 @@ Las 2 protegen veredictos de la versión. La 1 protege que una oficial de AC-142
 
 - **Dónde:** en el #150, con el `expect` de m12 (`:5128`). Ya toca `ci-workflow.test.ts` y espera la clave de Jonattan, así que no retrasa nada. Si el #150 ya estuviera cerrado, va en el siguiente PR que toque ese archivo, antes del PR de la versión.
 - **No van en el #158:** cambiarían su cabeza y repetirían su CI, para 2 líneas de test que pueden ir en un PR que ya está abierto.
+
+## Aceptación de QA-115 (#156: O-301 y O-302)
+*Lo decide producto el 2026-12-05, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-115.md` (PR #156). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el #156 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Se cierran O-301 y O-302, y con ellos la fila A9 de `:5023`. El comentario de `pertrechos.spec.ts:807` no pide una `-v2`: se corrige en el siguiente PR que toque ese archivo.
+
+- **Se acepta entero** (QA-115: 12 APROBADOS, 0 FALLAS y 0 NO VERIFICABLES), con los criterios de las filas O-301 y O-302 (`:4901-4902`):
+  - **los 2 arreglos son los de la letra.** O-301 fecha `shownAt` en el primer `requestAnimationFrame` tras el montaje, como cuenta el juego desde O-258 (`Hud.tsx:907`). O-302 espera los 3 «Fallo» de B, con un tope de 5 s, antes de leer A, y la aserción sobre A sale más fuerte;
+  - **los 2 controles separan con su condición.** En O-301, con el primer frame retenido ≥ 1 s, el mutante cae 4 de 4 y la base pasa 3 de 3. La pasada del mutante que sobrevive no tuvo retención, así que no cumple la condición. En O-302, a 1 500 ms, cae 3 de 3 y la base pasa 3 de 3;
+  - **10 de 10 con `--retries=0` en la CI,** en los 2 tests, con la rama desechable dentro de las 5 condiciones de §2 de «QA-99» (`:4265-4270`). Además, 2 de las 10 pasadas de O-301 sin freno habrían caído con la medida de antes (21,40 y 21,43 s), y con la de ahora dan 20,00 s. Es el flaky de verdad, cazado y arreglado;
+  - **la CI 47605852432** sale en verde a la primera, con 0 flaky.
+- **Los 20,42 s del run 46524795904,** como HIPÓTESIS declarada: se aceptan así. No se repiten en las 16 pasadas de la base, y aun repitiéndose caben en la tolerancia de 0,5 s.
+- **La observación 1, el comentario de `:807`** («≥ 1 s», cuando `slowFrames` retiene desde el frame anterior): **se corrige en el siguiente PR que toque `pertrechos.spec.ts`,** como la nota 2 de QA-102 (`:4686`). No se hace una `-v2` del #156: cambiaría su cabeza y repetiría los 9 shards por un comentario. No frena nada.
+- **Las observaciones 2 y 3 quedan como regla, si alguna vez se repiten estos controles:**
+  - se corren a 1 500 ms;
+  - en O-301, antes de contar cada pasada, se mira en el log que hubo retención;
+  - en los logs de los mutantes de O-301, la retención se lee en lo que pasa de 20 s, no en «primer frame a 0 ms».
