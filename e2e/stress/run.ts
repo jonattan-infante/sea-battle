@@ -32,6 +32,7 @@ import { C2S, S2C } from '../../src/game/protocol';
 import type { PlayerView } from '../../src/game/types';
 import { OwnServer, startOwnServer } from '../own-server';
 import { Bot, ExitState, OrderRecord, REPAIR_GAP_MS, repairGaps } from './bot';
+import { seedStressRows, STRESS_START_STOCK } from './seed';
 import { bucket, h1Closure, r1, r2, roundSummary, summarize, Summary } from './stats';
 import { AC142, evaluate, LoadWait, Measured, MIN_CORES, noiseBounds, ServerMinute, START_WAIT_EVERY_MS, START_WAIT_MAX_MS, sumUnknownRejections, waitForQuietLoad } from './thresholds';
 
@@ -192,6 +193,10 @@ async function main(): Promise<number> {
       const id = `stress-${pad(i + 1)}`;
       bots.push(new Bot({ index: i + 1, url: server.url, name: `Bot ${pad(i + 1)}`, userId: `test-${id}`, auth: { testUser: id }, role: i < half ? 'pvp' : 'pve', seed: cfg.seed * 1000 + i, t0 }));
     }
+    // #151 (producto, 2026-12-06): cada bot entra con la munición especial en su tope (e2e/stress/seed.ts). La fila va antes del
+    // primer bot; la tabla ya la creó la migración del servidor al arrancar
+    await seedStressRows(cluster.url, bots.map((b) => b.userId));
+    log(`Fila inicial de los ${bots.length} bots (#151): v: 4 con ${STRESS_START_STOCK.calibrated} de calibrada, ${STRESS_START_STOCK.light} de ligera y ${STRESS_START_STOCK.powder} de Pólvora y ${STRESS_START_STOCK.wind} de Viento; el oro y los barcos de un jugador nuevo`);
     const controlBot = bots[0];
     controlBot.quiet = true;
     controlBot.start();
@@ -213,6 +218,12 @@ async function main(): Promise<number> {
     while (bots.some((b) => !b.joined) && performance.now() < joinDeadline) await sleep(100);
     if (bots.some((b) => !b.joined)) throw new NotVerified(`solo ${bots.filter((b) => b.joined).length} de ${bots.length} bots entraron en ${JOIN_TIMEOUT_MS / 1000} s`);
     const joinedWall = Date.now();
+    // #151: el primer frame de cada bot tiene que traer la fila inicial; si no, la carga no es la decidida
+    const firstDeadline = performance.now() + JOIN_TIMEOUT_MS;
+    while (bots.some((b) => !b.firstMe) && performance.now() < firstDeadline) await sleep(100);
+    const unseeded = bots.filter((b) => b.firstMe?.stock.calibrated !== STRESS_START_STOCK.calibrated || b.firstMe?.stock.light !== STRESS_START_STOCK.light);
+    if (unseeded.length) throw new NotVerified(`la fila inicial no llegó al primer frame de ${unseeded.map((b) => b.name).join(', ')}`);
+    log(`Primer frame de los ${bots.length}: ${STRESS_START_STOCK.calibrated} de calibrada y ${STRESS_START_STOCK.light} de ligera en todos`);
     log(`${bots.length} bots dentro (${bots.filter((b) => b.role === 'pvp').length} PvP, ${bots.filter((b) => b.role === 'pve').length} PvE); calentamiento`);
 
     // 3. Medida: empieza en la primera línea del servidor tras el calentamiento
@@ -221,6 +232,7 @@ async function main(): Promise<number> {
     const measureStart = startLine.at;
     const measureEnd = measureStart + cfg.minutes * W;
     for (const b of bots) b.armStops();
+    const goldAt = new Map<string, GoldAt>(bots.map((b) => [b.userId, { start: b.me?.gold ?? null, swap: null, end: null }])); // #151
     log(`Medida desde ${new Date(measureStart).toISOString()} (${((measureStart - joinedWall) / 1000).toFixed(0)} s de calentamiento)`);
 
     let roleSwap = false;
@@ -230,6 +242,7 @@ async function main(): Promise<number> {
     const specialStock = new Map<string, SpecialStock>(bots.map((b) => [b.userId, { swap: null, end: null }]));
     const swapTimer = setTimeout(() => {
       for (const b of bots) specialStock.get(b.userId)!.swap = specialCharges(b);
+      for (const b of bots) goldAt.get(b.userId)!.swap = b.me?.gold ?? null;
       for (const b of bots) b.setRole(b.role === 'pvp' ? 'pve' : 'pvp');
       roleSwap = true;
       log(`Intercambio de roles (${new Date().toISOString()})`);
@@ -257,6 +270,7 @@ async function main(): Promise<number> {
     }
     clearTimeout(swapTimer);
     for (const b of bots) specialStock.get(b.userId)!.end = specialCharges(b);
+    for (const b of bots) goldAt.get(b.userId)!.end = b.me?.gold ?? null;
 
     // 4. Al puerto, sin objetivo ni marca (O-257), desconexión y comparación de la BD con el último frame
     for (const b of bots) b.homing = true;
@@ -273,7 +287,7 @@ async function main(): Promise<number> {
     await sleep(500);
     await cleanup();
 
-    const result = analyze({ cfg, official, sha, bots, minutesData, measureStart, measureEnd, swapAt, W, wall, noise, startWait, uptimes, errorLines, progress, roleSwap, client21, exits, lastMeAt, specialStock });
+    const result = analyze({ cfg, official, sha, bots, minutesData, measureStart, measureEnd, swapAt, W, wall, noise, startWait, uptimes, errorLines, progress, roleSwap, client21, exits, lastMeAt, specialStock, goldAt });
     fs.writeFileSync(path.join(outDir, 'stress.json'), JSON.stringify(result, null, 1));
     fs.writeFileSync(path.join(outDir, 'resumen.md'), summaryMarkdown(result));
     fs.writeFileSync(
@@ -405,6 +419,12 @@ interface SpecialStock {
   swap: SpecialCharges | null;
   end: SpecialCharges | null;
 }
+// #151: el oro de un bot al empezar la medida, al cambiar de rol y al acabarla; null sin frame propio
+interface GoldAt {
+  start: number | null;
+  swap: number | null;
+  end: number | null;
+}
 const specialCharges = (b: Bot): SpecialCharges | null => (b.me ? { calibrated: b.me.stock.calibrated, light: b.me.stock.light } : null);
 
 interface AnalyzeInput {
@@ -428,6 +448,7 @@ interface AnalyzeInput {
   exits: Map<string, ExitState>;
   lastMeAt: number;
   specialStock: Map<string, SpecialStock>;
+  goldAt: Map<string, GoldAt>;
 }
 
 type Result = ReturnType<typeof analyze>;
@@ -507,10 +528,12 @@ function analyze(i: AnalyzeInput) {
           selectAmmo: used.filter((x) => x.kind === 'selectAmmo').length,
           combats: b.combatsAt.map(wall).filter(inHalf).length,
           specialVolleys: b.specialVolleysAt.map(wall).filter(inHalf).length,
-          ammoPurchases: b.ammoPurchasesAt.map(wall).filter(inHalf).length
+          ammoPurchases: b.ammoPurchasesAt.map(wall).filter(inHalf).length,
+          goldEarned: b.goldEarned.filter((g) => inHalf(wall(g.at))).reduce((a, g) => a + g.gold, 0) // #151
         };
       }),
       specialStock: i.specialStock.get(b.userId) ?? { swap: null, end: null },
+      goldAt: i.goldAt.get(b.userId) ?? { start: null, swap: null, end: null }, // #151
       lastMe: { at: new Date(i.lastMeAt).toISOString(), ...i.exits.get(b.userId)! }, // O-257
       pvpDeaths: b.pvpDeathsAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
       npcKills: b.npcKillsAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
@@ -569,6 +592,7 @@ function analyze(i: AnalyzeInput) {
   return {
     version: 2,
     ac: 'AC-142',
+    startStock: STRESS_START_STOCK, // #151: la fila inicial de cada bot (e2e/stress/seed.ts)
     startedAt: new Date(measureStart).toISOString(),
     sha: i.sha,
     config: i.cfg,
@@ -703,13 +727,15 @@ function halvesMarkdown(r: Result): string[] {
     '',
     `Mitades: los minutos ${a} y ${b} medidos; el rol cambia entre las 2. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito. Combates empezados: el objetivo del bot pasa de ninguno a uno en sus frames. Cargas: calibrada / ligera al cambiar de rol y al acabar la medida.`,
     '',
-    `**Cierre de H1** (producto, 2026-12-06; dato, no veredicto de AC-142): bots con ≥ 1 compra de munición: **${r.h1Closure.botsWithAmmoPurchase} de ${r.bots.length}** (≥ 10 de 20). Andanadas especiales de los ${r.bots.length}: ${r.h1Closure.specialVolleys[0]} en los minutos ${a} y ${r.h1Closure.specialVolleys[1]} en los ${b}, **${r.h1Closure.secondHalfPct === null ? '—' : `${r.h1Closure.secondHalfPct} %`}** de la 1.ª mitad (≥ 50 %).`,
+    `Fila inicial de cada bot (#151): ${r.startStock.calibrated} de calibrada, ${r.startStock.light} de ligera, ${r.startStock.powder} de Pólvora y ${r.startStock.wind} de Viento.`,
     '',
-    `| Bot | Empieza en | Uso ${a} / ${b} | usePower ${a} / ${b} | selectAmmo ${a} / ${b} | Combates empezados ${a} / ${b} | Andanadas especiales ${a} / ${b} | Compras de munición ${a} / ${b} | Cargas al cambiar de rol | Cargas al final |`,
-    '|---|---|---|---|---|---|---|---|---|---|',
+    `**Cierre del cambio** (producto, 2026-12-06; dato, no veredicto de AC-142): andanadas especiales de los ${r.bots.length}: ${r.h1Closure.specialVolleys[0]} en los minutos ${a} y ${r.h1Closure.specialVolleys[1]} en los ${b}, **${r.h1Closure.secondHalfPct === null ? '—' : `${r.h1Closure.secondHalfPct} %`}** de la 1.ª mitad (≥ 50 %). Bots con ≥ 1 compra de munición: ${r.h1Closure.botsWithAmmoPurchase} de ${r.bots.length} (dato). Oro ganado por los ${r.bots.length}: ${r.bots.reduce((s, x) => s + x.halves[0].goldEarned, 0)} en los minutos ${a} y ${r.bots.reduce((s, x) => s + x.halves[1].goldEarned, 0)} en los ${b}.`,
+    '',
+    `| Bot | Empieza en | Uso ${a} / ${b} | usePower ${a} / ${b} | selectAmmo ${a} / ${b} | Combates empezados ${a} / ${b} | Andanadas especiales ${a} / ${b} | Compras de munición ${a} / ${b} | Cargas al cambiar de rol | Cargas al final | Oro ganado ${a} / ${b} | Oro al empezar / al cambiar / al final |`,
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...r.bots.map(
       (x) =>
-        `| ${x.bot} | ${started(x)} | ${pair(x, 'use')} | ${pair(x, 'usePower')} | ${pair(x, 'selectAmmo')} | ${pair(x, 'combats')} | ${pair(x, 'specialVolleys')} | ${pair(x, 'ammoPurchases')} | ${charges(x.specialStock.swap)} | ${charges(x.specialStock.end)} |`
+        `| ${x.bot} | ${started(x)} | ${pair(x, 'use')} | ${pair(x, 'usePower')} | ${pair(x, 'selectAmmo')} | ${pair(x, 'combats')} | ${pair(x, 'specialVolleys')} | ${pair(x, 'ammoPurchases')} | ${charges(x.specialStock.swap)} | ${charges(x.specialStock.end)} | ${pair(x, 'goldEarned')} | ${x.goldAt.start ?? '—'} / ${x.goldAt.swap ?? '—'} / ${x.goldAt.end ?? '—'} |`
     )
   ];
 }
