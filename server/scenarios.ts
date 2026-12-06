@@ -58,11 +58,12 @@ export const ENDURANCE_FAMILY_CYCLE = ['gb', 'es', 'none'] as const; // el orden
 // Legibilidad (AC-72, D57): un pirata quieto, un mercante sin IA y los puestos de los dos jugadores alrededor del punto de
 // captura. Los jugadores quedan a más de 70 m del pirata (fuera de su radio de agresión), así que nadie se mueve, y los
 // 4 barcos salen enteros en 1440×900 y en 390×844, a ≥ 16 px unos de otros y fuera de los paneles y botones del HUD.
-// e2e/capture.spec.ts lo arranca en su propio servidor, sin más NPC
+// e2e/capture.spec.ts lo arranca en su propio servidor, sin más NPC. O-320: con la barra de 604 px de la 1.4 (D136), la placa del
+// pirata en (45, 262) se ocultaba (ART-DIRECTION §11.4); en (53, 254) queda a ≥ 16 px de ella, la distancia a la que se ve siempre
 export const LEGIBILITY = {
   self: SHOWCASE_POINT,
   other: { x: -30, z: 230 },
-  pirate: { x: 45, z: 262 },
+  pirate: { x: 53, z: 254 },
   merchant: { x: -40, z: 160 }
 } as const;
 // AC-165 (relación) con las familias (ART-DIRECTION §21, D106): la pose de AC-72 con 3 otros jugadores de la clase de la
@@ -77,23 +78,28 @@ export const LEGIBILITY = {
 // 8 px sin celdas compartidas, a ≥ 22 px entre cajas, fuera del HUD y de las islas y con el palo más alto a ≥ 12 px del borde
 // (antes, el Navío británico de 1440×900 asomaba 4,5 px por arriba con el balanceo). El propio sigue en SHOWCASE_POINT, con la
 // cámara centrada en él; los jugadores, a ≥ 125 m del puerto, fuera de la zona segura (pierden la protección de la salida). El
-// pirata va sin IA, como en "legibility-i2": en 390×844 queda a 65 m del propio, dentro de su radio de agresión, y lo que se
-// mide (modelo, placa, anillo y marcador) sale de su clase
+// pirata va sin IA, como en "legibility-i2": en 390×844 tiene a un jugador a 62 m, dentro de su radio de agresión, y lo que se
+// mide (modelo, placa, anillo y marcador) sale de su clase.
+// O-320: en 390×844, la placa del Navío sin familia en (−21, 289,5) caía sobre los botones Viento y Pólvora de la 1.4 (D141), y la
+// de la Goleta, a 12 px. Moviendo solo a ese jugador no hay puesto que cumpla lo de arriba con la placa a ≥ 16 px del HUD: su Navío
+// es alto, y más arriba comparte celdas con el propio o se junta con otro barco. Por eso pasa a la derecha, y el pirata, más bajo,
+// al hueco sobre los botones, fuera del alcance del propio como antes. En 1440×900, la placa del Navío sin familia en (−58, 240,5)
+// quedaba a 9,5 px de la barra de 604 px (D136), y a 5, oculta, con el nombre de invitado más ancho: sube 17 m
 export const LEGIBILITY_165_HARBOR = { x: 0, z: 60 };
 export const LEGIBILITY_165 = {
   pirate: { x: 60.5, z: 244 },
   merchant: { x: -40, z: 154.5 },
   posts: [
-    { family: 'none', via: { x: -58, z: 204.5 }, post: { x: -58, z: 240.5 } },
+    { family: 'none', via: { x: -57, z: 187.5 }, post: { x: -57, z: 223.5 } },
     { family: 'gb', via: { x: 4.5, z: 158 }, post: { x: 36.5, z: 158 } },
     { family: 'es', via: { x: -77.5, z: 206 }, post: { x: -77.5, z: 242 } }
   ]
 } as const;
 export const LEGIBILITY_165_390 = {
-  pirate: { x: 46.5, z: 260.5 },
+  pirate: { x: 23.5, z: 290 },
   merchant: { x: 44.5, z: 107 },
   posts: [
-    { family: 'none', via: { x: -21, z: 253.5 }, post: { x: -21, z: 289.5 } },
+    { family: 'none', via: { x: 44.5, z: 196 }, post: { x: 44.5, z: 232 } },
     { family: 'gb', via: { x: -57.5, z: 139.5 }, post: { x: -25.5, z: 139.5 } },
     { family: 'es', via: { x: -45.5, z: 198.5 }, post: { x: -45.5, z: 234.5 } }
   ]
@@ -108,12 +114,13 @@ export const LEGIBILITY_165_390 = {
 // Exige el I2 encendido: sin él no hay cañonera ni Capitán (AC-187). Es la imagen de 1440×900, con el Capitán a 225°.
 // rejilla.py tiene que dar 0 celdas compartidas entre barcos distintos (BACKLOG :801): con la Cañonera a z 158 y el pirata
 // a z 262, la placa de la Cañonera entraba en la fila 4 del Capitán (8-4 y 9-4); a z 150 y 266, cada barco queda en su
-// bloque con ≥ 26 px de holgura (≥ 5 m, y el puesto propio se da por bueno a < 2 m)
+// bloque (el puesto propio se da por bueno a < 2 m). O-320: el pirata pasa de x 45 a 61, porque la barra de 604 px de la 1.4 (D136)
+// ocultaba su placa; ahora queda a su derecha, a ≥ 16 px
 export const LEGIBILITY_I2 = {
   self: SHOWCASE_POINT,
   other: { x: -30, z: 230 },
   ships: [
-    { classId: 'pirate', x: 45, z: 266, headingDeg: 45 },
+    { classId: 'pirate', x: 61, z: 266, headingDeg: 45 },
     { classId: GUNBOAT_CLASS, x: 40, z: 150, headingDeg: 135 },
     { classId: CAPTAIN_CLASS, x: 48, z: 212, headingDeg: 225 },
     { classId: 'merchant', x: -40, z: 160, headingDeg: 315 }
