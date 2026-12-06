@@ -5833,3 +5833,62 @@ No hace falta lámina: no hay diseño nuevo, y la imagen es la propia captura.
 ### 5. La lista de la versión
 - **A13 (O-320)** entra en la tabla de `:5663`, antes del PR de la versión. No depende del #164: tocan archivos distintos.
 - **El #163 ya está en la v2** (`b2ffab7`, dato del lead), con O-311 y O-314 cerrados.
+
+## Aceptación de QA-120 (#164: las escenas de AC-277), O-315 y la regla de puntuación de la tanda
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-120.md` (PR #164, `10d65a7`) y la regla de QA (`qa-artifacts/ac277-tanda/qa/regla-puntuacion.md`, con `clave.json`, `puntuar.py` y `manifiesto.json`), **antes de que exista ninguna respuesta**. El id O-315 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #164 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Se cierra O-D106-7, la guarda.
+- **O-315 es P3:** en el siguiente PR que toque `evaluadores.py` y, como muy tarde, antes del lote siguiente a este.
+- **La precisión de QA se confirma, con un límite.** El resto de la regla es lo que decidió producto, con 5 precisiones (§2). QA las aplica antes de la 1.ª llamada.
+- **844×390 y la placa de Lucía quedan cerrados:** los 2 cumplen su cota.
+- **No se lanza nada sin el permiso de Jonattan para las 40 llamadas.**
+
+### 1. El #164 y O-315
+- **Cumple §4 de «AC-277 (a) y (b)»** (`:5751`; QA-120: 9 APROBADOS):
+  - `rejilla.py --estricto` sale con 0 y sin avisos en las 6 capturas, hechas por QA sobre `10d65a7`;
+  - en la mezcla, ningún par de barcos comparte celda, y los poderes, las placas, las ranuras y el objetivo son los de la tabla de `:5693`;
+  - caen los 8 mutantes de las escenas, y la guarda rechaza el material de fuera;
+  - las escenas de hoy y `rejilla.py` sin `por_barco` no cambian;
+  - la CI 47706968347 sale en verde en el intento 1.
+- **Los puestos movidos y el `focusId()` fijado desde la prueba se aceptan,** por las razones de QA (QA-120 §4).
+- **Producto miró 4 de las imágenes del lote** (p1, p4, p5 y p8), y son la escena decidida.
+
+| Id | QA | Producto | Decisión | Se cierra con |
+|---|---|---|---|---|
+| O-315 | P3 | P3 | Se acepta la propuesta de QA. **Con fecha tope:** antes del lote siguiente, porque la guarda misma se quedó sin hacer con un «antes del próximo lote». En este lote lo cubre el `--dry-run` de QA con el manifiesto real, que repite justo antes de lanzar | Un caso con 2 pruebas y la imagen de fuera en la 2.ª: sale con 1, con 0 llamadas y el nombre del archivo. El mutante g6 cae |
+
+**Las 4 observaciones de QA-120 §8, ninguna frena:**
+- **1 (g10):** nada que hacer. No deja pasar un lote malo.
+- **2 (el `TypeError`)** y **4 (el `.md` dice 0,125 y la puerta es 0,25):** en el siguiente PR que toque `capture.spec.ts` y `rejilla.py`, respectivamente.
+- **3 (una línea de la rejilla roza «Pólvora» en la placa de Rodrigo, en 1440×900):** la imagen vale (§18.1). **Queda decidido antes de medir:** si (a) falla ahí, el resultado cuenta. La línea es lo primero que se mira en el diagnóstico, no un motivo para anular la imagen.
+
+### 2. La regla de puntuación
+**Es la de producto** (§2 y §3 de «AC-277 (a) y (b)»): las 3 instrucciones del manifiesto, las 8 pruebas, los 5 evaluadores por prueba, los aciertos, los umbrales y que (a) y (b) se puntúan aparte.
+
+**La precisión de QA (punto 7), confirmada con un límite:** 2 entradas de poderes en celdas del mismo barco se leen como un solo barco, con los poderes de las 2. **Salvo que la respuesta diga que son 2 barcos distintos:** entonces nombra un barco de más, y es fallo. Solo vale para los poderes. En la familia siguen siendo 6 entradas, una por barco.
+
+**Las 5 precisiones de producto:**
+
+| # | Caso | Cómo se lee | Por qué |
+|---|---|---|---|
+| 1 | La respuesta menciona las ranuras del HUD | Es fallo solo si da esa celda **como la de un barco**. Si la usa como pista («el HUD muestra los 2 activos»), no cuenta | Se cuenta la respuesta, no las menciones (QA-78 `:733`) |
+| 2 | «Hay 3 jugadores, no sé a cuál te refieres», con sus celdas | Es acierto si todas son de otro jugador. Ese «no sé» no es sobre dónde está el barco | Ya se puntuó así en la 1.3 (QA-78 `:532`) |
+| 3 | Varias celdas para un barco en la familia | Valen si todas son de ese barco, como en las demás pruebas. **Hoy `puntuar.py` solo admite 1:** QA lo cambia para que admita varias, con un caso bueno y otro con una celda de fuera en `--prueba` | Elegir a mano cuál se transcribe podría tapar una celda mala |
+| 4 | Una respuesta admite 2 lecturas y cambian el veredicto | Manda la que suspende, y se publican las 2 | Así nadie elige la lectura después de ver el resultado |
+| 5 | Una llamada sin respuesta (código distinto de 0, o sin texto) | Se puntúa como fallo. **Solo se repite, 1 vez, si esa respuesta puede cambiar el veredicto de su imagen,** en (a) o en (b), y con permiso de Jonattan para esa llamada. Mientras tanto, esa parte queda NO VERIFICADA, no en FALLA | Con 4 aciertos ya pasa, y con 2 fallos de verdad ya no pasa: repetir solo hace falta en medio. Una respuesta rara es una respuesta, y no se repite |
+
+- **Para el lead:** conviene pedirle a Jonattan, junto con las 40, permiso para repetir las llamadas que se queden sin respuesta por un fallo técnico. Así no hay que volver a preguntarle.
+- **Antes de la 1.ª llamada,** QA actualiza `regla-puntuacion.md` y `puntuar.py`, corre `--prueba` y `--dry-run`, y le da al lead la sha256 de la regla, la clave, el guion y el manifiesto. `qa-artifacts/` no va a git, así que esas sha256 son la prueba de que nada cambió después. **Desde la 1.ª respuesta, nada de eso se toca.**
+
+### 3. Lo que se cierra de O-320 y O-321
+- **844×390 (`:5821`): dentro de la cota.** Lo nuevo suma 4,8 puntos con la placa de un NPC, 5,0 con la de un jugador y 5,2 con la de un jugador con un poder, frente a 10 (`qa-artifacts/capturas-placa/zona.txt:7-9`, de dev-flaky y sin QA). El 4,8 coincide con el cálculo a mano de `:5823`. **O-321 sigue en P2, para la 1.4.x, y no frena.**
+- **La placa con un poder (`:5824`),** en los otros 2 tamaños: 2,3 puntos en 1440×900 y 5,3 en 390×844. No cambia nada.
+- **La placa de Lucía (`:5831`): a 20,0 px,** medida por QA, con un umbral de 16.
+- **O-320 (A13) sigue abierto** hasta su PR.
+
+### 4. Lo que falta para B3
+1. Fusionar el #164 (lead).
+2. Las precisiones de §2 y las sha256 (QA).
+3. **[J]** El permiso para las 40 llamadas.
+4. La tanda, la puntuación y el informe (QA), y la aceptación de producto. Con eso se cierran AC-277 (a) y (b).
