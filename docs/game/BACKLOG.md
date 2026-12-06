@@ -5765,3 +5765,71 @@ Es la de AC-194 (d) (`e2e/capture.spec.ts:665`), en 1440×900 y 390×844, en col
 - **Si algo falla:** si es la familia por la bandera, la salida es la de O-168. En lo demás, va a `game-ux` con las respuestas, y producto decide antes de otro lote, que pide otro permiso.
 - **El resultado vale para el candidato** si entre el commit del lote y él no cambia nada de lo que se ve en las imágenes: los barcos, los efectos de los poderes y las placas. QA lo lee en C3.
 - **B3 (`:5049`) queda así:** el PR de §4, su QA, el permiso de Jonattan y la tanda. Sigue antes del PR de la versión.
+
+## El HUD de la 1.4 oculta la placa de un barco: O-320 (las capturas) y O-321 (la partida)
+*Lo decide producto el 2026-12-06, a pregunta del lead, con el diagnóstico de dev-flaky sobre `b2ffab7` (`qa-artifacts/capturas-placa/DIAGNOSTICO.md`), sin QA. Los ids los pone producto y saltan a O-320, para no chocar con los que abra QA-120. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **O-320, las 3 capturas: P2 de la 1.4, en el bloque A (A13).** Opción A: se mueven los puestos, y la aserción no se toca. Frena C3, que corre `qa:capture`.
+- **O-321, la partida: P2 de la 1.4.x. No frena la 1.4.** `game-ux` decide cómo, con B como candidata, y la 1.4 lo declara en «Límites conocidos».
+- **No hace falta medir más para decidir la severidad.** La zona de 844×390 se comprueba antes del PR de la versión, con una cota de 10 puntos.
+- **La tanda de AC-277 no cambia.** QA-120 mira una distancia concreta (§4).
+
+**El hueco también es de producto:** AC-274 (a) (`:3146`) pedía que los botones nuevos no taparan el resto del HUD, y nadie preguntó por las placas del mundo.
+
+### 1. O-320: las 3 capturas
+**Por qué A:** la regla de §11.4 funciona como está escrita. Lo que quedó viejo son los puestos, elegidos para dejar los barcos fuera del HUD de entonces. D queda descartada: la placa «es lo que identifica» (ART-DIRECTION `:1744`), y sin ella la imagen no vale.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-320** | **P2 de la 1.4, A13** | dev, en 1 PR pequeño contra la v2, antes del PR de la versión; QA, con una lectura corta | (1) Las 3 capturas salen en verde con la aserción de hoy, y también las que comparten escenario: AC-72 en 390×844 y AC-165 en 390×844 con la Goleta. (2) Toda placa de esas imágenes queda a **≥ 16 px** de cualquier bloque del HUD, que es la distancia a la que vuelve a verse (§11.4). (3) Solo se mueven el pirata de `LEGIBILITY`, el pirata de `LEGIBILITY_I2` y el jugador sin familia de `LEGIBILITY_165_390`, con sus rumbos de hoy. Si hay que mover otro, el PR dice por qué. (4) `rejilla.py` da 0 celdas compartidas entre roles y ≥ 16 px entre barcos en todas; en AC-165, además, con `--estricto`, con la Goleta y con el Navío. (5) `scenarios.test.ts` pasa sin aflojar nada. (6) El diff no toca `src/`. (7) La CI sale en verde a la primera |
+
+- **No se repite ninguna prueba con evaluadores: 0 llamadas.** Mover un barco unos metros no cambia lo que midieron AC-115 y AC-165. La lectura de AC-72 con el HUD de la 1.4 la mide ya la tanda de AC-277 (b).
+- **QA corre esas capturas con un Python que tenga `numpy`** (`REJILLA_PYTHON`). Sin él, AC-165 cae por otro motivo.
+
+**Lo que hace `game-ux` para A:**
+1. Mirar las capturas nuevas y decir si la pose sigue valiendo.
+2. Poner las coordenadas nuevas en §18.1 (`:1738`) y, si cambian las que cita, en §18.2 y §21.
+3. Sumar a la lista de bloques de §11.4 (`:956`) los 3 botones de D141, que hoy no nombra.
+
+No hace falta lámina: no hay diseño nuevo, y la imagen es la propia captura.
+
+**Para que no se repita:** un PR que añade, mueve o agranda un `data-hud-block` corre las escenas de legibilidad de `capture.spec.ts` antes de ir a QA, y lo dice en su texto. La CI no corre los `@capture`. En C3, QA da el resultado de AC-72, AC-115 y AC-165 por su nombre.
+
+### 2. O-321: la partida
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-321** | **P2, en la 1.4.x** | `game-ux` decide y entrega el diseño con su imagen; después, dev y QA | AC-290 |
+
+**AC-290 (borrador, hasta el diseño de `game-ux`)** — Dado un barco ajeno con el centro del casco fuera de todo bloque del HUD, en 1440×900, 390×844 y 844×390, cuando su placa caería a < 8 px de un bloque, entonces el jugador sigue viendo su relación, su nombre y su vida, y nada se cruza con el HUD (AD-32) ni con otra placa (AC-76). Verificación: e2e con la partida dirigida de dev-flaky (`zz-dirigida.spec.ts`). Hoy hay 302 lecturas de 811 en escritorio y 401 de 835 en móvil con el barco a la vista y la placa oculta por lo nuevo; tienen que ser 0, contando todos los bloques.
+
+**Por qué no frena la 1.4:**
+- **Es una regla que ya está en prod,** en algo más de pantalla: del 11,9 al 14,2 % en escritorio y del 23,4 al 28,9 % en 390×844.
+- **El objetivo no pierde nada:** su panel enseña el nombre y la vida.
+- **De los demás, el barco se sigue viendo.** Se puede seleccionar, y entonces sale su panel. Deja de pasar en cuanto uno de los 2 se mueve.
+- **B toca la colocación de todas las placas en cada frame** (§11.4, AD-32 y el *declutter*). Meterla al final de la versión arriesga más de lo que arregla.
+
+**Por qué P2 y no P3:** es peor que lo que hay en prod, y quita «quién es y cuánta vida tiene», que es lo que se mira antes de atacar.
+
+- **B es la candidata, no una orden.** Producto pide el resultado de AC-290, y `game-ux` elige cómo.
+- **C se descarta:** reabre D136 y D141, que aprobó Jonattan, y solo arregla una parte.
+- **«Límites conocidos» de la 1.4 (C1) suma O-321.** El texto lo da producto con el del CHANGELOG.
+
+### 3. Qué se mide, y con qué cota
+- **La frecuencia real no se mide antes de la 1.4.** La severidad sale de lo que pierde el jugador, que está acotado, no de cada cuánto pasa. Los 0 casos en 150 s por tamaño son 1 ruta, y no se usan como argumento.
+- **844×390, antes del PR de la versión:** QA o dev corre `zona.py` con las cajas de ese tamaño. Es geometría, sin navegador.
+  - **Cota: lo nuevo suma ≤ 10 puntos.** Es casi el doble de los 5,5 de 390×844. Si la pasa, vuelve a producto antes de abrir el PR de la versión.
+  - **Lo esperado, calculado a mano por producto y sin ejecutar:** como mucho 6,6 puntos, y unos 4,8 al descontar lo que ya tapaba Puerto. Sale de los 3 botones de D141 (x 76, 136 y 196, y 326) y una placa de 68 × 35.
+- **La placa con un poder es más alta** (49 px en vez de 35, D134), y `zona.py` solo usó la de 35. La misma corrida da también la de 49, en los 3 tamaños, como dato.
+- **O-321 sube a P1 y frena** si QA encuentra en C3 un objetivo seleccionado con la placa oculta y sin su panel, fuera de un modal. Sería otro defecto: la regla cuenta con ese panel.
+
+### 4. La tanda de AC-277
+**No cambia, y O-320 no la frena:** sus escenas son otras (#164), y no usan `server/scenarios.ts`.
+- **La familia y la flota** van sin placas ni HUD.
+- **La mezcla** se colocó ya con el HUD de la 1.4. Sobre `0f51f44` salieron las 6 placas en los 2 tamaños (`mezcla.log:32-47`), y el test afirma «placa visible» en las 6.
+- **Lo que mira QA-120:** en 390×844, el #164 baja a Lucía (de 1,5 a 94 m del foco). Su placa queda a unos 20 px de los botones Opciones y Viento, calculado a mano, y el umbral es 16. QA lee esa distancia en la captura. **Si alguna de las 6 queda a < 16 px, se mueve el puesto;** la aserción no se toca.
+
+### 5. La lista de la versión
+- **A13 (O-320)** entra en la tabla de `:5663`, antes del PR de la versión. No depende del #164: tocan archivos distintos.
+- **El #163 ya está en la v2** (`b2ffab7`, dato del lead), con O-311 y O-314 cerrados.
