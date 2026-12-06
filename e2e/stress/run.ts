@@ -226,7 +226,10 @@ async function main(): Promise<number> {
     let roleSwap = false;
     const client21 = { tried: false, full: false, entered: false };
     const swapAt = measureStart + Math.floor(cfg.minutes / 2) * W;
+    // #151 (d): las cargas de las 2 especiales de cada bot al cambiar de rol y al acabar la medida
+    const specialStock = new Map<string, SpecialStock>(bots.map((b) => [b.userId, { swap: null, end: null }]));
     const swapTimer = setTimeout(() => {
+      for (const b of bots) specialStock.get(b.userId)!.swap = specialCharges(b);
       for (const b of bots) b.setRole(b.role === 'pvp' ? 'pve' : 'pvp');
       roleSwap = true;
       log(`Intercambio de roles (${new Date().toISOString()})`);
@@ -253,6 +256,7 @@ async function main(): Promise<number> {
       await sleep(250);
     }
     clearTimeout(swapTimer);
+    for (const b of bots) specialStock.get(b.userId)!.end = specialCharges(b);
 
     // 4. Al puerto, sin objetivo ni marca (O-257), desconexión y comparación de la BD con el último frame
     for (const b of bots) b.homing = true;
@@ -269,7 +273,7 @@ async function main(): Promise<number> {
     await sleep(500);
     await cleanup();
 
-    const result = analyze({ cfg, official, sha, bots, minutesData, measureStart, measureEnd, W, wall, noise, startWait, uptimes, errorLines, progress, roleSwap, client21, exits, lastMeAt });
+    const result = analyze({ cfg, official, sha, bots, minutesData, measureStart, measureEnd, swapAt, W, wall, noise, startWait, uptimes, errorLines, progress, roleSwap, client21, exits, lastMeAt, specialStock });
     fs.writeFileSync(path.join(outDir, 'stress.json'), JSON.stringify(result, null, 1));
     fs.writeFileSync(path.join(outDir, 'resumen.md'), summaryMarkdown(result));
     fs.writeFileSync(
@@ -392,6 +396,17 @@ function minuteLine(w: number, d: { server: MetricsLine; load: number; harnessCp
 
 // ---- Análisis ----
 
+// #151 (d): las cargas de calibrada y de ligera de un bot; null sin frame propio
+interface SpecialCharges {
+  calibrated: number;
+  light: number;
+}
+interface SpecialStock {
+  swap: SpecialCharges | null;
+  end: SpecialCharges | null;
+}
+const specialCharges = (b: Bot): SpecialCharges | null => (b.me ? { calibrated: b.me.stock.calibrated, light: b.me.stock.light } : null);
+
 interface AnalyzeInput {
   cfg: Config;
   official: boolean;
@@ -400,6 +415,7 @@ interface AnalyzeInput {
   minutesData: { server: MetricsLine; load: number; harnessCpuPct: number }[];
   measureStart: number;
   measureEnd: number;
+  swapAt: number; // #151 (d): el cambio de rol, que parte la medida en 2 mitades
   W: number;
   wall: (at: number) => number;
   noise: Measured['noise'];
@@ -411,6 +427,7 @@ interface AnalyzeInput {
   client21: { tried: boolean; full: boolean; entered: boolean };
   exits: Map<string, ExitState>;
   lastMeAt: number;
+  specialStock: Map<string, SpecialStock>;
 }
 
 type Result = ReturnType<typeof analyze>;
@@ -469,11 +486,31 @@ function analyze(i: AnalyzeInput) {
         // O-303 (QA-105): las compras de Viento respondidas y los Vientos al navegar que no salieron por no tener cargas
         windPurchases: b.windPurchasesAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
         windWithoutCharges: b.windWithoutChargesAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
+        ammoPurchases: b.ammoPurchasesAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length, // #151 (H1)
         byId: countBy(stores, (x) => `${x.kind}:${x.id}`),
         specialVolleys: b.specialVolleysAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
         refusals: refusals.length,
         refusalsByKey: countBy(refusals, (x) => x.key)
       },
+      // #151 (d): por mitad (antes y después del cambio de rol), los usos (sin la forzada), los combates empezados (su objetivo
+      // pasa de ninguno a uno), las andanadas especiales y las compras de munición; y las cargas de las 2 especiales al cambiar
+      // de rol y al acabar la medida
+      halves: [
+        [measureStart, i.swapAt],
+        [i.swapAt, measureEnd]
+      ].map(([from, to]) => {
+        const inHalf = (t: number) => t >= from && t < to;
+        const used = b.storesSent.filter((x) => inHalf(wall(x.at)) && !x.forced);
+        return {
+          use: used.filter((x) => x.kind === 'usePower' || x.kind === 'selectAmmo').length,
+          usePower: used.filter((x) => x.kind === 'usePower').length,
+          selectAmmo: used.filter((x) => x.kind === 'selectAmmo').length,
+          combats: b.combatsAt.map(wall).filter(inHalf).length,
+          specialVolleys: b.specialVolleysAt.map(wall).filter(inHalf).length,
+          ammoPurchases: b.ammoPurchasesAt.map(wall).filter(inHalf).length
+        };
+      }),
+      specialStock: i.specialStock.get(b.userId) ?? { swap: null, end: null },
       lastMe: { at: new Date(i.lastMeAt).toISOString(), ...i.exits.get(b.userId)! }, // O-257
       pvpDeaths: b.pvpDeathsAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
       npcKills: b.npcKillsAt.map(wall).filter((t) => t >= measureStart && t < measureEnd).length,
@@ -636,7 +673,7 @@ function summaryMarkdown(r: Result): string {
     '',
     '## Pertrechos por bot (O-259) y último frame (O-257)',
     '',
-    'En los 10 min medidos. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito (como mucho 1 por minuto); el usePower, en combate o navegando (el Viento del de PvE sin objetivo atacado, a más de 150 m de su destino). Viento: las compras de Viento respondidas (el de PvE va a reponerlo con 100 de oro, O-303) y los Vientos al navegar que no salieron por no tener cargas (como mucho 1 cada 5 s). Rechazos D146: los de los pertrechos que el bot reconoce con refusalOf, sin «Tu barco no está a flote». Último frame: la marca de bajo fuego y el objetivo al guardarlo.',
+    'En los 10 min medidos. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito (como mucho 1 por minuto); el usePower, en combate o navegando (el Viento del de PvE sin objetivo atacado, a más de 150 m de su destino). Viento: las compras de Viento respondidas (el de PvE lo repone, como el de PvP, con los 200 de los 2 lotes: O-303 se retiró en el #151) y los Vientos al navegar que no salieron por no tener cargas (como mucho 1 cada 5 s). Rechazos D146: los de los pertrechos que el bot reconoce con refusalOf, sin «Tu barco no está a flote». Último frame: la marca de bajo fuego y el objetivo al guardarlo.',
     '',
     `Total de los ${r.bots.length}: ${r.measured.load.storesRefusals} rechazos de D146 reconocidos, de ${r.measured.load.storesRefusalKeys} claves (${Object.entries(r.bots.reduce<Record<string, number>>((acc, b) => { for (const [k, n] of Object.entries(b.stores.refusalsByKey)) acc[k] = (acc[k] ?? 0) + n; return acc; }, {})).map(([k, n]) => `${k} ${n}`).join(', ') || '—'}); avisos desconocidos ${r.measured.unknownRejections}.`,
     '',
@@ -645,9 +682,32 @@ function summaryMarkdown(r: Result): string {
     ...r.bots.map(
       (b) =>
         `| ${b.bot} | ${b.stores.use} | ${b.stores.usePowerCombat} | ${b.stores.usePowerNav} | ${b.stores.selectAmmo} | ${b.stores.forcedUsePower} | ${b.stores.buy} | ${b.stores.windPurchases} | ${b.stores.windWithoutCharges} | ${b.stores.specialVolleys} | ${b.stores.refusals}${b.stores.refusals ? ` (${Object.entries(b.stores.refusalsByKey).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} | ${Object.values(b.unknownRejections).reduce((a, n) => a + n, 0)} | ${b.lastMe.ready ? 'listo' : 'NO LISTO'} | ${b.lastMe.uf === null ? '—' : r1(b.lastMe.uf)} / ${r1(b.lastMe.serverT)} | ${b.lastMe.target ?? 'ninguno'} |`
-    )
+    ),
+    '',
+    ...halvesMarkdown(r)
   ];
   return lines.filter((l, idx) => l !== '' || lines[idx - 1] !== '').join('\n') + '\n';
+}
+
+// #151 (d): los pertrechos de cada bot por mitad, y las cargas de las 2 especiales al cambiar de rol y al final
+function halvesMarkdown(r: Result): string[] {
+  const h = Math.floor(r.config.minutes / 2);
+  const [a, b] = [`1-${h}`, `${h + 1}-${r.config.minutes}`];
+  const pair = (x: Result['bots'][number], k: keyof Result['bots'][number]['halves'][number]) => `${x.halves[0][k]} / ${x.halves[1][k]}`;
+  const charges = (c: SpecialCharges | null) => (c ? `${c.calibrated} / ${c.light}` : '—');
+  const started = (x: Result['bots'][number]) => (r.measured.load.roleSwap ? (x.finalRole === 'pvp' ? 'pve' : 'pvp') : x.finalRole);
+  return [
+    '## Pertrechos por mitad (#151)',
+    '',
+    `Mitades: los minutos ${a} y ${b} medidos; el rol cambia entre las 2. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito. Combates empezados: el objetivo del bot pasa de ninguno a uno en sus frames. Cargas: calibrada / ligera al cambiar de rol y al acabar la medida.`,
+    '',
+    `| Bot | Empieza en | Uso ${a} / ${b} | usePower ${a} / ${b} | selectAmmo ${a} / ${b} | Combates empezados ${a} / ${b} | Andanadas especiales ${a} / ${b} | Compras de munición ${a} / ${b} | Cargas al cambiar de rol | Cargas al final |`,
+    '|---|---|---|---|---|---|---|---|---|---|',
+    ...r.bots.map(
+      (x) =>
+        `| ${x.bot} | ${started(x)} | ${pair(x, 'use')} | ${pair(x, 'usePower')} | ${pair(x, 'selectAmmo')} | ${pair(x, 'combats')} | ${pair(x, 'specialVolleys')} | ${pair(x, 'ammoPurchases')} | ${charges(x.specialStock.swap)} | ${charges(x.specialStock.end)} |`
+    )
+  ];
 }
 
 main().then(
