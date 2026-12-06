@@ -793,9 +793,10 @@ jobs:
   # mano (gh workflow run ci.yml --ref <rama> -f stress=…), nunca en un PR ni en un push, y sin deploy. Servidor y bots en
   # la misma máquina, sin navegador, con Postgres 16 (el de verify) y Node 24, y el mismo comando que en local: el build de
   # npm run test:stress y e2e/stress/run.ts con AUTH_BYPASS=1, 20 bots testUser y 10 min medidos. La regla de ruido depende
-  # de nproc (thresholds.ts). Modos: smoke, 2 min medidos para probar el job (nunca APROBADO); official, sin variables
-  # STRESS_*; control, igual que official en una rama desechable con el mutante de fuga de 256 B por frame, y el job solo
-  # pasa si sale RECHAZADO por la cota de memoria externa
+  # de nproc (thresholds.ts). Modos: smoke, 2 min medidos para probar el job (nunca APROBADO), que solo pasa si el arnés
+  # llegó a evaluar: salida 2, stress.json con checks y el motivo de corrida corta (O-267; un ERROR del arnés también da 2,
+  # sin checks); official, sin variables STRESS_*; control, igual que official en una rama desechable con el mutante de
+  # fuga de 256 B por frame, y el job solo pasa si sale RECHAZADO por la cota de memoria externa
   stress:
     if: github.event_name == 'workflow_dispatch' && inputs.stress != 'no'
     runs-on: ubuntu-26.04
@@ -861,7 +862,7 @@ jobs:
           echo "Salida de run.ts: ${code} (0 APROBADO, 1 RECHAZADO, 2 NO VERIFICADO)" | tee -a "$GITHUB_STEP_SUMMARY"
           case "$MODE" in
             official) test "$code" -eq 0 ;;
-            smoke) test "$code" -ne 1 ;;
+            smoke) test "$code" -eq 2 && python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); n = len(r.get("checks") or []); reason = str(r.get("reason") or ""); print("humo:", r.get("verdict"), n, "checks ·", reason); sys.exit(0 if n and reason.startswith("corrida corta") else 1)' "${dir}stress.json" ;;
             control) python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); red = [c["id"] for c in r.get("checks", []) if not c["pass"]]; print("control:", r["verdict"], red); sys.exit(0 if r["verdict"] == "RECHAZADO" and "memoria-externa" in red else 1)' "${dir}stress.json" ;;
           esac
       - name: Los artefactos de la corrida

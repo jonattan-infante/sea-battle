@@ -195,7 +195,9 @@ describe('la regla de ruido según los núcleos (N)', () => {
     [12, 6, 10],
     [16, 8, 10],
     [8, 4, 7],
-    [4, 2, 3]
+    [5, 2.5, 4], // O-268 (a): un N impar, sin redondear N/2
+    [4, 2, 3],
+    [3, 1.5, 2]
   ])('con %i núcleos: ≤ %d al arrancar y ≤ %d en cada minuto', (cores, start, minute) => {
     expect(noiseBounds(cores)).toEqual({ startLoadMax: start, minuteLoadMax: minute });
   });
@@ -219,6 +221,25 @@ describe('la regla de ruido según los núcleos (N)', () => {
     m.noise.minuteLoads[4] = 3;
     m.noise.startLoad = 2.5;
     expect([evaluate(m, AC142).verdict, failed(evaluate(m, AC142))]).toEqual(['NO VERIFICADO', ['ruido-arranque']]);
+  });
+
+  // O-268 (a), QA-97: sin un N impar ni N = 3, viven Math.floor(cores / 2) y MIN_CORES = 3
+  test('con 5 núcleos (N impar): carga 2,5 al arrancar y 4 en cada minuto, APROBADO; 2,6 al arrancar, NO VERIFICADO', () => {
+    const m = ok();
+    m.noise = { cores: 5, startLoad: 2.5, minuteLoads: Array(10).fill(4), controlEldP99: 1.2 };
+    expect(evaluate(m, AC142).verdict).toBe('APROBADO');
+    m.noise.startLoad = 2.6;
+    expect([evaluate(m, AC142).verdict, failed(evaluate(m, AC142))]).toEqual(['NO VERIFICADO', ['ruido-arranque']]);
+  });
+
+  test('con 3 núcleos, NO VERIFICADO por máquina: el mínimo es 4, literal', () => {
+    const m = ok();
+    m.noise = { cores: 3, startLoad: 0.5, minuteLoads: Array(10).fill(1), controlEldP99: 1.2 };
+    const r = evaluate(m, AC142);
+    expect(r.verdict).toBe('NO VERIFICADO');
+    expect(r.reason).toMatch(/máquina con 3 núcleos \(< 4\)/);
+    expect(failed(r)).toEqual(['ruido-nucleos']);
+    expect(r.noise.find((c) => c.id === 'ruido-nucleos')?.limit).toBe(4);
   });
 
   test('con menos de 4 núcleos, NO VERIFICADO por máquina, nunca RECHAZADO aunque haya rojos', () => {
