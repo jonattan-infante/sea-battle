@@ -9,9 +9,8 @@
 //   combate, la munición según la distancia (#151, H2): la ligera con el blanco entre su alcance y 15 m más, la calibrada
 //   dentro; como mucho 1 selectAmmo cada 10 s. En combate usan un poder en cuanto tienen una carga y no está en
 //   enfriamiento; el de PvE, además, el Viento al navegar sin objetivo atacado a más de 150 m de su destino (un objetivo o
-//   el puerto). Compran un lote de lo que gastaron; sin calibrada ni ligera, reservan el oro para un lote de la última
-//   especial que gastaron y no compran poderes hasta tenerlo (#151, H1). Y como mucho 1 vez por minuto mandan a propósito un
-//   usePower que el servidor rechaza con un
+//   el puerto). Compran un lote de lo que gastaron: sin calibrada ni ligera y con ≥ 300 de oro, antes la última especial
+//   que gastaron (#151, H1). Y como mucho 1 vez por minuto mandan a propósito un usePower que el servidor rechaza con un
 //   texto de D146 (en enfriamiento o, sin ningún poder en marcha, sin cargas).
 // - Fin (O-257): sueltan el objetivo y esperan en la zona, parados, a que caduque su marca de bajo fuego; solo entonces dan
 //   su último frame (lastMe), porque el barco sigue 10 s en el mundo tras desconectarse (AC-96).
@@ -94,7 +93,7 @@ const FORCED_BEFORE_READY_S = 2;
 const HOME_RADIUS = SAFE_ZONE_RADIUS - 20; // en el puerto, a ≥ 20 m del borde de la zona
 const READY_HOLD_MS = 1000; // O-257: listo un segundo seguido antes de dar lastMe (cubre un frame en vuelo)
 // O-259: lo que compra cuando lo gasta, en este orden (los poderes, más baratos, antes que las municiones), salvo sin ninguna
-// especial: entonces solo la munición (#151, H1, en spentLot)
+// especial (#151, H1, en spentLot)
 const SPENT_ORDER: readonly StockId[] = ['powder', 'wind', 'calibrated', 'light'];
 const PORT: Vec2 = PORT_POSITION;
 // Protegido por la zona segura: dentro y sin la marca de bajo fuego (`uf`), como isZoneProtected en world.ts (GDD §11, 1.3)
@@ -179,12 +178,11 @@ export interface ExitState {
 }
 
 // O-259: el lote del primer pertrecho que gastó (0 cargas) y puede pagar; null si ninguno. Los 4 empiezan con cargas
-// (STARTER_STOCK), así que 0 es que las gastó. #151 (H1; producto, 2026-12-05 y 2026-12-06): sin calibrada ni ligera, el oro
-// se reserva para un lote de la última especial que gastó (`lastAmmo`): con su precio (300), ese lote, antes que nada; con
-// menos, null, sin poderes. En 6 corridas, 0 de 120 bots compraron munición: los poderes, con 1 carga, siempre estaban a 0 y
-// se reponían con 200, y el oro nunca llegaba a 300
+// (STARTER_STOCK), así que 0 es que las gastó. #151 (H1; producto, 2026-12-05): sin calibrada ni ligera y con oro para su
+// lote (300), antes que los poderes, la última especial que gastó (`lastAmmo`): en 6 corridas, 0 de 120 bots compraron
+// munición, porque los poderes, con 1 carga, siempre estaban a 0 antes
 export function spentLot(me: Pick<PlayerView, 'gold' | 'stock'>, lastAmmo: SpecialAmmoId = 'light'): ShopChoice | null {
-  if (SPECIAL_AMMO_IDS.every((a) => (me.stock[a] ?? 0) === 0)) return stockPrice(lastAmmo) <= me.gold ? stockLot(lastAmmo) : null;
+  if (SPECIAL_AMMO_IDS.every((a) => (me.stock[a] ?? 0) === 0) && stockPrice(lastAmmo) <= me.gold) return stockLot(lastAmmo);
   for (const id of SPENT_ORDER) {
     if ((me.stock[id] ?? 0) === 0 && stockPrice(id) <= me.gold) return stockLot(id);
   }
@@ -610,7 +608,7 @@ export class Bot {
       return;
     }
     // Compras, sin un objetivo atacado: con ≥ 300 de oro, al puerto, a por el lote de lo que gastó (O-259; sin ninguna
-    // especial, solo el de la última que gastó, y hasta tenerlo ningún poder, #151 H1) o, si no, lo más barato. Sin cargas de un poder (O-259), al puerto si le
+    // especial, antes la última que gastó, #151 H1) o, si no, lo más barato. Sin cargas de un poder (O-259), al puerto si le
     // sobra oro para los 2 lotes de poderes; y ya en el puerto (al zarpar o tras otra compra), el lote de lo que gastó con el
     // oro que tenga. Compra con el puerto abierto: con la marca de bajo fuego (E20) espera a que caduque, en vez de repetir un
     // buy que el servidor rechaza
