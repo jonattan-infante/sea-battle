@@ -12,7 +12,7 @@ import { POWER_COOLDOWN, POWER_DURATION } from '../src/game/constants';
 import { noChargesText, powerActiveText, stockFullText } from '../src/game/pertrechos-texts';
 import type { PlayerView } from '../src/game/types';
 import { cadence, msBound } from './frame-rule';
-import { closePwWelcome, DebugShip, enterGame, glbBeforeEntry, installCommitCounter, commits, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
+import { clerkSettled, closePwWelcome, DebugShip, enterGame, glbBeforeEntry, installCommitCounter, commits, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { intents, intentNames, Net, sailTo, volleysBy } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -307,6 +307,8 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     await expect(page.locator('[data-plate][data-relation="self"] [data-testid="ammo-chip"]')).toHaveText('13');
     await expect(page.locator('[data-plate][data-relation="self"] .wo-pw[data-power="wind"]')).toHaveText('Viento');
 
+    // O-295: la cuenta del Viento (sus commits) y el fin de la ranura, con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-276');
     // Los segundos bajan de 1 en 1 y la cuenta no pasa por React (AC-281 b: ≤ 1 commit/s)
     const before = await commits(page);
     const rec = await page.evaluate(
@@ -491,6 +493,8 @@ test.describe('Pertrechos sin cargas ("pertrechos-out")', () => {
         if (!w.__toast && document.querySelector('[data-toast-key="ammo-out"]')) w.__toast = { t: performance.now(), f: w.__frame };
       }).observe(document.querySelector('[data-testid="toasts"]')!, { childList: true, subtree: true });
     });
+    // O-295: la regla en frames del aviso de la calibrada agotada, con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-271');
     net.reset();
     await page.keyboard.press('Space');
     const out = await waitFor(() => probe(page), (p) => p.stock.calibrated === 0 && p.am === 'normal', 20_000);

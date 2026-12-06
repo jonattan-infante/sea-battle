@@ -7,7 +7,7 @@ import { DEFAULT_BINDINGS } from '../src/client/key-bindings';
 import { OPTIONS_KEY, parseOptions } from '../src/client/options';
 import { MAP_HALF_SIZE } from '../src/game/constants';
 import { C2S } from '../src/game/protocol';
-import { enterGame, hud, me, presetOptions, trackSocket, waitFor } from './helpers';
+import { clerkSettled, enterGame, hud, me, presetOptions, trackSocket, waitFor } from './helpers';
 import { intents } from './net';
 
 type Point = { x: number; z: number };
@@ -327,6 +327,8 @@ test.describe('Cambiar de modo (E18, AC-207)', () => {
     await presetOptions(page, 'free');
     const net = trackSocket(page);
     await enterGame(page);
+    // O-295: la vuelta de «Centrada» (frames desde los 300 ms), con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-207');
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(2000);
     await page.keyboard.up('ArrowRight');

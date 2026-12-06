@@ -2,7 +2,7 @@
 // recortan con la calidad baja (tasa y vida completas). A cambio, humo en ≤ 12 barcos y fuego en ≤ 4, los más cercanos
 // al centro de la pantalla. Escenas sintéticas del runtime (src/client/synthetic-scene.ts) en el proyecto móvil.
 import { expect } from '@playwright/test';
-import { enterGame, MIN_FRAME_MS, slowFrames } from './helpers';
+import { clerkSettled, enterGame, MIN_FRAME_MS, slowFrames } from './helpers';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 const PUFF = 7; // SHAPE.puff: bocanada de humo de daño (P_ALPHA)
@@ -108,6 +108,8 @@ test.describe('Humo de daño de la Cañonera', () => {
   test('D25: al 40 % echa humo por sus 2 sockets, cada uno con la tasa completa (2 × 10–11 bocanadas vivas) @gpu', async ({ page }) => {
     if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS); // el control de O-283 (a): frames de más de 100 ms
     await enterGame(page);
+    // O-295: las muestras de las bocanadas (un frame largo de Clerk las invalida), con Clerk fuera de `loading`
+    await clerkSettled(page, 'D25');
     await page.evaluate(() => {
       const rt = window.__SEA_BATTLE__!.runtime();
       rt.setCameraPreset('game');

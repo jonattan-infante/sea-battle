@@ -4,7 +4,7 @@ import { Browser, expect, Page, test } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { SHIP_CLASSES, SAFE_ZONE_RADIUS } from '../src/game/constants';
 import { SHOWCASE_POINT } from '../server/scenarios';
-import { clickWater, enterGame, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
+import { clerkSettled, clickWater, enterGame, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { intentNames, sailTo } from './net';
 import { startOwnServer } from './own-server';
 
@@ -295,6 +295,8 @@ test.describe('Navegación y zona segura', () => {
       };
       requestAnimationFrame(poll);
     }, SAFE_ZONE_RADIUS);
+    // O-295: los cruces de los 110 m (≤ 200 ms), con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-65');
     const log = () => page.evaluate(() => (window as unknown as { __ZONE__: { t: number; out: boolean; shown: boolean }[] }).__ZONE__);
 
     await sailTo(page, 0, 170);
@@ -389,6 +391,8 @@ test.describe('Desconexión del servidor', () => {
       });
       await enterGame(page, server.url);
       await page.evaluate(() => ((window as unknown as { __SAME_PAGE__: boolean }).__SAME_PAGE__ = true));
+      // O-295: los reintentos a 1, 2 y 4 s, con Clerk fuera de `loading`
+      await clerkSettled(page, 'AC-99');
       const samePage = () => page.evaluate(() => (window as unknown as { __SAME_PAGE__?: boolean }).__SAME_PAGE__ === true);
       const trace = () => page.evaluate(() => {
         const w = window as unknown as { __WS__: number[]; __OVERLAY__: { t: number; state: string | null }[] };
