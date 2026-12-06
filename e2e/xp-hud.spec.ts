@@ -371,7 +371,7 @@ test.describe('HUD de la experiencia (1.1)', () => {
   // A12 (producto, 2026-12-06; el patrón de (B) de O-193): era 1 test con 4 páginas WebGL a la vez (los 3 observadores y B),
   // el único e2e con 4, y cayó por H-1 en QA-75 junto a danger-mark. Ahora es 1 test por tamaño, cada uno con su servidor y 2
   // páginas: el observador y B. Las aserciones, las esperas y los puestos son los de antes: el escritorio va al punto de
-  // encuentro y B a 35 m; el vertical se queda en su amarre; el horizontal va a 25 m de B, como antes
+  // encuentro y B a 35 m; el vertical se queda en su amarre (el mismo de antes); el horizontal va a 25 m de B, como antes
   const LONG_CASE: Record<Size, { label: string; touch: boolean; frame: readonly [number, number] | null }> = {
     desktop: { label: '1440×900', touch: false, frame: null },
     portrait: { label: '390×844', touch: true, frame: [262, 70] },
@@ -384,8 +384,13 @@ test.describe('HUD de la experiencia (1.1)', () => {
       const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'xp-12' });
       const contexts: BrowserContext[] = [];
       try {
+        // El vertical se queda en su amarre, y los amarres salen al azar con la semilla del servidor, por orden de entrada
+        // (mooringSpot, src/game/world.ts). Antes entraba el 2.º, detrás del escritorio, y le tocaba el amarre del norte,
+        // desde el que ve a B en su puesto; si entra el 1.º le toca el del oeste, y B queda fuera de su pantalla. Para que le
+        // toque el de antes, B entra primero
+        const first = size === 'portrait' ? await open(browser, server, 'desktop', contexts) : null;
         const page = await open(browser, server, size, contexts);
-        const b = await open(browser, server, 'desktop', contexts);
+        const b = first ?? (await open(browser, server, 'desktop', contexts));
         // B compra el Bergantín con el oro del escenario (como AC-70) y se pone junto al punto de encuentro
         await b.keyboard.press('KeyP');
         await b.getByTestId('tab-ships').click();
