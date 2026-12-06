@@ -5067,3 +5067,42 @@ El PR de la versión se abre cuando A y B están hechos, con el release entero (
 **El camino crítico** tiene 2 ramas que llevan a C: A1 y A2 (de Jonattan) → B2, y A3 → B1. Lo demás va en paralelo.
 
 **E21 tras esta adenda.** Lo hecho no cambia hasta que entre la `-v2` del #145, que cierra AC-277 (c). Siguen abiertos AC-277 (la tanda), AC-281 (e), AC-285 y AC-289. AC-281 (c) queda informativo.
+
+## Aceptación de QA-109 (#148) y QA-110 (#147), y triaje de O-311
+*Lo decide producto el 2026-12-05, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-109.md` (PR #148) y `-110.md` (PR #147). El id O-311 lo puso QA, y no estaba en este archivo. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el #148 y el #147 se aceptan, y el lead puede fusionarlos ya en `feat/release-1-4-v2`** (B4 de la lista de `:5023`). O-311 es P3: entra antes de las capturas de la regresión si hay un dev libre, y no frena C3. O-306 (b) sigue sin hacer, con razón.
+
+### 1. QA-109: el #148 se acepta
+- **Cumple las 3 condiciones de §2 de «Aceptación de QA-104»** (`:4813-4816`), así que vale la aceptación de QA-104 y no hace falta otro QA completo (QA-109: 11 APROBADOS, 0 FALLAS y 0 NO VERIFICABLES):
+  - `range-diff` da los mismos commits;
+  - la resolución es la pedida: `cadence.ts` es el del #142, con el mismo sha256, y en `frame-rule.ts` quedan las 2 líneas del #144;
+  - los 5 archivos son, byte a byte, los que aprobó QA-104 (`3411611`), y los 14 mutantes dan lo mismo caso a caso.
+- **La CI 46523637641 vale como verde a la primera.** Su único flaky, `[mobile] loop.spec.ts:487` (AC-127), es O-295: la misma firma en la traza, con el timeout de Clerk dentro del único frame largo. Por la regla de los flaky ajenos (`:4056`), no cuenta contra el PR: QA leyó la traza, los tests del PR pasan a la primera y el diff no toca lo que ejercita esa aserción.
+- **La base de hoy** (`926ccc1`): la fusión sale limpia (`merge-tree`), y la v2 solo cambió `docs/` y `e2e/stress/`. Si GitHub obliga a rebasar, basta con la CI completa en verde (decisión 8, `:3565`).
+- **La observación:** el texto del PR suma, sin commit, «CI 46523637641: verde a la primera; 1 flaky ajeno, `[mobile] loop.spec.ts:487` (AC-127), O-295». Lo hace dev, o el lead si dev no está.
+- **Para el cierre de O-295 (#153, QA-112):** esta es la 3.ª vez que sale en la CI, la 2.ª con la misma firma (QA-109 §4.3).
+- **Con el #148 fusionado,** O-301 ya no espera a nadie (A9 de `:5023`).
+
+### 2. QA-110: el #147 se acepta
+- **Cumple los 4 puntos** de `:4765-4769` (QA-110: 9 APROBADOS, 0 FALLAS y 0 NO VERIFICABLES):
+  - con la semilla 3, en «3-impacto» la calibrada da 8 impactos y la rasa 7, y en los otros 2 instantes la calibrada da ≥;
+  - el unitario aserta el criterio y no solo la cifra, porque el mutante s2 cae por el criterio;
+  - QA reprodujo las 12 cifras con su barrido y en las capturas reales;
+  - la CI sale en verde a la primera, sin flaky.
+- **Las cifras para C3** (la captura B frente a la lámina B en la regresión) son las del PR: en «3-impacto», −336, −384, −266 y −420 (QA-110 §5). Sustituyen a las de QA-103.
+- **La guarda de 0,95** cumple la regla de `:4761`, y sus 4 mutantes caen.
+- **Las 2 observaciones, sin cambio:**
+  - la ventaja es de 1 impacto y no de 2, porque la Fragata tiene 8 cañones por banda. La lámina comunica el sentido de la diferencia, y la captura lo enseña. Cambiar de barco tocaría la lámina A por una cifra;
+  - la semilla 1 también cumplía. La 3 cumple una condición más fuerte.
+
+### 3. O-311: el número de la Pólvora, cortado en la captura B de móvil
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-311 | P3 | P3, **antes de las capturas de la regresión si hay un dev libre. No frena C3** | **Se acepta la (a) de QA.** En las escenas sintéticas, el jitter horizontal del número sale de un dado con la semilla de la escena, con los mismos ±10 px de VFX-SPEC (`VFX-SPEC.md:173`); en partida sigue igual. En 390×844, el escaparate deja el número de la Pólvora entero; cómo (el foco del escaparate en móvil u otro ajuste del encuadre) lo decide dev. **Descartada la (b) sola:** arregla una tirada, pero la captura sigue cambiando en cada corrida. **No es un defecto del juego:** un número anclado a un barco junto al borde se corta igual en partida, y la spec no pide otra cosa (QA-110 §8). **No hace falta `game-ux`,** por el precedente de la semilla (`:4764`): no cambia la lámina ni la spec, solo la captura que se compara con ella. Si dev necesita cambiar el rango o el anclaje de VFX-SPEC, vuelve a `game-ux` | Un dev libre (lo asigna el lead), en un PR pequeño contra la v2 después del #147, que no toque `ci.yml` | (1) Un unitario: 2 escenas con la misma semilla dan el mismo jitter, siempre dentro de ±10 px. El mutante que vuelve a `Math.random()` en las escenas sintéticas cae. (2) 3 corridas de la captura B de móvil sacan el número de la Pólvora en el mismo sitio, entero y a ≥ 8 px del borde (con `number-edge.py` de QA-110). (3) Las cifras de escritorio no cambian, y en móvil salen las 4 enteras. (4) La CI sale en verde a la primera |
+
+**Por qué no frena C3:** en escritorio salen enteros los 4 números de «3-impacto» (QA-110 §5), y con ellos se cotejan las cifras. **Si O-311 no ha entrado cuando llegue la regresión,** en móvil QA coteja los 3 números que se leen enteros y, en el de la Pólvora, el barril y las cifras visibles. El corte va al informe de la versión con el id O-311. No se repite la captura hasta que salga entera: eso sería elegir la tirada.
+
+### 4. O-306 (b): sigue sin hacer, con razón
+Se confirma: (b) guarda el informe de (d) **del PR de la versión 1.4** (`:4858`). Es C4, y ese PR todavía no existe. Guardar el de otro run daría al job de la versión siguiente una referencia que no es de una versión, contra la salvaguarda de (d): «la primera referencia es el run de la 1.4» (`:4509`).
