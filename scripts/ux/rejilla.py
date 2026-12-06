@@ -14,6 +14,9 @@
 # sin celda de las 13 respuestas con «no sé» estaban a ≤ 0,073 de celda, y ningún barco a ≥ 0,112 tuvo un «no sé»). La puerta
 # es ¼, la de producto (BACKLOG, «Adenda de QA-78 (D106)», b), con margen sobre lo medido; corregido el 2026-11-16, antes ⅛.
 # Además, 2 elementos de roles distintos no pueden compartir celda: un rol cambiado por el otro contaría como acierto.
+# AC-277 (a): con "por_barco": true en el JSON, la imagen se puntúa barco a barco. Las celdas salen también por barco («por_barco» en
+# el JSON de celdas y su tabla en el .md, con los poderes que lleve cada uno en "powers"), y 2 barcos no pueden compartir celda aunque
+# sean del mismo rol. Sin él, las salidas son las de siempre.
 # --estricto sale con código 2 si la imagen no vale (por esta regla o por la de los 16 px de D57). --origen desplaza la
 # rejilla sobre la misma captura, sin mover barcos ni repetirla: la primera línea vertical pasa a x y la primera
 # horizontal a y (px CSS, 0 ≤ x < ancho de celda); las celdas de los bordes quedan parciales y, si medirían menos de ¼
@@ -225,6 +228,7 @@ def main(png, js, outdir, origin=None, strict=False):
             warnings.append(f'Imagen no válida (D107): el centro de {d_["id"]} queda a {min(v for v in (d_["dx"], d_["dy"]) if v is not None):.1f} px CSS '
                             f'de una línea {axis} ({d_["f"]:.3f} de celda; hace falta ≥ {NEAR}). Se corrige con --origen auto o moviendo la pose')
             invalid = True
+    by_ship = bool(data.get('por_barco'))  # AC-277 (a)
     shared = []
     for a in range(len(els)):
         for b in range(a + 1, len(els)):
@@ -232,7 +236,7 @@ def main(png, js, outdir, origin=None, strict=False):
             if common:
                 shared.append({'a': els[a].get('id', str(a)), 'b': els[b].get('id', str(b)), 'celdas': sorted(name(c) for c in common)})
                 # D107: con roles distintos, una celda compartida deja pasar como acierto justo la confusión que se mide
-                if 'place' not in (els[a].get('kind'), els[b].get('kind')) and els[a].get('role') != els[b].get('role'):
+                if 'place' not in (els[a].get('kind'), els[b].get('kind')) and (by_ship or els[a].get('role') != els[b].get('role')):
                     warnings.append(f'Imagen no válida (D107): {els[a].get("id", a)} ({els[a].get("role")}) y {els[b].get("id", b)} ({els[b].get("role")}) '
                                     f'comparten {", ".join(sorted(name(c) for c in common))}. Hay que mover la escena o el origen')
                     invalid = True
@@ -250,7 +254,9 @@ def main(png, js, outdir, origin=None, strict=False):
         meta['limites_css'] = {'x': [round(v, 2) for v in xb], 'y': [round(v, 2) for v in yb]}
     meta['distancia_a_las_lineas'] = dist
     meta['valida'] = not invalid
-    json.dump({'meta': meta, 'celdas': table, 'compartidas': shared, 'avisos': warnings}, open(os.path.join(outdir, f'{base}-celdas.json'), 'w'), ensure_ascii=False, indent=1)
+    order = lambda cs: sorted((name(c) for c in cs), key=lambda s: (int(s.split('-')[1]), int(s.split('-')[0])))
+    ships = {e.get('id', str(k)): {'rol': e['role'], 'objetivo': bool(e.get('selected')), 'poderes': e.get('powers', []), 'celdas': order(cells[k])} for k, e in enumerate(els)}
+    json.dump({'meta': meta, 'celdas': table, **({'por_barco': ships} if by_ship else {}), 'compartidas': shared, 'avisos': warnings}, open(os.path.join(outdir, f'{base}-celdas.json'), 'w'), ensure_ascii=False, indent=1)
     with open(os.path.join(outdir, f'{base}-celdas.md'), 'w') as f:
         org = '' if origin == (0.0, 0.0) else f' Origen desplazado (D107): primera línea vertical en x = {origin[0]:g} y primera horizontal en y = {origin[1]:g} px CSS; celdas de los bordes parciales.'
         f.write(f'# {base}: celdas correctas (AC-72, D57)\n\nRejilla {nx} × {ny} (celdas de {cw:.1f} × {rh:.1f} px CSS), DPR {dpr:g}.{org} '
@@ -259,6 +265,10 @@ def main(png, js, outdir, origin=None, strict=False):
         for role, _ in roles:
             t = table[role]
             f.write(f'| {t["pregunta"]} | {", ".join(t["barcos"]) or "—"} | {", ".join(t["celdas"]) or "—"} |\n')
+        if by_ship:
+            f.write('\nPor barco (AC-277 a):\n\n| Barco | Rol | Poderes | Celdas |\n|---|---|---|---|\n')
+            for id_, b_ in ships.items():
+                f.write(f'| {id_} | {b_["rol"]}{" (objetivo)" if b_["objetivo"] else ""} | {", ".join(b_["poderes"]) or "—"} | {", ".join(b_["celdas"]) or "—"} |\n')
         f.write('\nDistancia del centro de cada barco preguntado a la línea más cercana (D107): vale ≥ 0,125 de celda en x y en y; el objetivo para las escenas nuevas es ≥ 0,25.\n\n| Barco | Centro (px CSS) | x | y |\n|---|---|---|---|\n')
         for d_ in dist:
             cx_, cy_ = d_['centro']
