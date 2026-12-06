@@ -5106,3 +5106,56 @@ El PR de la versión se abre cuando A y B están hechos, con el release entero (
 
 ### 4. O-306 (b): sigue sin hacer, con razón
 Se confirma: (b) guarda el informe de (d) **del PR de la versión 1.4** (`:4858`). Es C4, y ese PR todavía no existe. Guardar el de otro run daría al job de la versión siguiente una referencia que no es de una versión, contra la salvaguarda de (d): «la primera referencia es el run de la 1.4» (`:4509`).
+
+## Aceptación de QA-108 (#155: AC-235 b v3) y QA-113 (#154: AC-277 c), y O-193 a P2
+*Lo decide producto el 2026-12-05, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-108.md` (PR #155, que sustituye al #138) y `-113.md` (PR #154, la `-v2` del #145). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #155 y el #154 se aceptan, y el lead puede fusionarlos ya en `feat/release-1-4-v2`** (B4 de `:5023`).
+- **AC-277 (c) queda hecho,** y se cierra O-310.
+- **De los 2 mutantes vivos del #155,** m12 se tapa con 1 `expect` en el #150, y m14b no pide nada.
+- **O-193 sube a P2, y su diagnóstico entra en el bloque A** como A11. La razón: la traza apunta a una posible rotura de AC-96, no solo a un test inestable.
+
+### 1. QA-108: el #155 se acepta
+- **Se acepta entero** (QA-108: 13 APROBADOS, 0 FALLAS y 1 NO VERIFICABLE):
+  - fuera de la doc, es el #138 sin cambios: el mismo `patch-id` y 752 líneas idénticas;
+  - la fila «AC-235 en la CI» se resuelve sin perder nada, comprobado palabra a palabra;
+  - (b) queda informativo, sin la puerta de 1,10 ni la alarma de 1,25, como decidió Jonattan con el resultado de V2b (`:4741` y `:4778`). Lo fijan `ci.yml`, el script y los unitarios;
+  - las cifras de V1 y V2b cuadran con este archivo.
+- **La CI 47605279512 vale como verde a la primera.** Su flaky es O-193 (abajo), y por la regla de los flaky ajenos (`:4056`) no cuenta contra el PR: el diff no toca `src/`, `e2e/` ni el servidor.
+- **El NO VERIFICABLE,** el paso informativo sobre trazas reales, se acepta así. La medida no cambia desde V2b, y los 26 unitarios cubren el informe y la salida. Se ve en C2, que es donde corre el job.
+- **Los 2 mutantes que sobreviven:**
+  - **m12 (un job nuevo con `needs: ac90-relative`): se tapa, y es barato.** Hoy ningún job depende de (b). Pero si alguno dependiera, (b) volvería a frenar algo sin una decisión, contra la de Jonattan (informativo). Basta con 1 `expect` en `ci-workflow.test.ts`: ningún `needs:` nombra `ac90-relative`, y el mutante m12 cae. Va en el #150, que ya toca ese test y espera la clave de Jonattan. Si el #150 ya estuviera cerrado, va en el siguiente PR que toque el archivo. No frena nada.
+  - **m14b (la comprobación del freno de V2 con umbral 0): no hace falta nada.** El freno solo corre en una rama desechable, y V2b ya enseñó que frenó los 14 bloques B (QA-108 §4.9). Si un día se repite V2, QA vuelve a contar esas líneas en el log.
+- **Las observaciones:**
+  - la 2, la frase heredada «con la alarma de 1,25 si V2 la valida», se corrige en el texto del PR, sin commit;
+  - la 3, adelantar el paso informativo con un `workflow_dispatch`, no hace falta: (b) es solo dato y C2 lo enseña. Si el lead lo quiere antes, no gasta RAM de esta máquina, y su resultado no da ningún veredicto.
+
+### 2. QA-113: el #154 se acepta, y AC-277 (c) queda hecho
+- **Se cumplen las 4 condiciones de `:4940-4946`.**
+  - **El código es el de QA-107:** el mismo `patch-id` fuera de la doc, y el merge de 3 vías da los 6 archivos byte a byte.
+  - **La línea de contexto de los commits 2 y 4 es la esperada.** Es la fila «Escenas» de la base, la que la condición 2 manda conservar, y las líneas que cambia el PR son idénticas a las del #145.
+  - **O-310:** q3 cae solo en (e) y q4 solo en (f), por aserción. En `f92dee8`, sin ese commit, los 2 sobreviven, así que los caza el commit de O-310.
+  - **La CI 47606324173** sale completa en verde a la primera, con 0 flaky.
+- **AC-277 (c): hecho.** Lo aprobó QA en QA-107, más esta lectura, y producto lo acepta. **Se cierra O-310.**
+- **AC-277 sigue abierto por la tanda de (a) y (b) (B3 de `:5023`).** Ya no le falta nada: tiene el #154 y el #147, que se aceptaron, y el visto bueno de Jonattan (`:4432`).
+
+### 3. O-193: sube a P2, y su diagnóstico entra en el bloque A
+- **La regla dice P2.** O-193 estaba en vigilancia sin plazo, como O-210 (`:3734`), y la decisión 6 de O-210 dice: «si cae una vez: se relanza, la cuenta de AC-204 vuelve a 0 y sube a P2», con su 5 Whys (`:3549`). Cayó en la CI 47605279512 (QA-108 §3.2).
+- **Lo que enseña la traza (QA-108 §3.2):**
+  - el contexto *landscape* entra como `ship-5`, recibe el `moveTo` y, unos 20 s después, su barco propio es `ship-6`, en el punto de salida y sin destino;
+  - las placas de los 2 barcos salen también en los otros 2 contextos.
+- **Por qué no es solo un test inestable.** AC-96 dice: «si reconecta en ese tiempo, recupera el mismo barco con la misma vida» (`:1344`). Si la 2.ª entrada es una reconexión del socket, que es la HIPÓTESIS de QA, entonces el jugador perdió su barco y su orden, y eso es un defecto que vería un jugador con una red inestable. Si es una recarga o una entrada nueva del test, es del arnés. **No se sabe todavía cuál de las 2.**
+- **Por qué entra en el bloque A:**
+  - en el PR de la versión, un flaky cuenta contra él (`:4904`);
+  - el diagnóstico es barato: la traza ya está en el artefacto `e2e-blob-2` del run, que caduca el 2026-12-13, y se lee sin navegador, como hizo QA.
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-193 | P3 (propone P2) | **P2 de la 1.4. El diagnóstico va en el bloque A (A11).** Si la causa es del juego, **pasa a P1 y es puerta** | **Primero el diagnóstico, después el arreglo de la causa.** dev hace los 5 porqués de la 2.ª entrada del *landscape*: si hubo una desconexión y reconexión del socket, una recarga de la página o una entrada nueva del test, y por qué el servidor dio otro barco. **Si es del juego** (AC-96 roto en la reconexión): P1, arreglo en el servidor o el cliente, y vuelve a producto con la causa antes de arreglar. **Si es del arnés:** se arregla en el test, y queda en P2. **Descartado** subir los plazos de espera del test: ataca el síntoma | Un dev libre (lo asigna el lead), contra la v2. El diagnóstico, antes del 2026-12-13 (cuando caduca la traza) y antes del PR de la versión | (1) Los 5 porqués en el PR, con la evidencia de la traza. (2) **Un Jest+socket de AC-96 por el camino de la CI:** un invitado, como en los e2e, al que se le corta el transporte y socket.io reconecta en ≤ 10 s, recupera el mismo id de barco y la misma vida. Si cae, es el defecto P1. (3) El arreglo de la causa, con un control que haga caer el test de hoy y pasar el arreglado. (4) `danger-mark.spec.ts:153` sale 10 de 10 con `--retries=0` en la CI (§2 de «QA-99»). (5) Si la traza no basta para atribuir la causa, el test vuelca al fallar los eventos de conexión del cliente y las entradas y salidas del servidor, como el volcado de O-211, y vuelve a producto con eso |
+
+**Si el arreglo no llega antes del PR de la versión** (decidido antes de medir):
+- **Si la causa es del juego:** no se abre el PR de la versión. Es P1 y puerta.
+- **Si la causa es del arnés,** o no se ha podido atribuir: el PR de la versión se abre con el volcado del punto 5. Si `danger-mark.spec.ts:153` cae en su CI, QA lee la traza y el volcado, y vuelve a producto antes del botón. No cuenta como rojo automático, ni se relanza hasta sacar un verde.
+
+**La lista de `:5023` suma A11:** el diagnóstico de O-193 y, si llega, su arreglo. Quién: un dev libre. Bloquea: la CI del PR de la versión y, si la causa es del juego, la versión entera.
