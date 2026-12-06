@@ -8,7 +8,7 @@ import { expect, Page, test, WebSocketRoute } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { PORTS } from '../playwright.config';
-import { enterGame } from './helpers';
+import { clerkSettled, enterGame } from './helpers';
 
 const SHIPYARD = `http://localhost:${PORTS.empty}`; // sin NPC y con 2 000 de oro: hay compras habilitadas
 const SHOP_UNAVAILABLE = 'La tienda no está disponible: no podemos guardar';
@@ -275,6 +275,8 @@ async function warningFlow(page: Page, mobile: boolean, y: number, label: string
   const buyButtons = page.locator('[data-testid="shop"] button[data-testid^="buy-"], [data-testid="shop"] button[data-testid^="use-"]');
   const enabled = () => buyButtons.evaluateAll((bs) => bs.filter((b) => !(b as HTMLButtonElement).disabled).length);
   const enabledBefore = await enabled();
+  // O-295: las ventanas del aviso de progreso sin guardar, con Clerk fuera de `loading`
+  await clerkSettled(page, label);
   const t0 = Date.now();
   net.setUnsaved(true);
   await expect(page.getByTestId('save-warning')).toBeAttached();

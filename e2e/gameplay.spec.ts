@@ -3,7 +3,7 @@ import { PORTS } from '../playwright.config';
 import { HINTS } from '../src/client/hints';
 import { SHIP_CLASSES } from '../src/game/constants';
 import { AMBUSH_POINT, BLIND_GUNNER_POINT, SHOWCASE_POINT } from '../server/scenarios';
-import { clickWater, dialogsOf, enterGame, expectMoored, hud, me, ships, trackSocket, waitFor } from './helpers';
+import { clerkSettled, clickWater, dialogsOf, enterGame, expectMoored, hud, me, ships, trackSocket, waitFor } from './helpers';
 import { intentNames } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
@@ -76,6 +76,8 @@ test.describe('Partida como invitado', () => {
     // (auditoría de AC-210). Antes de las corridas zarpa a agua abierta al norte del puerto, a 50 m de su borde
     await sailTo(page, OPEN_WATER.x, OPEN_WATER.z);
     await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - OPEN_WATER.x, s.z - OPEN_WATER.z) < 3, 45_000, 200);
+    // O-295: las 10 corridas (marcador ≤ 50 ms y movimiento ≤ 350 ms), con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-14');
     const markers: number[] = [];
     const moves: number[] = [];
     for (let run = 0; run < 10; run++) {

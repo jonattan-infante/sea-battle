@@ -3,7 +3,7 @@
 // comprueba la sesión real: N1 al entrar y el cambio de R al comprar un cañón en la tienda.
 import { expect, Page } from '@playwright/test';
 import { PORTS } from '../playwright.config';
-import { clickWater, enterGame, me, openUpgrades, waitFor } from './helpers';
+import { clerkSettled, clickWater, enterGame, me, openUpgrades, waitFor } from './helpers';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 const frame = (page: Page) =>
@@ -17,6 +17,8 @@ const frame = (page: Page) =>
 async function buyCannonsAndCheckFrame(page: Page, label: string, n1: number, [n2, n3]: [number, number], shop: { open: () => Promise<void>; close: () => Promise<void> }) {
   test.setTimeout(60_000);
   await enterGame(page, `http://localhost:${PORTS.empty}`);
+  // O-295: las transiciones de 600 ms (las lecturas a 300 y 800 ms), con Clerk fuera de `loading`
+  await clerkSettled(page, `AC-24 ${label}`);
   const first = await waitFor(() => frame(page), (v) => v.frameRange === 65, 5000, 100);
   expect(Math.abs(first.ppm0 - n1)).toBeLessThanOrEqual(0.01);
 

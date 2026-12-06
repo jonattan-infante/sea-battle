@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterGame, me, ships, waitFor } from './helpers';
+import { clerkSettled, enterGame, me, ships, waitFor } from './helpers';
 
 test.describe('Multijugador', () => {
   test('AC-11 y AC-13: dos jugadores se ven con su nombre en ≤ 2 s; al cerrar la pestaña, el barco desaparece a los ~10 s', async ({ browser }) => {
@@ -20,6 +20,8 @@ test.describe('Multijugador', () => {
       console.log(`AC-11: visibles mutuamente a los ${Date.now() - t0} ms de entrar B`);
 
       // A cierra la pestaña: su barco sigue 10 s (margen de reconexión) y luego desaparece para B
+      // O-295: los ~10 s hasta que B deja de ver el barco de A, con Clerk fuera de `loading`
+      await clerkSettled(b, 'AC-13');
       await a.close();
       const closedAt = Date.now();
       await b.waitForTimeout(8000);

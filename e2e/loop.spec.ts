@@ -258,6 +258,8 @@ test.describe('Botín', () => {
       };
       requestAnimationFrame(frame);
     });
+    // O-295: el botín y el segundo anterior (la ventana de la cadencia), con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-58');
     await clickShip(page, target.id);
     await page.keyboard.press('Space');
     await waitFor(() => page.evaluate(() => (window as unknown as { __GOLD_DONE__: boolean }).__GOLD_DONE__), (done) => done, 60_000, 200);
@@ -582,6 +584,8 @@ test.describe('Rendimiento en combate @perf', () => {
       await enterGame(b, own.url);
       const idA = (await me(a))!.id;
       const idB = (await me(b))!.id;
+      // O-295: los 20 s de commits de A, con Clerk fuera de `loading`
+      await clerkSettled(a, 'AC-85');
       await pvpReady(a, b);
       // Cada uno selecciona al otro con un clic y ataca con Espacio
       for (const [p, target] of [[a, idB], [b, idA]] as const) {
