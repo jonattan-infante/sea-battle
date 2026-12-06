@@ -6,11 +6,12 @@
 //   zarpan al acabar la cuenta atrás. Con ≥ 300 de oro vuelven al puerto y compran lo más barato que puedan pagar.
 // - Una parada medida por minuto: stop, espera a velocidad 0 y moveTo (el único moveTo con observable, AC-14 b).
 // - Pertrechos (1.4, O-259): al empezar cada combate cargan la calibrada o la ligera y, al acabarlo, vuelven a la rasa; en
-//   combate usan un poder en cuanto tienen una carga y no está en enfriamiento; el de PvE, además, el Viento al navegar sin
-//   objetivo atacado a más de 150 m de su destino (un objetivo o el puerto); compran un lote de lo que gastaron (el de PvE,
-//   el de Viento en cuanto puede pagarlo, O-303); y como
-//   mucho 1 vez por minuto mandan a propósito un usePower que el servidor rechaza con un texto de D146 (en enfriamiento o,
-//   sin ningún poder en marcha, sin cargas).
+//   combate, la munición según la distancia (#151, H2): la ligera con el blanco entre su alcance y 15 m más, la calibrada
+//   dentro; como mucho 1 selectAmmo cada 10 s. En combate usan un poder en cuanto tienen una carga y no está en
+//   enfriamiento; el de PvE, además, el Viento al navegar sin objetivo atacado a más de 150 m de su destino (un objetivo o
+//   el puerto). Compran un lote de lo que gastaron: sin calibrada ni ligera y con ≥ 300 de oro, antes la última especial
+//   que gastaron (#151, H1). Y como mucho 1 vez por minuto mandan a propósito un usePower que el servidor rechaza con un
+//   texto de D146 (en enfriamiento o, sin ningún poder en marcha, sin cargas).
 // - Fin (O-257): sueltan el objetivo y esperan en la zona, parados, a que caduque su marca de bajo fuego; solo entonces dan
 //   su último frame (lastMe), porque el barco sigue 10 s en el mundo tras desconectarse (AC-96).
 // Cada orden medida (attack, repair, respawn, buy y el moveTo de la parada) va sola en vuelo y se cierra con el primer
@@ -21,7 +22,7 @@
 // serían culpa del bot, no del servidor
 import { performance } from 'perf_hooks';
 import { io, Socket } from 'socket.io-client';
-import { ATTACK_MAX_DISTANCE, INTENT_BURST, INTENT_RATE_PER_SECOND, MAX_UPGRADE_LEVEL, NORMAL_AMMO, AmmoId, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, POWER_COOLDOWN, POWER_DURATION, POWER_IDS, POWER_PRICE, SAFE_ZONE_RADIUS, SHIP_CLASSES, SPECIAL_AMMO_IDS, StockId, TICK_RATE, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
+import { ATTACK_MAX_DISTANCE, CANNON_LEVELS, INTENT_BURST, INTENT_RATE_PER_SECOND, LIGHT_RANGE_BONUS, MAX_UPGRADE_LEVEL, NORMAL_AMMO, AmmoId, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, POWER_COOLDOWN, POWER_DURATION, POWER_IDS, POWER_PRICE, SAFE_ZONE_RADIUS, SHIP_CLASSES, SPECIAL_AMMO_IDS, SpecialAmmoId, StockId, TICK_RATE, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
 import { activeLevels, levelsOf, stockPrice } from '../../src/game/stats';
 import { C2S, S2C, shopItemId } from '../../src/game/protocol';
 import type { Notice, PlayerView, ServerFrame, ShipSnapshot, Welcome } from '../../src/game/types';
@@ -73,16 +74,17 @@ const REPAIR_UNTIL = 0.8;
 const STALL_WINDOW_MS = 10_000;
 const STALL_MIN_GAIN = 0.1;
 const BUY_FROM_GOLD = 300;
-const RESTOCK_FROM_GOLD = POWER_IDS.length * POWER_PRICE; // O-259: sin cargas de un poder, al puerto si le alcanza para los 2 lotes
-// O-303 (QA-105; producto, 2026-11-30): el de PvE sin cargas de Viento va al puerto a por 1 lote de Viento con lo que cuesta
-// (100), y no solo con los 200 de RESTOCK_FROM_GOLD: así usa el Viento al navegar. El de PvP y la Pólvora siguen con los 200
-const WIND_RESTOCK_FROM_GOLD = POWER_PRICE;
+// O-259: sin cargas de un poder, al puerto si le alcanza para los 2 lotes. Vale para el Viento del de PvE: O-303 (ir a por él
+// con 100) se retiró en el #151, porque la medida contradijo su premisa (BACKLOG, «La oficial del #151»)
+const RESTOCK_FROM_GOLD = POWER_IDS.length * POWER_PRICE;
 // O-304 (b1), producto 2026-11-30: un frame cuenta si se construyó ≥ 1 tick después del envío en el reloj del servidor
 const READ_AFTER_S = 1 / TICK_RATE;
 const STORES_EVERY_MS = 5000; // 1.4: en combate, un poder cada 5 s si le quedan cargas (AC-280 c y d)
 // Producto (oficial del #137, 2026-11-30): el de PvE usa también el Viento al navegar a más de 150 m de su destino
 const WIND_FROM_M = 150;
-const AMMO_RETRY_MS = 1000; // O-259 (A): sin ver el cambio de am en un frame, no manda otro selectAmmo hasta pasado 1 s
+// #151 (H2; producto, 2026-12-05): como mucho 1 selectAmmo cada 10 s por bot, sea cual sea el motivo (empezar o acabar un
+// combate, o la distancia). También cubre el frame que aún no trae el cambio de am
+const AMMO_EVERY_MS = 10_000;
 const FORCED_EVERY_MS = 60_000; // O-259: como mucho un usePower rechazado a propósito por minuto
 // O-259: el usePower a propósito sale con el poder ya inactivo y en enfriamiento, con margen para la hora estimada del servidor
 // (serverNow va detrás de la del servidor por la latencia mínima): desde 1 s tras acabar el efecto hasta 2 s antes del final
@@ -90,7 +92,8 @@ const FORCED_AFTER_ACTIVE_S = 1;
 const FORCED_BEFORE_READY_S = 2;
 const HOME_RADIUS = SAFE_ZONE_RADIUS - 20; // en el puerto, a ≥ 20 m del borde de la zona
 const READY_HOLD_MS = 1000; // O-257: listo un segundo seguido antes de dar lastMe (cubre un frame en vuelo)
-// O-259: lo que compra cuando lo gasta, en este orden (los poderes, más baratos, antes que las municiones)
+// O-259: lo que compra cuando lo gasta, en este orden (los poderes, más baratos, antes que las municiones), salvo sin ninguna
+// especial (#151, H1, en spentLot)
 const SPENT_ORDER: readonly StockId[] = ['powder', 'wind', 'calibrated', 'light'];
 const PORT: Vec2 = PORT_POSITION;
 // Protegido por la zona segura: dentro y sin la marca de bajo fuego (`uf`), como isZoneProtected en world.ts (GDD §11, 1.3)
@@ -175,8 +178,11 @@ export interface ExitState {
 }
 
 // O-259: el lote del primer pertrecho que gastó (0 cargas) y puede pagar; null si ninguno. Los 4 empiezan con cargas
-// (STARTER_STOCK), así que 0 es que las gastó
-export function spentLot(me: Pick<PlayerView, 'gold' | 'stock'>): ShopChoice | null {
+// (STARTER_STOCK), así que 0 es que las gastó. #151 (H1; producto, 2026-12-05): sin calibrada ni ligera y con oro para su
+// lote (300), antes que los poderes, la última especial que gastó (`lastAmmo`): en 6 corridas, 0 de 120 bots compraron
+// munición, porque los poderes, con 1 carga, siempre estaban a 0 antes
+export function spentLot(me: Pick<PlayerView, 'gold' | 'stock'>, lastAmmo: SpecialAmmoId = 'light'): ShopChoice | null {
+  if (SPECIAL_AMMO_IDS.every((a) => (me.stock[a] ?? 0) === 0) && stockPrice(lastAmmo) <= me.gold) return stockLot(lastAmmo);
   for (const id of SPENT_ORDER) {
     if ((me.stock[id] ?? 0) === 0 && stockPrice(id) <= me.gold) return stockLot(id);
   }
@@ -253,6 +259,7 @@ export class Bot {
   private repairHp: { at: number; hp: number }[] = []; // O-265: la vida durante la reparación en curso
   private combatFoe: string | null = null; // O-265: a quien respondió al reparar; mientras dure ese combate no repara
   private buying: ShopChoice | null = null;
+  private lastSpentAmmo: SpecialAmmoId = 'light'; // #151 (H1): la última especial que vio pasar a 0 (sin ver ninguna, la ligera, la que carga después)
   homing = false;
   quiet = false; // control de ruido (AC-142): conectado y quieto en el puerto, sin enviar nada
   private tokens = INTENT_BURST;
@@ -269,6 +276,8 @@ export class Bot {
   readonly purchasesAt: number[] = [];
   readonly windPurchasesAt: number[] = []; // O-303: compras de Viento respondidas
   readonly windWithoutChargesAt: number[] = []; // O-303: el Viento al navegar que no salió por no tener cargas (≤ 1 cada 5 s)
+  readonly ammoPurchasesAt: number[] = []; // #151 (H1): compras de munición especial respondidas
+  readonly combatsAt: number[] = []; // #151 (d): cada combate empezado (su objetivo pasa de ninguno a uno), en los frames
   private nextWindMissAt = 0;
   readonly unsavedAt: number[] = [];
   readonly disconnects: { at: number; reason: string }[] = [];
@@ -426,12 +435,13 @@ export class Bot {
     }
     for (const id of f.r ?? []) this.ships.delete(id);
     if (f.me) {
-      if (this.me && f.me.am !== this.me.am) this.nextAmmoAt = 0; // el selectAmmo ya se ve: la siguiente no espera
+      for (const a of SPECIAL_AMMO_IDS) if (this.me && this.me.stock[a] >= 1 && f.me.stock[a] === 0) this.lastSpentAmmo = a;
       this.me = f.me;
       if (f.me.unsaved) this.unsavedAt.push(at);
     }
     const own = this.own();
     if (own) this.sampleRepair(own, now);
+    if (own?.t && !prev?.t) this.combatsAt.push(at);
     this.resolve(now, prev, own, f);
     this.checkReady(now);
     for (const n of f.n ?? []) if (n.kind === 'error') this.onError(n);
@@ -468,6 +478,7 @@ export class Bot {
           this.settle('respondida', ms);
           this.purchasesAt.push(this.since(now));
           if (p.item!.stock?.id === 'wind') this.windPurchasesAt.push(this.since(now));
+          if (p.item!.stock && (SPECIAL_AMMO_IDS as readonly string[]).includes(p.item!.stock.id)) this.ammoPurchasesAt.push(this.since(now));
           this.buying = null;
         }
         return; // la compra se aplica aunque el barco se esté hundiendo
@@ -596,16 +607,16 @@ export class Bot {
       if (!this.pending) this.emit(C2S.repair, { on: true }, { kind: 'repair', repairWas: own.r });
       return;
     }
-    // Compras, sin un objetivo atacado: con ≥ 300 de oro, al puerto, a por el lote de lo que gastó (O-259) o, si no, lo más
-    // barato. Sin cargas de un poder (O-259), al puerto si le sobra oro para los 2 lotes de poderes; y ya en el puerto (al
-    // zarpar o tras otra compra), el lote de lo que gastó con el oro que tenga. Compra con el puerto abierto: con la marca de
-    // bajo fuego (E20) espera a que caduque, en vez de repetir un buy que el servidor rechaza
+    // Compras, sin un objetivo atacado: con ≥ 300 de oro, al puerto, a por el lote de lo que gastó (O-259; sin ninguna
+    // especial, antes la última que gastó, #151 H1) o, si no, lo más barato. Sin cargas de un poder (O-259), al puerto si le
+    // sobra oro para los 2 lotes de poderes; y ya en el puerto (al zarpar o tras otra compra), el lote de lo que gastó con el
+    // oro que tenga. Compra con el puerto abierto: con la marca de bajo fuego (E20) espera a que caduque, en vez de repetir un
+    // buy que el servidor rechaza
     const inPort = distance(own, PORT) <= SAFE_ZONE_RADIUS - 10;
     if (!this.buying && this.me && !own.t) {
-      const lot = spentLot(this.me);
+      const lot = spentLot(this.me, this.lastSpentAmmo);
       const powerSpent = POWER_IDS.some((p) => this.me!.stock[p] === 0);
       if (this.me.gold >= BUY_FROM_GOLD) this.buying = lot ?? cheapestAffordable(this.me);
-      else if (this.role === 'pve' && this.me.stock.wind === 0 && this.me.gold >= WIND_RESTOCK_FROM_GOLD) this.buying = stockLot('wind');
       else if (lot && (inPort || (powerSpent && this.me.gold >= RESTOCK_FROM_GOLD))) this.buying = lot;
     }
     if (this.buying) {
@@ -669,17 +680,30 @@ export class Bot {
   }
 
   // O-259, opción A de producto: al empezar cada combate (con objetivo y la rasa cargada) carga la calibrada o, sin ella, la
-  // ligera; al acabarlo (sin objetivo y con una especial cargada) vuelve a la rasa, que no gasta. true si envió un selectAmmo
+  // ligera; al acabarlo (sin objetivo y con una especial cargada) vuelve a la rasa, que no gasta. #151 (H2): en combate, la
+  // munición según la distancia al blanco. Como mucho 1 selectAmmo cada 10 s. true si envió uno
   private manageAmmo(own: ShipSnapshot, now: number): boolean {
     if (!this.me || now < this.nextAmmoAt) return false;
-    let ammo: AmmoId | null = null;
-    if (own.t && this.me.am === NORMAL_AMMO) ammo = SPECIAL_AMMO_IDS.find((a) => this.me!.stock[a] >= 1) ?? null;
-    else if (!own.t && this.me.am !== NORMAL_AMMO) ammo = NORMAL_AMMO;
-    if (!ammo) return false;
-    this.nextAmmoAt = now + AMMO_RETRY_MS;
+    const ammo = this.wantedAmmo(own, this.me);
+    if (!ammo || ammo === this.me.am) return false;
+    this.nextAmmoAt = now + AMMO_EVERY_MS;
     this.emit(C2S.selectAmmo, { ammo }, null);
     this.storeIntent('selectAmmo', ammo, false);
     return true;
+  }
+
+  // #151 (H2; GDD §7b): la ligera con el blanco entre el alcance de sus cañones y 15 m más; la calibrada, dentro del alcance;
+  // cada una solo con cargas. Si ninguna toca y lleva la rasa, la de la opción A; si no, sigue con la que lleva. null: nada
+  private wantedAmmo(own: ShipSnapshot, me: PlayerView): AmmoId | null {
+    if (!own.t) return me.am !== NORMAL_AMMO ? NORMAL_AMMO : null;
+    const target = this.ships.get(own.t);
+    if (target) {
+      const range = CANNON_LEVELS[activeLevels(me).cannons - 1].range;
+      const d = distance(own, target);
+      if (d <= range && me.stock.calibrated >= 1) return 'calibrated';
+      if (d > range && d <= range + LIGHT_RANGE_BONUS && me.stock.light >= 1) return 'light';
+    }
+    return me.am === NORMAL_AMMO ? (SPECIAL_AMMO_IDS.find((a) => me.stock[a] >= 1) ?? null) : null;
   }
 
   // O-259: como mucho 1 vez por minuto, un usePower que el servidor rechaza a propósito con un texto de D146, que el bot tiene
