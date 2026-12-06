@@ -9,7 +9,8 @@
 // que entra sobre una placa quieta la oculta desde el primer frame en que se pinta (y vuelve en ≤ 250 ms cuando sale).
 import { expect, Page } from '@playwright/test';
 import { PORTS } from '../playwright.config';
-import { cadenceStats, describeStats, passesCadence } from './cadence';
+import { CADENCE_MAX_MS, CADENCE_OK_SHARE } from './cadence';
+import { Cadence, cadence, describeCadence, msAsserted } from './frame-rule';
 import { clerkSettled, commits, enterGame, installCommitCounter, MIN_FRAME_MS, slowFrames } from './helpers';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
@@ -32,38 +33,52 @@ function returnDue(p: number[], i: number, bound: number): number {
   return j < 0 ? p.length : j;
 }
 
-// Lo que da una vuelta: los ms (como hasta ahora), los frames que tardó y su límite por la regla en frames, y la cadencia de su
-// ventana, del primer frame con la placa libre al primero con opacidad 1 (la vara única de O-280, e2e/cadence.ts)
+// La vuelta es un solo retraso con una sola ventana (decisión de producto sobre QA-112, observaciones 2 y 3): los ms y los
+// frames empiezan en el mismo instante, el paso en que la placa queda a ≥ 16 px (o el primer frame sin el aviso que sale), y
+// acaban en el primer frame que la ve con opacidad 1. La ventana de la vara va del último frame que empieza antes de ese
+// instante al final del frame de la vuelta (la marca del siguiente), como AC-276 y O-270 (a), y los ms se asertan con la vara
+// única de O-280 y un mínimo de 3 frames, como AC-111 y AC-276 (msAsserted, e2e/frame-rule.ts)
+const RETURN_MIN_FRAMES = 3;
 interface ReturnMeasure {
   returnMs: number | null;
   returnFrames: number | null;
   returnDueFrames: number | null;
-  returnCadence: string;
-  returnCadenceOk: boolean;
+  window: Cadence;
+  note: string; // lo que añade quien mide (el diagnóstico del redondeo en el recorrido)
 }
 
-function measureReturn(p: number[], from: number, back: number, ms: number | null, bound: number): ReturnMeasure {
-  if (from < 0) return { returnMs: ms, returnFrames: null, returnDueFrames: null, returnCadence: 'sin frames', returnCadenceOk: false };
+function measureReturn(p: number[], from: number, back: number, ms: number | null, bound: number, note = ''): ReturnMeasure {
+  if (from < 0) return { returnMs: ms, returnFrames: null, returnDueFrames: null, window: cadence([]), note };
   const due = returnDue(p, from, bound);
   const end = back >= 0 ? back : p.length - 1;
-  const stats = cadenceStats(p.slice(from, end + 1).map((t, k, a) => (k ? Math.round((t - a[k - 1]) * 10) / 10 : NaN)).slice(1));
-  return { returnMs: ms, returnFrames: back >= 0 ? back - from : null, returnDueFrames: due - from, returnCadence: describeStats(stats), returnCadenceOk: passesCadence(stats) };
+  const window = cadence(p.slice(Math.max(0, from - 1), Math.min(p.length, end + 2)).map((t) => ({ p: t })));
+  return { returnMs: ms, returnFrames: back >= 0 ? back - from : null, returnDueFrames: due - from, window, note };
 }
 
-// La vuelta: en frames, siempre; en ms, solo si su ventana pasa la vara única (≥ 90 % del tiempo en frames de ≤ 34 ms). Si
-// no la pasa, la cota en ms queda NO VERIFICADA (anotación del test), no en rojo
+// La vuelta: en frames, siempre; en ms, solo si su ventana pasa la vara única con ≥ 3 frames. Si no la pasa, la cota en ms queda
+// NO VERIFICADA (anotación del test), no en rojo. Las 2 son blandas: el informe junta todos los bloques
 function expectReturn(label: string, r: ReturnMeasure, bound: number): void {
   const frames = r.returnFrames === null ? '—' : `${r.returnFrames}`;
-  console.log(`${label}: vuelta en ${frames} frames (debido ≤ ${r.returnDueFrames ?? '—'}, O-157 b sin el margen de O-158) y ${r.returnMs === null ? '—' : `${r.returnMs.toFixed(0)} ms`} · ${r.returnCadence}`);
-  expect.soft(r.returnFrames ?? Infinity, `${label}: opacidad 1 como mucho en el primer frame que empieza > ${bound} ms después (debido ≤ ${r.returnDueFrames ?? '—'} frames; ${r.returnCadence})`).toBeLessThanOrEqual(r.returnDueFrames ?? -1);
-  if (r.returnCadenceOk) {
-    expect.soft(r.returnMs ?? Infinity, `${label}: vuelta en ≤ ${bound} ms (${r.returnCadence})`).toBeLessThanOrEqual(bound);
+  const ms = r.returnMs === null ? '—' : `${r.returnMs.toFixed(0)} ms`;
+  const cad = describeCadence(r.window);
+  console.log(`${label}: vuelta en ${frames} frames (debido ≤ ${r.returnDueFrames ?? '—'}, O-157 b sin el margen de O-158) y ${ms} · ventana ${cad}${r.note ? ` · ${r.note}` : ''}`);
+  expect.soft(r.returnFrames ?? Infinity, `${label}: opacidad 1 como mucho en el primer frame que empieza > ${bound} ms después (debido ≤ ${r.returnDueFrames ?? '—'} frames; ${cad})`).toBeLessThanOrEqual(r.returnDueFrames ?? -1);
+  if (msAsserted(r.window, RETURN_MIN_FRAMES)) {
+    console.log(`${label}: vuelta en ${ms} (cota ${bound} ms, asertada) · ${cad}`);
+    expect.soft(r.returnMs ?? Infinity, `${label}: vuelta en ≤ ${bound} ms (${cad})`).toBeLessThanOrEqual(bound);
     return;
   }
-  const why = `${label}: vuelta en ${r.returnMs === null ? '—' : `${r.returnMs.toFixed(0)} ms`} NO VERIFICADA (la cota de ${bound} ms solo se aserta con la vara única) · ${r.returnCadence}`;
+  const why = `${label}: vuelta en ${ms} NO VERIFICADA (la cota de ${bound} ms solo se aserta a ≥ 30 fps: ≥ ${RETURN_MIN_FRAMES} frames y ≥ ${CADENCE_OK_SHARE * 100} % del tiempo en frames de ≤ ${CADENCE_MAX_MS} ms, O-280) · ${cad}`;
   console.log(why);
   test.info().annotations.push({ type: 'NO VERIFICADA', description: why });
 }
+
+// O-283 (b), punto 1 de la -v2 (QA-112 §4.12): el presupuesto de tiempo de los 3 tests crece con el freno. Lo que se acababa
+// con E2E_MIN_FRAME_MS=300 era el tiempo total del test (3 failed por «Test timeout», sin ninguna aserción caída antes), no una
+// espera medida: el recorrido y los avisos esperan frames, y con frames de 300 ms tardaban 159, 74 y 187 s (QA-112 r13,
+// frente a 45, 23 y 49 s a 17 ms). Sin freno, o con ≤ 75 ms, quedan los de siempre (150 y 60 s); por encima, en proporción al
+// frame (×4 a 300 ms). Ninguna aserción cambia
+const budget = (ms: number) => Math.round(ms * Math.max(1, MIN_FRAME_MS / 75));
 
 // O-282 (b): AD-20 cuenta los commits desde que Clerk sale de `loading` (clerkSettled, e2e/helpers.ts): el timeout de
 // Clerk con la clave ficticia repinta GameApp y la raíz de R3F, 2 commits que caían en la ventana (el diagnóstico de O-282 a)
@@ -112,17 +127,24 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
     const scene = (window as unknown as { __ad32: { focus: { x: number; z: number }; setPose(id: string, x: number, z: number, h: number): void; getShip(id: string): { x: number; z: number } | undefined } }).__ad32;
     const ID = 'g-pirate';
     type Box = { x: number; y: number; w: number; h: number };
-    // O-283 (b): la marca de rAF de cada frame del recorrido (la misma para todas las llamadas de un frame) y la del último frame
-    // que esperó `frames`, para contar la vuelta en frames
+    // O-283 (b): en cada frame del recorrido, la marca de rAF (la misma para todas las llamadas de un frame), la opacidad
+    // efectiva de la placa del pirata, si el juego la tiene oculta por el HUD (is-hud) y la hora a la que se lee. La vuelta se
+    // cuenta con esto, frame a frame, desde el paso en que queda a ≥ 16 px: el fundido no se escapa entre 2 pasos
     const ft: number[] = [];
+    const fo: number[] = [];
+    const fh: boolean[] = [];
+    const fn: number[] = [];
     let recording = true;
     const rec = (ts: number) => {
       ft.push(ts);
+      const root = document.querySelector<HTMLElement>(`[data-plate][data-ship-id="${ID}"]`);
+      fo.push(root ? opacity(root) : -1);
+      fh.push(!!root?.classList.contains('is-hud'));
+      fn.push(performance.now());
       if (recording) requestAnimationFrame(rec);
     };
     requestAnimationFrame(rec);
-    let lastTs = 0;
-    const frames = (n: number) => new Promise<void>((resolve) => { const f = (ts: number) => { lastTs = ts; return --n <= 0 ? resolve() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    const frames = (n: number) => new Promise<void>((resolve) => { const f = () => (--n <= 0 ? resolve() : requestAnimationFrame(f)); requestAnimationFrame(f); });
     const box = (e: Element): Box => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
     const sep = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
     const area = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -193,7 +215,7 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
       const startSep = nearest(plateBox(pirate()));
       const visibleAtStart = opacity(pirate()) > 0.99;
       let maxArea = 0, minSep = Infinity, worst = '', steps = 0, hiddenInside = false;
-      let returnMs: number | null = null, clearAt = -1, freeAt = -1, backTs = -1;
+      let returned = false, clearAt = -1, freeAt = -1, sepClear = NaN, sepFree = NaN;
       const check = () => {
         const bs = blocks();
         for (const root of plates()) {
@@ -224,16 +246,21 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
         steps++;
         check();
         if (i === inside - 1) hiddenInside = opacity(pirate()) === 0;
-        // Vuelta: desde el primer paso del alejamiento a ≥ 16 px hasta opacidad 1 (±1 px de redondeo: se espera desde ≥ 17)
-        if (i >= inside && returnMs === null) {
+        // Vuelta: desde el primer paso del alejamiento a ≥ 16 px (clearAt) hasta opacidad 1, frame a frame (ft, fo). El recorrido
+        // se para en el primer paso a ≥ 17 px (±1 px de redondeo: ahí el juego ya tiene que verla libre) hasta que la ve con
+        // opacidad 1, como mucho 1 s
+        if (i >= inside && !returned) {
           const s16 = nearest(plateBox(pirate()));
-          if (s16 >= 16 && clearAt < 0) clearAt = t;
+          if (s16 >= 16 && clearAt < 0) {
+            clearAt = t;
+            sepClear = s16;
+          }
           if (s16 >= 17) {
             freeAt = t;
+            sepFree = s16;
             const end = performance.now() + 1000;
             while (opacity(pirate()) < 0.999 && performance.now() < end) await frames(1);
-            returnMs = opacity(pirate()) >= 0.999 ? performance.now() - clearAt : Infinity;
-            if (returnMs !== Infinity) backTs = lastTs;
+            returned = true;
             check();
           }
         }
@@ -245,18 +272,23 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
         const a = box(mm), k = box(coords);
         minimap = { w: a.w, h: a.h, coordsInside: k.x >= a.x - 0.5 && k.y >= a.y - 0.5 && k.x + k.w <= a.x + a.w + 0.5 && k.y + k.h <= a.y + a.h + 0.5 };
       }
-      // La vuelta en frames: desde el primero que empieza con la placa a ≥ 17 px (16 ±1 de redondeo, desde donde se espera la
-      // opacidad) hasta el que la ve con opacidad 1. Desde ≥ 16 se colaría un paso entero (2 frames) que no es de la vuelta: con
-      // frames de 150 ms llegaba justo al límite
-      const from = freeAt < 0 ? -1 : ft.findIndex((ts) => ts > freeAt);
-      const back = backTs < 0 ? -1 : ft.indexOf(backTs);
-      results.push({ block: path.block, steps, startSep, visibleAtStart, hiddenInside, maxArea, minSep, worst, returnMs, from, back, minimap });
+      // La vuelta, en ms y en frames desde el mismo instante (QA-112, observación 2): del primer frame que empieza tras el paso a
+      // ≥ 16 px al primero que ve la placa con opacidad 1. La nota da el diagnóstico del redondeo: la separación medida en ese
+      // paso y en el de ≥ 17 px, y el frame en que el juego quita is-hud (con hudShowPx = 16 en su propia caja, overlays.ts)
+      const from = clearAt < 0 ? -1 : ft.findIndex((ts) => ts > clearAt);
+      const back = from < 0 ? -1 : fo.findIndex((o, k) => k >= from && o >= 0.999);
+      const returnMs = back >= 0 ? fn[back] - clearAt : null;
+      const freeFrom = freeAt < 0 ? -1 : ft.findIndex((ts) => ts > freeAt);
+      const unhid = from < 0 ? -1 : fh.findIndex((h, k) => k >= from && !h);
+      const rel = (k: number) => (k < 0 ? '—' : `${k - from}`);
+      const note = `a ${sepClear.toFixed(1)} px en el paso de ≥ 16 y a ${sepFree.toFixed(1)} px en el de ≥ 17 (frame ${rel(freeFrom)}); el juego quita is-hud en el frame ${rel(unhid)}`;
+      results.push({ block: path.block, steps, startSep, visibleAtStart, hiddenInside, maxArea, minSep, worst, returnMs, from, back, note, minimap });
     }
     recording = false;
     return { results, ft };
   }, paths);
   const bound = reduced ? RETURN_MS_REDUCED : RETURN_MS;
-  return raw.results.map(({ returnMs, from, back, ...r }) => ({ ...r, ret: measureReturn(raw.ft, from, back, returnMs, bound) }));
+  return raw.results.map(({ returnMs, from, back, note, ...r }) => ({ ...r, ret: measureReturn(raw.ft, from, back, returnMs, bound, note) }));
 }
 
 interface EnteringResult {
@@ -405,7 +437,7 @@ function expectAd32(results: PathResult[], commitDelta: number, desktop: boolean
 
 test.describe('Placas y HUD', () => {
   test('AD-32 (1440×900): ninguna placa se cruza con el minimapa, su pie del sector, la barra de acciones ni los avisos (también uno que entra); vuelve en ≤ 250 ms @gpu', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(budget(150_000));
     await setup(page);
     const c0 = await commitsSinceClerk(page, '1440×900');
     const results = await trajectory(page, [{ block: 'minimap', dir: [0, 1] }, { block: 'action-bar', dir: [0, -1] }, { block: 'safe-zone', dir: [0, 1] }]);
@@ -418,7 +450,7 @@ test.describe('Placas y HUD', () => {
   });
 
   test('AD-32 con movimiento reducido (1440×900): la placa vuelve sin fundido @gpu', async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(budget(60_000));
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await setup(page);
     // O-282 (d): mide sus commits como los otros 2, en vez de escribir un 0 fijo
@@ -436,7 +468,7 @@ test.describe('Placas y HUD', () => {
   });
 
   test('AD-32 (390×844) @mobile: ninguna placa se cruza con el minimapa, Atacar ni los avisos (también uno que entra); vuelve en ≤ 250 ms @gpu', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(budget(150_000));
     await setup(page);
     const c0 = await commitsSinceClerk(page, '390×844');
     const results = await trajectory(page, [{ block: 'minimap', dir: [0, 1] }, { block: 'm-attack', dir: [-1, -1] }, { block: 'safe-zone', dir: [0, 1] }]);
