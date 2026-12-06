@@ -5449,3 +5449,25 @@ Las 2 protegen veredictos de la versión. La 1 protege que una oficial de AC-142
 - **Si algún bot da menos de 10,** vuelve a producto a la primera.
 - **El APROBADO de `59d4d3a` sigue siendo de ese SHA,** y la NO VERIFICADA de `74a2fc8` queda como dato. Ninguna de las 2 es la de la cabeza final.
 - **El #151 sigue antes del PR de la versión** (`:5021`). En C3, la oficial de la versión usa este arnés, con la munición en su tope, y el 50 % se comprueba como dato (`:5340`).
+
+## O-295, punto 2 (`-v2` del #153): el mutante de `GameApp`, como propone dev
+*Lo decide producto el 2026-12-06, a pregunta del lead, con la propuesta de dev para el punto 2 de la `-v2` del #153 (`:5367`; la letra de cierre de O-295, `:4829`). Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: se acepta el mutante de dev,** con 3 condiciones. **Se descarta la alternativa** de un repintado caro que cae k de N veces.
+- **Lo que tiene que probar el mutante:** que con la letra, un repintado de `GameApp` por el cambio de estado de Clerk queda fuera de la ventana de medida, y sin la letra cae dentro. Es una cuestión de orden entre 2 instantes, no de cuánto tarda el frame. El mutante de dev hace ese orden determinista:
+  - con `scriptLoadTimeout` a 20 s, el timeout cae dentro de la vida del aviso;
+  - el repintado rearma los temporizadores de los avisos visibles, así que un repintado dentro de la ventana siempre deja una huella que el test ve.
+- **Que el efecto sea más grande que el real** (un aviso que vive de más, en lugar de 1 o 2 frames de retraso) **no lo debilita.** Lo que se juzga es si el repintado cae dentro o fuera de la ventana, que es lo que cambia la letra.
+- **Por qué no k de N:** un control que separa por azar no demuestra nada pasada a pasada. Es la lección de QA-115 (`:5224-5227`): mejor un control que separa en cada pasada válida.
+
+**Condiciones:**
+1. **El rearme solo ocurre en el repintado que dispara la salida de Clerk de `loading`,** una sola vez. En ningún otro repintado.
+2. **Los 2 brazos solo difieren en la llamada a `clerkSettled`** de `loop.spec.ts`, y el mismo mutante va en los 2 builds.
+3. **Una pasada sin la letra solo cuenta si el log enseña que el timeout de Clerk cayó dentro de la vida del aviso:** el instante de Clerk, el inicio de la ventana y la vida del aviso. Si no cayó dentro, la pasada no cumple la condición del control y no cuenta, como en el control de O-301 (`:5226`).
+
+**Se cierra con:**
+- 10 pasadas con la letra y el mutante: 10 en verde;
+- 10 sin la letra y con el mutante: 10 que caen por aserción, no por tiempo (la regla de los mutantes, `:579`);
+- las 2 tandas en la CI, en una rama desechable, con las 5 condiciones de §2 de «QA-99» (`:4265-4270`).
+
+Si alguna pasada válida no separa, vuelve a producto con los logs.
