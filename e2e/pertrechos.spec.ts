@@ -755,15 +755,24 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
     await server?.kill();
   });
 
-  type Watch = { shownAt: number; hiddenAt: number; together: boolean };
+  // O-301 (QA-105): shownAt es el primer frame tras montarse el panel (el rAF que sigue al montaje), que es donde el juego
+  // empieza los 20 s desde O-258 (Hud.tsx, PwWelcome → startPwWelcomeTimer), como el test retenido de abajo. Fecharlo al
+  // montarse sumaba a los 20 s lo que tardara ese frame (636 ms de más en la CI del #137). Se fecha con la hora a la que corre
+  // el callback, que es cuando el juego arma su setTimeout de 20 s, y no con la marca del frame (frameAt): en un frame lento,
+  // lo que corre antes en ese frame (el render de la escena) separa las 2 horas. Contando desde la marca, el control con
+  // E2E_MIN_FRAME_MS=1000 dio 20,42 s en la CI, a 80 ms del tope (run 46524795904). mountedAt y frameAt quedan para el log
+  type Watch = { mountedAt: number; frameAt: number; shownAt: number; hiddenAt: number; together: boolean };
   const watchWelcome = (page: Page) =>
     page.addInitScript(() => {
-      const w = { shownAt: 0, hiddenAt: 0, together: false };
+      const w = { mountedAt: 0, frameAt: 0, shownAt: 0, hiddenAt: 0, together: false };
       (window as unknown as { __pwWelcome: typeof w }).__pwWelcome = w;
       const check = () => {
         const panel = document.querySelector('[data-testid="pw-welcome"]');
-        if (panel && !w.shownAt) w.shownAt = performance.now();
-        if (!panel && w.shownAt && !w.hiddenAt) w.hiddenAt = performance.now();
+        if (panel && !w.mountedAt) {
+          w.mountedAt = performance.now();
+          requestAnimationFrame((t) => Object.assign(w, { frameAt: t, shownAt: performance.now() }));
+        }
+        if (!panel && w.shownAt > 0 && !w.hiddenAt) w.hiddenAt = performance.now();
         if (panel && document.querySelector('[data-testid="hint"]')) w.together = true;
       };
       new MutationObserver(check).observe(document, { childList: true, subtree: true });
@@ -795,6 +804,9 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
   test('1440×900: sale sin pistas, en su caja con las 4 ranuras marcadas, y se va con ✕, con la tecla 1, al abrir el puerto y a los 20 s', async ({ page }) => {
     test.setTimeout(180_000);
     const net = trackSocket(page);
+    // El control de O-301: con E2E_MIN_FRAME_MS (≥ 1000), el primer frame tras montarse el panel tarda ≥ 1 s. Va antes que
+    // watchWelcome, para que la medida use los mismos frames que la página
+    if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
     await watchWelcome(page);
     await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3'));
     // Cada carga, un invitado nuevo: el servidor da los de bienvenida al que no está en memoria (una recarga dentro del margen
@@ -838,7 +850,8 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
     await expect(welcome).toBeHidden({ timeout: 25_000 });
     const w = await watched(page);
     const lasted = w.hiddenAt - w.shownAt;
-    console.log(`AC-261 (f): a los ${(lasted / 1000).toFixed(2)} s se fue sola`);
+    console.log(`AC-261 (f): primer frame a ${(w.frameAt - w.mountedAt).toFixed(0)} ms de montarse y su callback ${(w.shownAt - w.frameAt).toFixed(0)} ms después (E2E_MIN_FRAME_MS ${MIN_FRAME_MS}); a los ${(lasted / 1000).toFixed(2)} s del callback se fue sola (${((w.hiddenAt - w.frameAt) / 1000).toFixed(2)} s desde la marca del frame, ${((w.hiddenAt - w.mountedAt) / 1000).toFixed(2)} s desde el montaje)`);
+    expect(w.shownAt).toBeGreaterThan(0);
     expect(Math.abs(lasted - 20_000)).toBeLessThanOrEqual(500);
     expect(w.together).toBe(false);
   });
