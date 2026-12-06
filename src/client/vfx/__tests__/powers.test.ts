@@ -88,6 +88,37 @@ describe('AC-277 (c): la salida de 300 ms nunca sube', () => {
     neverRises(f);
   });
 
+  test('(e) fin natural con frames de 300 ms y el anterior en la fase encendida: ≤ 0,25 en el primer frame tras el fin (O-310)', () => {
+    // Un frame cada 300 ms desde 113,53: el último antes del fin, 114,73 (fin − t = 0,27: fract(0,54) = 0,54, encendida, 1);
+    // el primero tras el fin, 115,03. La salida del fin natural parte de la fase apagada, no del último nivel pintado
+    const end = 115;
+    const s = newPowerFade();
+    const f: { t: number; level: number }[] = [];
+    for (let ms = 113_530; ms <= 115_330; ms += 300) f.push({ t: ms / 1000, level: fadedPowerLevel(end, ms / 1000, false, s) });
+    expect(at(f, 114.73)).toBe(1);
+    expect(at(f, 115.03)).toBeLessThanOrEqual(0.25);
+    expect(at(f, 115.03)).toBeCloseTo(0.25 * (1 - 0.03 / 0.3), 9);
+    expect(at(f, 115.33)).toBe(0);
+    neverRises(f.filter((x) => x.t >= end));
+  });
+
+  test('(f) tras una salida entera, una 2.ª activación hundida con el nivel en 1: la salida parte de 1 (O-310)', () => {
+    // El mismo estado para las 2 activaciones, como la vista de un barco. La 1.ª (fin 115) sale entera; la 2.ª (activada en
+    // 125, fin natural 140) se hunde en 130 con el nivel en 1, y `pw` llega con 130 a los 130,05
+    const s = newPowerFade();
+    for (let ms = 114_000; ms <= 115_400; ms++) fadedPowerLevel(115, ms / 1000, false, s);
+    const f: { t: number; level: number }[] = [];
+    for (let ms = 125_000; ms <= 130_350; ms++) {
+      const t = ms / 1000;
+      f.push({ t, level: fadedPowerLevel(t < 130.05 ? 140 : 130, t, false, s) });
+    }
+    expect(at(f, 130.049)).toBe(1);
+    expect(at(f, 130.05)).toBeCloseTo(1 - 0.05 / 0.3, 9);
+    expect(at(f, 130.15)).toBeCloseTo(0.5, 9);
+    expect(at(f, 130.35)).toBe(0);
+    neverRises(f.filter((x) => x.t >= 130.049));
+  });
+
   test('un barco que ya llega con el poder acabado no lo enseña: sin nivel visto antes, la salida parte de 0', () => {
     const s = newPowerFade();
     expect(fadedPowerLevel(105, 105.1, false, s)).toBe(0);
