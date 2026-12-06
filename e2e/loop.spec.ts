@@ -499,7 +499,10 @@ test.describe('Puerto', () => {
     // del ritmo de frames del render por software)
     await page.evaluate(() => {
       document.addEventListener('click', (e) => {
-        if ((e.target as Element).closest('[data-testid="m-port"]')) (window as unknown as { lastPortTap: number }).lastPortTap = performance.now();
+        if (!(e.target as Element).closest('[data-testid="m-port"]')) return;
+        const w = window as unknown as { firstPortTap?: number; lastPortTap: number };
+        w.lastPortTap = performance.now();
+        w.firstPortTap ??= w.lastPortTap;
       }, true);
     });
     const notice = page.getByTestId('toasts').locator('.toast:visible', { hasText: PORT_NOTICE });
@@ -537,6 +540,16 @@ test.describe('Puerto', () => {
         }),
       PORT_NOTICE
     );
+    // O-295 (el control de GameApp, condición 3 de producto): el instante en que Clerk sale de `loading`, el inicio de la
+    // ventana (el 1.er toque) y la vida del aviso desde el 4.º toque, en el reloj de la página (desde la carga). Va antes de las
+    // aserciones, para que salga también en un rojo
+    const { clerk, firstTap } = await page.evaluate(() => {
+      const w = window as unknown as { __clerkOut?: { at: number; how: string }; firstPortTap?: number };
+      return { clerk: w.__clerkOut ?? null, firstTap: w.firstPortTap ?? NaN };
+    });
+    const s = (ms: number) => `+${(ms / 1000).toFixed(2)} s`;
+    const clerkInLife = !!clerk && clerk.at >= lastTap && clerk.at <= lastTap + TOAST_MS;
+    console.log(`AC-127: Clerk ${clerk ? `sale de loading a ${s(clerk.at)} (${clerk.how})` : 'sigue en loading'} · la ventana empieza en el 1.er toque, a ${s(firstTap)} · el aviso vive desde el 4.º toque, a ${s(lastTap)}, hasta ${s(lastTap + lifeMs)} (con TOAST_MS acabaría a ${s(lastTap + TOAST_MS)}) · Clerk dentro de esa vida: ${clerkInLife}`);
     console.log(`AC-127: el aviso del Puerto caduca a ${Math.round(lifeMs)} ms del 4.º toque (TOAST_MS ${TOAST_MS})`);
     // La cota inferior se queda en ms (O-254): es la que prueba que la vida se reinicia con cada toque, y un frame lento no
     // la infla
