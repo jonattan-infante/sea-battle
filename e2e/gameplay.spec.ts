@@ -3,7 +3,7 @@ import { PORTS } from '../playwright.config';
 import { HINTS } from '../src/client/hints';
 import { SHIP_CLASSES } from '../src/game/constants';
 import { AMBUSH_POINT, BLIND_GUNNER_POINT, SHOWCASE_POINT } from '../server/scenarios';
-import { clickWater, dialogsOf, enterGame, expectMoored, hud, me, ships, trackSocket, waitFor } from './helpers';
+import { clickWater, dialogsOf, enterGame, expectMoored, hud, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { intentNames } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
@@ -693,6 +693,8 @@ test.describe('Números de daño', () => {
     const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const ctxB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     try {
+      // El control de O-302: con E2E_MIN_FRAME_MS, las 2 páginas pintan como un runner de la CI con WebGL por CPU
+      if (MIN_FRAME_MS > 0) for (const ctx of [ctxA, ctxB]) await slowFrames(ctx, MIN_FRAME_MS);
       const a = await ctxA.newPage();
       const b = await ctxB.newPage();
       const netB = trackSocket(b);
@@ -707,11 +709,17 @@ test.describe('Números de daño', () => {
       await sailTo(b, BLIND_GUNNER_POINT.x, BLIND_GUNNER_POINT.z - 45);
       await sailTo(a, BLIND_GUNNER_POINT.x, BLIND_GUNNER_POINT.z - 95);
       await waitFor(async () => impactsOn(netB, bId).length, (k) => k >= 3, 120_000, 250);
-      await a.waitForTimeout(600); // el texto saldría al llegar la bala en el reloj interpolado
+      // O-302 (QA-105): el texto sale cuando la bala llega en el reloj interpolado, en el frame siguiente. Con frames lentos,
+      // eso pasaba de los 600 ms fijos de antes. Se espera a que B tenga sus 3 «Fallo» (tope de 5 s) y solo entonces se lee A:
+      // leer más tarde hace más fuerte la aserción negativa
+      const t0 = Date.now();
+      const missesB = async () => (await floatsOf(b)).filter((f) => f.kind === 'miss').length;
+      await expect.poll(missesB, { message: 'B: los 3 «Fallo» de sus 3 impactos', timeout: 5_000, intervals: [100] }).toBeGreaterThanOrEqual(3);
+      const waitedMs = Date.now() - t0;
       const floatsA = await floatsOf(a);
       const floatsB = await floatsOf(b);
       const countersA = await vfxCounters(a);
-      console.log(`AC-75 (negativo): B recibió ${impactsOn(netB, bId).length} impactos y vio ${floatsB.filter((f) => f.kind === 'miss').length} "Fallo"; A vio ${floatsA.filter((f) => f.kind === 'miss').length} "Fallo" y ${countersA.splashes} salpicaduras`);
+      console.log(`AC-75 (negativo): B recibió ${impactsOn(netB, bId).length} impactos y vio ${floatsB.filter((f) => f.kind === 'miss').length} "Fallo" (${waitedMs} ms después de ver el 3.er impacto en la red); A vio ${floatsA.filter((f) => f.kind === 'miss').length} "Fallo" y ${countersA.splashes} salpicaduras`);
       expect(floatsB.filter((f) => f.kind === 'miss').length).toBeGreaterThanOrEqual(3);
       expect(countersA.splashes).toBeGreaterThan(0); // A tenía la andanada en pantalla
       expect(floatsA.filter((f) => f.kind === 'miss')).toEqual([]);
