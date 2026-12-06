@@ -32,7 +32,7 @@ import { C2S, S2C } from '../../src/game/protocol';
 import type { PlayerView } from '../../src/game/types';
 import { OwnServer, startOwnServer } from '../own-server';
 import { Bot, ExitState, OrderRecord, REPAIR_GAP_MS, repairGaps } from './bot';
-import { bucket, r1, r2, roundSummary, summarize, Summary } from './stats';
+import { bucket, h1Closure, r1, r2, roundSummary, summarize, Summary } from './stats';
 import { AC142, evaluate, LoadWait, Measured, MIN_CORES, noiseBounds, ServerMinute, START_WAIT_EVERY_MS, START_WAIT_MAX_MS, sumUnknownRejections, waitForQuietLoad } from './thresholds';
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -610,7 +610,9 @@ function analyze(i: AnalyzeInput) {
         bots: { ...b, latency: roundSummary(b.latency), worstMsgs: r2(b.worstMsgs), worstKbps: r2(b.worstKbps) }
       };
     }),
-    bots: perBot
+    bots: perBot,
+    // #151, cierre de H1 (producto, 2026-12-06): dato, no veredicto de AC-142
+    h1Closure: h1Closure(perBot.map((b) => b.halves))
   };
 }
 
@@ -700,6 +702,8 @@ function halvesMarkdown(r: Result): string[] {
     '## Pertrechos por mitad (#151)',
     '',
     `Mitades: los minutos ${a} y ${b} medidos; el rol cambia entre las 2. Uso: usePower y selectAmmo, sin el usePower rechazado a propósito. Combates empezados: el objetivo del bot pasa de ninguno a uno en sus frames. Cargas: calibrada / ligera al cambiar de rol y al acabar la medida.`,
+    '',
+    `**Cierre de H1** (producto, 2026-12-06; dato, no veredicto de AC-142): bots con ≥ 1 compra de munición: **${r.h1Closure.botsWithAmmoPurchase} de ${r.bots.length}** (≥ 10 de 20). Andanadas especiales de los ${r.bots.length}: ${r.h1Closure.specialVolleys[0]} en los minutos ${a} y ${r.h1Closure.specialVolleys[1]} en los ${b}, **${r.h1Closure.secondHalfPct === null ? '—' : `${r.h1Closure.secondHalfPct} %`}** de la 1.ª mitad (≥ 50 %).`,
     '',
     `| Bot | Empieza en | Uso ${a} / ${b} | usePower ${a} / ${b} | selectAmmo ${a} / ${b} | Combates empezados ${a} / ${b} | Andanadas especiales ${a} / ${b} | Compras de munición ${a} / ${b} | Cargas al cambiar de rol | Cargas al final |`,
     '|---|---|---|---|---|---|---|---|---|---|',

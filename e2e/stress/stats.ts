@@ -44,6 +44,23 @@ export function slope(values: number[]): number {
   return num / den;
 }
 
+// #151, cierre de H1 (producto, 2026-12-06; no es parte del veredicto de AC-142): de las 2 mitades de cada bot, los bots con
+// ≥ 1 compra de munición, las andanadas especiales de todos en cada mitad y la 2.ª en % de la 1.ª (null si la 1.ª es 0).
+// Para cerrar el cambio: ≥ 10 de 20 bots y ≥ 50 %
+export interface HalfStores {
+  specialVolleys: number;
+  ammoPurchases: number;
+}
+export function h1Closure(halvesPerBot: readonly (readonly HalfStores[])[]): { botsWithAmmoPurchase: number; specialVolleys: [number, number]; secondHalfPct: number | null } {
+  const sum = (i: number) => halvesPerBot.reduce((a, h) => a + h[i].specialVolleys, 0);
+  const specialVolleys: [number, number] = [sum(0), sum(1)];
+  return {
+    botsWithAmmoPurchase: halvesPerBot.filter((h) => h.some((x) => x.ammoPurchases > 0)).length,
+    specialVolleys,
+    secondHalfPct: specialVolleys[0] > 0 ? r1((specialVolleys[1] / specialVolleys[0]) * 100) : null
+  };
+}
+
 // Cuenta los instantes de cada ventana [start + i·width, start + (i + 1)·width); con `values`, suma el valor de cada uno
 export function bucket(times: number[], start: number, width: number, n: number, values?: number[]): number[] {
   const out = new Array<number>(n).fill(0);
