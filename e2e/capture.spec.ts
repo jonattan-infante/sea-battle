@@ -6,7 +6,7 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { PORTS } from '../playwright.config';
-import { RANKS } from '../src/game/constants';
+import { PowerId, RANKS } from '../src/game/constants';
 import { DANGER, LEGIBILITY, LEGIBILITY_165, LEGIBILITY_165_390, LEGIBILITY_165_HARBOR, LEGIBILITY_I2, LEGIBILITY_I2_90 } from '../server/scenarios';
 import { postFamilyPlayers } from './family-visitors';
 import { closePwWelcome, enterGame, me, ships, waitFor } from './helpers';
@@ -69,6 +69,7 @@ interface LegibilityScene {
   selectedLabel: string;
   byClass: boolean;
   questions?: [string, string][];
+  powers?: Record<string, PowerId[]>; // AC-277: los poderes de cada barco de la escena, por id. El JSON los lleva, y las celdas salen por barco
 }
 const AC72: LegibilityScene = { name: 'legibility', ac: 'AC-72', roles: ROLES, selected: ['pirate'], selectedLabel: 'un solo objetivo, el pirata', byClass: false };
 const AC115: LegibilityScene = {
@@ -134,10 +135,11 @@ const legibleFrame = (page: Page) =>
     const rt = window.__SEA_BATTLE__!.runtime() as unknown as {
       views: Map<string, View>;
       myShipId(): string | null;
+      focusId(): string | null;
       plateRects(): { id: string; x: number; y: number; w: number; h: number }[];
       projectInto(x: number, y: number, z: number, out: { sx: number; sy: number }): void;
     };
-    const selected = (window.__SEA_BATTLE__!.hud() as { selectedId: string | null }).selectedId;
+    const selected = rt.focusId(); // el del anillo de objetivo: con una partida, el seleccionado en el HUD
     const plates = new Map(rt.plateRects().map((p) => [p.id, p]));
     const pt = { sx: 0, sy: 0 };
     const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -185,6 +187,31 @@ const classIds = (page: Page) =>
     const rt = window.__SEA_BATTLE__!.runtime() as unknown as { views: Map<string, { ship: { classId: string } }> };
     return Object.fromEntries([...rt.views.entries()].map(([id, v]) => [id, v.ship.classId])) as Record<string, string>;
   });
+
+// AC-277: los poderes del frame congelado. `ships`, los que pinta el runtime en cada barco (la intensidad de su efecto): el nombre a
+// secas si está entero y fuera de sus últimos 3 s (D133); si no, con su intensidad y lo que le queda. `plates`, la fila de poder de cada
+// placa que la lleva (D134). `slots`, las 2 ranuras del HUD del tamaño de la página, con los segundos que dicen
+const powerFrame = (page: Page, vp: Vp, ids: string[]) =>
+  page.evaluate(([ids, prefix]) => {
+    type View = { wind: number; powder: number; ship: { powers: { w?: number; p?: number } | null } };
+    const rt = window.__SEA_BATTLE__!.runtime() as unknown as { views: Map<string, View>; serverTime(): number };
+    const t = rt.serverTime();
+    const lit = (name: string, level: number, end = 0) => (level === 0 ? [] : [level === 1 && end - t > 3 ? name : `${name} a ${level}, ${(end - t).toFixed(1)} s`]);
+    const ships = Object.fromEntries(ids.map((id) => {
+      const v = rt.views.get(id)!;
+      return [id, [...lit('wind', v.wind, v.ship.powers?.w), ...lit('powder', v.powder, v.ship.powers?.p)]];
+    }));
+    const plates = Object.fromEntries(
+      [...document.querySelectorAll<HTMLElement>('[data-plate]')]
+        .map((e) => [e.dataset.shipId!, [...e.querySelectorAll<HTMLElement>('[data-power]')].filter((b) => b.getClientRects().length > 0).map((b) => b.dataset.power! + (b.classList.contains('is-ending') ? ' acabando' : ''))] as const)
+        .filter(([, row]) => row.length > 0)
+    );
+    const slots = Object.fromEntries(['wind', 'powder'].map((k) => {
+      const e = document.querySelector<HTMLElement>(`[data-testid="${prefix}-${k}"]`);
+      return [k, { state: e?.dataset.powerState ?? null, seconds: Number(e?.dataset.powerSeconds ?? 0) }];
+    }));
+    return { ships, plates, slots };
+  }, [ids, vp.mobile ? 'm' : 'btn'] as const);
 
 // Separación entre dos cajas en el eje en que más se separan (D57 b); negativa si se cruzan
 const separation = (a: Box, b: Box) => Math.max(b[0] - (a[0] + a[2]), a[0] - (b[0] + b[2]), b[1] - (a[1] + a[3]), a[1] - (b[1] + b[3]));
@@ -258,11 +285,12 @@ async function legibilityShot(page: Page, vp: Vp, scene: LegibilityScene = AC72)
   const png = await shot(page, vp, scene.name);
   const fromPixels = await shipPixels(page, png, frame.elements.map((e) => e.ship));
   const after = roleOf(await legibleFrame(page));
+  const powers = scene.powers ? await powerFrame(page, vp, frame.elements.map((e) => e.id)) : null; // después de la captura: las ranuras solo bajan
   await thaw(page);
 
   const dpr = frame.viewport.dpr;
   const px = (b: Box | null) => b && (b.map((v) => Math.round(v * dpr)) as Box);
-  const json = { ...frame, ...(scene.questions ? { roles: scene.questions } : {}), elements: frame.elements.map((e) => ({ ...e, imagePx: { ship: px(e.ship), plate: px(e.plate), ring: px(e.ring) } })) };
+  const json = { ...frame, ...(scene.questions ? { roles: scene.questions } : {}), ...(powers ? { por_barco: true } : {}), elements: frame.elements.map((e) => ({ ...e, ...(powers ? { powers: powers.ships[e.id] } : {}), imagePx: { ship: px(e.ship), plate: px(e.plate), ring: px(e.ring) } })) };
   fs.writeFileSync(path.join(OUT, `${vp.name}-${scene.name}.json`), JSON.stringify(json, null, 1).replace(/\[\s+([\d.,\s-]+?)\s+\]/g, (_, v: string) => `[${v.replace(/\s+/g, ' ')}]`));
   const fits = frame.elements.map((e, i) => fit(e.ship, fromPixels[i]));
   for (const [i, e] of frame.elements.entries())
@@ -271,6 +299,17 @@ async function legibilityShot(page: Page, vp: Vp, scene: LegibilityScene = AC72)
   expect(after, 'las cajas son las del frame de la captura (el frame congelado no cambió)').toEqual(frame);
   expect(frame.elements.map((e) => e.role), `los ${scene.roles.length} tipos de ${scene.ac}`).toEqual(expect.arrayContaining(scene.roles));
   expect(frame.elements.filter((e) => e.selected).map((e) => e.role), scene.selectedLabel).toEqual(scene.selected);
+  if (powers) {
+    console.log(`${scene.ac} ${vp.name}: poderes ${JSON.stringify(powers)}`);
+    expect(powers.ships, 'los poderes de cada barco, enteros y fuera de sus últimos 3 s').toEqual(scene.powers);
+    expect(powers.plates, 'la fila de poder, en las placas de los potenciados y en ninguna más').toEqual(Object.fromEntries(Object.entries(scene.powers!).filter(([, p]) => p.length > 0)));
+    for (const e of frame.elements)
+      for (const b of [e.ship, e.plate, e.ring]) if (b) expect.soft(frame.hud.filter((h) => separation(b, h) < 0), `${e.id}: nada suyo bajo el HUD`).toEqual([]);
+    for (const [k, slot] of Object.entries(powers.slots)) {
+      expect(slot.state, `la ranura de ${k}, activa`).toBe('active');
+      expect(slot.seconds, `la ranura de ${k}, con > 3 s`).toBeGreaterThan(3);
+    }
+  }
   for (const e of frame.elements) {
     for (const [name, b] of [['barco', e.ship], ['placa', e.plate], ['anillo', e.ring]] as const)
       if (b) expect.soft(inside(b, frame.viewport), `${e.role} ${e.id}: ${name} dentro del viewport`).toBe(true);
@@ -302,13 +341,14 @@ const REJILLA_PYTHON = process.env.REJILLA_PYTHON ?? 'python3';
 // La imagen vale para los evaluadores según D57 y D107: `scripts/ux/rejilla.py --estricto` con el origen fijo de su tamaño (sale con
 // 2 si un centro preguntado queda a < ¼ de celda de una línea, si 2 roles distintos comparten celda o si 2 barcos quedan a < 16 px).
 // Deja en qa-artifacts/rejilla/ las imágenes con la rejilla, la clave y las celdas, que es el material del lote
-function gridCheck(vp: Vp, name: string) {
+function gridCheck(vp: Vp, name: string): string[] {
   const [x, y] = GRID_ORIGIN[vp.name];
   const args = ['-I', path.join(__dirname, '..', 'scripts', 'ux', 'rejilla.py'), path.join(OUT, `${vp.name}-${name}.png`), path.join(OUT, `${vp.name}-${name}.json`), path.join(OUT, 'rejilla'), '--origen', `${x},${y}`, '--estricto'];
   const r = spawnSync(REJILLA_PYTHON, args, { encoding: 'utf8' });
   const avisos = (r.stdout ?? '').split('\n').filter((l) => l.startsWith('**Aviso:**'));
   console.log(`rejilla.py ${vp.name}-${name} (origen ${x},${y}): exit ${r.status}${avisos.length ? `\n${avisos.join('\n')}` : ', sin avisos'}`);
   expect.soft(r.status, `rejilla.py --estricto ${vp.name}-${name}: ${avisos.join(' · ') || r.stderr || r.error} (REJILLA_PYTHON = un python con numpy y PIL)`).toBe(0);
+  return avisos;
 }
 
 test.describe('Capturas @capture', () => {
@@ -537,10 +577,12 @@ test.describe('Capturas @capture', () => {
   }
 
   // Pone barcos de la galería («g-<clase>-<familia>», «g-pirate», «g-merchant») en puestos (m desde el foco) con su rumbo en grados
-  // y, si lo llevan, el nombre de su placa y su nivel (la insignia de rango de un jugador, AD-40); los demás, lejos
-  const placeGallery = (page: Page, ships: { id: string; dx: number; dz: number; headingDeg: number; name?: string; level?: number }[]) =>
+  // y, si lo llevan, el nombre de su placa y su nivel (la insignia de rango de un jugador, AD-40); los demás, lejos. `powers` (AC-277):
+  // fijos, sin acabar (el fin en 1e6 s, como `fixed` de SceneShip); la galería no los trae en su spec, así que update() no los toca
+  const placeGallery = (page: Page, ships: { id: string; dx: number; dz: number; headingDeg: number; name?: string; level?: number; powers?: PowerId[] }[]) =>
     page.evaluate((ships) => {
-      type Scene = { focus: { x: number; z: number }; setPose(id: string, x: number, z: number, h: number): void; getShip(id: string): { name: string; level: number | null } | undefined; spec: { ships: { id: string }[] } };
+      type Ship = { name: string; level: number | null; powers: { w?: number; p?: number } | null };
+      type Scene = { focus: { x: number; z: number }; setPose(id: string, x: number, z: number, h: number): void; getShip(id: string): Ship | undefined; spec: { ships: { id: string }[] } };
       const scene = (window as unknown as { __capScene: Scene }).__capScene;
       scene.spec.ships.forEach((s, i) => scene.setPose(s.id, scene.focus.x + 10_000 + 2000 * i, scene.focus.z, Math.PI / 2));
       for (const s of ships) {
@@ -548,6 +590,7 @@ test.describe('Capturas @capture', () => {
         const ship = scene.getShip(s.id);
         if (ship && s.name) ship.name = s.name;
         if (ship && s.level !== undefined) ship.level = s.level;
+        if (ship) ship.powers = s.powers?.length ? { ...(s.powers.includes('wind') ? { w: 1e6 } : {}), ...(s.powers.includes('powder') ? { p: 1e6 } : {}) } : null;
       }
     }, ships);
 
@@ -564,6 +607,44 @@ test.describe('Capturas @capture', () => {
     }, labels);
   const clearNames = (page: Page) => page.evaluate(() => document.querySelectorAll('.cap-fleet-name').forEach((d) => d.remove()));
 
+  // Pone las 5 clases de una familia en los puestos (las demás, lejos) con un rumbo y, en AC-277 (b), con sus poderes
+  const placeFleet = (page: Page, family: string, order: readonly string[], headingDeg: number, slots: readonly (readonly number[])[], powers: PowerId[] = []) =>
+    placeGallery(page, order.map((c, i) => ({ id: `g-${c}-${family}`, dx: slots[i][0], dz: slots[i][1], headingDeg, powers })));
+  const classOf = (id: string) => id.split('-')[1];
+  // La imagen de la prueba: 45°, orden barajado; rejilla.py la pasa a grises. Con `powers` (AC-277 b), los 5 barcos los llevan y el
+  // archivo acaba en «-poderes». Devuelve los avisos de rejilla.py
+  async function fleetTest(page: Page, vp: Vp, family: string, powers: PowerId[] = []): Promise<string[]> {
+    const vpName = vp.name as 'desktop' | 'mobile';
+    const name = `fleet-1-1-${family}${powers.length ? '-poderes' : ''}`;
+    const order = FLEET_SHUFFLE[vpName];
+    order.forEach((c, i) => expect(c, `orden barajado: ${c} no queda en su puesto de la referencia`).not.toBe(FLEET_ORDER[i]));
+    await placeFleet(page, family, order, 45, FLEET_TEST_SLOTS[vpName], powers);
+    await page.waitForTimeout(800);
+    await freeze(page);
+    const frame = await legibleFrame(page);
+    const png = await shot(page, vp, name);
+    const fromPixels = await shipPixels(page, png, frame.elements.map((e) => e.ship));
+    const lit = (await powerFrame(page, vp, frame.elements.map((e) => e.id))).ships;
+    await thaw(page);
+    const dpr = frame.viewport.dpr;
+    const px = (b: Box | null) => b && (b.map((v) => Math.round(v * dpr)) as Box);
+    const elements = frame.elements.map((e) => ({ ...e, role: FLEET_ROLE[classOf(e.id)], selected: false, plate: null, ring: null }));
+    const json = { viewport: frame.viewport, roles: FLEET_QUESTIONS, elements: elements.map((e) => ({ ...e, imagePx: { ship: px(e.ship), plate: null, ring: null } })) };
+    fs.writeFileSync(path.join(OUT, `${vp.name}-${name}.json`), JSON.stringify(json, null, 1).replace(/\[\s+([\d.,\s-]+?)\s+\]/g, (_, v: string) => `[${v.replace(/\s+/g, ' ')}]`));
+    for (const [i, e] of elements.entries())
+      console.log(`AC-165 clases ${vp.name} ${family}: ${e.role} ${e.id} · barco [${e.ship.join(', ')}] · en la captura [${fromPixels[i]?.map((v) => v.toFixed(1)).join(', ') ?? '—'}]`);
+    expect(lit, `${name}: los poderes de cada barco`).toEqual(Object.fromEntries(order.map((c) => [`g-${c}-${family}`, powers])));
+    expect(elements.map((e) => e.role).sort(), `${family}: las 5 clases`).toEqual(FLEET_QUESTIONS.map(([r]) => r).sort());
+    for (const e of elements) expect.soft(inside(e.ship, frame.viewport), `${family} ${e.id}: dentro del viewport`).toBe(true);
+    elements.forEach((a, i) => elements.slice(i + 1).forEach((b) => expect.soft(separation(a.ship, b.ship), `D57 b: ${a.id} y ${b.id} a ≥ ${LEG_GAP} px CSS`).toBeGreaterThanOrEqual(LEG_GAP)));
+    for (const [i, e] of elements.entries()) {
+      const f = fit(e.ship, fromPixels[i]);
+      expect.soft(f.outside, `${family} ${e.id}: los píxeles del barco caben en su caja (px CSS fuera)`).toBeLessThanOrEqual(BOX_OUTSIDE_PX);
+      expect.soft(f.slack, `${family} ${e.id}: la caja no sobra más que las puntas finas (px CSS)`).toBeLessThanOrEqual(BOX_SLACK_PX);
+    }
+    return gridCheck(vp, name);
+  }
+
   for (const vp of VIEWPORTS) {
     test(`flota de las 5 clases en ${vp.name} (AC-165 clases, AD-37 c; con las familias)`, async ({ browser }) => {
       test.setTimeout(300_000);
@@ -572,13 +653,9 @@ test.describe('Capturas @capture', () => {
       try {
         await galleryCapture(page, server.url);
         const vpName = vp.name as 'desktop' | 'mobile';
-        // Pone las 5 clases de una familia en los puestos (las demás, lejos) con un rumbo
-        const place = (family: string, order: readonly string[], headingDeg: number, slots: readonly (readonly number[])[]) =>
-          placeGallery(page, order.map((c, i) => ({ id: `g-${c}-${family}`, dx: slots[i][0], dz: slots[i][1], headingDeg })));
-        const classOf = (id: string) => id.split('-')[1];
         for (const family of ['none', 'gb', 'es'] as const) {
           // (1) Tira de referencia: 225°, en color, con el nombre debajo de cada barco
-          await place(family, FLEET_ORDER, 225, FLEET_SLOTS[vpName]);
+          await placeFleet(page, family, FLEET_ORDER, 225, FLEET_SLOTS[vpName]);
           await page.waitForTimeout(800);
           await freeze(page);
           const ref = await legibleFrame(page);
@@ -588,33 +665,27 @@ test.describe('Capturas @capture', () => {
           await clearNames(page);
           await thaw(page);
 
-          // (2) La prueba: 45°, orden barajado; rejilla.py la pasa a grises
-          const order = FLEET_SHUFFLE[vpName];
-          order.forEach((c, i) => expect(c, `orden barajado: ${c} no queda en su puesto de la referencia`).not.toBe(FLEET_ORDER[i]));
-          await place(family, order, 45, FLEET_TEST_SLOTS[vpName]);
-          await page.waitForTimeout(800);
-          await freeze(page);
-          const frame = await legibleFrame(page);
-          const png = await shot(page, vp, `fleet-1-1-${family}`);
-          const fromPixels = await shipPixels(page, png, frame.elements.map((e) => e.ship));
-          await thaw(page);
-          const dpr = frame.viewport.dpr;
-          const px = (b: Box | null) => b && (b.map((v) => Math.round(v * dpr)) as Box);
-          const elements = frame.elements.map((e) => ({ ...e, role: FLEET_ROLE[classOf(e.id)], selected: false, plate: null, ring: null }));
-          const json = { viewport: frame.viewport, roles: FLEET_QUESTIONS, elements: elements.map((e) => ({ ...e, imagePx: { ship: px(e.ship), plate: null, ring: null } })) };
-          fs.writeFileSync(path.join(OUT, `${vp.name}-fleet-1-1-${family}.json`), JSON.stringify(json, null, 1).replace(/\[\s+([\d.,\s-]+?)\s+\]/g, (_, v: string) => `[${v.replace(/\s+/g, ' ')}]`));
-          for (const [i, e] of elements.entries())
-            console.log(`AC-165 clases ${vp.name} ${family}: ${e.role} ${e.id} · barco [${e.ship.join(', ')}] · en la captura [${fromPixels[i]?.map((v) => v.toFixed(1)).join(', ') ?? '—'}]`);
-          expect(elements.map((e) => e.role).sort(), `${family}: las 5 clases`).toEqual(FLEET_QUESTIONS.map(([r]) => r).sort());
-          for (const e of elements) expect.soft(inside(e.ship, frame.viewport), `${family} ${e.id}: dentro del viewport`).toBe(true);
-          elements.forEach((a, i) => elements.slice(i + 1).forEach((b) => expect.soft(separation(a.ship, b.ship), `D57 b: ${a.id} y ${b.id} a ≥ ${LEG_GAP} px CSS`).toBeGreaterThanOrEqual(LEG_GAP)));
-          for (const [i, e] of elements.entries()) {
-            const f = fit(e.ship, fromPixels[i]);
-            expect.soft(f.outside, `${family} ${e.id}: los píxeles del barco caben en su caja (px CSS fuera)`).toBeLessThanOrEqual(BOX_OUTSIDE_PX);
-            expect.soft(f.slack, `${family} ${e.id}: la caja no sobra más que las puntas finas (px CSS)`).toBeLessThanOrEqual(BOX_SLACK_PX);
-          }
-          gridCheck(vp, `fleet-1-1-${family}`);
+          await fleetTest(page, vp, family); // (2) La prueba
         }
+      } finally {
+        await page.context().close();
+        await server.kill();
+      }
+    });
+  }
+
+  // AC-277 (b), la clase (BACKLOG, «AC-277 (a) y (b): la escena, la pregunta y las 40 llamadas», §3): la flota británica de la prueba de
+  // hoy, con los 2 poderes en los 5 barcos. Es la única familia que falló en la 1.3, así que es la de menos margen. La tira de
+  // referencia es la de hoy, sin poderes: así aprende las clases el jugador, en la tienda. Archivos: <vp>-fleet-1-1-gb-poderes.{png,json}
+  const BOTH: PowerId[] = ['wind', 'powder'];
+  for (const vp of VIEWPORTS) {
+    test(`la flota británica con los 2 poderes en ${vp.name} (AC-277 b, clases)`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const server = await startOwnServer({ SEA_BATTLE_NPCS: '0' });
+      const page = await newPage(browser, vp);
+      try {
+        await galleryCapture(page, server.url);
+        expect(await fleetTest(page, vp, 'gb', BOTH), 'rejilla.py, sin avisos').toEqual([]);
       } finally {
         await page.context().close();
         await server.kill();
@@ -661,6 +732,21 @@ test.describe('Capturas @capture', () => {
     ]
   };
 
+  // Pone los 6 de la mezcla y comprueba sus insignias. En AC-277, con sus puestos y con los poderes de cada uno
+  async function placeMix(page: Page, vp: Vp, layout = MIX_LAYOUT, powers: Record<string, PowerId[]> = {}) {
+    await placeGallery(page, layout[vp.name as 'desktop' | 'mobile'].map(([id, dx, dz, headingDeg, name]) => ({ id, dx, dz, headingDeg, name, ...(MIX_ADMIRALS.includes(id) ? { level: ADMIRAL_LEVEL } : {}), powers: powers[id] })));
+    await page.waitForTimeout(1500);
+    // La insignia de la placa de los 6 de la escena (data-rank de su insignia; los demás barcos de la galería esperan lejos):
+    // Almirante en los 3 otros jugadores, Grumete en el propio, y ninguna en los NPC
+    const ranks = await page.evaluate((ids) =>
+      Object.fromEntries(ids.map((id) => [id, document.querySelector<HTMLElement>(`[data-plate][data-ship-id="${id}"] [data-rank]`)?.dataset.rank ?? null])),
+    layout[vp.name as 'desktop' | 'mobile'].map(([id]) => id));
+    expect(RANKS[ADMIRAL - 1].label).toBe('Almirante');
+    expect(ranks, 'H-D106-4: la insignia de cada placa de la mezcla').toEqual({
+      'g-brig-none': '1', 'g-line-gb': String(ADMIRAL), 'g-frigate-es': String(ADMIRAL), 'g-schooner-none': String(ADMIRAL), 'g-merchant': '0', 'g-pirate': '0'
+    });
+  }
+
   for (const vp of VIEWPORTS) {
     test(`la mezcla con las familias en ${vp.name} (AC-194 d y AC-72; QA-78 §7)`, async ({ browser }) => {
       test.setTimeout(300_000);
@@ -668,19 +754,56 @@ test.describe('Capturas @capture', () => {
       const page = await newPage(browser, vp);
       try {
         await galleryCapture(page, server.url, { hud: true, myShipId: 'g-brig-none' });
-        await placeGallery(page, MIX_LAYOUT[vp.name as 'desktop' | 'mobile'].map(([id, dx, dz, headingDeg, name]) => ({ id, dx, dz, headingDeg, name, ...(MIX_ADMIRALS.includes(id) ? { level: ADMIRAL_LEVEL } : {}) })));
-        await page.waitForTimeout(1500);
-        // La insignia de la placa de los 6 de la escena (data-rank de su insignia; los demás barcos de la galería esperan lejos):
-        // Almirante en los 3 otros jugadores, Grumete en el propio, y ninguna en los NPC
-        const ranks = await page.evaluate((ids) =>
-          Object.fromEntries(ids.map((id) => [id, document.querySelector<HTMLElement>(`[data-plate][data-ship-id="${id}"] [data-rank]`)?.dataset.rank ?? null])),
-        MIX_LAYOUT[vp.name as 'desktop' | 'mobile'].map(([id]) => id));
-        expect(RANKS[ADMIRAL - 1].label).toBe('Almirante');
-        expect(ranks, 'H-D106-4: la insignia de cada placa de la mezcla').toEqual({
-          'g-brig-none': '1', 'g-line-gb': String(ADMIRAL), 'g-frigate-es': String(ADMIRAL), 'g-schooner-none': String(ADMIRAL), 'g-merchant': '0', 'g-pirate': '0'
-        });
+        await placeMix(page, vp);
         await legibilityShot(page, vp, MIX_SCENE);
         gridCheck(vp, 'mezcla');
+      } finally {
+        await page.context().close();
+        await server.kill();
+      }
+    });
+  }
+
+  // AC-277 (a) y (b), la mezcla (BACKLOG, la misma sección, §1): la escena de hoy con los poderes de su tabla y el pirata seleccionado.
+  // Lucía, la Goleta, va sin poder: sin un jugador sin poder, quien respondiera «todos los jugadores» acertaría. El invitado activa sus
+  // 2 poderes, para que las ranuras del HUD digan lo mismo que el barco propio. Los roles, los 5 de AC-72 (los de rejilla.py por
+  // defecto). Archivos: <vp>-mezcla-poderes.{png,json}
+  const MIX_POWERS: Record<string, PowerId[]> = { 'g-brig-none': BOTH, 'g-line-gb': ['wind'], 'g-frigate-es': ['powder'], 'g-schooner-none': [], 'g-pirate': [], 'g-merchant': [] };
+  // Los puestos de hoy, salvo estos (dx, dz). (a) se puntúa por barco, así que tampoco comparten celda 2 del mismo rol, y el pirata lleva
+  // anillo. En 1440×900, el minimapa tapaba parte del anillo: el pirata va 19 m a la izquierda, aún sobre la Fragata española. En 390×844,
+  // la Goleta y la Fragata compartían la fila 8: se cambian el sitio, y el pirata sube con la Fragata, para seguir a su lado. Calculados con
+  // las cajas medidas: sin celdas compartidas con las zonas infladas 12 px en 1440×900 y 8 en 390×844, y con centros a ≥ 0,33 de celda
+  const MIX_POWERS_POSTS: Record<'desktop' | 'mobile', Record<string, [number, number]>> = {
+    desktop: { 'g-pirate': [58.5, -43] },
+    mobile: { 'g-frigate-es': [-47.5, 29], 'g-schooner-none': [-49.5, 94], 'g-pirate': [46, 35] }
+  };
+  const moved = (vp: 'desktop' | 'mobile') => MIX_LAYOUT[vp].map(([id, dx, dz, ...rest]): [string, number, number, number, string] => [id, ...(MIX_POWERS_POSTS[vp][id] ?? [dx, dz]), ...rest]);
+  const MIX_POWERS_LAYOUT = { desktop: moved('desktop'), mobile: moved('mobile') };
+  const MIX_POWERS_SCENE: LegibilityScene = { name: 'mezcla-poderes', ac: 'AC-277', roles: ROLES, selected: ['pirate'], selectedLabel: 'un solo objetivo, el pirata', byClass: false, powers: MIX_POWERS };
+  for (const vp of VIEWPORTS) {
+    test(`la mezcla con los poderes en ${vp.name} (AC-277 a y b)`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const server = await startOwnServer({ SEA_BATTLE_NPCS: '0' });
+      const page = await newPage(browser, vp);
+      try {
+        await galleryCapture(page, server.url, { hud: true, myShipId: 'g-brig-none' });
+        await placeMix(page, vp, MIX_POWERS_LAYOUT, MIX_POWERS);
+        // El pirata, seleccionado y sin atacarlo, como en la pose de AC-72. La selección del HUD no sirve aquí: GameApp la borra a los
+        // 100 ms, porque el pirata de la galería no está en la partida del invitado. Se fija lo que leen el anillo y las placas
+        await page.evaluate(() => {
+          (window.__SEA_BATTLE__!.runtime() as unknown as { focusId: () => string }).focusId = () => 'g-pirate';
+        });
+        await page.keyboard.press('1');
+        await page.keyboard.press('2');
+        for (const k of BOTH) await expect(page.getByTestId(`${vp.mobile ? 'm' : 'btn'}-${k}`)).toHaveAttribute('data-power-state', 'active');
+        await page.waitForTimeout(700); // la entrada de las ranuras
+        await legibilityShot(page, vp, MIX_POWERS_SCENE);
+        expect(gridCheck(vp, MIX_POWERS_SCENE.name), 'rejilla.py, sin avisos').toEqual([]);
+        // (a) se puntúa por barco: las celdas de cada uno, sin ninguna compartida, aunque sean del mismo rol
+        const cells = JSON.parse(fs.readFileSync(path.join(OUT, 'rejilla', `${vp.name}-${MIX_POWERS_SCENE.name}-celdas.json`), 'utf8')) as { compartidas: unknown[]; por_barco: Record<string, { celdas: string[]; poderes: string[] }> };
+        expect(cells.compartidas, 'ningún par de barcos comparte celda').toEqual([]);
+        expect(Object.fromEntries(Object.entries(cells.por_barco).map(([id, b]) => [id, b.poderes])), 'las celdas salen por barco, con sus poderes').toEqual(MIX_POWERS);
+        for (const [id, b] of Object.entries(cells.por_barco)) expect(b.celdas.length, `${id}: con celdas`).toBeGreaterThan(0);
       } finally {
         await page.context().close();
         await server.kill();
@@ -720,6 +843,40 @@ test.describe('Capturas @capture', () => {
     return out;
   };
 
+  // Una disposición de la prueba. Con `powers` (AC-277 b), los 6 barcos los llevan y el archivo acaba en «-poderes». Devuelve los
+  // avisos de rejilla.py
+  async function readTest(page: Page, vp: Vp, seed: number, powers: PowerId[] = []): Promise<string[]> {
+    const name = `family-read-${seed}${powers.length ? '-poderes' : ''}`;
+    const order = shuffled(READ_SHIPS, seed);
+    const headings = shuffled(READ_HEADINGS, seed + 100);
+    await placeGallery(page, order.map(([c, f], i) => ({ id: `g-${c}-${f}`, dx: READ_SLOTS[i][0], dz: READ_SLOTS[i][1], headingDeg: headings[i], powers })));
+    await page.waitForTimeout(800);
+    await freeze(page);
+    const frame = await legibleFrame(page);
+    const png = await shot(page, vp, name);
+    const fromPixels = await shipPixels(page, png, frame.elements.map((e) => e.ship));
+    const lit = (await powerFrame(page, vp, frame.elements.map((e) => e.id))).ships;
+    await thaw(page);
+    const dpr = frame.viewport.dpr;
+    const px = (b: Box | null) => b && (b.map((v) => Math.round(v * dpr)) as Box);
+    const elements = frame.elements.map((e) => ({ ...e, role: e.id.split('-')[2], selected: false, plate: null, ring: null }));
+    const json = { viewport: frame.viewport, roles: READ_QUESTIONS, elements: elements.map((e) => ({ ...e, imagePx: { ship: px(e.ship), plate: null, ring: null } })) };
+    fs.writeFileSync(path.join(OUT, `${vp.name}-${name}.json`), JSON.stringify(json, null, 1).replace(/\[\s+([\d.,\s-]+?)\s+\]/g, (_, v: string) => `[${v.replace(/\s+/g, ' ')}]`));
+    for (const [i, e] of elements.entries())
+      console.log(`AC-194 c disposición ${seed}: ${e.role} ${e.id} a ${headings[order.findIndex(([c, f]) => `g-${c}-${f}` === e.id)]}° · barco [${e.ship.join(', ')}] · en la captura [${fromPixels[i]?.map((v) => v.toFixed(1)).join(', ') ?? '—'}]`);
+    expect(dpr, 'DPR 2 (D106)').toBe(2);
+    expect(lit, `${name}: los poderes de cada barco`).toEqual(Object.fromEntries(READ_SHIPS.map(([c, f]) => [`g-${c}-${f}`, powers])));
+    expect(elements.map((e) => e.id).sort(), `disposición ${seed}: los 6 barcos`).toEqual(READ_SHIPS.map(([c, f]) => `g-${c}-${f}`).sort());
+    for (const e of elements) expect.soft(inside(e.ship, frame.viewport), `${seed} ${e.id}: dentro del viewport`).toBe(true);
+    elements.forEach((a, i) => elements.slice(i + 1).forEach((b) => expect.soft(separation(a.ship, b.ship), `D57 b: ${a.id} y ${b.id} a ≥ ${LEG_GAP} px CSS`).toBeGreaterThanOrEqual(LEG_GAP)));
+    for (const [i, e] of elements.entries()) {
+      const f = fit(e.ship, fromPixels[i]);
+      expect.soft(f.outside, `${seed} ${e.id}: los píxeles del barco caben en su caja (px CSS fuera)`).toBeLessThanOrEqual(BOX_OUTSIDE_PX);
+      expect.soft(f.slack, `${seed} ${e.id}: la caja no sobra más que las puntas finas (px CSS)`).toBeLessThanOrEqual(BOX_SLACK_PX);
+    }
+    return gridCheck(vp, name);
+  }
+
   test('la familia de cada barco en desktop con DPR 2 (AC-194 c; D106)', async ({ browser }) => {
     test.setTimeout(300_000);
     const vp = VIEWPORTS[0];
@@ -740,34 +897,24 @@ test.describe('Capturas @capture', () => {
       await thaw(page);
 
       // (2) Las 2 disposiciones
-      for (const seed of [1, 2]) {
-        const order = shuffled(READ_SHIPS, seed);
-        const headings = shuffled(READ_HEADINGS, seed + 100);
-        await placeGallery(page, order.map(([c, f], i) => ({ id: `g-${c}-${f}`, dx: READ_SLOTS[i][0], dz: READ_SLOTS[i][1], headingDeg: headings[i] })));
-        await page.waitForTimeout(800);
-        await freeze(page);
-        const frame = await legibleFrame(page);
-        const png = await shot(page, vp, `family-read-${seed}`);
-        const fromPixels = await shipPixels(page, png, frame.elements.map((e) => e.ship));
-        await thaw(page);
-        const dpr = frame.viewport.dpr;
-        const px = (b: Box | null) => b && (b.map((v) => Math.round(v * dpr)) as Box);
-        const elements = frame.elements.map((e) => ({ ...e, role: e.id.split('-')[2], selected: false, plate: null, ring: null }));
-        const json = { viewport: frame.viewport, roles: READ_QUESTIONS, elements: elements.map((e) => ({ ...e, imagePx: { ship: px(e.ship), plate: null, ring: null } })) };
-        fs.writeFileSync(path.join(OUT, `${vp.name}-family-read-${seed}.json`), JSON.stringify(json, null, 1).replace(/\[\s+([\d.,\s-]+?)\s+\]/g, (_, v: string) => `[${v.replace(/\s+/g, ' ')}]`));
-        for (const [i, e] of elements.entries())
-          console.log(`AC-194 c disposición ${seed}: ${e.role} ${e.id} a ${headings[order.findIndex(([c, f]) => `g-${c}-${f}` === e.id)]}° · barco [${e.ship.join(', ')}] · en la captura [${fromPixels[i]?.map((v) => v.toFixed(1)).join(', ') ?? '—'}]`);
-        expect(dpr, 'DPR 2 (D106)').toBe(2);
-        expect(elements.map((e) => e.id).sort(), `disposición ${seed}: los 6 barcos`).toEqual(READ_SHIPS.map(([c, f]) => `g-${c}-${f}`).sort());
-        for (const e of elements) expect.soft(inside(e.ship, frame.viewport), `${seed} ${e.id}: dentro del viewport`).toBe(true);
-        elements.forEach((a, i) => elements.slice(i + 1).forEach((b) => expect.soft(separation(a.ship, b.ship), `D57 b: ${a.id} y ${b.id} a ≥ ${LEG_GAP} px CSS`).toBeGreaterThanOrEqual(LEG_GAP)));
-        for (const [i, e] of elements.entries()) {
-          const f = fit(e.ship, fromPixels[i]);
-          expect.soft(f.outside, `${seed} ${e.id}: los píxeles del barco caben en su caja (px CSS fuera)`).toBeLessThanOrEqual(BOX_OUTSIDE_PX);
-          expect.soft(f.slack, `${seed} ${e.id}: la caja no sobra más que las puntas finas (px CSS)`).toBeLessThanOrEqual(BOX_SLACK_PX);
-        }
-        gridCheck(vp, `family-read-${seed}`);
-      }
+      for (const seed of [1, 2]) await readTest(page, vp, seed);
+    } finally {
+      await ctx.close();
+      await server.kill();
+    }
+  });
+
+  // AC-277 (b), la familia: las 2 disposiciones de hoy con los 2 poderes en los 6 barcos (el Viento tiñe las velas y el blanco de las
+  // banderas, O-168). La tira de referencia es la de hoy, sin poderes. Archivos: desktop-family-read-<1|2>-poderes.{png,json}
+  test('la familia de cada barco con los 2 poderes en desktop con DPR 2 (AC-277 b)', async ({ browser }) => {
+    test.setTimeout(300_000);
+    const vp = VIEWPORTS[0];
+    const server = await startOwnServer({ SEA_BATTLE_NPCS: '0' });
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    try {
+      await galleryCapture(page, server.url);
+      for (const seed of [1, 2]) expect(await readTest(page, vp, seed, BOTH), `disposición ${seed}: rejilla.py, sin avisos`).toEqual([]);
     } finally {
       await ctx.close();
       await server.kill();
