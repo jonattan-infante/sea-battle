@@ -9,6 +9,9 @@ en un único mensaje; responde una vez. Se guarda el jsonl entero de cada llamad
 Manifiesto (JSON): {"model": "...", "evaluators": 5, "context": [{"path", "sha256", "note"}], "items": [{"id", "images": [rutas],
 "instruction": "..."}]}. `context` anota lo que `claude -p` carga por su cuenta (sin `--bare`, el `~/.claude/CLAUDE.md` global): el
 lanzador comprueba su sha256 antes de llamar y no lanza nada si cambió.
+El material de cada lote vive en la carpeta de su manifiesto (O-D106-7): con una imagen fuera de ella, o en qa-artifacts/ o
+qa-artifacts/rejilla/, que qa:capture pisa en cada corrida, sale con 1, la nombra y no llama a nada (tampoco con --dry-run). La
+instrucción va escrita en el manifiesto, así que no hay otra ruta que mirar.
 Escribe en <salida>/: <id>-e<k>.jsonl, mapa.tsv (con el contexto en sus primeras líneas, «# …»; después id, evaluador, sha256 de
 cada imagen y de la instrucción) y respuestas.md (el texto final de cada evaluador, literal). La puntuación no se hace aquí: la
 hace game-qa con las respuestas literales.
@@ -60,6 +63,19 @@ def final_text(jsonl: str) -> str:
     return ''
 
 
+def outside_batch(manifest: str, images: list) -> list:
+    """Las imágenes que no están en la carpeta del manifiesto, o que están en las que pisa qa:capture. Con la ruta real: ni `..` ni un
+    enlace simbólico cuentan como copia."""
+    batch = os.path.dirname(os.path.realpath(manifest))
+    out = []
+    for p in images:
+        folder = os.path.dirname(os.path.realpath(p))
+        shared = os.path.basename(folder) == 'qa-artifacts' or folder.split(os.sep)[-2:] == ['qa-artifacts', 'rejilla']
+        if shared or os.path.commonpath([batch, folder]) != batch:
+            out.append(p)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('manifest')
@@ -71,6 +87,10 @@ def main() -> int:
     with open(args.manifest, encoding='utf-8') as f:
         man = json.load(f)
     model, n = man['model'], man['evaluators']
+    bad = outside_batch(args.manifest, [p for item in man['items'] for p in item['images']])
+    if bad:
+        print(f'material fuera de la carpeta del lote ({os.path.dirname(os.path.realpath(args.manifest))}): {", ".join(bad)}; cópialo a ella y apunta ahí el manifiesto. No se lanza nada')
+        return 1
     calls = []
     for item in man['items']:
         images = []
