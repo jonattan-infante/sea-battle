@@ -367,32 +367,46 @@ test.describe('HUD de la experiencia (1.1)', () => {
   });
 
   // 844×390 por D81: con el icono del objetivo de 40 px quedaban 184 px de texto y la línea más ancha mide 186,5, así que se
-  // cortaba el rango; con el de 28, como en 390×844, quedan 196
-  test('AC-153: el caso más largo, «Bergantín · Nivel 12 · Contramaestre», cabe entero en 1440×900, 390×844 y 844×390; en móvil el icono mide 28 px y el panel crece a 262 × 70 (252 × 70 en horizontal) sin salirse ni tocar la barra superior ni los avisos (D75, D81)', async ({ browser }) => {
-    test.setTimeout(360_000);
-    const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'xp-12' });
-    const contexts: BrowserContext[] = [];
-    try {
-      const a = await open(browser, server, 'desktop', contexts);
-      const c = await open(browser, server, 'portrait', contexts);
-      const l = await open(browser, server, 'landscape', contexts);
-      const b = await open(browser, server, 'desktop', contexts);
-      // B compra el Bergantín con el oro del escenario (como AC-70) y se pone junto a A
-      await b.keyboard.press('KeyP');
-      await b.getByTestId('tab-ships').click();
-      await b.getByTestId('buy-ship-brig').click();
-      await waitFor(() => me(b), (s) => s?.classId === 'brig', 5000, 50);
-      await b.keyboard.press('Escape');
-      await arrive(a, MEET.x, MEET.z);
-      const meA = (await me(a))!;
-      const meB = (await me(b))!;
-      await arrive(b, meA.x + 35, meA.z);
-      // La de 844×390 sale en otro amarre y ve poco en vertical: se pone a 25 m de B, que queda a la izquierda del centro, por
-      // debajo del panel del objetivo y lejos de los botones
-      await arrive(l, meA.x + 60, meA.z);
-      await a.waitForTimeout(500);
+  // cortaba el rango; con el de 28, como en 390×844, quedan 196.
+  // A12 (producto, 2026-12-06; el patrón de (B) de O-193): era 1 test con 4 páginas WebGL a la vez (los 3 observadores y B),
+  // el único e2e con 4, y cayó por H-1 en QA-75 junto a danger-mark. Ahora es 1 test por tamaño, cada uno con su servidor y 2
+  // páginas: el observador y B. Las aserciones, las esperas y los puestos son los de antes: el escritorio va al punto de
+  // encuentro y B a 35 m; el vertical se queda en su amarre (el mismo de antes); el horizontal va a 25 m de B, como antes
+  const LONG_CASE: Record<Size, { label: string; touch: boolean; frame: readonly [number, number] | null }> = {
+    desktop: { label: '1440×900', touch: false, frame: null },
+    portrait: { label: '390×844', touch: true, frame: [262, 70] },
+    landscape: { label: '844×390', touch: true, frame: [252, 70] }
+  };
+  for (const size of ['desktop', 'portrait', 'landscape'] as const) {
+    const { label, touch, frame } = LONG_CASE[size];
+    test(`AC-153 en ${label}: el caso más largo, «Bergantín · Nivel 12 · Contramaestre», cabe entero${frame ? `; el icono mide 28 px y el panel crece a ${frame[0]} × ${frame[1]} sin salirse ni tocar la barra superior ni los avisos` : ''} (D75, D81)`, async ({ browser }) => {
+      test.setTimeout(360_000);
+      const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'xp-12' });
+      const contexts: BrowserContext[] = [];
+      try {
+        // El vertical se queda en su amarre, y los amarres salen al azar con la semilla del servidor, por orden de entrada
+        // (mooringSpot, src/game/world.ts). Antes entraba el 2.º, detrás del escritorio, y le tocaba el amarre del norte,
+        // desde el que ve a B en su puesto; si entra el 1.º le toca el del oeste, y B queda fuera de su pantalla. Para que le
+        // toque el de antes, B entra primero
+        const first = size === 'portrait' ? await open(browser, server, 'desktop', contexts) : null;
+        const page = await open(browser, server, size, contexts);
+        const b = first ?? (await open(browser, server, 'desktop', contexts));
+        // B compra el Bergantín con el oro del escenario (como AC-70) y se pone junto al punto de encuentro
+        await b.keyboard.press('KeyP');
+        await b.getByTestId('tab-ships').click();
+        await b.getByTestId('buy-ship-brig').click();
+        await waitFor(() => me(b), (s) => s?.classId === 'brig', 5000, 50);
+        await b.keyboard.press('Escape');
+        // El escritorio va al punto de encuentro y B a 35 m de donde llegó, como antes. Sin él, B va a 35 m del punto
+        if (size === 'desktop') await arrive(page, MEET.x, MEET.z);
+        const anchor = size === 'desktop' ? (await me(page))! : MEET;
+        const meB = (await me(b))!;
+        await arrive(b, anchor.x + 35, anchor.z);
+        // La de 844×390 sale en otro amarre y ve poco en vertical: se pone a 25 m de B, que queda a la izquierda del centro,
+        // por debajo del panel del objetivo y lejos de los botones
+        if (size === 'landscape') await arrive(page, anchor.x + 60, anchor.z);
+        await page.waitForTimeout(500);
 
-      for (const [label, page, touch, frame] of [['1440×900', a, false, null], ['390×844', c, true, [262, 70]], ['844×390', l, true, [252, 70]]] as const) {
         await select(page, meB.id, touch);
         const t = await targetPanel(page);
         console.log(`AC-153 caso largo ${label}: ${JSON.stringify({ ...t, badge: !!t.badge })}`);
@@ -403,12 +417,12 @@ test.describe('HUD de la experiencia (1.1)', () => {
           for (const child of t.children) expect(inside(child, t.frame)).toBe(true);
           for (const block of t.blocks) expect(cross(t.frame, block)).toBe(false);
         }
+      } finally {
+        for (const ctx of contexts) await ctx.close();
+        await server.kill();
       }
-    } finally {
-      for (const ctx of contexts) await ctx.close();
-      await server.kill();
-    }
-  });
+    });
+  }
 
   test('AC-152 en PvP: quien da el último golpe ve «Hundiste a <nombre> +N oro · +N XP» y quien ayudó, «Ayudaste en un hundimiento +N XP»; con un nombre de 16 caracteres y «+99999 oro · +150 XP» se recorta el nombre, nunca las cifras', async ({ browser }) => {
     test.setTimeout(240_000);
