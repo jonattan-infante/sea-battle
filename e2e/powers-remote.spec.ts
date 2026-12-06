@@ -14,7 +14,7 @@ import { Browser, expect, Page, test } from '@playwright/test';
 import { PERTRECHOS } from '../server/scenarios';
 import { INTERPOLATION_DELAY_MS, POWER_DURATION, SNAPSHOT_RATE } from '../src/game/constants';
 import { cadence, describeCadence, syncDue } from './frame-rule';
-import { closePwWelcome, enterGame, me, waitFor } from './helpers';
+import { clerkSettled, closePwWelcome, enterGame, me, waitFor } from './helpers';
 import { sailTo } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -331,6 +331,8 @@ test.describe('AC-277 (c): otro cliente ve los poderes', () => {
       await sailToPost(a, atA);
       await sailToPost(b, atB);
       const idA = (await me(a))!.id;
+      // O-295: la ventana (~30 s) no cruza el repintado de Clerk en ninguna de las 2 páginas
+      for (const [p, label] of [[a, 'AC-277 (c) A'], [b, 'AC-277 (c) B']] as const) await clerkSettled(p, label);
       for (const p of [a, b]) await record(p, idA);
       // A activa el Viento y, 6 s después, la Pólvora, con las teclas (GDD §5): la Pólvora empieza con el Viento activo y el fin
       // del Viento cae con los 2 halos (concéntricos, §17.3)
