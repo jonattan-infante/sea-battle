@@ -71,6 +71,7 @@ export interface RenderSource {
   onWrecks(l: (list: WreckView[]) => void): () => void;
   onEvent(l: (e: GameEvent) => void): () => void;
   myAmmo?(): AmmoId; // 1.4: la munición cargada con la intención pendiente (GameClient); sin ella, la del jugador
+  numberJitter?(): number; // O-311: el jitter del número de daño con la semilla de la escena sintética; sin él, Math.random
 }
 
 export type CameraPreset = 'game' | 'presentation';
@@ -1174,6 +1175,12 @@ export class GameRuntime implements OverlayHost, ChipHost {
     const ammo = this.loadedAmmo();
     const player = this.src.player;
     return { ammo, stock: ammo === NORMAL_AMMO ? 0 : player ? player.stock[ammo] : this.sceneAmmoStock };
+  }
+
+  // VFX-SPEC §9: el jitter horizontal de un número nuevo. En partida, aleatorio; en una escena sintética, con su semilla, para
+  // que sus capturas salgan iguales en cada corrida (O-311)
+  numberJitter(): number {
+    return this.src.numberJitter?.() ?? (Math.random() * 2 - 1) * DAMAGE_TEXT.jitterPx;
   }
 
   reload(): ReloadState {
