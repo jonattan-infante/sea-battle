@@ -11,6 +11,7 @@ import { AmmoId, CANNON_LEVELS, CANNONBALL_SPEED, FamilyChoice, GAME_MAP, ISLAND
 import { volleyAccuracy, volleyDamage } from '../game/stats';
 import { GameEvent, PlayerView, Welcome, WreckView } from '../game/types';
 import { createRng } from '../game/vec';
+import { DAMAGE_TEXT } from './art';
 import type { RenderShip } from './game-client';
 import type { RenderSource } from './runtime';
 
@@ -95,12 +96,19 @@ export function islandsForScene(name: SceneName, welcome: Pick<Welcome, 'islands
   return name === 'hero' ? ISLANDS : sceneIslands(welcome);
 }
 
+// O-311 (aceptación de QA-109 y QA-110, punto 3): el dado del jitter del número de daño (VFX-SPEC §9) es otro que el de la
+// escena, para que sus tiradas no muevan las de las andanadas (las cifras de la captura B)
+const NUMBER_JITTER_SALT = 0x5f3759df;
+// O-311: lo que deja frameShip entre el barco y el borde: la mitad del número más ancho de la captura B (el de la Pólvora con
+// el barril, 74 px CSS en QA-110; 40 con holgura para la fuente de otro sistema), el peor jitter y 8 px de margen
+export const NUMBER_ROOM_PX = 40 + DAMAGE_TEXT.jitterPx + 8;
+
 export class SyntheticSource implements RenderSource {
   readonly myShipId: string | null;
   readonly player: PlayerView | null = null;
   readonly welcome: Welcome | null = null;
   readonly islands: readonly IslandDef[]; // las que pinta el runtime con esta fuente (no tiene bienvenida)
-  readonly focus: { x: number; z: number };
+  focus: { x: number; z: number }; // fijo salvo con frameShip (O-311)
   readonly spec: SceneSpec;
   private readonly ships: RenderShip[] = [];
   private readonly byId = new Map<string, RenderShip>();
@@ -109,6 +117,7 @@ export class SyntheticSource implements RenderSource {
   private readonly pending: { at: number; event: GameEvent }[] = [];
   private readonly listeners = new Set<(e: GameEvent) => void>();
   private readonly rng: () => number;
+  private readonly jitterRng: () => number; // O-311: el del número de daño
   // O-275: los dados de cada instante de las andanadas forzadas, por barco (1 número por cañón). Salen del dado de la escena
   // una sola vez, en el orden de los índices, y valen para todas las municiones de ese instante
   private readonly instantDice = new Map<string, number[][]>();
@@ -119,9 +128,10 @@ export class SyntheticSource implements RenderSource {
   constructor(spec: SceneSpec, islands: readonly IslandDef[]) {
     this.spec = spec;
     this.islands = islands;
-    this.focus = spec.focus;
+    this.focus = { ...spec.focus };
     this.myShipId = spec.myShipId ?? null;
     this.rng = createRng(spec.seed);
+    this.jitterRng = createRng(spec.seed ^ NUMBER_JITTER_SALT);
     const targets = new Map(spec.duels.map((d) => [d.shooter, d.target]));
     for (const s of spec.ships) {
       const maxHp = SHIP_CLASSES[s.classId]?.maxHp ?? 500;
@@ -199,6 +209,24 @@ export class SyntheticSource implements RenderSource {
     if (!dice) this.instantDice.set(shooterId, (dice = []));
     while (dice.length <= instant) dice.push(Array.from({ length: cannons }, () => this.rng()));
     return dice[instant];
+  }
+
+  // O-311: el jitter horizontal del número de daño (VFX-SPEC §9, ±10 px), con la semilla de la escena: la misma escena saca los
+  // mismos números en el mismo sitio en cada corrida. El runtime lo usa con esta fuente; en partida, Math.random
+  numberJitter(): number {
+    return (this.jitterRng() * 2 - 1) * DAMAGE_TEXT.jitterPx;
+  }
+
+  // O-311: corre el foco en horizontal lo justo para que un barco quede a ≥ roomPx de los 2 bordes de una vista de w px CSS
+  // con ppm px/m (la cámara no tiene guiñada: la x de pantalla es la x del mundo). Lo usa la captura B, para que en 390×844
+  // el número del pirata salga entero con cualquier jitter; en escritorio no lo mueve
+  frameShip(id: string, view: { w: number; ppm: number }, roomPx = NUMBER_ROOM_PX): void {
+    const ship = this.byId.get(id);
+    if (!ship) return;
+    const half = (view.w / 2 - roomPx) / view.ppm; // lo más lejos del foco que puede quedar el barco, en m
+    const dx = ship.x - this.focus.x;
+    if (dx > half) this.focus = { x: ship.x - half, z: this.focus.z };
+    else if (dx < -half) this.focus = { x: ship.x + half, z: this.focus.z };
   }
 
   // La munición y la Pólvora de las andanadas de un barco (1.4; las capturas de la lámina B, D135)
