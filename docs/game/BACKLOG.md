@@ -5339,3 +5339,57 @@ Las 2 protegen veredictos de la versión. La 1 protege que una oficial de AC-142
 ### 4. Para C3 y el CHANGELOG
 - **El 50 % del punto 5 va también al informe de la oficial de la versión (C3), como dato que QA comprueba.** Si no se cumple, vuelve a producto antes del botón, con las cifras por mitad. No es un NO VERIFICADO automático: es la misma salvaguarda, sin cambiar el veredicto de AC-142.
 - **El #151 sigue antes del PR de la versión** (`:5021`), y no frena los demás PR.
+
+## Aceptación de QA-111 (#152), rechazo de QA-112 (#153) y triaje de O-312
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-111.md` (PR #152) y `-112.md` (PR #153). El id O-312 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #152 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Basta con C2: no hace falta un `mac=entry` antes.
+- **El #153 vuelve como `-v2`.** Lo hace otro dev, y tiene que traer lo de §2. Sigue en el bloque A: el PR de la versión no se abre sin ella (`:5041`).
+- **O-312 es P2 y va en la misma `-v2`, en un commit aparte,** después de fusionar el #152. Mientras no entre, QA lee a mano las anotaciones de cualquier run de (d).
+
+### 1. QA-111: el #152 se acepta
+- **Se acepta entero** (14 APROBADOS, 0 FALLAS y 1 NO VERIFICABLE):
+  - **O-305, sus 3 puntos.** El informe real de QA-106 lista las 2 aserciones que caen en `hud-plates :322` y en `:349`, y el mutante `errors[0]` cae;
+  - **O-307 (a):** la cadencia de la ventana de las 10 con la vara única, la p95 de la red del brazo B y los 4 casos de O-307 (b) en el log;
+  - los 3 comentarios desfasados quedan corregidos;
+  - la CI 47604752281 sale en verde a la primera, con 0 flaky.
+- **El NO VERIFICABLE, la línea de (e1) en una corrida real: basta con C2,** sin un `mac=entry` antes.
+  - Las 2 aserciones de la puerta de (e1) no cambian: son las del #142, que se vieron en QA-106. El PR solo añade lo que el log dice de un rojo.
+  - Si en C2 faltara la línea, un verde de (e1) vale igual (caso 1 de O-307 b). Un rojo saldría como caso 3, «no se puede decidir», y se relanza una vez: cuesta un relanzamiento, no un veredicto falso (QA-111 §4.9).
+- **Los 2 mutantes vivos y las observaciones:**
+  - **n1** (el unitario de «sin `responseEnd` no cuenta» no distingue): se arregla con 1 línea, una entrada con `start: 50, end: 0`, en el siguiente PR que toque `entry-verdict.test.ts`. No frena.
+  - **n11** (un rojo sin el dato de la red): sin cambio. Solo puede salir con un JSON de antes del PR.
+  - **El choque con el #155,** solo en `TECH-ARCHITECTURE.md`: el que entre segundo rebasa y basta con la CI completa en verde (decisión 8, `:3565`; precedente `:4760`). El orden lo elige el lead.
+  - **La frase del PR** sobre el JSON viejo se corrige en el texto, sin commit.
+  - **Las observaciones 5 y 6** (la ventana de más de 60 s y un rojo sin frames medidos) se aceptan como límites. Ninguna puede dar un verde falso.
+
+### 2. QA-112: el #153 se rechaza. Lo que tiene que traer la `-v2`
+**Lo que ya vale y no se repite,** si la `-v2` no lo toca: O-282 (b) a (d), O-283 (a) y (c), y O-283 (b) en 17, 50, 100 y 150 ms. Son las 15 corridas locales de QA-112 §5, que valen como evidencia para la `-v2`.
+
+**La `-v2`,** de un dev que asigna el lead, va rebasada sobre la v2 con el #148 y el #152 dentro, y trae:
+1. **Falla 1, el control a 300 ms: el presupuesto de tiempo de los 3 tests de `hud-plates` crece con el freno.** Sin freno se quedan los de hoy (150 y 60 s), y con `E2E_MIN_FRAME_MS` crecen en proporción. Cómo, lo decide dev.
+   - **No es subir un plazo para tapar un síntoma** (lo descartado en O-193, `:5155`). La regla en frames pasa a 300 ms (QA-112 r13: 1 frame, debido ≤ 1), y lo que se acababa era el tiempo total del test, no una espera medida. Ninguna aserción cambia.
+   - **Se cierra con:** la base a 300 ms en verde en los 3 tests, con su log. El mutante M1 puede sobrevivir a 300 ms, como admitía la letra (`:4787`).
+2. **Falla 2, O-295: toda la familia, con su lista en el PR** (`:4820-4831`).
+   - **La lista:** por cada e2e de invitado que asierta un tiempo o una regla en frames con la clave ficticia, dev dice si su ventana puede cruzar los +15 s de la carga y si aplica la letra. Como mínimo, los de QA-112 §4.18: AC-111 (`captain.spec.ts:138`), AC-58 (`loop.spec.ts:223`), AC-254 y AC-255 (`under-fire.spec.ts:191`), AC-253 (`under-fire.spec.ts:239`), AC-126 (`exit-offline.spec.ts`, por red), AC-125 y AC-128 (`input-toggle`) y AC-276 (`pertrechos.spec.ts`, ya con el #148).
+   - **La letra,** aplicada a cada uno que la necesite.
+   - **El punto 2:** el mutante que fuerza un repintado de `GameApp` dentro de la ventana de AC-127 cae sin la letra y queda fuera con ella.
+   - **El punto 3:** `loop.spec.ts:487`, 10 de 10 en móvil con `--retries=0` en la CI, con la regla de §2 de «QA-99» (`:4265-4270`).
+3. **Las observaciones 2 y 3 de QA-112, en el mismo archivo y de una vez:**
+   - **la ventana en frames de la vuelta empieza en el mismo instante que la de los ms** (`clearAt`), no en `freeAt`. Así, el bloque `safe-zone` también ve el fundido de 400 ms a 50-150 ms, y el mutante M1 cae también en ese bloque;
+   - **la vuelta es un solo retraso con su ventana:** pasa por la vara única con un mínimo de 3 frames, como AC-111 y AC-276 (`:4664`). No se queda con 1 intervalo.
+4. **O-312** (§3), en un commit aparte.
+5. **1 dispatch `mac=gpu` sobre la cabeza de la `-v2`,** con su resumen de (d). Los 4 tests que cambia el PR son `@gpu` y no corren en la CI del PR (QA-112 §3). Así se ven en su job real antes de C2, con el veredicto de O-312. Es el runner de GitHub y no gasta RAM de esta máquina.
+6. **El texto del PR** dice qué verifica la CI del PR y qué no (QA-112, observación 1), y trae la tabla de la familia.
+7. **La CI del PR** sale completa en verde a la primera.
+
+**QA lee la `-v2`** con los puntos 1 a 7 y repite solo el control a 300 ms y los mutantes de O-295 y O-312. Lo demás de QA-112 vale si el diff de `hud-plates.spec.ts` y de `damage-vfx.spec.ts` solo cambia lo de los puntos 1 y 3.
+
+### 3. O-312: el resumen de (d) lee las anotaciones «NO VERIFICADA»
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-312 | P2 (propuesto) | **P2 de la 1.4, en el bloque A, con la `-v2` del #153** | **Se acepta el diagnóstico** (QA-112 §7): `gpu-verdict.ts` decide solo con el estado del test y la cadencia, y no lee `annotations`. Así, D25 a 150 ms y D25 sin el 2.º socket salen «verde». Con la opción A de Jonattan (`:4513-4515`), un verde queda verificado en la versión. **Se escondería un NO VERIFICADO, y por eso es P2.** **La lectura** (decidida por producto, sin cambiar la opción A): un `@gpu` que pasa con una anotación «NO VERIFICADA» sale en una fila propia, con el texto de la anotación. (i) **Cuenta como verificado** si la anotación es de una cota en ms y el mismo test aserta su regla en frames (como AD-32, con la regla (b) de O-157). (ii) **Cuenta como NO VERIFICADO**, y va a «Límites conocidos» con su nombre, si la anotación deja una aserción sin nada equivalente (como el mínimo de bocanadas de D25). Cada anotación dice en cuál de los 2 casos cae; cómo, lo decide dev | El dev de la `-v2` del #153, en un commit aparte, después de fusionar el #152 (`gpu-verdict.ts` es de O-305). **Por qué juntos:** el #153 es el que hace que D25 acabe con una anotación, así que el cambio que crea el caso trae su lectura | (a) Un unitario con el JSON de r7, recortado: D25 sale NO VERIFICADO (caso ii), con el texto de su anotación. (b) Un unitario con una anotación del caso (i) sale verificado en frames. (c) El mutante que ignora las anotaciones cae en (a). (d) El dispatch `mac=gpu` del punto 5 de §2 enseña la fila de D25 con su caso |
+
+**Mientras O-312 no esté fusionado,** cualquier run de (d) se lee con la (c) de QA. Eso incluye un dispatch sobre la v2. QA lee las anotaciones del `gpu-report.json` y declara cada `@gpu` con la lectura de arriba. Ninguno pasa a «verificado» sin esa lectura. El PR de la versión no se abre sin la `-v2` (bloque A), así que en C2 y C4 ya lo lee `gpu-verdict.ts`.
