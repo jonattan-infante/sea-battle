@@ -5,14 +5,14 @@
 import sys
 from pathlib import Path
 
-# O-295, punto 2 (decisión de producto «O-295, punto 2 (-v2 del #153)»): el timeout de Clerk a 20 s, para que caiga dentro de
+# O-295, punto 2 (decisión de producto «O-295, punto 2 (-v2 del #153)»): el timeout de Clerk a 21 s, para que caiga dentro de
 # la vida del aviso de AC-127, y el repintado de GameApp que dispara la salida de Clerk de `loading` rearma, una sola vez, los
 # temporizadores de los avisos visibles. Los 2 brazos llevan el mismo cambio de src/ y solo difieren en la llamada a
 # clerkSettled de e2e/loop.spec.ts
 G_SRC = [
     ('src/app/layout.tsx',
      '    <ClerkProvider appearance={CLERK_APPEARANCE}',
-     '    <ClerkProvider {...({ scriptLoadTimeout: 20_000 /* MUTANTE g: el timeout de Clerk a 20 s */ } as {})} appearance={CLERK_APPEARANCE}'),
+     '    <ClerkProvider {...({ scriptLoadTimeout: 21_000 /* MUTANTE g: el timeout de Clerk a 21 s */ } as {})} appearance={CLERK_APPEARANCE}'),
     ('src/components/GameApp.tsx',
      "import { useAuth, useUser } from '@clerk/nextjs';",
      "import { useAuth, useClerk, useUser } from '@clerk/nextjs'; // MUTANTE g"),
