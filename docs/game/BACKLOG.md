@@ -4911,3 +4911,159 @@ Si los 3 ya los tiene otro dev, a dev-tick no le queda nada de la 1.4 que no cho
 - AC-289.
 
 AC-281 (c) queda informativo (§1).
+
+## Aceptación de QA-107 (#145: AC-277 c), la oficial del #151 en NO VERIFICADO y lo que falta para el PR de la versión 1.4
+*Lo decide producto el 2026-12-05, a pregunta del lead, al retomar la 1.4 tras el reinicio de la máquina del 2026-12-01. Fuentes: `docs/game/qa/QA-REPORT-2026-11-30-107.md` (PR #145); el log del run 46538449109 (`qa-artifacts/runs/r46538449109/stress.log`, SHA `738960c`); los logs de las 3 corridas de QA-105 (`qa-artifacts/qa105/`); y el estado de los PR del 2026-12-05, dato del lead con `gh`, sin QA. El id O-310 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **QA-107 se acepta. El #145 se fusiona como su `-v2`** sobre la base de hoy, con O-310 dentro. No hace falta otro QA completo, pero la CI sola no basta: QA hace una lectura corta, sin Playwright (§1).
+- **La oficial del #151 no se relanza y el mínimo de 10 no cambia.** Se retira O-303, porque aligeró la carga en lugar de subirla. El bot se cambia después de un diagnóstico por mitades, con el artefacto del run, que caduca el 2026-12-07 (§2). **Esto frena el PR de la versión,** porque su regresión corre la oficial con este arnés.
+- **Lo que falta para el PR de la versión va en orden en §3.** De Jonattan: el usuario de solo lectura con su secreto y la clave pública de age, ya, y el botón al final.
+
+### 1. QA-107: se acepta, y el #145 se fusiona como `-v2`
+- **Se acepta entero** (16 APROBADOS, 0 FALLAS, 2 NO VERIFICABLES y O-310):
+  - los 5 puntos de la adenda y su ampliación (`:4559-4586`) se cumplen en la CI 46344821352 (2 841 tests; 214 passed y 0 flaky) y en los logs de dev que recontó QA (QA-107 §4.5 a §4.9 y §4.15);
+  - 5 de los 7 mutantes de QA caen en los 12 unitarios. q3 y q4 son O-310 (abajo);
+  - el HUD y el barco propio no cambian (AC-276 en verde, §4.11), y el estado de la salida no fuga memoria (§4.12).
+- **4.16b, las corridas 2 y 3 del e2e local: se aceptan así.** Vale la CI (la regla de §2 de «QA-99», `:4259-4271`), y QA recontó la tanda de dev de 20 de 20. El mutante m0 lo caza el unitario, que corre en `verify` en cada PR (§4.18, nota 1).
+- **4.17, la base de hoy:** la resuelve la `-v2`, con las condiciones de abajo.
+- **Las 4 observaciones sin id y las 2 notas de §4.12 no van al backlog.** El ×4 queda NO VERIFICADO en la CI por diseño del test, y en local se aserta (§4.6).
+
+**O-310 (P3) entra en la `-v2`, como último commit, aparte.** Son 2 casos en `src/client/vfx/__tests__/powers.test.ts`, sin tocar nada más de `src/`:
+- **(e)** el fin natural con frames de 300 ms y el frame anterior en la fase encendida da ≤ 0,25 en el primer frame tras el fin;
+- **(f)** tras una salida entera, en una 2.ª activación con hundimiento y el nivel en 1, la salida parte de 1.
+
+Los modelos son E1 y E2 de QA (`qa-artifacts/qa107/scripts/qa107-fade-extra.test.ts`).
+- **Por qué ahora y no en una 1.4.x:** la `-v2` pasa la CI de todos modos, y QA lo comprueba con Jest, sin navegador.
+- **Se cierra con** q3 cayendo en (e) y q4 en (f), con `mutants-qa107.py`.
+
+**Para fusionar la `-v2`** (el precedente de §2 de «QA-104», `:4813-4816`):
+1. `git range-diff` da los 4 commits del #145 iguales, salvo la fila «VFX» de `TECH-ARCHITECTURE.md`.
+2. La resolución es la de QA-107 §4.17: la fila «VFX» del PR y la «Escenas» de la base.
+3. El commit de O-310 solo toca `powers.test.ts` (y, si hace falta, la lista de tests de `TECH-ARCHITECTURE.md`), y q3 y q4 caen.
+4. La CI de la cabeza nueva sale completa en verde a la primera (decisión 8, `:3565`), con la regla de los flaky ajenos (`:4056`).
+
+QA lee los puntos 1 a 3 en el diff y corre los 2 mutantes con Jest: es una lectura corta, sin Playwright. Si antes se fusiona otro PR y la `-v2` vuelve a chocar solo en docs, vale lo mismo. **Con eso, AC-277 (c) queda hecho.** AC-277 sigue abierto por la tanda de (a) y (b).
+
+### 2. La oficial del #151: no se relanza, el mínimo no cambia, se retira O-303 y el bot se cambia después de un diagnóstico
+
+**Por qué vuelve a producto:** por la excepción de O-259 (§3 de «QA-97», `:4215`), la (d) de `:4617` y el punto 3 de O-303 (`:4898`). No hay otra regla: un NO VERIFICADO por los pertrechos vuelve a producto a la primera, sin relanzar. La oficial cumple todas las cotas (`stress.log:411`), y solo le falta esa carga (`:462`).
+
+**Lo que dicen los datos.** Son los 5 runs del arnés de O-259, con el peor bot de cada grupo. «Acaba en PvE» son los bots 01 a 10, que empiezan en PvP: los bots cambian de rol a los 5 min, así que cada uno hace las 2 cosas (AC-142, `:1243`).
+
+| Run | SHA | Peor bot | Del grupo que acaba en PvE | Del que acaba en PvP |
+|---|---|---|---|---|
+| Oficial 46336410150 | `ba9290b` | 9 | 9: Bot 01 (10 NPC hundidos y 5 `selectAmmo`) y Bot 09 | 30 (`:4592`) |
+| Oficial 46342990016 | `1196309` | 11 | 11 | 30 |
+| Control 46342992677 | `1196309` | 9 | 9: Bot 06 (4 `selectAmmo`) | 22 |
+| Oficial 46538449109 | `738960c` | 8 | 8: Bot 04 (6 NPC hundidos y 5 `selectAmmo`) | 25 |
+| Control 46538462248 | `738960c` | 9 | Sin el desglose (dato del lead) | — |
+
+Fuentes, en `qa-artifacts/`: `qa105/prev-official/…/stress.log:139-147` y `:168-176`; `qa105/official/…/stress.log:109` y `:167-186`; `qa105/control/…/stress.log:110` y `:168-187`; `runs/r46538449109/stress.log:491-539`.
+- **El problema no es el rol, sino el orden.** En los 4 runs con cifra por bot, todos los que quedan por debajo de 10 son del grupo que empieza en PvP, y lo que les falta son `selectAmmo` (de 4 a 6), no `usePower`.
+- **4 de las 5 corridas dejan a ese grupo por debajo de 10.** Relanzar es tirar una moneda que sale mal 4 de cada 5 veces, y la excepción de O-259 existe precisamente para no relanzar (`:4603`).
+- **O-303 aligeró la carga, al revés de lo que dijo su aceptación** («usar más pertrechos sube la carga, no la ablanda», `:4898`). Antes de O-303 están las 3 corridas de QA-105; después, `738960c`:
+  - **NPC hundidos:** de 118, 132 y 121 a 105;
+  - **compras:** de 103 en las 3 a 81;
+  - **hundimientos de PvP:** de 85, 79 y 88 a 84, sin cambio.
+- **En el grupo que acaba en PvE,** de la oficial de `1196309` a la de `738960c`:
+  - `usePower` baja de 48 a 36: en combate, de 45 a 25, y navegando sube de 3 a 11;
+  - las compras bajan de 53 a 42, y 33 de ellas son de Viento;
+  - hay 125 intentos de Viento sin cargas.
+- **HIPÓTESIS de producto,** coherente con los datos pero sin demostrar: las vueltas al puerto por 1 carga de Viento le quitan tiempo de caza, y el oro va al Viento en lugar de a la Pólvora, que solo se usa en combate. Con 3 corridas frente a 1, basta para retirar O-303: su premisa no se cumple, y tampoco sube la cifra (9, 11 y 9 antes; 8 y 9 después).
+
+**Decisión:**
+1. **No se relanza** sobre `738960c` (arriba).
+2. **El mínimo de 10 por bot no cambia.** Tampoco se separa por rol ni se cuentan otras cosas:
+   - separarlo por rol no tiene sentido, porque cada bot hace los 2;
+   - bajarlo a 8, o contar las andanadas especiales después de ver un 8, sería elegir el resultado (`:3964` y `:4603`);
+   - el mínimo protege que ningún bot juegue como uno de la 1.3, con 3 intenciones en 10 min (`:3953`).
+3. **Se retira O-303.** `RESTOCK_FROM_GOLD` vuelve a 200 (`e2e/stress/bot.ts:70` en este checkout, `f8c75b8`), y su unitario se invierte: con 0 cargas de Viento y entre 100 y 199 de oro, el bot no va al puerto. Las columnas «Compras de Viento» y «Viento sin cargas» se quedan, como dato. **Producto corrige lo suyo:** aceptó O-303 sin una medida de la carga, y la medida lo contradice.
+4. **El bot se cambia, pero primero se mide la causa.** Los 5 porqués llegan hasta aquí:
+   - el Bot 04 da 8 usos;
+   - le faltan `selectAmmo`;
+   - el bot cambia de munición 2 veces por combate, y solo si le quedan especiales (`bot.ts:638-648`);
+   - el que se queda corto es siempre el grupo que empieza en PvP;
+   - el porqué de esto último está sin medir.
+
+   **La causa más probable es H1:** ese grupo gasta las 40 andanadas especiales de bienvenida en el calentamiento y en la primera mitad, y no repone munición, porque el bot compra antes los poderes (`SPENT_ORDER`, `bot.ts:82-83`). Con O-303, el oro iba aún más a los poderes. Sin especiales, `manageAmmo` no envía nada en la 2.ª mitad.
+   - **La evidencia:** con una especial cargada en cada combate, cada NPC hundido daría 2 `selectAmmo`. Pero el Bot 01 de `ba9290b` hunde 10 NPC con 5, y el Bot 04 de `738960c`, 6 con 5.
+   - **La alternativa, H2:** pocos combates y largos. En PvP persigue a bots de PvE que cazan lejos del puerto y no huyen.
+
+   **El diagnóstico se hace con el artefacto del run 46538449109,** que caduca a los 7 días (`:4132`), hacia el **2026-12-07 a las 23:53Z**. dev lo baja ya. Para cada bot del grupo que empieza en PvP y para cada mitad (minutos 1-5 y 6-10), da:
+   - los combates empezados, los `selectAmmo` y las andanadas especiales;
+   - las cargas de calibrada y de ligera al cambiar de rol y al final, si el artefacto las tiene. Si no las tiene, dev lo dice y aplica los 2 cambios de abajo.
+5. **El cambio que se aplica, autorizado desde ya,** va en el mismo #151:
+   - **Si sale H1:** sin calibrada ni ligera y con ≥ 300 de oro, la siguiente compra del bot es un lote de la última especial que gastó, antes que los poderes. Es la regla de O-259, «compra en el puerto un lote de lo que gastó» (`:3953`), que hoy nunca llega a la munición. El precedente es el bot de AC-288 (`:3169`).
+   - **Si sale H2:** la munición según la distancia, que ya estaba autorizada (`:4612`). La ligera, con el blanco entre el alcance de sus cañones y 15 m más (GDD §7b, `GDD.md:491`); la calibrada, dentro del alcance. Como mucho 1 `selectAmmo` cada 10 s por bot.
+   - **Si salen las 2,** se aplican las 2. **Si no sale ninguna,** vuelve a producto con las cifras por mitad, antes de la oficial.
+   - **Lo que no cambia:**
+     - el mínimo y la cuenta: `usePower` y `selectAmmo`, sin la forzada;
+     - el rechazo forzado;
+     - que no salga ningún `usePower` sin cargas o en enfriamiento;
+     - el Viento al navegar del #137;
+     - O-300 y O-304.
+6. **Criterio:**
+   - (a) **H1:** un unitario en `e2e/stress/__tests__/bot.test.ts`. Un bot sin calibrada ni ligera, con ≥ 300 de oro, sin objetivo y con un poder gastado, compra un lote de munición especial. Con 299 de oro, no va a por ella. Con especiales en stock, sigue el orden de hoy. El mutante con el `SPENT_ORDER` de hoy cae.
+   - (b) **H2:** un unitario. Un bot en combate con la calibrada cargada, ligera en stock y el blanco a su alcance + 5 m envía un `selectAmmo` de ligera, y dentro del alcance vuelve a la calibrada. Nunca envía 2 en menos de 10 s. Caen el mutante sin la regla y el mutante sin la espera de 10 s.
+   - (c) **O-303 retirado:** el unitario invertido, y el mutante con 100 de oro cae.
+   - (d) **El informe** da, por bot y por mitad, los usos, los combates empezados y las andanadas especiales, y las cargas de las 2 especiales al cambiar de rol y al final.
+   - (e) **Una oficial nueva sobre la cabeza nueva,** con los 2 controles: el de la memoria externa y el de las órdenes descartadas. Como el SHA cambia, se lanzan los 3 (§3 de «QA-97», `:4217`). Corren en el runner de GitHub y no gastan RAM de esta máquina. Cada bot da ≥ 10 usos, y los 20 disparan ≥ 8 min. **Si algún bot queda por debajo de 10,** vuelve a producto a la primera, con las cifras por mitad.
+   - (f) QA da, como dato, los totales de la carga (NPC, PvP, compras, usos y andanadas especiales) frente a `1196309` y `738960c`.
+   - (g) **Recomendado, no obligatorio** (§3 de «QA-97», `:4216`): un humo de dev de 10 min, con el informe por mitades, antes de gastar la oficial. No da veredicto.
+7. **Lo que ya vale de esta tanda:** los 2 controles separan como deben.
+   - La fuga sale RECHAZADA por memoria externa (run 46538454485).
+   - El de las órdenes descartadas sale RECHAZADO por 261 pérdidas (run 46538462248), que es el punto (b) de O-304 (`:4900`).
+   - La oficial da 0 órdenes perdidas.
+
+   QA los lee junto con el diff cuando llegue la oficial nueva.
+
+**¿Frena el PR de la versión? Sí.** La regresión de la versión corre AC-142 sobre el candidato (AC-289, paso 6, como AC-228, `:2473`) con este arnés. Con ese grupo por debajo de 10 en 4 de cada 5 corridas, la oficial de la versión volvería casi siempre a producto, y pararía el botón. **El #151 va antes del PR de la versión.** No frena los demás PR.
+
+### 3. Lo que falta para el PR de la versión 1.4
+El PR de la versión se abre cuando A y B están hechos, con el release entero (como pidió Jonattan en la 1.3). Dentro de cada bloque, lo de arriba va primero. **[J]** marca lo de Jonattan.
+
+**A. Ya, en paralelo**
+
+| # | Qué | Quién | Bloquea | Cita |
+|---|---|---|---|---|
+| A1 | **[J]** Crear el usuario de solo lectura `sb_backup_ro` en la BD de prod y guardar `PROD_BACKUP_DATABASE_URL` como secreto del environment `production` | Jonattan | El #150 y el paso 9 | `:4464`, `:4480` |
+| A2 | **[J]** Dar la clave pública de age (`age-keygen`) y guardar la privada. dev la pone en `.github/age/prod-backup.pub`, en lugar de `PENDIENTE-DE-JONATTAN` | Jonattan; dev | Ídem | `:4467`, `:4480` |
+| A3 | Bajar el artefacto del run 46538449109 antes del 2026-12-07 a las 23:53Z, y hacer el diagnóstico por mitades | dev (#151) | El #151 | §2 |
+| A4 | El #145 como `-v2`, con O-310 | dev; QA (lectura corta) | AC-277 (c) | §1 |
+| A5 | El #138 (AC-235 b v3): resolver el conflicto, CI en verde y QA-108 | dev; QA | El job de (b) del paso 5 | `:4778-4779` |
+| A6 | El re-QA corto del #148 (O-270 v2), con los 3 puntos de `:4813-4816` | QA | — | `:4813` |
+| A7 | El QA del #147 (la semilla del escaparate): el diff, el unitario y las cifras de cada captura | QA | Las capturas del paso 6 | `:4765-4770` |
+| A8 | El QA del #152 (O-305 y O-307 a) y del #153 (O-282 b a d, O-283 y O-295), con su CI en verde | QA | La lectura de (e1) y (d) en el paso 5, y la CI del PR de la versión | `:4857`, `:4859`, `:4826` |
+| A9 | Abrir el PR de O-301 (después del #148) y el de O-302, cada uno con su control y 10 de 10 con `--retries=0` en la CI | dev; QA | La CI del PR de la versión | `:4901-4904` |
+| A10 | Comprobar si se fusionó el PR del job con O-267 y O-268. Si no, va antes del PR de la versión: O-268 (b) toca los `if:` de deploy, como el #150 | lead (con `gh`); dev | El paso 9 | `:4169-4170`, `:4232`, `:4475` |
+
+**Corrección del #153.** `:4826` dejaba O-295 fuera de la puerta, como flaky conocido si no llegaba a tiempo. Pero un flaky en la CI del PR de la versión cuenta contra él, porque ese PR cambia todo el código (`:4904`). **El #153 entra antes del PR de la versión, como O-301 y O-302.** Si su QA lo rechaza, vuelve a producto antes de abrir el PR de la versión.
+
+**B. Después de A, en este orden**
+
+| # | Qué | Quién | Depende de | Cita |
+|---|---|---|---|---|
+| B1 | El #151 con lo de §2: la oficial nueva, los 2 controles y QA | dev; QA | A3 | §2 |
+| B2 | El #150 (AC-236) con la clave real. QA lee el diff y el control con la URL falsa | dev; QA | A1, A2 y A10 | `:4474-4482` |
+| B3 | La tanda de AC-277 (a) y (b): 5 evaluadores con Sonnet, sobre capturas de la v2 con el #145 y el #147 dentro. El visto bueno de Jonattan ya está, si la tanda no cambia | QA | A4 y A7 | `:4432` |
+| B4 | Fusionar en la v2 cada PR aprobado. Si al rebasar solo choca en docs, basta con la CI completa en verde | lead | Su QA | `:3565`, `:4760` |
+
+**C. El PR de la versión, contra `main` y con la etiqueta de staging**
+
+| # | Qué | Quién | Paso de AC-289 |
+|---|---|---|---|
+| C1 | El commit de versión: `package.json` en 1.4.0 y el CHANGELOG. En «Límites conocidos»: AC-235 (b) y AC-281 (c), informativos (`:4719`, `:4892`); (e3), (c) y los `@gpu` de (d) que den NO VERIFICADO, con su nombre según el run (`:4849`); y O-281, si no entró (`:4524`). El PR lista los interruptores de `server/features.ts` | lead; producto (el texto) | 5 y 8 |
+| C2 | Los jobs de AC-235 en la CI del PR: (e1) en verde, con la regla de O-307 (b) para un rojo (`:4861-4867`); el A/B de (b) en el texto del PR; (e3), (c) y (d) en verde, o NO VERIFICADOS y declarados. Si salta la salvaguarda de (d), se relanza una vez (O-306 a) | dev; QA | 5 |
+| C3 | La regresión del candidato, como AC-228: `verify` (con AC-232 y las filas de AC-286); el e2e; `test:perf` (AC-281 a y b, y P_CONTACT ≤ 96, `:4397`); la soak de 10 min con poderes (AC-281 e); `qa:capture` (la captura B frente a la lámina B, con las cifras del #147); y **AC-142 sobre el candidato, con su control** | QA | 2, 4 y 6 |
+| C4 | El informe de (d) del PR, en `docs/game/qa/`, con un nombre que lleve la versión (O-306 b) | QA | 5 |
+| C5 | El ensayo de AC-285 en staging: el puente, la 1.4, el puente y la 1.4. El puente se despliega con un PR temporal desde `main`, que nunca se fusiona, con un commit vacío y la etiqueta | QA; lead | 7 |
+| C6 | Como dato, no como puerta: el A/B de (b) con la GPU AMD de QA, si la RAM lo permite | QA | 5 (`:4718`) |
+| C7 | El QA-REPORT de la versión, con cada paso (el 3 ya se cumplió el 2026-11-28, `:3175`), y la aceptación de producto | QA; producto | 2 y 3 |
+| C8 | `/healthz` de prod sigue dando el puente o un commit que lo contiene. Ya se cumplió en QA-93 (`24d6ace`), y el lead lo vuelve a leer antes de pedir el botón | lead | 1 |
+| C9 | **[J]** El botón de prod. El job de prod hace la copia de AC-236, y si falla no despliega | Jonattan | 9 y 10 |
+| C10 | **[J], recomendado y no puerta:** tras el primer deploy, descifrar el volcado y comparar su sha256 con el del log | Jonattan | — (`:4478`) |
+
+**El camino crítico** tiene 2 ramas que llevan a C: A1 y A2 (de Jonattan) → B2, y A3 → B1. Lo demás va en paralelo.
+
+**E21 tras esta adenda.** Lo hecho no cambia hasta que entre la `-v2` del #145, que cierra AC-277 (c). Siguen abiertos AC-277 (la tanda), AC-281 (e), AC-285 y AC-289. AC-281 (c) queda informativo.
