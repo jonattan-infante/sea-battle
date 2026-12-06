@@ -5159,3 +5159,52 @@ Se confirma: (b) guarda el informe de (d) **del PR de la versión 1.4** (`:4858`
 - **Si la causa es del arnés,** o no se ha podido atribuir: el PR de la versión se abre con el volcado del punto 5. Si `danger-mark.spec.ts:153` cae en su CI, QA lee la traza y el volcado, y vuelve a producto antes del botón. No cuenta como rojo automático, ni se relanza hasta sacar un verde.
 
 **La lista de `:5023` suma A11:** el diagnóstico de O-193 y, si llega, su arreglo. Quién: un dev libre. Bloquea: la CI del PR de la versión y, si la causa es del juego, la versión entera.
+
+## Aceptación de QA-114 (#158: O-267 y O-268), y la regla del rojo ajeno
+*Lo decide producto el 2026-12-05, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-114.md` (PR #158). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el #158 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4), sin relanzar el shard. Se cierran O-267 y O-268. La regla de los flaky ajenos se extiende a un rojo ajeno en los 2 intentos, con una condición más, y nunca vale para el PR de la versión. Las 2 observaciones van como 2 `expect` en el #150.
+
+### 1. Lo que se acepta
+- **Lo que trae el #158, entero** (QA-114: 11 APROBADOS):
+  - **O-267**, sus 3 puntos: el humo solo pasa con salida 2, con `checks` y con «corrida corta»; el test lo ejecuta en bash, y W10 cae en 5 casos; y el humo del run 47606962946 sale en verde;
+  - **O-268**, (a) a (c): los 5 vivos de QA-97 caen por aserción y en la base siguen vivos;
+  - los 21 mutantes de dev dan lo mismo en QA;
+  - el #150 no choca (`merge-tree` limpio, 123 de 123), y los 2 tests del `if:` de `deploy-production` coinciden.
+- **La FALLA de 4.12 es la CI, no el PR:** el diff no toca nada de lo que ejercita `danger-mark.spec.ts:153` (§2).
+- **Se cierran O-267 y O-268.** La fila A10 de `:5023` queda hecha cuando se fusione.
+
+### 2. Un rojo ajeno en los 2 intentos: vale la regla de QA-96, con una condición más, y no se relanza
+- **Por qué no relanzar para sacar un verde:** «relanzar para conseguir un verde limpio no dice nada nuevo del PR» (`:4056`). Que el test ajeno caiga 1 vez o 2 tampoco dice nada del PR, si no toca lo que ese test ejercita. Y relanzar hasta el verde es justo lo que `:5159` descarta para O-193.
+- **La regla, desde hoy:** un rojo en los 2 intentos, en un test que el PR no toca, no cuenta contra el PR si se cumplen las 3 condiciones de `:4056` y una 4.ª:
+  1. QA atribuye la causa con la traza;
+  2. los tests del propio PR pasan a la primera;
+  3. el diff no toca lo que ejercita el test que cae;
+  4. **el test no es determinista en la base:** pasa en otra CI sobre la misma base en esos días. Si cae siempre, es un rojo de la base: vuelve a producto como hallazgo con su prioridad, y se arregla antes del PR de la versión.
+- **Aquí se cumplen las 4:**
+  - la traza del intento 1 atribuye la caída a O-193 (QA-114 §3.2);
+  - `verify` sale en verde, con los 2 tests del PR;
+  - el PR no toca `src/`, el servidor ni `e2e/` de Playwright;
+  - `danger-mark.spec.ts:153` pasa a la primera en la CI 47606324173 del #154 (QA-113 §5) y en el reintento del #155 (QA-108 §3.2), las 2 sobre `926ccc1`.
+- **Lo que no cambia:**
+  - **en el PR de la versión no vale** (`:4904`), y para O-193 se aplica `:5157-5159`;
+  - **la caída cuenta para su hallazgo:** O-193 lleva 2 caídas en 3 CI de hoy, y este 2.º síntoma va al diagnóstico de A11 (abajo).
+- **Si GitHub exige el check en verde para fusionar en la v2,** el lead relanza solo el shard 2 para que GitHub deje fusionar. El veredicto es el de arriba, y no depende del resultado.
+
+### 3. O-193: el 2.º síntoma entra en el diagnóstico de A11
+Es el síntoma con el que QA-85 abrió O-193. El juego hunde la cañonera (el oro pasa de 250 a 355), pero el panel del objetivo desaparece sin enseñar nunca «Hundido» (QA-114 §3.2).
+- **Lo que pregunta producto:** si un jugador puede ver cómo el panel de su objetivo se va sin pasar por «Hundido».
+  - **Si puede, es un defecto del HUD,** no solo del test. El hundimiento dura 3 s antes de `dead` (QA-107 §4.11), así que hay frames de sobra para pintarlo, también a 4 fps.
+  - **La HIPÓTESIS de QA,** la CPU de la CI, no lo explica sola.
+- **A11 cubre los 2 síntomas,** con los mismos criterios de `:5155` y la misma regla: si la causa es del juego, pasa a P1 y es puerta. Para este síntoma, el equivalente del punto 2 es un unitario o un Jest+socket con el que el panel de un objetivo que se hunde enseña «Hundido» en algún frame antes de irse, con frames de 300 ms. La traza está en el artefacto `e2e-blob-2` del run 47607021279.
+
+### 4. Las 2 observaciones: 2 `expect` en el #150
+Las 2 protegen veredictos de la versión. La 1 protege que una oficial de AC-142 mala nunca salga en verde (C3). La 2 protege la regla de que el job `stress` no usa secretos (O-268 b). Las 2 son baratas.
+
+| Observación | Qué se pide | Se cierra con |
+|---|---|---|
+| 1. Un comando detrás del `esac` deja en verde un humo malo, y también una oficial mala | 1 `expect` en `ci-workflow.test.ts`: el `run:` del paso del veredicto de `stress` acaba en `esac`, o en un `exit` que propague la salida | El mutante Q1 de QA-114 cae por aserción |
+| 2. «Sin `secrets.`» no ve `secrets['X']` ni `toJSON(secrets)` | El test del job `stress` busca `\bsecrets\b`, no `secrets.` | El mutante Q4 cae por aserción, y W8 sigue cayendo |
+
+- **Dónde:** en el #150, con el `expect` de m12 (`:5128`). Ya toca `ci-workflow.test.ts` y espera la clave de Jonattan, así que no retrasa nada. Si el #150 ya estuviera cerrado, va en el siguiente PR que toque ese archivo, antes del PR de la versión.
+- **No van en el #158:** cambiarían su cabeza y repetirían su CI, para 2 líneas de test que pueden ir en un PR que ya está abierto.
