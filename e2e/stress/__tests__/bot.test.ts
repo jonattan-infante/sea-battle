@@ -154,6 +154,64 @@ test.each<[string, Partial<ServerFrame>]>([
   expect(bot.orders.map((o) => [o.kind, o.outcome])).toEqual([['attack', 'perdida']]);
 });
 
+// O-304 (b1), producto 2026-11-30: (b1) lee el primer frame con f.t ≥ la hora del envío en el reloj del servidor + 1 tick
+// (50 ms). Un frame construido antes no pudo reflejar la orden: no cuenta, ni para anularla ni para darla por perdida
+test('O-304 (b1): un frame anterior al envío + 1 tick no se lee; el siguiente, con el objetivo hundiéndose, la anula', () => {
+  const r = botAttacking(); // el attack sale con el reloj del servidor en ~100 s
+  bot = r.bot;
+  r.socket.fire(S2C.frame, { t: 100.02, s: [{ id: 'me', x: 0, z: 201 }] }); // anterior a 100 + 0,05: nada que lo anule, pero no cuenta
+  r.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'p2', st: 'sinking' }] });
+  expireNow(bot);
+  expect(bot.orders.map((o) => [o.kind, o.outcome, o.reason])).toEqual([['attack', 'anulada', 'el objetivo está hundido o hundiéndose']]);
+});
+
+test('O-304 (b1): una pérdida real se sigue viendo: sin reflejo y sin nada que la anule en el 1.er frame que cuenta, perdida', () => {
+  const r = botAttacking();
+  bot = r.bot;
+  r.socket.fire(S2C.frame, { t: 100.02, s: [{ id: 'p2', st: 'sinking' }] }); // anterior: no cuenta, aunque traiga un motivo
+  r.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'p2', st: 'alive' }] });
+  r.socket.fire(S2C.frame, { t: 100.2, s: [{ id: 'me', x: 0, z: 202 }] });
+  expireNow(bot);
+  expect(bot.orders.map((o) => [o.kind, o.outcome])).toEqual([['attack', 'perdida']]);
+});
+
+test('O-304 (a): la orden medida guarda el objetivo del attack, la f.t del frame que se lee y su cancelReason', () => {
+  const r = botAttacking();
+  bot = r.bot;
+  r.socket.fire(S2C.frame, { t: 100.02, s: [{ id: 'me', x: 0, z: 201 }] });
+  r.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'p2', z: 109 }] });
+  expireNow(bot);
+  expect(bot.orders).toEqual([expect.objectContaining({ kind: 'attack', outcome: 'anulada', targetId: 'p2', frameT: 100.1, cancelReason: 'el objetivo está en la zona segura' })]);
+  // Perdida: cancelReason null en el frame que se lee; respondida: sin frame leído
+  const p = botAttacking();
+  bot.stop();
+  bot = p.bot;
+  p.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'me', x: 0, z: 201 }] });
+  expireNow(bot);
+  expect(bot.orders).toEqual([expect.objectContaining({ outcome: 'perdida', targetId: 'p2', frameT: 100.1, cancelReason: null })]);
+  const q = botAttacking();
+  bot.stop();
+  bot = q.bot;
+  q.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'me', t: 'p2' }] });
+  expect(bot.orders).toEqual([expect.objectContaining({ outcome: 'respondida', targetId: 'p2', frameT: null, cancelReason: null })]);
+});
+
+// El mutante del 20 % (O-304): un servidor que pierde 1 de cada 5 attack. Con (b1), esas siguen saliendo perdidas
+test('O-304: con 1 de cada 5 attack perdido por el servidor, salen exactamente esas perdidas', () => {
+  const outcomes: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = botAttacking();
+    const lost = i % 5 === 4;
+    r.socket.fire(S2C.frame, { t: 100.1, s: [{ id: 'me', ...(lost ? { x: 0, z: 201 } : { t: 'p2' }) }] });
+    r.socket.fire(S2C.frame, { t: 100.2, s: [{ id: 'me', x: 0, z: 202 }] });
+    expireNow(r.bot);
+    outcomes.push(...r.bot.orders.map((o) => o.outcome));
+    r.bot.stop();
+  }
+  expect(outcomes.filter((o) => o === 'perdida')).toHaveLength(2);
+  expect(outcomes.filter((o) => o === 'respondida')).toHaveLength(8);
+});
+
 function botPve(): { bot: Bot; socket: FakeSocket } {
   const socket = new FakeSocket();
   (io as unknown as jest.Mock).mockReturnValue(socket);
@@ -435,17 +493,17 @@ test('O-259: el usePower a propósito sale también reparando', () => {
   expect(r.socket.sent.filter(([e]) => e === C2S.usePower)).toEqual([[C2S.usePower, { power: 'wind' }]]);
 });
 
-test('O-259: fuera del puerto y sin cargas de un poder, va a comprar si le sobra oro para los 2 lotes (≥ 200), y antes el lote que una mejora', () => {
+test('O-259: fuera del puerto y sin cargas de Pólvora, va a comprar si le sobra oro para los 2 lotes (≥ 200), y antes el lote que una mejora', () => {
   const r = botPve();
   bot = r.bot;
   const buying = () => (bot as unknown as { buying: { itemId: string } | null }).buying?.itemId ?? null;
-  const spent = { wind: 0, powder: 1, calibrated: 20, light: 20 };
+  const spent = { wind: 1, powder: 0, calibrated: 20, light: 20 };
   r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300 })], me: meView({ gold: 150, stock: spent }) });
   decideNow(bot);
   expect(buying()).toBeNull(); // con 150 no va al puerto
   r.socket.fire(S2C.frame, { t: 100.1, me: meView({ gold: 200, stock: spent }) });
   decideNow(bot);
-  expect(buying()).toBe('power:wind');
+  expect(buying()).toBe('power:powder');
   // Con cargas de los 2 poderes y sin la calibrada, solo va con ≥ 300 (como antes de O-259), y entonces a por el lote
   (bot as unknown as { buying: null }).buying = null;
   const ammo = { wind: 1, powder: 1, calibrated: 0, light: 20 };
@@ -458,8 +516,9 @@ test('O-259: fuera del puerto y sin cargas de un poder, va a comprar si le sobra
 });
 
 // O-259, opción A de producto: la especial, al empezar cada combate; la rasa, al acabarlo. Sin oro: reparte las andanadas
-// especiales entre más combates y ejercita `am` en el servidor
-test('O-259 (A): al acabar el combate vuelve a la rasa, y en el siguiente vuelve a cargar la especial; sin repetirla mientras no llega el frame', () => {
+// especiales entre más combates y ejercita `am` en el servidor. *Cambiado a propósito con el #151 (H2):* como mucho 1
+// selectAmmo cada 10 s, también la rasa al acabar (antes, el frame con el cambio de am dejaba mandar el siguiente en seguida)
+test('O-259 (A): al acabar el combate vuelve a la rasa, y en el siguiente vuelve a cargar la especial; como mucho 1 selectAmmo cada 10 s', () => {
   const r = botAttacking();
   bot = r.bot;
   noForced(bot);
@@ -470,6 +529,9 @@ test('O-259 (A): al acabar el combate vuelve a la rasa, y en el siguiente vuelve
   expect(ammo()).toEqual(['calibrated']);
   r.socket.fire(S2C.frame, { t: 100.2, me: meView({ gold: 0, stock: { wind: 0, powder: 0, calibrated: 3, light: 20 }, cd: { wind: 10, powder: 10 }, am: 'calibrated' }) });
   r.socket.fire(S2C.frame, { t: 100.3, s: [{ id: 'me', t: null }, { id: 'p2', st: 'sinking' }] }); // el objetivo se hunde
+  decideNow(bot);
+  expect(ammo()).toEqual(['calibrated']); // aún no han pasado 10 s, aunque el frame ya trajo el cambio de am
+  (bot as unknown as { nextAmmoAt: number }).nextAmmoAt = 0; // pasados los 10 s
   decideNow(bot);
   expect(ammo()).toEqual(['calibrated', 'normal']);
   r.socket.fire(S2C.frame, { t: 100.4, me: meView({ gold: 0, stock: { wind: 0, powder: 0, calibrated: 0, light: 20 }, cd: { wind: 10, powder: 10 } }) });
@@ -632,6 +694,52 @@ test('O-265: los huecos de ≥ 90 s que empiezan con un repair, hasta la orden m
   expect(repairGaps(orders, 15_000, 610_000)).toEqual([{ at: 520_000, ms: 90_000, next: 'fin' }]); // el repair de antes de la ventana no cuenta
 });
 
+// O-303 retirado (#151; producto, 2026-12-05): el de PvE ya no va al puerto a por 1 lote de Viento con 100 de oro. Con 0
+// cargas de Viento va, como el de PvP, con los 200 de los 2 lotes (RESTOCK_FROM_GOLD): la medida contradijo la premisa de
+// O-303 (BACKLOG, «La oficial del #151»). *Invertido a propósito:* antes, de 100 a 199 iba a por el Viento
+describe('O-303 retirado: el de PvE repone el Viento con los 200 de los 2 lotes, no con 100', () => {
+  const buying = () => (bot as unknown as { buying: { itemId: string } | null }).buying?.itemId ?? null;
+  const noWind = { wind: 0, powder: 1, calibrated: 20, light: 20 };
+
+  test.each<[number, string | null]>([
+    [99, null],
+    [100, null],
+    [150, null],
+    [199, null],
+    [200, 'power:wind']
+  ])('fuera del puerto, con 0 cargas de Viento y %i de oro: %s', (gold, want) => {
+    const r = botPve();
+    bot = r.bot;
+    noForced(bot);
+    r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300 })], me: meView({ gold, stock: noWind }) });
+    decideNow(bot);
+    expect(buying()).toBe(want);
+  });
+
+  test('ya en el puerto compra el lote de Viento con el oro que tenga (O-259), y la compra cuenta como compra de Viento', () => {
+    const r = botPve();
+    bot = r.bot;
+    noForced(bot);
+    r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 70 })], me: meView({ gold: 120, stock: noWind }) });
+    decideNow(bot);
+    expect(r.socket.sent.filter(([e]) => e === C2S.buy)).toEqual([[C2S.buy, { itemId: 'power:wind' }]]);
+    r.socket.fire(S2C.frame, { t: 100.1, me: meView({ gold: 20, stock: { ...noWind, wind: 1 } }) });
+    expect(bot.windPurchasesAt).toHaveLength(1);
+  });
+
+  test('el de PvP, con 0 cargas de Viento y 150 de oro, tampoco va', () => {
+    const socket = new FakeSocket();
+    (io as unknown as jest.Mock).mockReturnValue(socket);
+    bot = new Bot({ index: 11, url: 'http://localhost:1', name: 'Bot 11', userId: 'u1', auth: {}, role: 'pvp', seed: 1, t0: 0 });
+    bot.start();
+    socket.fire(S2C.welcome, WELCOME);
+    noForced(bot);
+    socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300 })], me: meView({ gold: 150, stock: noWind }) });
+    decideNow(bot);
+    expect(buying()).toBeNull();
+  });
+});
+
 // Producto (oficial del #137, 2026-11-30): el de PvE usa también el Viento al navegar sin objetivo atacado a más de 150 m de
 // su destino (un objetivo o el puerto), si tiene cargas y no está en enfriamiento. Ningún usePower sin cargas o en
 // enfriamiento, aparte del forzado
@@ -687,6 +795,25 @@ describe('el de PvE usa el Viento al navegar a más de 150 m de su destino', () 
     expect(s.sent.some(([e]) => e === C2S.selectAmmo)).toBe(true); // la especial al empezar el combate (opción A)
   });
 
+  // O-300 (QA-105): hacia un objetivo atacable el ataque va antes; hacia el puerto, el umbral de 150 m es el que decide
+  test('O-300: hacia el puerto a 130 m (fuera del puerto, por debajo de 150 m) no lo envía, y navega', () => {
+    const s = sailing(500, { gold: 400 }, { z: 130 });
+    decideNow(bot!);
+    expect(winds(s)).toEqual([]);
+    expect(s.lastMoveTo()).toBeDefined();
+  });
+
+  test('O-303: sin cargas, cuenta el intento de Viento al navegar, como mucho 1 cada 5 s, sin enviar nada', () => {
+    const s = sailing(300, { stock: { wind: 0, powder: 1, calibrated: 20, light: 20 } });
+    decideNow(bot!);
+    decideNow(bot!);
+    expect(winds(s)).toEqual([]);
+    expect(bot!.windWithoutChargesAt).toHaveLength(1);
+    (bot as unknown as { nextWindMissAt: number }).nextWindMissAt = 0; // pasados los 5 s
+    decideNow(bot!);
+    expect(bot!.windWithoutChargesAt).toHaveLength(2);
+  });
+
   test('el de PvP no lo usa al navegar', () => {
     const socket = new FakeSocket();
     (io as unknown as jest.Mock).mockReturnValue(socket);
@@ -699,4 +826,148 @@ describe('el de PvE usa el Viento al navegar a más de 150 m de su destino', () 
     decideNow(bot);
     expect(winds(socket)).toEqual([]);
   });
+});
+
+// ---- #151 (producto, 2026-12-05; BACKLOG, «La oficial del #151») ----
+// Diagnóstico (qa-artifacts/o151/diagnostico.md): en 6 corridas, 0 de 120 bots compraron munición, y el grupo que empieza en
+// PvP gastaba de 2,5 a 9,5 andanadas especiales por cada especial cargada. Salen H1 y H2, y se aplican los 2 cambios
+
+// H1: spentLot miraba antes los poderes, que con 1 carga se gastan en cada combate, y la munición no llegaba nunca. Sin
+// calibrada ni ligera y con ≥ 300 de oro, la siguiente compra es un lote de la última especial que gastó, antes que los
+// poderes: la regla de O-259, «compra en el puerto un lote de lo que gastó»
+describe('#151 (H1): sin calibrada ni ligera y con ≥ 300 de oro, compra antes un lote de la última especial que gastó', () => {
+  const buying = () => (bot as unknown as { buying: { itemId: string } | null }).buying?.itemId ?? null;
+  const empty = { wind: 1, powder: 0, calibrated: 0, light: 0 }; // la Pólvora gastada y las 2 especiales a 0
+
+  // Un bot de PvE a `z` m del puerto, sin objetivo, que en el frame anterior aún tenía 1 andanada de `last`
+  function outOfAmmo(gold: number, last: 'calibrated' | 'light' = 'light', z = 300): FakeSocket {
+    const r = botPve();
+    bot = r.bot;
+    noForced(bot);
+    (bot as unknown as { nextStopAt: number }).nextStopAt = Infinity;
+    r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z })], me: meView({ gold, stock: { ...empty, [last]: 1 } }) });
+    r.socket.fire(S2C.frame, { t: 100.1, me: meView({ gold, stock: empty }) });
+    return r.socket;
+  }
+
+  test('con 300 de oro, sin objetivo y con un poder gastado, va al puerto a por un lote de la ligera, la última que gastó', () => {
+    outOfAmmo(300);
+    decideNow(bot!);
+    expect(buying()).toBe('ammo:light');
+  });
+
+  test('si la última que gastó fue la calibrada, a por la calibrada', () => {
+    outOfAmmo(500, 'calibrated');
+    decideNow(bot!);
+    expect(buying()).toBe('ammo:calibrated');
+  });
+
+  test('con 299 de oro no va a por ella: va a por la Pólvora, con los 200 de los 2 lotes', () => {
+    outOfAmmo(299);
+    decideNow(bot!);
+    expect(buying()).toBe('power:powder');
+  });
+
+  test('con especiales en stock sigue el orden de hoy: antes la Pólvora gastada', () => {
+    const r = botPve();
+    bot = r.bot;
+    noForced(bot);
+    r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300 })], me: meView({ gold: 300, stock: { ...empty, light: 20 } }) });
+    decideNow(bot);
+    expect(buying()).toBe('power:powder');
+  });
+
+  test('ya en el puerto manda el buy del lote, y la compra se mide y cuenta como compra de munición', () => {
+    const s = outOfAmmo(300, 'light', 70);
+    decideNow(bot!);
+    expect(s.sent.filter(([e]) => e === C2S.buy)).toEqual([[C2S.buy, { itemId: 'ammo:light' }]]);
+    s.fire(S2C.frame, { t: 100.2, me: meView({ gold: 0, stock: { ...empty, light: 20 } }) });
+    expect(bot!.orders.map((o) => [o.kind, o.outcome])).toEqual([['buy', 'respondida']]);
+    expect(bot!.ammoPurchasesAt).toHaveLength(1);
+  });
+});
+
+// H2: la munición según la distancia (autorizada en O-259 y por la letra del #151). La ligera, con el blanco entre el alcance
+// de sus cañones y 15 m más (GDD §7b); la calibrada, dentro del alcance. Como mucho 1 selectAmmo cada 10 s por bot. Con el
+// balandro y los cañones de nivel 1, el alcance es 60 m y la ligera llega a 75
+describe('#151 (H2): en combate, la munición según la distancia, como mucho 1 selectAmmo cada 10 s', () => {
+  let clock = 0;
+  let spy: jest.SpyInstance | null = null;
+  beforeEach(() => {
+    clock = 5_000_000;
+    spy = jest.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => spy?.mockRestore());
+
+  const ammo = (s: FakeSocket) => s.sent.filter(([e]) => e === C2S.selectAmmo).map(([, p]) => (p as { ammo: string }).ammo);
+  const stock = { wind: 0, powder: 0, calibrated: 20, light: 20 };
+  // Un bot de PvP a 200 m del puerto atacando a p2, a `d` m de él, con `am` cargada (el frame la trae)
+  function fighting(d: number, am: PlayerView['am'] = 'calibrated'): FakeSocket {
+    const socket = new FakeSocket();
+    (io as unknown as jest.Mock).mockReturnValue(socket);
+    bot = new Bot({ index: 1, url: 'http://localhost:1', name: 'Bot 01', userId: 'u1', auth: {}, role: 'pvp', seed: 1, t0: 0 });
+    bot.start();
+    socket.fire(S2C.welcome, WELCOME);
+    noForced(bot);
+    socket.fire(S2C.frame, { t: clock / 1000, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 200, t: 'p2' }), ship({ id: 'p2', o: 'u2', x: 0, z: 200 + d })], me: meView({ gold: 0, stock, cd: { wind: 1, powder: 1 }, am }) });
+    return socket;
+  }
+  const at = (s: FakeSocket, d: number, am?: PlayerView['am']) => s.fire(S2C.frame, { t: clock / 1000, s: [{ id: 'p2', z: 200 + d }], ...(am ? { me: meView({ gold: 0, stock, cd: { wind: 1, powder: 1 }, am }) } : {}) });
+
+  test('con la calibrada cargada, ligera en stock y el blanco a su alcance + 5 m (65 m), carga la ligera; dentro del alcance vuelve a la calibrada, pasados 10 s', () => {
+    const s = fighting(65);
+    decideNow(bot!);
+    expect(ammo(s)).toEqual(['light']);
+    expect(bot!.storesSent.map((x) => [x.kind, x.id, x.forced])).toEqual([['selectAmmo', 'light', false]]);
+    clock += 100;
+    at(s, 50, 'light'); // el frame trae la ligera, y el blanco ya está dentro del alcance
+    decideNow(bot!);
+    expect(ammo(s)).toEqual(['light']); // aún no han pasado 10 s
+    clock += 9_850; // 9,95 s desde el selectAmmo
+    decideNow(bot!);
+    expect(ammo(s)).toEqual(['light']);
+    clock += 50; // 10 s
+    decideNow(bot!);
+    expect(ammo(s)).toEqual(['light', 'calibrated']);
+  });
+
+  test('más allá de la ligera (a 80 m) no cambia la calibrada; dentro del alcance, con la ligera cargada y sin calibrada, sigue con la ligera', () => {
+    const s = fighting(80);
+    decideNow(bot!);
+    expect(ammo(s)).toEqual([]);
+    const t = fighting(40, 'light');
+    t.fire(S2C.frame, { t: clock / 1000, me: meView({ gold: 0, stock: { ...stock, calibrated: 0 }, cd: { wind: 1, powder: 1 }, am: 'light' }) });
+    decideNow(bot!);
+    expect(ammo(t)).toEqual([]);
+  });
+
+  test('nunca envía 2 en menos de 10 s, aunque el blanco entre y salga del alcance en cada frame durante 60 s', () => {
+    const s = fighting(65);
+    const sentAt: number[] = [];
+    for (let i = 0; i < 240; i++) {
+      const before = ammo(s).length;
+      decideNow(bot!);
+      if (ammo(s).length > before) sentAt.push(clock);
+      clock += 250;
+      // El frame siguiente refleja el último selectAmmo, y el blanco pasa de 65 a 50 m y vuelve
+      at(s, i % 2 ? 65 : 50, (ammo(s).at(-1) as PlayerView['am'] | undefined) ?? 'calibrated');
+    }
+    const gaps = sentAt.slice(1).map((t, k) => t - sentAt[k]);
+    expect(sentAt.length).toBeGreaterThanOrEqual(5);
+    expect(gaps.filter((g) => g < 10_000)).toEqual([]);
+  });
+});
+
+// #151 (producto, 2026-12-06): el informe da el oro ganado por mitad (las subidas de oro entre frames; una compra lo baja y no
+// cuenta), y run.ts comprueba la fila inicial en el primer frame de cada bot (firstMe)
+test('#151: guarda la vista privada de su primer frame y cada subida de oro, sin contar las bajadas', () => {
+  const r = botPve();
+  bot = r.bot;
+  r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300 })], me: meView({ gold: 100, stock: { wind: 1, powder: 1, calibrated: 100, light: 100 } }) });
+  r.socket.fire(S2C.frame, { t: 100.1, me: meView({ gold: 205, stock: { wind: 1, powder: 1, calibrated: 99, light: 100 } }) });
+  r.socket.fire(S2C.frame, { t: 100.2, me: meView({ gold: 105, stock: { wind: 1, powder: 2, calibrated: 99, light: 100 } }) }); // una compra
+  r.socket.fire(S2C.frame, { t: 100.3, me: meView({ gold: 315, stock: { wind: 1, powder: 2, calibrated: 99, light: 100 } }) });
+  expect(bot.firstMe?.stock).toEqual({ wind: 1, powder: 1, calibrated: 100, light: 100 });
+  expect(bot.firstMe?.gold).toBe(100);
+  expect(bot.goldEarned.map((g) => g.gold)).toEqual([105, 210]);
 });
