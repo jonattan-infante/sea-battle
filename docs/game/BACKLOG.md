@@ -5892,3 +5892,53 @@ No hace falta lámina: no hay diseño nuevo, y la imagen es la propia captura.
 2. Las precisiones de §2 y las sha256 (QA).
 3. **[J]** El permiso para las 40 llamadas.
 4. La tanda, la puntuación y el informe (QA), y la aceptación de producto. Con eso se cierran AC-277 (a) y (b).
+
+## Aceptación de QA-121 (#165: O-320, los puestos de las escenas de legibilidad) y O-316
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-121.md` (PR #165, `ef5365f`). El id O-316 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #165 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Con su fusión se cierra O-320, y A13 queda hecho.
+- **O-316 es P3:** en el siguiente PR que toque `server/scenarios.ts`, sin otra corrida de capturas.
+- **AC-72 y AC-115 no valen hoy para un lote con evaluadores.** No hay ninguno previsto, y la puerta que lo impide ya existe (§2).
+- **O-321 no cambia:** P2, para la 1.4.x.
+
+### 1. O-320: aceptado
+- **Cumple los 7 puntos de cierre de `:5785`** (QA-121: 7 APROBADOS):
+  - las 6 capturas salen en verde con la aserción de siempre. Antes caían 3;
+  - ninguna placa queda oculta, y la más cercana al HUD está a **27 px** (umbral: 16);
+  - 0 celdas compartidas entre roles, y ≥ 32,4 px entre barcos. Las 4 imágenes de AC-165 pasan `--estricto` sin avisos;
+  - el diff solo toca `server/scenarios.ts`, `scenarios.test.ts` no cambia, y la CI 47714484076 sale en verde en el intento 1.
+- **Los 2 barcos que no estaban en la lista se aceptan.** El punto (3) lo permitía si el PR decía por qué, y QA lo comprobó por su cuenta (QA-121 §4):
+  - **el pirata de `LEGIBILITY_165_390`:** moviendo solo al jugador sin familia hay 0 puestos válidos;
+  - **el jugador sin familia de `LEGIBILITY_165`:** su placa estaba a 9,5 px de la barra, así que ya incumplía los 16. Con un nombre de invitado ancho, podía quedar oculta. La lista de producto no lo vio porque la captura pasaba.
+- **La pose vale según `game-ux`,** que puso las coordenadas, la cota de 16 px y los bloques de D141 y D143 en ART-DIRECTION (`b90afa8`, dato del lead). Con eso queda hecho lo que se le pedía en `:5790`.
+- **Sigue en pie la regla de `:5797`:** un PR que cambie un bloque del HUD corre estas escenas antes de ir a QA, y en C3 QA da AC-72, AC-115 y AC-165 por su nombre.
+
+### 2. O-316 y el dato de `--origen auto --estricto`
+
+| Id | QA | Producto | Decisión | Se cierra con |
+|---|---|---|---|---|
+| O-316 | P3 | P3 | Se acepta la propuesta de QA. Las 2 cifras del comentario no son criterio: la puerta es 0,25 de celda y 0 celdas compartidas, y se cumple | El comentario de `server/scenarios.ts:77-78` dice «≥ 0,32 de celda» y «≥ 5 px», o los márgenes de los puestos que haya entonces |
+
+**AC-72 y AC-115 no cumplen `--origen auto --estricto`** (QA-121 §6). Queda registrado, sin id:
+- **No afecta a la 1.4.** Sus veredictos con evaluadores son anteriores a esa regla, que vale desde el lote de la 1.3 (`:1127`), y no se revisan. En la 1.4, la lectura de AC-72 la mide la mezcla de AC-277, que sí la cumple.
+- **Si algún día se repiten con evaluadores,** antes hacen falta un origen fijo y puestos que lo cumplan, como en AC-165, y comprobarlos con un nombre de invitado ancho: en AC-115 de 390×844, el resultado depende de ese ancho.
+- **No hace falta otro ítem:** `:1127` ya pide que cada imagen de un lote pase `rejilla.py` sin avisos.
+
+### 3. 844×390
+**Sigue dentro de la cota de 10 puntos, ahora con un cálculo de QA:** 7,2 como mucho, sin descontar lo que ya ocultaba la 1.3.1. Las cifras de dev-flaky, de 4,8 a 5,2, sí lo descuentan. No se contradicen.
+
+### 4. La lista de la versión, al día
+*Datos del lead.* El #164 ya está en la v2 (`a3be328`). Lo que falta antes del PR de la versión:
+
+| Qué | Espera a |
+|---|---|
+| El #165 (A13) | Que el lead lo fusione |
+| **[J]** El scope `workflow` del token de `gh` (el código de autorización caducó) | Jonattan |
+| El #162, después el #158, y la `-v2` del #153 con O-312 | El scope `workflow`, en ese orden (`:5663`) |
+| **[J]** El permiso para las 40 llamadas de AC-277, y para repetir las que fallen sin respuesta | Jonattan |
+| La tanda de AC-277 (a) y (b) (B3) | Ese permiso |
+| **[J]** A1 y A2: `sb_backup_ro` con su secreto, y la clave pública de age | Jonattan |
+| El #150 (AC-236) | A1, A2, el #158 y su QA |
+
+**Con el #165 fusionado, el camino crítico es de Jonattan:** las 3 filas **[J]** desbloquean todo lo demás.
