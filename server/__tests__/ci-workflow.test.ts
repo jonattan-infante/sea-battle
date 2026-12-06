@@ -605,10 +605,42 @@ describe('AC-142: el job stress', () => {
     expect(code).toContain('if [ "$MODE" = smoke ]; then export STRESS_MINUTES=2; fi');
   });
 
-  test('official pasa solo con APROBADO; control, solo RECHAZADO por memoria-externa; el humo, sin RECHAZADO', () => {
+  test('official pasa solo con APROBADO; control, solo RECHAZADO por memoria-externa', () => {
     expect(stress()).toContain('official) test "$code" -eq 0 ;;');
-    expect(stress()).toContain('smoke) test "$code" -ne 1 ;;');
     expect(stress()).toContain('r["verdict"] == "RECHAZADO" and "memoria-externa" in red');
+  });
+
+  // O-267 (QA-97): el humo prueba el job, así que solo pasa si el arnés llegó a evaluar: salida 2, stress.json con checks (el
+  // análisis corrió) y el motivo de corrida corta. Se ejecuta la rama smoke) del case, como GitHub con shell: bash
+  const { spawnSync } = jest.requireActual('child_process') as typeof import('child_process');
+  const os = jest.requireActual('os') as typeof import('os');
+  const evaluated = { verdict: 'NO VERIFICADO', reason: 'corrida corta, no es la del AC', checks: [{ id: 'respuesta-p95', pass: true }] };
+  function smoke(code: number, result: object | null): number | null {
+    const branch = stress().match(/^ {12}smoke\) (.+) ;;$/m);
+    expect(branch).not.toBeNull();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'o267-'));
+    try {
+      if (result) fs.writeFileSync(path.join(dir, 'stress.json'), JSON.stringify(result));
+      const env = { PATH: process.env.PATH ?? '', code: String(code), dir: `${dir}/` } as unknown as NodeJS.ProcessEnv;
+      return spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', branch![1]], { encoding: 'utf8', env }).status;
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  test.each<[string, number, object | null]>([
+    ['salida 0', 0, evaluated],
+    ['salida 1 (RECHAZADO)', 1, { ...evaluated, verdict: 'RECHAZADO', reason: 'memoria-externa' }],
+    ['salida 2 sin checks (un ERROR del arnés)', 2, { verdict: 'NO VERIFICADO', reason: 'no arrancó el clúster temporal de Postgres' }],
+    ['salida 2 y checks vacíos (nada que evaluar)', 2, { ...evaluated, checks: [] }],
+    ['salida 2 con checks y otro motivo', 2, { ...evaluated, reason: 'máquina con 2 núcleos (< 4): la corrida no cuenta' }],
+    ['salida 2 sin stress.json', 2, null]
+  ])('el humo cae con %s', (_, code, result) => {
+    expect(smoke(code, result)).not.toBe(0);
+  });
+
+  test('el humo pasa con salida 2, checks y el motivo de corrida corta', () => {
+    expect(smoke(2, evaluated)).toBe(0);
   });
 
   test('sube qa-artifacts/stress/ con el log, aunque la corrida falle, y caduca a los 7 días', () => {
