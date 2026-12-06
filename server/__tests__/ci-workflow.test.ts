@@ -546,17 +546,33 @@ describe('AC-142: el job stress', () => {
   const stress = () => job('stress');
   const stepsOf = () => stress().split(/\n {6}- /);
 
-  test('solo a mano, con el input stress (no, smoke, official o control), nunca en un PR ni en un push', () => {
+  test('solo a mano, con el input stress (no, smoke, official o control), nunca en un PR ni en un push, y sin secretos', () => {
     expect(stress()).toMatch(/^ {4}if: github.event_name == 'workflow_dispatch' && inputs.stress != 'no'$/m);
     expect(CI).toMatch(/^ {6}stress:\n[\s\S]*?options: \['no', smoke, official, control\]\n {8}default: 'no'$/m);
     expect(stress()).not.toMatch(/^ {4}needs:/m);
     expect(stress()).toMatch(/permissions:\n\s+contents: read/);
+    expect(stress()).not.toContain('secrets.'); // O-268 (b)
   });
 
-  test('un dispatch no despliega: deploy-staging solo en PR y deploy-production solo en push a main', () => {
+  // El if: de un job, entero (también el bloque plegado de «if: >-») y con los espacios normalizados
+  const ifOf = (name: string): string => {
+    const lines = job(name).split('\n');
+    const at = lines.findIndex((l) => /^ {4}if:/.test(l));
+    expect(at).toBeGreaterThan(-1);
+    const head = lines[at].replace(/^ {4}if:\s*/, '');
+    if (!/^>-?$/.test(head)) return head.replace(/\s+/g, ' ').trim();
+    const end = lines.findIndex((l, i) => i > at && !/^ {6}/.test(l));
+    return lines.slice(at + 1, end < 0 ? undefined : end).join(' ').replace(/\s+/g, ' ').trim();
+  };
+
+  // O-268 (b): la expresión entera de los 2 if: de deploy, con igualdad. Cambiar una condición de deploy obliga a cambiar
+  // este test a propósito (la regla de deploys de CLAUDE.md): un «|| inputs.stress == 'official'» añadido cae aquí
+  test('un dispatch no despliega: el if: de deploy-staging y el de deploy-production, enteros', () => {
     for (const name of ['deploy-staging', 'deploy-production']) expect(job(name)).not.toContain('workflow_dispatch');
-    expect(job('deploy-staging')).toContain("github.event_name == 'pull_request'");
-    expect(job('deploy-production')).toContain("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+    expect(ifOf('deploy-staging')).toBe(
+      "github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'staging') && ((github.event.action == 'labeled' && github.event.label.name == 'staging') || github.event.action == 'synchronize')"
+    );
+    expect(ifOf('deploy-production')).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
   });
 
   test('comprueba el SHA y el árbol limpio antes de instalar nada, y otra vez el árbol tras el build', () => {
