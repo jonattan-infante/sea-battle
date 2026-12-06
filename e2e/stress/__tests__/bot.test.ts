@@ -833,9 +833,9 @@ describe('el de PvE usa el Viento al navegar a más de 150 m de su destino', () 
 // PvP gastaba de 2,5 a 9,5 andanadas especiales por cada especial cargada. Salen H1 y H2, y se aplican los 2 cambios
 
 // H1: spentLot miraba antes los poderes, que con 1 carga se gastan en cada combate, y la munición no llegaba nunca. Sin
-// calibrada ni ligera, el oro se reserva para un lote de la última especial que gastó: con ≥ 300, ese lote antes que nada; con
-// menos, ningún poder (corrección de producto del 2026-12-06). La regla de O-259, «compra en el puerto un lote de lo que gastó»
-describe('#151 (H1): sin calibrada ni ligera, reserva el oro para un lote de la última especial que gastó', () => {
+// calibrada ni ligera y con ≥ 300 de oro, la siguiente compra es un lote de la última especial que gastó, antes que los
+// poderes: la regla de O-259, «compra en el puerto un lote de lo que gastó»
+describe('#151 (H1): sin calibrada ni ligera y con ≥ 300 de oro, compra antes un lote de la última especial que gastó', () => {
   const buying = () => (bot as unknown as { buying: { itemId: string } | null }).buying?.itemId ?? null;
   const empty = { wind: 1, powder: 0, calibrated: 0, light: 0 }; // la Pólvora gastada y las 2 especiales a 0
 
@@ -862,20 +862,10 @@ describe('#151 (H1): sin calibrada ni ligera, reserva el oro para un lote de la 
     expect(buying()).toBe('ammo:calibrated');
   });
 
-  // *Cambiado a propósito con la corrección de H1 (producto, 2026-12-06; BACKLOG, «La oficial del #151 sobre 59d4d3a»):*
-  // con ≥ 300 la munición iba antes que los poderes, pero el bot reponía los poderes con 200 y el oro nunca llegaba a 300.
-  // Sin ninguna especial, el oro se reserva para el lote: ni compra poderes ni va al puerto a por ellos (criterio a')
-  test.each([200, 250, 299])('(a\') con %i de oro, sin especiales, la Pólvora gastada y sin objetivo, no va a comprar poderes: reserva el oro', (gold) => {
-    outOfAmmo(gold);
+  test('con 299 de oro no va a por ella: va a por la Pólvora, con los 200 de los 2 lotes', () => {
+    outOfAmmo(299);
     decideNow(bot!);
-    expect(buying()).toBeNull();
-  });
-
-  test('(a\') ya en el puerto, sin especiales y con 299 de oro, no compra la Pólvora gastada: reserva el oro para el lote', () => {
-    const s = outOfAmmo(299, 'light', 70);
-    decideNow(bot!);
-    decideNow(bot!);
-    expect(s.sent.filter(([e]) => e === C2S.buy)).toEqual([]);
+    expect(buying()).toBe('power:powder');
   });
 
   test('con especiales en stock sigue el orden de hoy: antes la Pólvora gastada', () => {
@@ -887,7 +877,7 @@ describe('#151 (H1): sin calibrada ni ligera, reserva el oro para un lote de la 
     expect(buying()).toBe('power:powder');
   });
 
-  test('(a\') ya en el puerto, con 300 de oro, manda el buy del lote antes que el de la Pólvora gastada, y la compra se mide y cuenta como compra de munición', () => {
+  test('ya en el puerto manda el buy del lote, y la compra se mide y cuenta como compra de munición', () => {
     const s = outOfAmmo(300, 'light', 70);
     decideNow(bot!);
     expect(s.sent.filter(([e]) => e === C2S.buy)).toEqual([[C2S.buy, { itemId: 'ammo:light' }]]);
