@@ -957,3 +957,17 @@ describe('#151 (H2): en combate, la munición según la distancia, como mucho 1 
     expect(gaps.filter((g) => g < 10_000)).toEqual([]);
   });
 });
+
+// #151 (producto, 2026-12-06): el informe da el oro ganado por mitad (las subidas de oro entre frames; una compra lo baja y no
+// cuenta), y run.ts comprueba la fila inicial en el primer frame de cada bot (firstMe)
+test('#151: guarda la vista privada de su primer frame y cada subida de oro, sin contar las bajadas', () => {
+  const r = botPve();
+  bot = r.bot;
+  r.socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 300 })], me: meView({ gold: 100, stock: { wind: 1, powder: 1, calibrated: 100, light: 100 } }) });
+  r.socket.fire(S2C.frame, { t: 100.1, me: meView({ gold: 205, stock: { wind: 1, powder: 1, calibrated: 99, light: 100 } }) });
+  r.socket.fire(S2C.frame, { t: 100.2, me: meView({ gold: 105, stock: { wind: 1, powder: 2, calibrated: 99, light: 100 } }) }); // una compra
+  r.socket.fire(S2C.frame, { t: 100.3, me: meView({ gold: 315, stock: { wind: 1, powder: 2, calibrated: 99, light: 100 } }) });
+  expect(bot.firstMe?.stock).toEqual({ wind: 1, powder: 1, calibrated: 100, light: 100 });
+  expect(bot.firstMe?.gold).toBe(100);
+  expect(bot.goldEarned.map((g) => g.gold)).toEqual([105, 210]);
+});

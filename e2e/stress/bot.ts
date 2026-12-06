@@ -241,6 +241,7 @@ export class Bot {
   private shipId: string | null = null;
   private readonly ships = new Map<string, ShipSnapshot>();
   me: PlayerView | null = null;
+  firstMe: PlayerView | null = null; // #151: la vista privada de su primer frame (la fila inicial de run.ts, con 100/100)
   private minOffset: number | null = null;
   private pending: Pending | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -278,6 +279,7 @@ export class Bot {
   readonly windWithoutChargesAt: number[] = []; // O-303: el Viento al navegar que no salió por no tener cargas (≤ 1 cada 5 s)
   readonly ammoPurchasesAt: number[] = []; // #151 (H1): compras de munición especial respondidas
   readonly combatsAt: number[] = []; // #151 (d): cada combate empezado (su objetivo pasa de ninguno a uno), en los frames
+  readonly goldEarned: { at: number; gold: number }[] = []; // #151: cada subida de su oro entre 2 frames (lo ganado; las compras bajan)
   private nextWindMissAt = 0;
   readonly unsavedAt: number[] = [];
   readonly disconnects: { at: number; reason: string }[] = [];
@@ -436,6 +438,8 @@ export class Bot {
     for (const id of f.r ?? []) this.ships.delete(id);
     if (f.me) {
       for (const a of SPECIAL_AMMO_IDS) if (this.me && this.me.stock[a] >= 1 && f.me.stock[a] === 0) this.lastSpentAmmo = a;
+      if (this.me && f.me.gold > this.me.gold) this.goldEarned.push({ at, gold: f.me.gold - this.me.gold });
+      this.firstMe ??= f.me;
       this.me = f.me;
       if (f.me.unsaved) this.unsavedAt.push(at);
     }
