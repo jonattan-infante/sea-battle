@@ -5393,3 +5393,59 @@ Las 2 protegen veredictos de la versión. La 1 protege que una oficial de AC-142
 | O-312 | P2 (propuesto) | **P2 de la 1.4, en el bloque A, con la `-v2` del #153** | **Se acepta el diagnóstico** (QA-112 §7): `gpu-verdict.ts` decide solo con el estado del test y la cadencia, y no lee `annotations`. Así, D25 a 150 ms y D25 sin el 2.º socket salen «verde». Con la opción A de Jonattan (`:4513-4515`), un verde queda verificado en la versión. **Se escondería un NO VERIFICADO, y por eso es P2.** **La lectura** (decidida por producto, sin cambiar la opción A): un `@gpu` que pasa con una anotación «NO VERIFICADA» sale en una fila propia, con el texto de la anotación. (i) **Cuenta como verificado** si la anotación es de una cota en ms y el mismo test aserta su regla en frames (como AD-32, con la regla (b) de O-157). (ii) **Cuenta como NO VERIFICADO**, y va a «Límites conocidos» con su nombre, si la anotación deja una aserción sin nada equivalente (como el mínimo de bocanadas de D25). Cada anotación dice en cuál de los 2 casos cae; cómo, lo decide dev | El dev de la `-v2` del #153, en un commit aparte, después de fusionar el #152 (`gpu-verdict.ts` es de O-305). **Por qué juntos:** el #153 es el que hace que D25 acabe con una anotación, así que el cambio que crea el caso trae su lectura | (a) Un unitario con el JSON de r7, recortado: D25 sale NO VERIFICADO (caso ii), con el texto de su anotación. (b) Un unitario con una anotación del caso (i) sale verificado en frames. (c) El mutante que ignora las anotaciones cae en (a). (d) El dispatch `mac=gpu` del punto 5 de §2 enseña la fila de D25 con su caso |
 
 **Mientras O-312 no esté fusionado,** cualquier run de (d) se lee con la (c) de QA. Eso incluye un dispatch sobre la v2. QA lee las anotaciones del `gpu-report.json` y declara cada `@gpu` con la lectura de arriba. Ninguno pasa a «verificado» sin esa lectura. El PR de la versión no se abre sin la `-v2` (bloque A), así que en C2 y C4 ya lo lee `gpu-verdict.ts`.
+
+## El #151 con la reserva de H1 (`74a2fc8`): NO VERIFICADO, y la causa es el oro, no la regla de compra
+*Lo decide producto el 2026-12-06, a pregunta del lead, con `qa-artifacts/o151/corridas-h1b.md` (dato de dev, sin QA). Las corridas son la oficial 47611803559, el control de fuga 47611806944 y el de órdenes descartadas 47611809672. Llega por la excepción de O-259 (`:4215`) y por los puntos 5 y 6 de `:5331-5334`. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **No se relanza, el mínimo de 10 no cambia y no se toca más la regla de compra.**
+- **Se retira la reserva,** que empeoró a un grupo de bots.
+- **Los bots entran con la munición especial en su tope.** Lo que agota la 2.ª mitad es que la munición depende de un oro que en 5 min no llega.
+- **Antes de gastar otra oficial,** un humo de 10 min sin veredicto tiene que enseñar margen.
+- **El #151 sigue frenando el PR de la versión.**
+
+### 1. Lo que dicen las 3 oficiales seguidas
+- **La reserva funciona en PvE, pero tarde,** y en PvP no llega nunca a 300 (`corridas-h1b.md:46-50`):
+  - los 10 que empiezan en PvP compran su primera munición entre los minutos 6,7 y 9,7. El Bot 04 compra en el 9,7 y acaba con 17 cargas sin usar;
+  - los que empiezan en PvE no compran munición en su mitad de PvP, y como la reserva les quita los poderes, 7 de 10 hacen **0 usos** en los minutos 6 a 10. Con `59d4d3a` hacían de 1 a 3;
+  - las compras de la corrida bajan de 97 a 67. **La reserva aligeró la carga,** que es lo contrario de lo que pedía su decisión.
+- **Producto corrige lo suyo:** la reserva suponía que un jugador junta 300 de oro para un lote. En PvP, en 5 min, el bot no los junta: 0 compras de munición en las 10 mitades de PvP. Es la HIPÓTESIS de dev, coherente con los datos. El oro por mitad la confirmará.
+- **Los 5 porqués, con las 3 oficiales:**
+  1. La 2.ª mitad se queda sin pertrechos.
+  2. Las 40 andanadas especiales de bienvenida (`STARTER_STOCK`, `constants.ts:432`) se acaban en el calentamiento y la 1.ª mitad.
+  3. Reponerlas depende del oro: 300 por lote (`:3041`).
+  4. En 5 min, el oro de un bot no llega, sobre todo en PvP.
+  5. **El arnés solo modela jugadores recién llegados,** con la bienvenida y su oro. Ningún ajuste de la regla de compra cambia cuánto oro entra.
+- **AC-142 no mide la economía:** eso es de AC-60 y AC-287. Mide si el servidor aguanta la carga de la 1.4, y E21 la define con los 20 jugadores usando pertrechos (AC-280 c, AC-281 a y d, `:3157-3158`). Que la munición dependa del oro de 5 min convierte la prueba de carga en una prueba de economía.
+
+### 2. La decisión
+1. **No se relanza** sobre `74a2fc8`. La excepción de O-259 existe para no hacerlo, y con el peor bot en 8 no diría nada.
+2. **El mínimo de 10 por bot, la cuenta y las cotas no cambian.** Tampoco el 50 % de `:5331`.
+3. **Se retira la reserva.** La compra vuelve a la de `59d4d3a`: H1 con ≥ 300 de oro, H2 y la retirada de O-303. El H1 de `59d4d3a` casi nunca actúa, pero no hace daño, y deja el camino de compra de munición para el bot que se queda sin ella.
+4. **Los 20 bots entran con la munición especial en su tope:** 100 de calibrada y 100 de ligera (`:3041`). Los poderes, el oro y los barcos siguen como hoy, con la bienvenida de poderes (1 de cada) y su compra con 200 de oro.
+   - **Cómo:** `run.ts` escribe la fila de cada `testUser` en el Postgres temporal antes de que entren los bots, una `v: 4` con ese `stock`. Es una fila que la 1.4 acepta (AC-282). No toca el servidor.
+   - **Por qué es lo que haría un jugador:** es un jugador de la 1.4 que ya compró munición, 10 lotes, el perfil que más pertrechos usa. Es el peor caso que piden AC-281 (a) y (d). El recién llegado lo cubren AC-261 y la bienvenida.
+   - **Por qué solo la munición:** lo que se agota es la munición. Los poderes siguen dependiendo del oro, y así los rechazos «sin cargas» siguen llegando (criterio 2 de O-259, `:3969`), y el camino de compra de poderes sigue en la carga.
+   - **Por qué no es elegir el resultado:** el mínimo, la cuenta y las cotas no cambian. La carga sale más pesada y pareja en los 10 minutos, así que las cotas de deriva comparan mitades con carga parecida (`:1273-1274`). Y se decide antes de medir, con la causa que dan 3 oficiales seguidas.
+5. **El informe suma, por bot y por mitad,** el oro al cambiar de rol y al final, y el oro ganado en cada mitad. Así queda medida la HIPÓTESIS de dev.
+6. **Unitarios:**
+   - (a) `run.ts` escribe la fila con `calibrated: 100` y `light: 100` y la bienvenida de poderes, y el primer frame de cada bot lo enseña. El mutante sin la fila cae;
+   - (b) los unitarios de H1, H2 y O-303 de `59d4d3a` siguen en verde;
+   - (c) se quitan los de la reserva, junto con ella.
+
+### 3. Antes de la oficial: un humo con margen (decidido antes de medir)
+- **Un humo de 10 min medidos sobre la cabeza nueva,** en local (con la regla de la RAM compartida) o en el runner con un modo que no sea `official`. No da veredicto (`:4116`).
+- **Para lanzar la oficial, el humo tiene que dar las 3 cosas:**
+  - el peor bot con **≥ 15 usos,** un 50 % por encima del mínimo, para que la oficial no vuelva a ser una moneda al aire;
+  - las andanadas especiales de la 2.ª mitad, **≥ 50 %** de las de la 1.ª;
+  - ≥ 20 rechazos de D146 de ≥ 2 claves.
+- **Si no las da,** vuelve a producto con las cifras por mitad y el oro, antes de gastar la oficial.
+- **El 15 solo decide si se lanza la oficial.** No es la cota de AC-142, que sigue en 10.
+
+### 4. La oficial y el cierre
+- **Si el humo pasa,** se lanzan la oficial y los 2 controles sobre esa cabeza (`:4217`).
+- **El veredicto de AC-142** sigue la regla de siempre: cada bot ≥ 10, y los 20 disparan ≥ 8 min.
+- **El cierre del cambio:** el 50 % de la 2.ª mitad. Si sale APROBADO sin el 50 %, vuelve a producto antes de QA.
+- **Si algún bot da menos de 10,** vuelve a producto a la primera.
+- **El APROBADO de `59d4d3a` sigue siendo de ese SHA,** y la NO VERIFICADA de `74a2fc8` queda como dato. Ninguna de las 2 es la de la cabeza final.
+- **El #151 sigue antes del PR de la versión** (`:5021`). En C3, la oficial de la versión usa este arnés, con la munición en su tope, y el 50 % se comprueba como dato (`:5340`).
