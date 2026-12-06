@@ -71,6 +71,72 @@ async function targetPanel(page: Page) {
   });
 }
 
+// El puesto de cada tamaño en el test del hundimiento: dentro de la zona segura y a ≤ 54 m de la cañonera, el mismo que
+// cuando los 3 iban en el mismo servidor
+const SINK_POSTS: Record<Size, { x: number; z: number }> = { desktop: POST, portrait: { x: -20, z: 100 }, landscape: { x: -40, z: 98 } };
+
+type Stamped = { at: number; what: string };
+type DebugClient = {
+  state: string;
+  welcome: { shipId: string; playerId: string } | null;
+  onState: (l: (s: string) => void) => void;
+  onWelcome: (l: (w: { shipId: string; playerId: string }) => void) => void;
+};
+
+// O-193: el registro de conexión de la página desde que GameApp crea el cliente (el gancho de depuración aparece en el efecto
+// que sigue a crear el runtime, antes del welcome): cada ConnectionState y cada welcome, con la hora de pared. Va como script
+// de inicio, así que no toca el juego
+const recordConnection = () => {
+  const w = window as unknown as { __conn?: Stamped[]; __SEA_BATTLE__?: { runtime: () => unknown } };
+  w.__conn = [];
+  const timer = setInterval(() => {
+    const client = (w.__SEA_BATTLE__?.runtime() as { client?: DebugClient } | undefined)?.client;
+    if (!client) return;
+    clearInterval(timer);
+    const log = (what: string) => w.__conn!.push({ at: Date.now(), what });
+    log(`enganchado: ${client.state}${client.welcome ? `, welcome ${client.welcome.shipId}` : ''}`);
+    client.onState((s) => log(`estado ${s}`));
+    client.onWelcome((welcome) => log(`welcome ${welcome.shipId} (${welcome.playerId})`));
+  }, 20);
+};
+
+// O-193 (producto, 2026-12-06): la sesión del test, comprobada donde puede fallar. Antes de la orden, la página está
+// conectada; la orden llega al servidor (el barco deja su punto); y el id del barco propio no cambia desde ready() hasta el
+// final. Si algo de eso falla, el test cae ahí con el motivo, y no 2 min después en otra espera. No repite la orden: una
+// reentrada con barco nuevo es un hecho que el test tiene que enseñar
+async function openSession(page: Page) {
+  const start = await me(page);
+  const state = await page.evaluate(() => (window.__SEA_BATTLE__!.runtime() as unknown as { client: { state: string } }).client.state);
+  if (state !== 'connected' || !start) throw new Error(`O-193: la página no está conectada antes de la orden (${state}, barco ${start?.id ?? 'ninguno'})`);
+  const ship = async () => {
+    const s = await me(page);
+    if (s && s.id !== start.id) throw new Error(`O-193: reentrada: ${start.id} → ${s.id}`);
+    return s;
+  };
+  const orderReached = async () => {
+    try {
+      await waitFor(ship, (s) => !!s && Math.hypot(s.x - start.x, s.z - start.z) > 1, 15_000, 200);
+    } catch (err) {
+      if ((err as Error).message.startsWith('O-193')) throw err;
+      throw new Error(`O-193: la orden no llegó al servidor: ${start.id} sigue en (${start.x.toFixed(1)}, ${start.z.toFixed(1)}) 15 s después del moveTo`);
+    }
+  };
+  return { ship, orderReached };
+}
+
+// O-193: al fallar, el volcado de la conexión: los cambios de ConnectionState y los welcome de la página, y las entradas y
+// salidas del servidor del test con sus avisos. Va al log y como adjunto (con las últimas 300 líneas del servidor). La página
+// puede estar bloqueada: se espera su registro 10 s como mucho
+async function dumpConnection(page: Page, serverLog: Stamped[], size: Size) {
+  const client = await Promise.race([
+    page.evaluate(() => (window as unknown as { __conn?: Stamped[] }).__conn ?? null).catch((e: Error) => `sin registro: ${e.message}`),
+    new Promise<string>((resolve) => setTimeout(() => resolve('sin registro: la página no contestó en 10 s'), 10_000))
+  ]);
+  const server = serverLog.filter((l) => /se unió|salió|lleno|kick|⚠️|❌/i.test(l.what));
+  console.log(`O-193 volcado de la conexión (${size}): ${JSON.stringify({ client, server })}`);
+  await test.info().attach(`o193-conexion-${size}.json`, { body: JSON.stringify({ size, client, server, serverTail: serverLog.slice(-300) }, null, 1), contentType: 'application/json' });
+}
+
 test.describe('Marca de peligro en el objetivo (AC-189)', () => {
   for (const size of ['desktop', 'portrait', 'landscape'] as const) {
     test(`AC-189 en ${size}: con la Balandra N1, la cañonera dice «Demasiado fuerte para tu barco» con el triángulo, cabe y no se sale del panel; el pirata no; tras comprar Cañones N2 desaparece${size === 'desktop' ? '' : ' y el panel vuelve a 48'}`, async ({ browser }) => {
@@ -148,32 +214,30 @@ test.describe('Marca de peligro en el objetivo (AC-189)', () => {
     });
   }
 
-  // D77: la marca se quita al empezar el hundimiento, en el mismo commit en que la distancia pasa a «Hundido». Los 3 tamaños
-  // en el mismo servidor, con la cañonera seleccionada y atacada desde los 3 (≈ 14 s en vez de 43 con uno solo)
-  test('AC-189 al hundirse: en el commit en que la fila dice «Hundido», la marca ya no está; en escritorio vuelve «Cañonera pirata · hostil» y en móvil el panel vuelve a 48', async ({ browser }) => {
-    test.setTimeout(360_000);
-    const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_I2: '1', SEA_BATTLE_SCENARIO: 'danger' });
-    // Dentro de la zona segura, a 20 m entre sí y a ≤ 54 m de la cañonera
-    const posts: Record<Size, { x: number; z: number }> = { desktop: POST, portrait: { x: -20, z: 100 }, landscape: { x: -40, z: 98 } };
-    const contexts = await Promise.all((['desktop', 'portrait', 'landscape'] as const).map((size) => browser.newContext(SIZES[size])));
-    try {
-      const pages: [Size, Page][] = [];
-      for (const [i, size] of (['desktop', 'portrait', 'landscape'] as const).entries()) {
-        const page = await contexts[i].newPage();
+  // D77: la marca se quita al empezar el hundimiento, en el mismo commit en que la distancia pasa a «Hundido». Un test por
+  // tamaño, cada uno con su servidor y 1 sola página (O-193, producto 2026-12-06): con las 3 páginas WebGL por CPU en el mismo
+  // runner, el hilo de una se bloqueaba varios segundos, y o perdía el socket y volvía a entrar con otro barco, o se saltaba
+  // el hundimiento entero (qa-artifacts/o193/DIAGNOSTICO.md). Con un solo atacante, la cañonera se hunde en ≈ 43 s
+  for (const size of ['desktop', 'portrait', 'landscape'] as const) {
+    test(`AC-189 al hundirse en ${size}: en el commit en que la fila dice «Hundido», la marca ya no está; ${size === 'desktop' ? 'vuelve «Cañonera pirata · hostil»' : 'el panel vuelve a 48'}`, async ({ browser }) => {
+      test.setTimeout(360_000);
+      const serverLog: Stamped[] = [];
+      const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_I2: '1', SEA_BATTLE_SCENARIO: 'danger' }, (text) => {
+        for (const line of text.split('\n')) if (line.trim()) serverLog.push({ at: Date.now(), what: line.trim() });
+      });
+      const ctx = await browser.newContext(SIZES[size]);
+      const page = await ctx.newPage();
+      await page.addInitScript(recordConnection);
+      try {
+        const post = SINK_POSTS[size];
         await enterGame(page, server.url);
-        pages.push([size, page]);
-      }
-      for (const [size, page] of pages) await sailTo(page, posts[size].x, posts[size].z);
-      for (const [size, page] of pages) {
-        const post = posts[size];
-        await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - post.x, s.z - post.z) < 4, 45_000, 200);
-      }
-      let gunboatId = '';
-      for (const [size, page] of pages) {
+        const session = await openSession(page);
+        await sailTo(page, post.x, post.z);
+        await session.orderReached();
+        await waitFor(session.ship, (s) => !!s && Math.hypot(s.x - post.x, s.z - post.z) < 4, 45_000, 200);
         await page.waitForTimeout(300);
         const at = async () => (await ships(page)).find((s) => Math.hypot(s.x - DANGER.gunboat.x, s.z - DANGER.gunboat.z) < 1);
         const gunboat = (await waitFor(at, (s) => !!s?.screen, 10_000, 100))!;
-        gunboatId = gunboat.id;
         await select(page, gunboat.id, size !== 'desktop');
         await expect(page.locator('[data-testid="target-frame"].is-danger')).toHaveCount(1);
         // Cada commit del HUD (MutationObserver): si la fila dice «Hundido», si está la marca, la línea de tipo y el alto
@@ -201,14 +265,13 @@ test.describe('Marca de peligro en el objetivo (AC-189)', () => {
             else w.__sink.before = r;
           }).observe(document.querySelector('[data-testid="hud"]')!, { childList: true, subtree: true, attributes: true, characterData: true });
         });
-      }
-      for (const [size, page] of pages) {
         if (size === 'desktop') await page.keyboard.press('Space');
         else await page.getByTestId('m-attack').tap();
-      }
-      for (const [size, page] of pages) {
         const sink = await waitFor(
-          () => page.evaluate(() => (window as unknown as { __sink: { before: unknown; first: unknown } }).__sink),
+          async () => {
+            await session.ship(); // una reentrada durante la espera cae aquí, con su motivo
+            return page.evaluate(() => (window as unknown as { __sink: { before: unknown; first: unknown } }).__sink);
+          },
           (r) => !!r.first,
           120_000,
           250
@@ -220,11 +283,15 @@ test.describe('Marca de peligro en el objetivo (AC-189)', () => {
         expect(first.danger, `${size}: en el commit de «Hundido», sin marca`).toBe(false);
         if (size === 'desktop') expect(first).toMatchObject({ type: 'Cañonera pirata · hostil', shown: true, h: FRAME.desktop.plain });
         else expect(first).toMatchObject({ shown: false, h: FRAME[size].plain });
+        expect((await ships(page)).find((s) => s.id === gunboat.id)?.state ?? 'dead').not.toBe('alive');
+        await session.ship(); // el mismo barco propio hasta el final
+      } catch (err) {
+        await dumpConnection(page, serverLog, size);
+        throw err;
+      } finally {
+        await ctx.close();
+        await server.kill();
       }
-      expect((await ships(pages[0][1])).find((s) => s.id === gunboatId)?.state ?? 'dead').not.toBe('alive');
-    } finally {
-      for (const ctx of contexts) await ctx.close();
-      await server.kill();
-    }
-  });
+    });
+  }
 });
