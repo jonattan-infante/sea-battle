@@ -32,6 +32,25 @@ on:
         type: choice
         options: ['no', smoke, official, control]
         default: 'no'
+      # RAMA DESECHABLE de O-301 y O-302 (QA-105; regla de las pasadas en la CI, «Aceptación y triaje de QA-99», §2). No se
+      # fusiona: se borra al acabar
+      flaky:
+        description: 'O-301/O-302: no, o301 (AC-261 f a 1440×900) u o302 (AC-75 negativo)'
+        type: choice
+        options: ['no', o301, o302]
+        default: 'no'
+      frame_ms:
+        description: 'O-301/O-302: E2E_MIN_FRAME_MS (0: sin frenar)'
+        type: string
+        default: '0'
+      mutant:
+        description: 'O-301/O-302: el mutante de scripts/ci/flaky_mutants.py (vacío: sin mutar)'
+        type: string
+        default: ''
+      repeat:
+        description: 'O-301/O-302: --repeat-each'
+        type: string
+        default: '1'
 
 # Por defecto solo lectura; el job de prod pide contents: write para el tag y la release
 permissions:
@@ -869,3 +888,60 @@ jobs:
           path: qa-artifacts/stress/
           if-no-files-found: warn
           retention-days: 7
+
+  # RAMA DESECHABLE de O-301 y O-302: 1 test, con --retries=0, en 1 runner, con el freno de frames y el mutante que se pidan.
+  # El log da el SHA, el modo y el resumen de Playwright
+  flaky-pass:
+    if: github.event_name == 'workflow_dispatch' && inputs.flaky != 'no'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      EGL_PLATFORM: surfaceless
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: OpenGL por software de Mesa (llvmpipe)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
+      - name: Chrome, WebGL y Postgres del runner
+        run: |
+          google-chrome --version
+          pg_bin="$(printf '%s\n' /usr/lib/postgresql/*/bin | sort -V | tail -1)"
+          echo "PG_BIN=${pg_bin}" >> "$GITHUB_ENV"
+          npx tsx scripts/ci/webgl-renderer.ts | tee "$RUNNER_TEMP/webgl.txt"
+          grep -q llvmpipe "$RUNNER_TEMP/webgl.txt"
+      - name: El mutante y los tipos
+        env:
+          MUTANT: ${{ inputs.mutant }}
+        run: |
+          echo "SHA ${GITHUB_SHA} · ${GITHUB_REF_NAME} · test ${{ inputs.flaky }} · E2E_MIN_FRAME_MS ${{ inputs.frame_ms }} · mutante ${MUTANT:-ninguno} · --repeat-each ${{ inputs.repeat }} · --retries=0" | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum scripts/ci/flaky_mutants.py
+          if [ -n "$MUTANT" ]; then python3 -I scripts/ci/flaky_mutants.py . "$MUTANT"; fi
+          grep -rn "MUTANTE" e2e || echo "(sin mutar)"
+          npm run typecheck
+      - name: Build de e2e
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
+          CLERK_SECRET_KEY: sk_test_solo_para_compilar
+        run: npm run build:e2e
+      - name: La pasada
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: sk_live_dummy
+          E2E_MIN_FRAME_MS: ${{ inputs.frame_ms }}
+        run: |
+          if [ "${{ inputs.flaky }}" = o301 ]; then
+            file=e2e/pertrechos.spec.ts; title='1440×900: sale sin pistas, en su caja con las 4 ranuras marcadas'
+          else
+            file=e2e/gameplay.spec.ts; title='AC-75 \(negativo\): quien no es tirador ni objetivo'
+          fi
+          echo "SHA ${GITHUB_SHA} · ${file} · «${title}» · E2E_MIN_FRAME_MS=${E2E_MIN_FRAME_MS}"
+          npx playwright test "$file" --project=desktop -g "$title" --repeat-each=${{ inputs.repeat }} --retries=0 --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
