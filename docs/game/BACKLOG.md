@@ -5225,3 +5225,55 @@ Las 2 protegen veredictos de la versión. La 1 protege que una oficial de AC-142
   - se corren a 1 500 ms;
   - en O-301, antes de contar cada pasada, se mira en el log que hubo retención;
   - en los logs de los mutantes de O-301, la retención se lee en lo que pasa de 20 s, no en «primer frame a 0 ms».
+
+## O-193: el diagnóstico de A11 lo atribuye al arnés; (A) no, y los 2 comportamientos del juego
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre el diagnóstico de dev, `qa-artifacts/o193/DIAGNOSTICO.md` (sin QA; las trazas están copiadas ahí, y en GitHub caducan el 2026-12-13). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La causa es del arnés, así que O-193 sigue en P2 (no pasa a P1) y no frena la versión por el juego.** AC-96 se cumple también por el camino de un invitado.
+- **(A), tal como viene, no.** No se repite la orden tras una reentrada. Sí entra una comprobación local en `danger-mark.spec.ts` que falla con un mensaje claro.
+- **Los 2 comportamientos del juego se aceptan en la 1.4.** El de la orden con «Sin conexión» va al backlog como P3, y el del panel sin «Hundido» no abre nada.
+- **O-193 se cierra** cuando entre el PR del arnés, con 10 de 10.
+
+### 1. Lo que se acepta del diagnóstico
+- **AC-96 se cumple por el camino de la CI,** con el servidor real, un invitado con `guestId` y un corte del transporte:
+  - (a) dentro de los 10 s, recupera el mismo barco con la misma vida;
+  - (b) pasado el margen, entra con otro barco, como dicen AC-96 y AC-129;
+  - el mutante «`addPlayer` nunca reutiliza el barco» cae en (a).
+- **Los 2 síntomas salen del mismo origen:** 3 páginas de WebGL por CPU en el mismo runner. Con eso, el hilo de una página se bloquea varios segundos (4,3 y 4,7 s durante el hundimiento; `ready()` en 64,5 s).
+  - En el síntoma 1, la página pierde el socket y vuelve a entrar pasado el margen.
+  - En el síntoma 2, el cliente borra la cañonera sin haber interpolado nunca el hundimiento.
+- **El cierre por el latido de engine.io es HIPÓTESIS,** sin log del servidor, y no cambia la decisión. El volcado del punto 5 de `:5155` lo dará si vuelve a pasar.
+- **Por qué no es del juego** (la condición de `:5155` y `:5194` para que pasara a P1): un jugador tiene 1 página con GPU. Además, los 2 síntomas piden un hilo bloqueado varios segundos (§3).
+
+### 2. (A): no como viene. Sí una comprobación local que falla claro
+- **La parte que repite la orden tras una reentrada: no.** Una reentrada con barco nuevo es un hecho que el e2e tiene que enseñar, no tragarse.
+  - Con (B), el origen desaparece de este test. Si aun así vuelve a pasar con 1 página, es una señal nueva, más seria: un hilo bloqueado más de 30 s con una sola página.
+  - AC-96 ya lo protege su Jest+socket, que no depende del ritmo de la CI.
+- **La parte que confirma la orden en el servidor: sí, pero en `danger-mark.spec.ts`, no en `sailTo`** (`e2e/net.ts`). `sailTo` lo usan muchos e2e, y cambiarlo justo antes del PR de la versión toca tests que hoy pasan. Así que, en este test:
+  - antes de la orden, la página está en `connected`;
+  - después de la orden, `me()` deja su punto;
+  - el id del barco propio no cambia entre `ready()` y el final.
+
+  Si algo de eso falla, el test cae en ese punto con el motivo («reentrada: ship-5 → ship-6», o «la orden no llegó al servidor»), con el volcado, y no 2 minutos después en otra espera.
+- **Llevarlo a `sailTo`, para toda la familia:** P3, en una 1.4.x. Dev enumera primero los e2e que lo usan y dice en cuáles cambia algo (la lección de O-255).
+
+### 3. Los 2 comportamientos del juego
+
+| Comportamiento | Decisión | Por qué | Destino |
+|---|---|---|---|
+| (i) Una orden dada con «Sin conexión» se pierde. Socket.IO la guarda y la manda antes del `join`, el servidor la descarta (`game-server.ts:210`), y además `disconnectPlayer` borra el destino (`world.ts:563`) | **Se acepta en la 1.4. Va al backlog como P3** | **No es silenciosa para el jugador:** el overlay «Sin conexión» se ve (AC-99, `:1357`). Al reconectar dentro del margen recupera su barco, quieto, y vuelve a dar la orden. Una orden descartada no gasta nada, porque el servidor no la aplica. En la e2e se dio por el gancho de depuración, no por la interfaz | **P3, en una 1.4.x. No frena.** (a) Con un estado distinto de `connected`, el cliente no envía ni guarda intenciones, así que al reconectar no sale ninguna antes del `join`. (b) Un e2e comprueba que, con el overlay, ni el clic ni los atajos (`1` a `4`, Espacio y los de E18) envían nada. El caso (c) del Jest de dev pasa a asertar 0 intenciones antes del `join`, y el mutante que vuelve a usar el búfer cae |
+| (ii) El panel del objetivo se va sin «Hundido» si el hilo de la página pasa ≥ 3,1 s sin frames durante el hundimiento | **Se acepta en la 1.4, sin backlog** | **Con el criterio de `:5194`, no es un defecto:** con frames de 300 ms (unos 3 fps), el panel enseña «Hundido» (el caso 1 del unitario de dev). Solo se pierde si la página no pinta en 3,1 s, por ejemplo con la pestaña en segundo plano. Y el hundimiento no queda sin respuesta: llegan el oro y la recompensa, y el barco desaparece (en las trazas, el oro pasa de 250 a 355 con el «105») | El caso 1 del unitario entra en el PR del arnés como guarda: con frames de 300 ms, el panel enseña «Hundido» antes de irse. Cae el mutante que borra la entidad al empezar el hundimiento. El caso 2 (3,5 s de bloqueo) queda como documentación del límite |
+
+### 4. Cómo se cierra O-193
+**Sigue en P2 hasta que entre el PR del arnés, y entonces se cierra.** No pasa a P3 entretanto: está en el bloque A, porque en la CI del PR de la versión un flaky cuenta contra él (`:4904`). Se cierra con los puntos 1, 3, 4 y 5 de `:5155`, ya concretados:
+1. **(B):** 1 test por tamaño (`desktop`, `portrait` y `landscape`), cada uno con su página, sin subir ningún plazo. El PR da el tiempo del test en la CI frente a los 3,3-5,1 min de hoy.
+2. **La comprobación local de §2,** con su control: un spec que corta el transporte tras `ready()` y reconecta pasados los 10 s cae en la comprobación, con el mensaje de reentrada. No cae en la espera de `:169`.
+3. **El volcado,** al fallar: los cambios de `ConnectionState` del cliente y las entradas y salidas del servidor del test.
+4. **Los 2 Jest de dev, en el mismo PR:**
+   - `ac96-guest-reconnect.test.ts`, con (a), (b) y (c) y su mutante;
+   - `o193-sink-frames.test.ts`, con su mutante (§3).
+5. **`danger-mark.spec.ts:153`, 10 de 10 con `--retries=0` en la CI** (§2 de «QA-99»).
+6. **La familia** (la lección de O-255, y el precedente de O-227, `:4556`, para no abrir una 3.ª página WebGL sin necesidad): el PR enumera los e2e que abren ≥ 3 páginas a la vez, y dice en cada uno si hace falta o si se parte. Partir los demás no entra en este PR, salvo que alguno haya caído por lo mismo.
+
+**Si el PR no llega antes del PR de la versión,** vale lo decidido en `:5157-5159` para una causa del arnés: el PR de la versión se abre con el volcado, y si el test cae, vuelve a producto antes del botón.
