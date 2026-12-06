@@ -5516,3 +5516,49 @@ Si alguna pasada válida no separa, vuelve a producto con los logs.
 
 - **`xp-hud.spec.ts:413`** (AC-152 en PvP, 3 páginas) **se queda como está:** necesita 3 jugadores y no ha caído. Si cae, se trata igual.
 - **La lista de `:5023` suma A12.** Bloquea la CI del PR de la versión, como A11.
+
+## Aceptación de QA-117 (#151: el arnés de estrés con la munición en su tope)
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-117.md` (PR #151, `8de3a64`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #151 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4).
+- **Se cierran O-300, O-304 y el cambio del bot de `:5397-5451`.** O-303 queda retirado.
+- **El umbral de «≥ 10 bots compran munición» se retiró con la reserva.** El cierre vigente es solo el 50 %.
+- **AC-142 no queda cerrado para la versión:** C3 lo vuelve a correr sobre el candidato. Lo que sí queda cerrado es el arnés con el que se corre.
+
+### 1. Lo que se acepta
+- **El #151 entero** (QA-117: 17 APROBADOS, 0 FALLAS y 0 NO VERIFICABLES):
+  - **el servidor no cambia:** el `git diff` de `src/` y `server/` sale vacío, y un usuario sin fila entra con `STARTER_STOCK`. Su mutante cae;
+  - **la reversión de la reserva es exacta:** `bot.ts` y `bot.test.ts` quedan como en `59d4d3a`, más el oro por mitad;
+  - **siguen O-300, O-304 y H2,** y caen los 8 mutantes de dev y los 9 de QA;
+  - **el humo previo** cumple las 3 condiciones de `:5436-5443`: el peor bot con 38, el 104,1 % y 199 rechazos de 2 claves;
+  - **la oficial 47615957691,** la única `official` sobre `8de3a64`, sale APROBADA: todas las cotas en verde, 0 órdenes perdidas, el peor bot con **39** usos, los 20 disparando 10 min y la fila en el primer frame de los 20;
+  - **los 2 controles separan:** la fuga sale RECHAZADA por memoria externa (14,7 MB) y el de órdenes descartadas por 280 pérdidas;
+  - **el cierre de `:5448`:** la 2.ª mitad tiene el **99,1 %** de las andanadas especiales de la 1.ª;
+  - **la CI 47614752491** sale en verde, con 0 flaky.
+- **La carga es la más pesada de las 5 oficiales** (QA-117 §12), pareja en los 10 minutos, que es lo que pedía la decisión:
+  - 906 usos, 1,6 veces los de `1196309`;
+  - 1 310 andanadas especiales, 2,5 veces, con 658 en la 1.ª mitad y 652 en la 2.ª;
+  - 132 NPC hundidos, 97 PvP y 111 compras.
+- **El APROBADO de `8de3a64` es el de AC-142 para ese SHA.** El de `59d4d3a` y la NO VERIFICADA de `74a2fc8` quedan como dato.
+
+### 2. El umbral de «≥ 10 bots compran munición»: retirado
+**Se confirma: quedó retirado con la reserva.**
+- Era el cierre del cambio de `:5317` (`:5330`). Ese cambio se sustituyó entero en `:5421`, y su cierre vigente es solo el 50 % (`:5448`).
+- Con 100 de calibrada y 100 de ligera, ningún bot se queda sin munición en 10 minutos. Por eso 0 compras de munición es lo esperado (`:5424`), no un defecto.
+- **La compra sigue en la carga por los poderes:** 108 `usePower` y 111 compras en la corrida, con los rechazos «sin cargas» que pide O-259.
+
+### 3. AC-142 y el PR de la versión
+**AC-142 no queda cerrado: el PR de la versión lo vuelve a correr en C3 sobre el candidato** (AC-289, paso 6, como AC-228, `:2473`), con este arnés y sus 2 controles.
+- **Lo que sí queda cerrado** es el arnés, y por eso deja de frenar el PR de la versión (`:5021`).
+- **En C3:**
+  - el veredicto sigue la regla de siempre;
+  - el 50 % se comprueba como dato (`:5340`);
+  - un NO VERIFICADO por ruido se relanza sobre el mismo SHA (`:4212-4213`).
+- **Un dato para C3** (observación 5): esta oficial arrancó con una carga de 1,9 frente a una cota de 2,0. Si en C3 sale NO VERIFICADO por ruido, no es un fallo del arnés: se aplica esa regla, con la espera de O-266.
+
+### 4. Las observaciones de QA-117 §13
+Las 2, 3 y 4 no frenan nada:
+- **2. Una corrida local marcada como `official`:** en el siguiente PR que toque `run.ts`, el informe dice «humo (fuera del runner)» cuando no corre en el runner. No afecta a la CI.
+- **3. La comprobación del primer frame no tiene unitario:** se acepta. La letra de 6 (a) (`:5432`) la cubre `seed.test.ts`, y en la corrida se ve en el log y en las cargas al cambiar de rol. Si un PR vuelve a tocar `run.ts`, se suma el unitario.
+- **4. `goldEarned` cuenta de menos** si en el mismo frame entran una recompensa y una compra: se acepta como dato. No cambia la conclusión: de 0 a 121 de oro en una mitad de PvP, frente a 375 a 829 en una de PvE.
