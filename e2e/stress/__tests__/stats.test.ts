@@ -1,5 +1,5 @@
 // Arnés de estrés: percentiles y pendiente por mínimos cuadrados (la de AC-91, que AC-142 usa para la memoria)
-import { bucket, percentile, slope, summarize } from '../stats';
+import { bucket, h1Closure, percentile, slope, summarize } from '../stats';
 
 describe('estadística del arnés de estrés', () => {
   test('percentil por rango más cercano sobre los valores ordenados', () => {
@@ -29,5 +29,14 @@ describe('estadística del arnés de estrés', () => {
     const times = [999, 1000, 1500, 1999, 2000, 3999, 4000];
     expect(bucket(times, 1000, 1000, 3)).toEqual([3, 1, 1]);
     expect(bucket(times, 1000, 1000, 3, [1, 2, 3, 4, 5, 6, 7])).toEqual([2 + 3 + 4, 5, 6]);
+  });
+
+  // #151, cierre de H1 (producto, 2026-12-06): los bots con ≥ 1 compra de munición y las andanadas especiales de los 20 en la
+  // 2.ª mitad frente a la 1.ª, en % (≥ 10 bots y ≥ 50 % para cerrar el cambio; no es parte del veredicto de AC-142)
+  test('h1Closure cuenta los bots con alguna compra de munición y da la 2.ª mitad de andanadas especiales en % de la 1.ª', () => {
+    const half = (specialVolleys: number, ammoPurchases: number) => ({ specialVolleys, ammoPurchases });
+    expect(h1Closure([[half(20, 0), half(10, 1)], [half(30, 1), half(5, 0)], [half(0, 0), half(0, 0)]])).toEqual({ botsWithAmmoPurchase: 2, specialVolleys: [50, 15], secondHalfPct: 30 });
+    expect(h1Closure([[half(0, 0), half(4, 0)]])).toEqual({ botsWithAmmoPurchase: 0, specialVolleys: [0, 4], secondHalfPct: null });
+    expect(h1Closure([[half(3, 0), half(1, 0)]]).secondHalfPct).toBe(33.3);
   });
 });
