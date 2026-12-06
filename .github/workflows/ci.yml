@@ -32,6 +32,33 @@ on:
         type: choice
         options: ['no', smoke, official, control]
         default: 'no'
+      # RAMA DESECHABLE de la -v2 del #153 (O-283 b y O-295; regla de las pasadas en la CI, «Aceptación y triaje de QA-99», §2).
+      # No se fusiona: se borra al acabar
+      flaky_spec:
+        description: '-v2 del #153: el spec (vacío: no corre)'
+        type: string
+        default: ''
+      flaky_grep:
+        description: '-v2 del #153: el título del test (-g)'
+        type: string
+        default: ''
+      flaky_project:
+        description: '-v2 del #153: el proyecto de Playwright'
+        type: choice
+        options: [desktop, mobile]
+        default: desktop
+      frame_ms:
+        description: '-v2 del #153: E2E_MIN_FRAME_MS (0: sin frenar)'
+        type: string
+        default: '0'
+      mutant:
+        description: '-v2 del #153: el mutante de scripts/ci/o153v2_mutants.py (vacío: sin mutar)'
+        type: string
+        default: ''
+      repeat:
+        description: '-v2 del #153: --repeat-each'
+        type: string
+        default: '1'
 
 # Por defecto solo lectura; el job de prod pide contents: write para el tag y la release
 permissions:
@@ -869,3 +896,64 @@ jobs:
           path: qa-artifacts/stress/
           if-no-files-found: warn
           retention-days: 7
+
+  # RAMA DESECHABLE de la -v2 del #153: 1 test, con --retries=0, en 1 runner, con el freno de frames y el mutante que se pidan.
+  # El log da el SHA, el modo y el resumen de Playwright
+  flaky-pass:
+    if: github.event_name == 'workflow_dispatch' && inputs.flaky_spec != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      EGL_PLATFORM: surfaceless
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: OpenGL por software de Mesa (llvmpipe)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
+      - name: Chrome, WebGL y Postgres del runner
+        run: |
+          google-chrome --version
+          pg_bin="$(printf '%s\n' /usr/lib/postgresql/*/bin | sort -V | tail -1)"
+          echo "PG_BIN=${pg_bin}" >> "$GITHUB_ENV"
+          npx tsx scripts/ci/webgl-renderer.ts | tee "$RUNNER_TEMP/webgl.txt"
+          grep -q llvmpipe "$RUNNER_TEMP/webgl.txt"
+      - name: El mutante y los tipos
+        env:
+          MUTANT: ${{ inputs.mutant }}
+          SPEC: ${{ inputs.flaky_spec }}
+          GREP: ${{ inputs.flaky_grep }}
+          PROJECT: ${{ inputs.flaky_project }}
+          FRAME_MS: ${{ inputs.frame_ms }}
+          REPEAT: ${{ inputs.repeat }}
+        run: |
+          echo "SHA ${GITHUB_SHA} · ${GITHUB_REF_NAME} · ${SPEC} «${GREP}» [${PROJECT}] · E2E_MIN_FRAME_MS ${FRAME_MS} · mutante ${MUTANT:-ninguno} · --repeat-each ${REPEAT} · --retries=0" | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum scripts/ci/o153v2_mutants.py
+          if [ -n "$MUTANT" ]; then python3 -I scripts/ci/o153v2_mutants.py . "$MUTANT"; fi
+          grep -rn "MUTANTE" e2e src || echo "(sin mutar)"
+          npm run typecheck
+      - name: Build de e2e
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
+          CLERK_SECRET_KEY: sk_test_solo_para_compilar
+        run: npm run build:e2e
+      - name: La pasada
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: sk_live_dummy
+          E2E_MIN_FRAME_MS: ${{ inputs.frame_ms }}
+          SPEC: ${{ inputs.flaky_spec }}
+          GREP: ${{ inputs.flaky_grep }}
+          PROJECT: ${{ inputs.flaky_project }}
+          REPEAT: ${{ inputs.repeat }}
+        run: |
+          echo "SHA ${GITHUB_SHA} · ${SPEC} · «${GREP}» · [${PROJECT}] · E2E_MIN_FRAME_MS=${E2E_MIN_FRAME_MS}"
+          npx playwright test "$SPEC" --project="$PROJECT" -g "$GREP" --repeat-each="$REPEAT" --retries=0 --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
