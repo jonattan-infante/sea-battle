@@ -5606,3 +5606,69 @@ Las 2, 3 y 4 no frenan nada:
 - **1. El texto del PR** dice que ningún e2e abre más de 2 páginas, y en su árbol `danger-mark.spec.ts:153` aún abre 3 hasta que entre el #159. Se corrige en el texto, sin commit, con la redacción de QA: «Con este PR y el #159, ningún e2e abre más de 2 páginas a la vez, salvo `:413`».
 - **2. El vertical depende del orden de los amarres** (`world.rng()` con la semilla 1): no es nuevo, porque el test de 4 páginas ya dependía de eso, y ahora lo explica su comentario. **Se acepta la propuesta de QA,** en el siguiente PR que toque `xp-hud.spec.ts`: antes del toque, comprobar que el punto de B cae dentro del viewport del observador, con un mensaje como «B fuera de la pantalla del observador». Solo mejora el diagnóstico, y no frena nada.
 - **3 y 4:** en §1.
+
+## QA-119 (#163: O-311): el test del cableado va en el mismo PR, y O-314
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-119.md` (PR #163, `b821707`). El id O-314 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #163 todavía no se fusiona.** Le falta 1 test, en un commit más del mismo PR. El código del juego no cambia.
+- **«El mutante» de la letra incluye el código de antes del PR.** Vale la lectura de QA.
+- **O-314 es P3** y se cierra con ese commit.
+- **La cabeza nueva no necesita otro QA completo** si solo añade el test (§3).
+- **Las 2 placas cortadas en la captura B de móvil se aceptan** (§4).
+
+### 1. Qué cubre «el mutante que vuelve a `Math.random()`»
+- **Cubre cualquier punto del camino del número pintado en una escena sintética,** no solo el dado. Ese camino es `overlays.ts:724` → `runtime.ts:1183` → `SyntheticSource.numberJitter`.
+- **Por qué:**
+  - O-311 pide que la captura salga igual en cada corrida (`:5103`), y eso depende de lo que se pinta, no de lo que devuelve una función suelta;
+  - el bug estaba en `overlays.ts`. El mutante que devuelve esa línea, m9, es al pie de la letra el que «vuelve a `Math.random()`»;
+  - hoy sobrevive en Jest, y en el navegador el build con m9 y m10 mueve la rasa hasta 13 px entre corridas (QA-119 §3.2 y §4).
+- **La letra era ambigua, y es de producto:** pedía comparar «el mismo jitter» de 2 escenas, sin decir que fuera el del número pintado. Dev cumplió esa mitad.
+- **m11 también entra** (en partida, sin jitter). La decisión de O-311 dice «en partida sigue igual» (`:5103`), y ningún test lo guarda.
+- **El RECHAZADO de C1 se mantiene** hasta que entre el test. Se aceptan ya C2, C3 y C4, la partida sin cambios y el alcance.
+
+### 2. O-314
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-314 | P3 | P3, **en el #163** | **Se acepta la propuesta de QA.** Un test pasa por `FloatingTextLayer` y por `GameRuntime.numberJitter`, y comprueba 2 cosas: (a) 2 escenas con la misma semilla ponen los números en la misma x, sin llamar a `Math.random`; (b) con una fuente sin `numberJitter`, sale la fórmula de partida, con 1 tirada por número. Es P3 porque el código de hoy es correcto y el jugador no ve nada distinto | El dev del #163, en un commit aparte. `qa119-wiring.test.ts` (`qa-artifacts/qa119/scripts/`) sirve de punto de partida | m9, m10 y m11 caen por aserción con los tests del repo, y la base pasa |
+
+### 3. Lo que hace falta para aceptar la cabeza nueva
+1. **`git diff b821707 <cabeza nueva>` solo toca tests de `src/client/__tests__/`** y, si hace falta, la lista de tests de `TECH-ARCHITECTURE.md`. QA lo lee.
+2. **QA repite solo m9, m10 y m11,** con los tests del repo y sin su `qa119-wiring.test.ts`. Los 3 caen por aserción.
+3. **La CI de la cabeza nueva sale completa en verde a la primera** (decisión 8, `:3565`), con la regla de los flaky ajenos (`:4056`).
+
+- **Las capturas y los demás mutantes no se repiten.** Valen los de `b821707`, con una condición: si el commit cambia `number-jitter.test.ts` en vez de añadir casos, QA repite también m1 a m8, m12 y m13.
+- **Si el diff toca algo más** (`src/` fuera de los tests, o `capture-pertrechos.spec.ts`), esta vía corta no vale: se repiten las 3 capturas de móvil y la de escritorio.
+- **Con los 3 puntos, el #163 queda aceptado** sin otra vuelta a producto, y el lead lo fusiona (B4). Se cierran O-311 y O-314.
+
+### 4. Las placas cortadas en la captura B de móvil: se aceptan
+- **Se confirma:** la de la Capitana Morgana pierde 12,0 px y la del Mercante, 1,7 px (QA-119 §6). No cambia nada.
+- **Por qué:**
+  - la lámina B compara las 4 andanadas y su número de daño (`ART-DIRECTION.md:2284`). El barco propio y el pirata, que son los del duelo, salen enteros y con su placa;
+  - la placa de la Capitana Morgana se compara en la captura A, que no cambia;
+  - el corrimiento de 23 px deja el número entero con cualquier tirada. Uno más corto volvería a depender de la semilla.
+- **En C3,** QA no abre hallazgo por esas 2 placas. Sí lo abre si se corta un número, el barco propio, el pirata o la placa de uno de los 2.
+
+**Las observaciones de QA-119 §8:**
+- **1.** El texto del PR se corrige sin commit: son 12,0 px y no «unos 10», y el corte de la lámina es el del recorte de su panel.
+- **2.** Un `expect` de ≥ 8 px en la captura B: se acepta, en el siguiente PR que toque `capture-pertrechos.spec.ts`. No va en este commit, porque obligaría a repetir las capturas.
+- **3.** Un foco más corto: no.
+
+### 5. La lista de `:5023`, al 2026-12-06
+*Dato del lead, sin QA. Producto no tiene `gh` y no lo ha comprobado.*
+- **Ya en la v2:** #147, #148, #151, #155, #156, #159, #160 y #161 (el rebase del #154). Con eso quedan hechos A3 a A7, A9, A11, A12 y B1, y se cierran O-193 y AC-277 (c).
+- **Lo que falta antes del PR de la versión:**
+
+| Qué | Espera a | Cita |
+|---|---|---|
+| **[J]** El scope `workflow` del token de `gh` de Jonattan | Jonattan | — |
+| #162 (el rebase del #152, con la CI en verde) | El scope `workflow` | `:5351` |
+| #158 (O-267 y O-268; A10), rebasado | El #162 | `:5163` |
+| La `-v2` del #153, con O-312 | El #162 y su QA | `:5367` |
+| **[J]** A1 y A2: el usuario `sb_backup_ro` con su secreto, y la clave pública de age | Jonattan | `:5023` |
+| #150 (AC-236), con los 3 `expect` de m12, Q1 y Q4 | A1 y A2, el #158 y su QA | `:5128`, `:5201` |
+| La tanda de evaluadores de AC-277 (a) y (b) (B3) | Nada: ya tiene el #147 y el #161 en la v2 | `:4432` |
+
+- **El #163 no es puerta:** O-311 es P3 y no frena C3 (`:5105`). Si llega antes del PR de la versión, entra.
+- **HIPÓTESIS, para que el lead la compruebe:** el #158 y el #150 también cambian `ci.yml` (QA-114 §4.10), así que es probable que su fusión pida el mismo scope `workflow`.
