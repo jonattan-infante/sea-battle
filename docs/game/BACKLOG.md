@@ -5277,3 +5277,65 @@ Las 2 protegen veredictos de la versión. La 1 protege que una oficial de AC-142
 6. **La familia** (la lección de O-255, y el precedente de O-227, `:4556`, para no abrir una 3.ª página WebGL sin necesidad): el PR enumera los e2e que abren ≥ 3 páginas a la vez, y dice en cada uno si hace falta o si se parte. Partir los demás no entra en este PR, salvo que alguno haya caído por lo mismo.
 
 **Si el PR no llega antes del PR de la versión,** vale lo decidido en `:5157-5159` para una causa del arnés: el PR de la versión se abre con el volcado, y si el test cae, vuelve a producto antes del botón.
+
+## La oficial del #151 sobre `59d4d3a`: APROBADO válido, pero H1 no actúa y la 2.ª mitad corre casi sin pertrechos
+*Lo decide producto el 2026-12-06, a pregunta del lead, con el informe de dev, sin QA: `qa-artifacts/o151/corridas.md`, `diagnostico.md`, `diagnostico-tablas.md` y `humo/resumen.md`. Las corridas son la oficial 47609085348, el control de fuga 47609087822 y el de órdenes descartadas 47609090567. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La oficial sobre `59d4d3a` vale: es el APROBADO de AC-142 para ese SHA, y no se reetiqueta.**
+- **Pero el #151 no pasa a QA tal cual.** H1, como lo escribió producto, no actúa nunca, y por eso en los minutos 6 a 10 los 20 bots casi no usan pertrechos. Es un hueco en lo que mide la corrida, más serio que el margen del peor bot.
+- **Se corrige H1 en el mismo PR,** y se lanzan otra vez la oficial y los 2 controles.
+- **El mínimo no cambia.** El cambio hace la prueba más dura, no más blanda.
+
+### 1. Lo que vale de esta tanda
+- **La oficial 47609085348 cumple la letra:** todas las cotas en verde, 0 órdenes perdidas, el peor bot con 10 usos y los 20 disparando (`corridas.md:7`). Es una corrida oficial de ese SHA (§3 de «QA-97», `:4211`), y su APROBADO no se descarta.
+- **Los 2 controles separan:**
+  - el de fuga sale RECHAZADO por memoria externa (14,5 MB, frente a una cota de 10);
+  - el de órdenes descartadas, por 256 pérdidas (O-304 b).
+- **El diagnóstico confirma las 2 HIPÓTESIS de `:4989-4991`:**
+  - **H1:** 0 compras de munición en 120 de 120 bots de 6 corridas, y los 10 bots que empiezan en PvP llegan al cambio de rol con 0 de calibrada y 0 de ligera;
+  - **H2:** de 2,5 a 9,5 andanadas especiales por cada especial cargada en PvP.
+
+  Dev aplicó los 2 cambios, como decía la letra para un artefacto sin las cargas. Los 4 mutantes caen, 68 de 68 en `bot.test.ts`.
+
+### 2. Lo que no vale todavía: H1 no actúa, y la 2.ª mitad no representa la 1.4
+- **H1 no se activó ni una vez en la oficial,** y 2 veces en el humo (`corridas.md:28` y `:36`). **El error es de la letra de producto, no de dev.**
+  - La letra decía «con ≥ 300 de oro, su siguiente compra es un lote de la última especial que gastó, antes que los poderes» (`:4997`).
+  - Pero el bot repone los poderes en cuanto tiene 200 (`RESTOCK_FROM_GOLD`, `bot.ts:70`). El oro se va en lotes de 100 antes de llegar a 300, así que la prioridad sobre los poderes nunca llega a decidir nada.
+  - Dev lo implementó al pie de la letra. **Producto corrige lo suyo.**
+- **Cuando H1 sí actúa, funciona.** En el humo, los 2 bots que compraron munición en la 2.ª mitad (el 03 y el 08) dan 17 y 9 usos en esa mitad, frente a 4 los demás de su grupo (`humo/resumen.md:143` y `:148`).
+- **El dato que cambia la decisión: en los minutos 6 a 10, los 20 bots casi no usan pertrechos.**
+  - En la oficial, los que empiezan en PvP hacen de 1 a 5 usos en la 2.ª mitad, todos `usePower`, sin ningún `selectAmmo` ni andanada especial. Los que empiezan en PvE hacen de 1 a 3, y acaban todos sin especiales (`corridas.md:23-27`).
+  - En el humo pasa lo mismo: 15 de los 20 bots lanzan 0 andanadas especiales en la 2.ª mitad (`humo/resumen.md:141-160`).
+- **Por qué importa más que el margen:** las cotas de deriva comparan mitades. La memoria externa compara los minutos 8 a 10 con los 3 a 5, la CPU los 9 y 10 con el 1 y el 2, y la pendiente del heap mide de 5 a 10 (AC-142, `:1273-1274`). Hoy comparan media corrida con pertrechos con media sin ellos. **Una fuga ligada a las andanadas especiales dejaría de crecer en la ventana que la tiene que ver.** El mínimo por bot sumaba los 10 minutos y no lo veía. O-259 pedía que «la corrida represente la carga de la 1.4» (`:3953`), y eso no se cumple en la 2.ª mitad.
+- **Por qué no es elegir el resultado:**
+  - el veredicto de `59d4d3a` se queda como está;
+  - el mínimo y la cuenta no cambian;
+  - el cambio hace que el bot haga lo que ya se decidió, que es reponer la munición que gastó;
+  - y la prueba sale más exigente, no más fácil.
+
+### 3. La decisión
+1. **H1, corregido.** Mientras el bot no tenga ni calibrada ni ligera, el oro se reserva para un lote de la última especial que gastó:
+   - **no compra poderes,** ni va al puerto a por ellos con 200, hasta haber comprado ese lote;
+   - con ≥ 300 de oro y sin objetivo, va al puerto a comprarlo;
+   - si está en el puerto (al zarpar tras hundirse, o tras otra compra) y tiene ≥ 300, lo compra antes que nada.
+
+   Con alguna especial en stock, el orden de hoy no cambia. **Es lo que haría un jugador** que quiere seguir disparando munición especial, y es la regla de O-259 («compra un lote de lo que gastó», `:3953`) con la prioridad que el bot de AC-288 ya tiene (`:3169`).
+2. **Lo demás del #151 se queda:** H2 (la munición por distancia y 1 `selectAmmo` cada 10 s), la retirada de O-303, el informe por mitades, O-300 y O-304.
+3. **Criterio del cambio** (se suma a la (a) de `:5007`):
+   - (a') **Un unitario:** un bot sin especiales, con 200 a 299 de oro, un poder gastado y sin objetivo, no va a comprar poderes. Con ≥ 300 va a por el lote de munición. En el puerto, con ≥ 300, compra el lote antes que los poderes. Con especiales en stock, sigue el orden de hoy.
+   - (b') **El mutante** que deja la reposición de poderes a 200 por delante de la reserva (el código de `59d4d3a`) cae en (a').
+4. **Una oficial nueva sobre la cabeza nueva, con los 2 controles** (`:4217`), en el runner de GitHub. El veredicto de AC-142 sigue la misma regla: cada bot da ≥ 10 usos, y los 20 disparan ≥ 8 min.
+5. **Para cerrar el cambio de H1** (no es parte del veredicto de AC-142, que no cambia), en esa oficial:
+   - ≥ 1 compra de munición en al menos 10 de los 20 bots;
+   - **las andanadas especiales de los 20 en los minutos 6 a 10 suman ≥ 50 % de las de los minutos 1 a 5.** Así, las ventanas de deriva comparan cargas parecidas.
+
+   Si la oficial sale APROBADA y alguna de las 2 no se cumple, el cambio no hace su trabajo: vuelve a producto con las cifras por mitad, antes de QA. El APROBADO de ese SHA sigue valiendo.
+6. **Si algún bot da menos de 10,** vuelve a producto a la primera (la excepción de O-259, `:4215`).
+7. **Este es el último ajuste del bot antes de la versión** (decidido antes de medir):
+   - si la oficial nueva cumple los puntos 4 y 5, el #151 pasa a QA tal cual, sin más ajustes por margen;
+   - en C3, la oficial de la versión usa este mismo arnés. Si da NO VERIFICADO por pertrechos, vuelve a producto con las cifras por mitad, como dice la regla.
+
+### 4. Para C3 y el CHANGELOG
+- **El 50 % del punto 5 va también al informe de la oficial de la versión (C3), como dato que QA comprueba.** Si no se cumple, vuelve a producto antes del botón, con las cifras por mitad. No es un NO VERIFICADO automático: es la misma salvaguarda, sin cambiar el veredicto de AC-142.
+- **El #151 sigue antes del PR de la versión** (`:5021`), y no frena los demás PR.
