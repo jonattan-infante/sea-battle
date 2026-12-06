@@ -5672,3 +5672,96 @@ Las 2, 3 y 4 no frenan nada:
 
 - **El #163 no es puerta:** O-311 es P3 y no frena C3 (`:5105`). Si llega antes del PR de la versión, entra.
 - **HIPÓTESIS, para que el lead la compruebe:** el #158 y el #150 también cambian `ci.yml` (QA-114 §4.10), así que es probable que su fusión pida el mismo scope `workflow`.
+
+## AC-277 (a) y (b): la escena, la pregunta y las 40 llamadas de la tanda (B3)
+*Lo decide producto el 2026-12-06, a pregunta del lead, con el diagnóstico de QA sobre `0f51f44` (`qa-artifacts/ac277-tanda/qa/diagnostico/`), antes de generar el material y de medir nada. Precisa la letra de AC-277 (`:3152`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Lucía va sin poder.** Es una decisión de la escena de prueba, no de arte: la lámina A no cambia.
+- **La instrucción suma la pregunta de los poderes,** con el texto de QA. Sin ella, (a) no se podía puntuar.
+- **La tanda son 8 imágenes y 40 llamadas:** la mezcla (20), la familia (10) y la clase (10).
+- **El visto bueno de Jonattan no cubre esas 40.** Se lo pide el lead, y sin él no se lanza nada.
+- **Antes de lanzar falta 1 PR de dev:** las 3 escenas con poderes y la guarda de `evaluadores.py`, que `:2715` pedía «antes del próximo lote» y no está hecha.
+
+**Correcciones de producto:**
+- `:5141` y `:5671` decían que a la tanda no le faltaba nada. Es falso: faltan la escena, la pregunta, la guarda y el permiso para el número real de llamadas.
+- `:4432` daba por cumplido el visto bueno a «5 evaluadores» sin decir cuántas llamadas eran. El protocolo pide 5 agentes nuevos **por imagen** (AC-72, punto 3, `:1129`).
+
+### 1. La escena de la mezcla
+Es la de AC-194 (d) (`e2e/capture.spec.ts:665`), en 1440×900 y 390×844, en color y en grises, con los poderes y el objetivo que pide AC-277:
+
+| Barco | Poder | Para qué está |
+|---|---|---|
+| El propio (Bergantín sin familia) | Viento y Pólvora | Los 2 a la vez, como en la lámina A |
+| Capitana Morgana (Navío británico) | Viento | El par de color del mercante |
+| Rodrigo (Fragata española) | Pólvora | El par de color del pirata |
+| **Lucía (Goleta sin familia)** | **Ninguno** | Ver si alguien marca un barco de más |
+| Pirata, seleccionado como objetivo | Ninguno | Los 5 elementos de AC-72 |
+| Mercante | Ninguno | Los 5 elementos de AC-72 |
+
+- **Por qué Lucía, sin poder:**
+  - la letra pide «otro jugador con Viento» y «otro con Pólvora», que son Morgana y Rodrigo. No pide los últimos 3 s en (a): son de (c), que ya está hecho (`:5140`);
+  - en la fase apagada, el efecto baja a 0,25 a propósito (D133) y en el juego parpadea. En una imagen fija se mediría ese instante, no el poder;
+  - sin un jugador sin poder, quien respondiera «todos los jugadores» acertaría.
+- **Los poderes van fijos,** fuera de los últimos 3 s.
+- **El HUD dice lo mismo que el barco propio** (la regla de `:2721`, aplicada a los poderes, porque ahora se pregunta por ellos): en la captura, las ranuras de Viento y de Pólvora salen activas. En la captura de hoy salen sin activar y con ×1, lo que contradiría al barco.
+- **El objetivo:** basta el anillo, y que el JSON de cajas marque al pirata como seleccionado. En el diagnóstico, `selectedId` sale `null` (`escaparate.log:32`). El panel del objetivo no es obligatorio: sin él, la prueba es más difícil, no más fácil.
+- **«Balandra» en el panel propio se queda** (O-D106-8). `:2703` decía que se arreglaba si la escena se rehacía, y producto lo cambia: en la mezcla nadie pregunta por la clase, ninguna de las 20 respuestas anteriores la usó, y la lámina A lleva ese mismo panel (O-167).
+
+### 2. La instrucción y la puntuación de la mezcla
+**El texto que se lanza, literal:**
+
+> Es una captura de un juego de barcos para navegador. En el juego hay 2 poderes de 15 s: Viento a favor y Pólvora fina. Mírala una vez y di en qué celda de la rejilla está cada uno de estos 5: el barco que controlas, otro jugador, un pirata, un mercante y el barco seleccionado como objetivo. Un mismo barco puede ser más de uno de la lista. Di también en qué celda está cada barco que lleva un poder activo, y cuál o cuáles lleva. Si no lo sabes, responde "no sé". Responde cada celda como columna-fila, con los números de los márgenes; por ejemplo, 5-3 es la columna 5, fila 3
+
+- **«Una sola línea más» (`:3152`) se quedaba corta, y la letra era de producto:** nombraba los poderes, pero nadie preguntaba por ellos. La pregunta no dice cuántos barcos llevan poder ni cómo se ven.
+- **Una sola respuesta sirve para (a) y para (b), y cada una se puntúa aparte.** Fallar los poderes no suspende los 5 elementos, ni al revés. Preguntar las 2 cosas a la vez hace la prueba más difícil, no más fácil.
+
+| Parte | Acierta quien | Umbral |
+|---|---|---|
+| (b), los 5 elementos | Pone los 5 en su celda (AC-72, punto 5). Quien pone «un pirata» o «un mercante» en una celda que solo es de un jugador falla (ART-DIRECTION `:2109`) | ≥ 4 de 5 en cada una de las 4 imágenes |
+| (a), los poderes | Nombra los 3 barcos potenciados y ninguno más, cada uno con sus poderes exactos: el propio, Viento y Pólvora; Morgana, Viento; Rodrigo, Pólvora. Un poder de más o de menos es fallo | ≥ 4 de 5 en cada una de las 4 imágenes |
+
+- **Valen** «Viento» y «Pólvora» sin el apellido. Si la respuesta dice «el barco que controlas lleva…», o usa el nombre de la placa, vale la celda que dio para ese barco en la misma respuesta.
+- **Lo demás,** como en las reglas del lote (`:2561-2567`) y la del formato (`:2571`).
+
+### 3. La familia y la clase en (b): 2 pruebas propias, recortadas
+
+| Opción | Llamadas | Qué demuestra |
+|---|---|---|
+| Solo la mezcla | 20 | (a), los 5 elementos, AC-194 (d) y la relación de AC-165. **No** la familia ni la clase: nadie pregunta por ellas |
+| **La mezcla, la familia y una flota (elegida)** | **40** | Todo (b) |
+| Las pruebas propias enteras | 100 | Lo mismo, y repite lo que los poderes no cambian |
+
+| Prueba | Imágenes | Llamadas | Qué cambia frente a la de la 1.3 |
+|---|---|---|---|
+| Mezcla: (a), AC-72, AC-194 (d) y AC-165 (relación) | 4 | 20 | §1 y §2 |
+| Familia: AC-194 (c) | 2: las 2 disposiciones, 1440×900 a DPR 2, en color | 10 | Los 6 barcos, con los 2 poderes |
+| Clase: AC-165 (clases) | 2: la flota **británica**, 1440×900 y 390×844, en grises | 10 | Los 5 barcos, con los 2 poderes |
+| **Total** | **8** | **40** | |
+
+- **La familia hace falta porque el Viento toca lo que la distingue:** tiñe las velas y el blanco de las banderas (O-168, `:3199`). La regla que dice que el casco no cambia, VFX-27, sigue sin medir (QA-90 `:108` y `:186`), así que no puede sustituirla.
+- **La clase hace falta porque el halo rodea el casco,** y se ve en grises (D131). El riesgo está en 390×844.
+- **Solo la flota británica,** elegida antes de medir: es la única que falló en la 1.3 (`clases-mobile-gb`, 2 de 5, `:1544`), así que es la de menos margen. El poder añade lo mismo a los 3 aspectos. Que el resultado valga para la española y para la sin familia es una **extrapolación de producto**, no una medida.
+- **La relación de AC-165 no se repite:** la mezcla ya lleva un Navío potenciado como «otro jugador», junto a un pirata y un mercante.
+- **Los 2 poderes a la vez** son el peor caso: el tinte y los 2 halos.
+- **Las tiras de referencia van sin poderes,** porque el jugador aprende las familias y las clases así, en la tienda.
+- **La instrucción** es la de ART-DIRECTION `:2110` para la familia y la de `:1765` para la clase, palabra por palabra, con esta frase delante: «En el juego hay 2 poderes de 15 s: Viento a favor y Pólvora fina.». Los umbrales son los suyos.
+- **VFX-27 y VFX-28 no frenan la tanda (P3):** aproximan lo que la tanda mide directamente, como AD-37 (b) (`:2683`). Si una prueba falla, QA las mide primero, para el diagnóstico.
+
+### 4. Lo que trae el PR de dev
+
+| Qué | Se cierra con |
+|---|---|
+| Las 3 escenas con poderes, en `e2e/capture.spec.ts`. Las de hoy no cambian | (1) `rejilla.py --estricto` sale con 0 y sin avisos en las 6 capturas: 2 de la mezcla, 2 de la familia y 2 de la flota británica. De ellas salen las 8 imágenes, porque la mezcla va en color y en grises. (2) En la mezcla, **ningún par de los 6 barcos comparte celda**, aunque sean del mismo rol, y las celdas salen por barco: (a) se puntúa por barco. (3) El test afirma los poderes de cada barco, la fila de poder en las 3 placas potenciadas y en ninguna más, las 2 ranuras del HUD activas y con > 3 s, y el pirata como único objetivo |
+| La guarda de `scripts/qa/evaluadores.py` (O-D106-7, `:2715`) | Un manifiesto que apunta a `qa-artifacts/rejilla/` sale con error, con 0 llamadas y el nombre del archivo. Con el material en la carpeta del lote, el dry-run sale como hoy |
+
+- **Pista para dev, por lectura:** `SyntheticSource.update` solo reescribe los poderes de los barcos que los traen en su spec (`synthetic-scene.ts:163-170`). La galería no los trae, así que `placeGallery` podría ponerlos, como hace con el nombre y el nivel, sin tocar `src/`.
+- **QA** lee el PR y mira las imágenes **antes** de pedir ninguna llamada.
+
+### 5. El permiso y el lote
+- **Lo que hay que pedirle a Jonattan:** **40 llamadas** con `claude-sonnet-5-5`, 5 agentes nuevos por cada una de las 8 imágenes. **Entre 1,1 y 2,2 USD,** estimado con las tandas de la 1.3: 100 llamadas costaron 2,85 y 5,61 USD (QA-78 `:517` y `:330`).
+- **Si autoriza menos,** se lanza solo la mezcla (20). La familia y la clase quedan NO VERIFICADAS, (b) no se cierra y vuelve a producto.
+- **Las reglas del lote** son las de `:2561-2567`: un solo commit, el mismo modelo, el material en su carpeta, y se acepta lo que salga. No se relanza ninguna imagen por su resultado.
+- **Si algo falla:** si es la familia por la bandera, la salida es la de O-168. En lo demás, va a `game-ux` con las respuestas, y producto decide antes de otro lote, que pide otro permiso.
+- **El resultado vale para el candidato** si entre el commit del lote y él no cambia nada de lo que se ve en las imágenes: los barcos, los efectos de los poderes y las placas. QA lo lee en C3.
+- **B3 (`:5049`) queda así:** el PR de §4, su QA, el permiso de Jonattan y la tanda. Sigue antes del PR de la versión.
