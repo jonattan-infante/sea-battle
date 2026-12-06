@@ -97,6 +97,7 @@ export interface OverlayHost {
   serverTime(): number;
   reload(): ReloadState;
   ownAmmo(): { ammo: AmmoId; stock: number }; // 1.4 (D138): la munición cargada del barco propio y sus andanadas
+  numberJitter(): number; // VFX-SPEC §9: el jitter horizontal de un número nuevo, en ±DAMAGE_TEXT.jitterPx (O-311)
 }
 
 // D134: la fila de poderes de la placa nombra cada poder con palabra («Viento», «Pólvora»), en el orden de las teclas 1 y 2
@@ -720,7 +721,7 @@ export class FloatingTextLayer {
     this.lastByKey.set(key, { t: now, n });
     item.active = true;
     item.x = x; item.y = y; item.z = z;
-    item.jitter = (Math.random() * 2 - 1) * DAMAGE_TEXT.jitterPx;
+    item.jitter = this.host.numberJitter();
     item.stack = n * DAMAGE_TEXT.stackPx;
     item.start = now;
     item.end = now + duration;

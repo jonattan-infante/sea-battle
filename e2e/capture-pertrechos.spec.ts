@@ -217,6 +217,18 @@ test.describe('Capturas de pertrechos @capture', () => {
         await shot(page, vp, 'A-potenciado');
         await thaw(page);
 
+        // O-311: en B, el foco se corre lo justo para que el número del pirata salga entero con cualquier jitter (en 390×844 el
+        // pirata queda a ~37 px del borde derecho, y el número de la Pólvora mide 74). En escritorio no se mueve. A se queda
+        // como estaba: la placa de la Capitana Morgana, que es lo que enseña, va a 11 px del borde izquierdo
+        const framed = await page.evaluate(() => {
+          const rt = window.__SEA_BATTLE__!.runtime();
+          const scene = (window as unknown as { __scene: { focus: { x: number }; frameShip(id: string, view: { w: number; ppm: number }): void } }).__scene;
+          const x0 = scene.focus.x;
+          scene.frameShip('pirate', { w: rt.viewW, ppm: rt.targetPpm() });
+          return { dx: scene.focus.x - x0, ppm: rt.targetPpm() };
+        });
+        console.log(`B ${vp.name}: el foco se corre ${framed.dx.toFixed(2)} m (${(framed.dx * framed.ppm).toFixed(1)} px CSS) para el número del pirata (O-311)`);
+
         const types = [
           { name: 'rasa', am: undefined, pf: false },
           { name: 'calibrada', am: 'c', pf: false },
@@ -242,6 +254,18 @@ test.describe('Capturas de pertrechos @capture', () => {
             await page.waitForTimeout(i.ms);
             await freeze(page);
             await shot(page, vp, `B-${t.name}-${i.name}`);
+            if (i.name === '3-impacto') {
+              // O-311: la cifra y su caja (con el barril) en el frame congelado de la captura, y lo que queda hasta el borde derecho
+              const nums = await page.evaluate(() =>
+                [...document.querySelectorAll<HTMLElement>('[data-float]')]
+                  .filter((e) => e.style.display === 'block')
+                  .map((e) => {
+                    const r = e.querySelector('.wo-float__rise')!.getBoundingClientRect();
+                    return { text: e.textContent ?? '', left: r.left, right: r.right, edge: document.documentElement.clientWidth - r.right };
+                  })
+              );
+              console.log(`B ${vp.name} ${t.name} 3-impacto: ${nums.map((n) => `«${n.text}» de x ${n.left.toFixed(1)} a ${n.right.toFixed(1)} px CSS, a ${n.edge.toFixed(1)} del borde derecho`).join('; ') || 'sin número'}`);
+            }
             await thaw(page);
           }
         }
