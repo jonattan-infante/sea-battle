@@ -88,9 +88,10 @@ export const describeStats = (c: CadenceStats | null | undefined): string =>
     ? 'sin frames'
     : `${(c.okShare * 100).toFixed(1)} % del tiempo en frames de ≤ ${CADENCE_MAX_MS} ms (vara ≥ ${CADENCE_OK_SHARE * 100} %), p50 ${c.p50} / p90 ${c.p90} / máx. ${c.max} ms, ${c.fps} fps, ${c.intervals} intervalos`;
 
-// El veredicto de un @gpu en el runner macOS (AC-235 d, decisión 4, con la vara única de O-280): verde si pasa; si cae, NO
-// VERIFICADO por cadencia si su ventana no pasa la vara, y rojo de verdad si la pasa. Un rojo sin cadencia medida (cayó
-// antes de pintar un frame) cuenta como rojo: no se tapa ningún fallo
+// El veredicto de un @gpu en el runner macOS (AC-235 d, decisión 4, con la vara única de O-280): verde si pasa; si cae en una
+// aserción, NO VERIFICADO por cadencia si su ventana no pasa la vara, y rojo de verdad si la pasa. Un rojo sin cadencia medida
+// (cayó antes de pintar un frame) cuenta como rojo: no se tapa ningún fallo. Uno que no acaba, porque agota su tiempo o se
+// interrumpe, es rojo también sin la vara (O-322; BACKLOG, «O-322: un @gpu que agota su tiempo es un rojo»)
 //
 // O-312 (QA-112 §7; BACKLOG, «Aceptación de QA-111 (#152), rechazo de QA-112 (#153) y triaje de O-312», §3): uno que pasa con una
 // medida anotada como NO VERIFICADA no es un verde sin más. El tipo de la anotación dice su caso, y quien anota lo elige:
@@ -99,6 +100,7 @@ export const describeStats = (c: CadenceStats | null | undefined): string =>
 // y cualquier otro «NO VERIFICAD…» es del (ii): lo que no dice su caso no cuenta como verificado
 export const NOT_VERIFIED_MS = 'NO VERIFICADA en ms';
 export const NOT_VERIFIED = 'NO VERIFICADA';
+export const TIMEOUT_RED = 'rojo: agotó el tiempo, sin la vara';
 export const FRAMES_VERIFIED = 'verificado en frames';
 export const NOTE_NOT_VERIFIED = 'NO VERIFICADO por anotación';
 export interface Note {
@@ -108,7 +110,7 @@ export interface Note {
 export const notVerifiedNotes = (notes: Note[]): { text: string; inFrames: boolean }[] =>
   notes.filter((n) => n.type.startsWith('NO VERIFICAD')).map((n) => ({ text: n.description ?? n.type, inFrames: n.type === NOT_VERIFIED_MS }));
 
-export type GpuVerdict = 'verde' | 'saltado' | typeof FRAMES_VERIFIED | typeof NOTE_NOT_VERIFIED | typeof CADENCE_NOT_VERIFIED | 'rojo' | 'rojo sin cadencia';
+export type GpuVerdict = 'verde' | 'saltado' | typeof FRAMES_VERIFIED | typeof NOTE_NOT_VERIFIED | typeof CADENCE_NOT_VERIFIED | typeof TIMEOUT_RED | 'rojo' | 'rojo sin cadencia';
 export function gpuVerdict(status: string, expectedStatus: string, c: CadenceStats | null | undefined, notes: Note[] = []): GpuVerdict {
   if (status === expectedStatus) {
     if (status === 'skipped') return 'saltado';
@@ -117,9 +119,11 @@ export function gpuVerdict(status: string, expectedStatus: string, c: CadenceSta
     return pending.every((n) => n.inFrames) ? FRAMES_VERIFIED : NOTE_NOT_VERIFIED;
   }
   if (!c || !c.intervals) return 'rojo sin cadencia';
-  return passesCadence(c) ? 'rojo' : CADENCE_NOT_VERIFIED;
+  if (passesCadence(c)) return 'rojo';
+  if (status === 'failed') return CADENCE_NOT_VERIFIED;
+  return status === 'timedOut' ? TIMEOUT_RED : 'rojo';
 }
-export const isRed = (v: GpuVerdict) => v === 'rojo' || v === 'rojo sin cadencia';
+export const isRed = (v: GpuVerdict) => v === 'rojo' || v === 'rojo sin cadencia' || v === TIMEOUT_RED;
 
 // Lo que e2e/gpu-cadence.ts deja de cada @gpu: el adjunto del informe JSON y la línea del log
 export const CADENCE_ATTACHMENT = 'cadence';

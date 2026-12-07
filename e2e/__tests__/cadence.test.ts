@@ -2,7 +2,7 @@
 // del tiempo de la ventana en frames de ≤ 34 ms) y el veredicto de un @gpu
 import fs from 'fs';
 import path from 'path';
-import { CADENCE_MAX_MS, CADENCE_NOT_VERIFIED, CADENCE_OK_SHARE, cadenceStats, describeStats, entryFrameGaps, gpuVerdict, isRed, passesCadence } from '../cadence';
+import { CADENCE_MAX_MS, CADENCE_NOT_VERIFIED, CADENCE_OK_SHARE, cadenceStats, describeStats, entryFrameGaps, gpuVerdict, isRed, passesCadence, TIMEOUT_RED } from '../cadence';
 import { FPS30_MS } from '../frame-rule';
 
 // La muestra de 2 modos de O-280 (b): 1 de cada 3 intervalos de 100 ms y el resto de 16,7 (el patrón del runner macOS,
@@ -65,15 +65,24 @@ describe('(d): el veredicto de un @gpu (decisión 4, con la vara única)', () =>
   });
   test('O-280 (b): un rojo con la muestra de 2 modos es NO VERIFICADO por cadencia (con la mediana habría sido rojo)', () => {
     expect(gpuVerdict('failed', 'passed', cadenceStats(BIMODAL))).toBe(CADENCE_NOT_VERIFIED);
-    expect(gpuVerdict('timedOut', 'passed', cadenceStats(Array(50).fill(265)))).toBe(CADENCE_NOT_VERIFIED);
+    expect(gpuVerdict('failed', 'passed', cadenceStats(Array(50).fill(265)))).toBe(CADENCE_NOT_VERIFIED);
     expect(isRed(CADENCE_NOT_VERIFIED)).toBe(false);
   });
-  test('un rojo pasando la vara es rojo de verdad', () => {
+  // O-322 (producto, 2026-12-07): solo un test que acaba y cae en una aserción puede ser NO VERIFICADO por cadencia
+  test('O-322: uno que no acaba es rojo también sin la vara, y si agota su tiempo el veredicto lo dice', () => {
+    expect(gpuVerdict('timedOut', 'passed', cadenceStats(Array(50).fill(265)))).toBe(TIMEOUT_RED);
+    expect(gpuVerdict('timedOut', 'passed', cadenceStats(BIMODAL))).toBe(TIMEOUT_RED);
+    expect(isRed(TIMEOUT_RED)).toBe(true);
+    expect(gpuVerdict('interrupted', 'passed', cadenceStats(BIMODAL))).toBe('rojo');
+  });
+  test('un rojo pasando la vara es rojo de verdad, también si agota su tiempo', () => {
     expect(gpuVerdict('failed', 'passed', cadenceStats(SMOOTH))).toBe('rojo');
+    expect(gpuVerdict('timedOut', 'passed', cadenceStats(SMOOTH))).toBe('rojo');
     expect(isRed('rojo')).toBe(true);
   });
   test('rojo sin cadencia medida (o sin llegar a correr): cuenta como rojo, no se tapa', () => {
     expect(gpuVerdict('failed', 'passed', null)).toBe('rojo sin cadencia');
+    expect(gpuVerdict('timedOut', 'passed', null)).toBe('rojo sin cadencia');
     expect(gpuVerdict('failed', 'passed', cadenceStats([]))).toBe('rojo sin cadencia');
     expect(gpuVerdict('skipped', 'passed', null)).toBe('rojo sin cadencia');
     expect(isRed('rojo sin cadencia')).toBe(true);

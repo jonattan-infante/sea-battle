@@ -3,7 +3,7 @@
 // aquí y no de @playwright/test. Solo cambia el contexto de un test @gpu: registra los frames de todas sus páginas (también
 // tras navegar) y, al cerrarse, da la cadencia y el veredicto al log y como adjunto «cadence» del informe JSON, que lee
 // scripts/ci/gpu-verdict.ts. El veredicto: verde; rojo sin pasar la vara (menos del 90 % del tiempo en frames de ≤ 34 ms),
-// NO VERIFICADO por cadencia; rojo pasándola, rojo de verdad. Uno que pasa con algo anotado como NO VERIFICADA sale verificado en
+// NO VERIFICADO por cadencia; rojo pasándola, rojo de verdad; uno que agota su tiempo, rojo siempre (O-322). Uno que pasa con algo anotado como NO VERIFICADA sale verificado en
 // frames o NO VERIFICADO por anotación, según el tipo (O-312, e2e/cadence.ts). Los tests sin @gpu no cambian
 import { test as base } from '@playwright/test';
 import { CADENCE_ATTACHMENT, CADENCE_LOG, CADENCE_MAX_MS, CADENCE_OK_SHARE, cadenceStats, describeStats, GpuCadence, gpuVerdict, recordFrames } from './cadence';

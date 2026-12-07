@@ -127,7 +127,7 @@ export function regressions(rows: GpuRow[], previous: JsonReport): GpuRow[] {
 }
 
 // El resumen para el log y el del paso: la tabla de cada test y si el job cae. Cae con un rojo de verdad (también sin
-// cadencia), con un error del informe o sin ningún @gpu; un NO VERIFICADO, por cadencia o por anotación, no lo tumba. Con `previous` (el
+// cadencia, o si un test agota su tiempo), con un error del informe o sin ningún @gpu; un NO VERIFICADO, por cadencia o por anotación, no lo tumba. Con `previous` (el
 // informe del run de (d) de la versión anterior), da la salvaguarda
 export function gpuSummary(report: JsonReport, minutes?: number, previous?: JsonReport): { text: string; fail: boolean } {
   const rows = gpuRows(report);
@@ -144,7 +144,7 @@ export function gpuSummary(report: JsonReport, minutes?: number, previous?: Json
     `${rows.length} tests (la lista de la decisión 4 son 21) · verdes ${count('verde')} · ${noted}${CADENCE_NOT_VERIFIED} ${count(CADENCE_NOT_VERIFIED)} · rojos ${reds} · saltados ${count('saltado')}` +
       (minutes === undefined ? '' : ` · ${minutes} min desde el checkout${minutes > 30 ? ': pasa de 30 min, vuelve a producto (decisión 4)' : ' (la vara: 30)'}`),
     '',
-    'La vara única (O-280): un rojo es de verdad si ≥ 90 % del tiempo del test va en frames de ≤ 34 ms; si no, NO VERIFICADO por cadencia.',
+    'La vara única (O-280): un rojo es de verdad si ≥ 90 % del tiempo del test va en frames de ≤ 34 ms; si no, NO VERIFICADO por cadencia. Uno que no acaba, porque agota su tiempo o se interrumpe, es rojo también sin la vara (O-322).',
     '',
     '| # | Proyecto | Test | Estado | % del tiempo en frames ≤ 34 ms | p50 (ms) | p90 (ms) | Máx. (ms) | fps | Intervalos | Duración (s) | Veredicto |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|',
@@ -174,6 +174,13 @@ export function gpuSummary(report: JsonReport, minutes?: number, previous?: Json
       lines.push(...(r.failures.length ? r.failures : ['sin mensaje de error']).map((f) => `  - ${cell(f)}`));
     }
   }
+  // O-322: en qué se fue el tiempo lo lee QA
+  const timedOut = rows.filter((r) => r.status === 'timedOut');
+  if (timedOut.length)
+    lines.push(
+      '',
+      `**Agotan su tiempo: ${timedOut.map((r) => cell(`${r.where} ${r.title} [${r.project}]`)).join('; ')}.** Antes de relanzar, QA mira en la traza y en el log en qué se fue el tiempo, y decide la causa con §2 de «O-322» en BACKLOG.md: una sola espera con ≥ 50 % del tope del test es un rojo de verdad`
+    );
   if (previous) {
     const back = regressions(rows, previous);
     lines.push(
