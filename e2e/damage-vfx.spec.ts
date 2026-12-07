@@ -2,6 +2,7 @@
 // recortan con la calidad baja (tasa y vida completas). A cambio, humo en ≤ 12 barcos y fuego en ≤ 4, los más cercanos
 // al centro de la pantalla. Escenas sintéticas del runtime (src/client/synthetic-scene.ts) en el proyecto móvil.
 import { expect } from '@playwright/test';
+import { NOT_VERIFIED } from './cadence';
 import { clerkSettled, enterGame, MIN_FRAME_MS, slowFrames } from './helpers';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
@@ -155,7 +156,7 @@ test.describe('Humo de daño de la Cañonera', () => {
     else {
       const why = `D25: el mínimo de bocanadas (${Math.min(...puffs)}) NO VERIFICADO: las 10 muestras tienen algún frame de más de 100 ms en sus 3,4 s (el peor, ${worstFrame.toFixed(0)} ms)`;
       console.log(why);
-      test.info().annotations.push({ type: 'NO VERIFICADA', description: why });
+      test.info().annotations.push({ type: NOT_VERIFIED, description: why }); // O-312 (ii): nada más comprueba el mínimo
     }
     expect(Math.max(...puffs)).toBeLessThanOrEqual(22);
     await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stopScene());

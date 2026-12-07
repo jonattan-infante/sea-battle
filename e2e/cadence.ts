@@ -91,9 +91,31 @@ export const describeStats = (c: CadenceStats | null | undefined): string =>
 // El veredicto de un @gpu en el runner macOS (AC-235 d, decisión 4, con la vara única de O-280): verde si pasa; si cae, NO
 // VERIFICADO por cadencia si su ventana no pasa la vara, y rojo de verdad si la pasa. Un rojo sin cadencia medida (cayó
 // antes de pintar un frame) cuenta como rojo: no se tapa ningún fallo
-export type GpuVerdict = 'verde' | 'saltado' | typeof CADENCE_NOT_VERIFIED | 'rojo' | 'rojo sin cadencia';
-export function gpuVerdict(status: string, expectedStatus: string, c: CadenceStats | null | undefined): GpuVerdict {
-  if (status === expectedStatus) return status === 'skipped' ? 'saltado' : 'verde';
+//
+// O-312 (QA-112 §7; BACKLOG, «Aceptación de QA-111 (#152), rechazo de QA-112 (#153) y triaje de O-312», §3): uno que pasa con una
+// medida anotada como NO VERIFICADA no es un verde sin más. El tipo de la anotación dice su caso, y quien anota lo elige:
+// (i) NOT_VERIFIED_MS, una cota en ms cuyo test aserta siempre su regla en frames: cuenta como verificado, en frames;
+// (ii) NOT_VERIFIED, una aserción que queda sin nada equivalente: NO VERIFICADO, y va a «Límites conocidos». Basta una del (ii),
+// y cualquier otro «NO VERIFICAD…» es del (ii): lo que no dice su caso no cuenta como verificado
+export const NOT_VERIFIED_MS = 'NO VERIFICADA en ms';
+export const NOT_VERIFIED = 'NO VERIFICADA';
+export const FRAMES_VERIFIED = 'verificado en frames';
+export const NOTE_NOT_VERIFIED = 'NO VERIFICADO por anotación';
+export interface Note {
+  type: string;
+  description?: string;
+}
+export const notVerifiedNotes = (notes: Note[]): { text: string; inFrames: boolean }[] =>
+  notes.filter((n) => n.type.startsWith('NO VERIFICAD')).map((n) => ({ text: n.description ?? n.type, inFrames: n.type === NOT_VERIFIED_MS }));
+
+export type GpuVerdict = 'verde' | 'saltado' | typeof FRAMES_VERIFIED | typeof NOTE_NOT_VERIFIED | typeof CADENCE_NOT_VERIFIED | 'rojo' | 'rojo sin cadencia';
+export function gpuVerdict(status: string, expectedStatus: string, c: CadenceStats | null | undefined, notes: Note[] = []): GpuVerdict {
+  if (status === expectedStatus) {
+    if (status === 'skipped') return 'saltado';
+    const pending = notVerifiedNotes(notes);
+    if (!pending.length) return 'verde';
+    return pending.every((n) => n.inFrames) ? FRAMES_VERIFIED : NOTE_NOT_VERIFIED;
+  }
   if (!c || !c.intervals) return 'rojo sin cadencia';
   return passesCadence(c) ? 'rojo' : CADENCE_NOT_VERIFIED;
 }
