@@ -5942,3 +5942,56 @@ No hace falta lámina: no hay diseño nuevo, y la imagen es la propia captura.
 | El #150 (AC-236) | A1, A2, el #158 y su QA |
 
 **Con el #165 fusionado, el camino crítico es de Jonattan:** las 3 filas **[J]** desbloquean todo lo demás.
+
+## O-322: un `@gpu` que agota su tiempo es un rojo, también sin la vara de cadencia (AC-235 d)
+*Lo decide producto el 2026-12-07, a pregunta del lead, sobre el run 47743440802 (#167, la `-v2` del #153, `b5cf0c9`), sin QA. Producto leyó el log del job (`qa-artifacts/o153v2/mac-gpu-47743440802/gpu-tests.log`) y `e2e/cadence.ts:112-122` de la rama. El id lo pone producto y sigue a O-321, para no chocar con los de QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Un `timedOut` sin la vara es un rojo y tumba el job.** «NO VERIFICADO por cadencia» solo puede salir de un test que acaba y cae en una aserción (`failed`).
+- **La opción A de Jonattan no cambia.** Lo que cae por lentitud sigue yendo a «Límites conocidos», con la prueba de QA (§2).
+- **O-322 es P2 de la 1.4 y va en el #167,** en un commit aparte, **antes** de repetir la CI, el `mac=gpu` y los controles. Así se repite todo una sola vez.
+
+### 1. Por qué es un rojo
+- **La regla ya existía, y el guion no la cumple:** «un rojo en una aserción que no depende del ritmo de frames es un rojo de verdad aunque la cadencia no pase la vara» (`:4510`). `gpuVerdict` mira solo la cadencia, y el resumen dice «rojos 0».
+- **Agotar el tiempo no es fallar una cota en ms.** Con 441 ms frente a 300, los frames lentos pueden explicar la diferencia. Si algo no llega en 2 minutos, lo normal es que no vaya a llegar.
+- **En este caso,** el test se quedó en una sola espera desde las 03:46:33 hasta las 03:48:16: 103 de sus 120 s (`gpu-tests.log:289-290`, y `:476-488` para la línea).
+- **No ensucia el job:** en los 2 runs anteriores de ese runner, QA-101 y QA-106, hay 0 `timedOut` en 42 resultados. El único de los 3 runs es este, y la causa es del propio test (dato de dev-flaky, sin QA).
+- **Es la misma clase de hueco que O-312:** (d) escondía algo que había que leer. Por eso tiene la misma severidad.
+
+| Opción | Decisión |
+|---|---|
+| **`timedOut` sin la vara = rojo, y el job cae** | **Elegida.** Si es una falsa alarma, cuesta una lectura de QA. Si no, se ve |
+| Una fila propia que no tumba el job | No. Es casi lo de hoy: el log ya enseñaba «Test timeout of 120000ms exceeded», con el job en verde |
+| Dejarlo a la lectura de QA (`:4511`) | No para el `timedOut`, que el guion distingue solo. Sí para las esperas de dentro de un test (§2) |
+
+### 2. Cómo lee QA un `timedOut` sin la vara
+El job sale en rojo. QA mira en la traza y en el log en qué se fue el tiempo, y **decide la causa, no si se repite:**
+
+| Qué se ve | Veredicto |
+|---|---|
+| **Una sola espera se lleva ≥ 50 % del tope del test** | **Rojo de verdad**, del juego o del test. Vuelve a producto antes del botón, aunque otro run salga verde |
+| **El test avanzaba, y ninguna espera llega al 50 %** | **NO VERIFICADO por cadencia**, con los tiempos de cada paso en el informe. Va a «Límites conocidos» con su nombre (opción A) |
+| **No se puede saber** | Se relanza el job 1 vez sobre el mismo SHA. Si se repite, rojo de verdad. Si no, **NO VERIFICADO**, no verde, y QA abre un hallazgo |
+
+- **Las esperas de dentro de un test** (`waitFor: tiempo agotado`, `expect.poll` o un localizador que no aparece) salen como `failed`, y el guion las seguirá dando como NO VERIFICADO si no hay vara. **QA las lee a mano** en «Las aserciones que caen», con la regla de `:4510`: si lo que se esperaba no depende del ritmo de frames, es un rojo de verdad. No se automatiza, porque una espera corta sí puede depender de los frames.
+- **(d) sigue siendo P1 y no es puerta** (`:4516`). Un rojo de verdad vuelve a producto antes del botón.
+
+### 3. O-322
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-322** | **P2 de la 1.4, en el bloque A, con el #167** | dev-flaky, en un commit aparte del de AC-119, antes de repetir la evidencia | Los 6 puntos de abajo |
+
+1. **La regla:** un test que no sale como se esperaba solo da «NO VERIFICADO por cadencia» si su estado es `failed` y no pasa la vara. Con cualquier otro estado (`timedOut`, `interrupted`), es rojo. El nombre de ese rojo lo elige dev, pero dice que agotó el tiempo sin la vara, cuenta en «rojos» y tumba el job.
+2. **Un unitario con el informe real de este run,** recortado a AC-119 (`timedOut`, 37,7 %) y AC-14 (`failed`, 24,7 %): AC-119 sale rojo, con su «Test timeout of 120000ms exceeded.»; AC-14 sigue NO VERIFICADO; «rojos 1», y el job cae.
+3. **Lo que no cambia:** un `timedOut` con la vara es «rojo», y sin cadencia medida, «rojo sin cadencia». Los casos de O-280, O-305 y O-312 siguen en verde. **Cambia a propósito 1 aserción,** `cadence.test.ts:68`, que hoy fija lo contrario, y el PR la nombra.
+4. **3 mutantes, que caen por aserción en el punto 2:**
+   - m1: el `timedOut` vuelve a decidirse por la cadencia, que es el código de hoy;
+   - m2: todo lo que no pasa la vara es rojo, también un `failed`. Rompería la opción A;
+   - m3: el veredicto nuevo no cuenta como rojo, y el job sale en verde.
+5. **El resumen del job** explica la regla nueva en la línea de «La vara única (O-280)» y, si hay un `timedOut`, remite a §2.
+6. **El `mac=gpu` de la cabeza nueva** sale con 0 `timedOut`. Si hay alguno, se lee con §2 antes de seguir.
+
+- **QA, en el #167:** repite los 3 mutantes con Jest y pasa el informe entero de 47743440802 por el guion. Tiene que dar 12 verdes, 3 verificados en frames, **5** NO VERIFICADOS por cadencia y **1** rojo, con salida 1.
+- **El run 47743440802 no vale como evidencia de (d) para el #167.** El que cuenta es el de la cabeza nueva.
+- **No hay nada que revisar hacia atrás:** ningún run anterior de (d) tiene un `timedOut`, y ninguno era de una versión (`:4845`).
