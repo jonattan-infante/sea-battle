@@ -5995,3 +5995,19 @@ El job sale en rojo. QA mira en la traza y en el log en qué se fue el tiempo, y
 - **QA, en el #167:** repite los 3 mutantes con Jest y pasa el informe entero de 47743440802 por el guion. Tiene que dar 12 verdes, 3 verificados en frames, **5** NO VERIFICADOS por cadencia y **1** rojo, con salida 1.
 - **El run 47743440802 no vale como evidencia de (d) para el #167.** El que cuenta es el de la cabeza nueva.
 - **No hay nada que revisar hacia atrás:** ningún run anterior de (d) tiene un `timedOut`, y ninguno era de una versión (`:4845`).
+
+## O-312, punto (d): si D25 sale verde en el `mac=gpu`, vale la corrida local a 150 ms
+*Lo decide producto el 2026-12-07, a pregunta del lead, **antes de ver el run 47749876574** (`ee2b039`, en marcha). Precisa la columna «Se cierra con» de O-312 (`:5393`). Va al final del archivo, sin notas en otras líneas.*
+
+**Sí, con la repetición de QA que propone el lead.** No se relanza ningún `mac=gpu` para buscar la anotación.
+
+- **La letra de producto daba por hecho que D25 siempre se anota en ese runner, y no es así.** D25 solo se anota si ninguna de sus 10 muestras es válida (`damage-vfx.spec.ts:150-159` de la rama). En 47743440802, las 10 lo eran, con 20-22 bocanadas (`gpu-tests.log:268`). **Ese verde es una verificación de verdad,** y es mejor resultado que la fila que pedía (d).
+- **Lo que (d) quería ver,** que el job real lee las anotaciones de un informe real, ya se vio ahí: 3 tests de AD-32 salen con su caso (i) y su texto (`gpu-tests.log:724-738`).
+
+**(d) queda cumplido con 2 cosas:**
+1. **En el `mac=gpu` de la cabeza definitiva,** cada `@gpu` que pasa con una anotación «NO VERIFICADA» tiene su fila, con su caso y su texto. QA lo coteja con las anotaciones de `gpu-report.json`. Para D25 valen los 2 resultados:
+   - **con anotación:** su fila, en el caso (ii);
+   - **verde:** su línea del log dice que hay ≥ 1 muestra válida.
+2. **QA repite D25 en local con `E2E_MIN_FRAME_MS=150` sobre la cabeza definitiva** y pasa ese informe por el guion: «NO VERIFICADO por anotación», en el caso (ii), con su texto y con salida 0. Es 1 test de unos 22 s. Hace falta repetirlo porque la corrida de dev-flaky es de `b5cf0c9` (`f2-d25-150.log:1`), y O-322 cambia después la función que da el veredicto.
+
+Los puntos (a), (b) y (c) de O-312 no cambian. Si D25 sale rojo o `timedOut` en el run nuevo, no aplica nada de esto: se lee con O-322.
