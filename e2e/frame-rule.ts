@@ -5,7 +5,7 @@
 // la mediana entre frames ≤ 34 ms, que cuenta frames y no tiempo). Si no llega, la medida queda NO VERIFICADA (anotación del
 // test), no en rojo. E2E_MIN_FRAME_MS frena los frames de la página para comprobarlo (e2e/helpers.ts, slowFrames)
 import { expect, test } from '@playwright/test';
-import { CADENCE_MAX_MS, CADENCE_OK_SHARE, CadenceStats, cadenceStats, passesCadence } from './cadence';
+import { CADENCE_MAX_MS, CADENCE_OK_SHARE, CadenceStats, cadenceStats, NOT_VERIFIED_MS, passesCadence } from './cadence';
 
 export const SYNC_MS = 100; // el ciclo del sync del HUD (GameApp.tsx): lo que toma de cada snapshot, lo toma cada 100 ms
 export const FPS30_MS = CADENCE_MAX_MS; // O-157: un frame de ≤ 34 ms va a ≥ 30 fps
@@ -57,7 +57,7 @@ function boundOrNote(label: string, ms: number, bound: number, asserted: boolean
   }
   const why = `${label}: ${ms.toFixed(0)} ms NO VERIFICADA (la cota de ${bound} ms solo se aserta ${rule}) · ${cad}`;
   console.log(why);
-  test.info().annotations.push({ type: 'NO VERIFICADA', description: why });
+  test.info().annotations.push({ type: NOT_VERIFIED_MS, description: why }); // O-312 (i): quien llama aserta aparte la regla en frames
 }
 
 // O-270 (QA-99; BACKLOG, «Aceptación y triaje de QA-99», §4): la ventana de la cadencia del aviso del capitán (AC-111) cubre

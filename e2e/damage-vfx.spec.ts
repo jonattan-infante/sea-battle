@@ -2,7 +2,8 @@
 // recortan con la calidad baja (tasa y vida completas). A cambio, humo en ≤ 12 barcos y fuego en ≤ 4, los más cercanos
 // al centro de la pantalla. Escenas sintéticas del runtime (src/client/synthetic-scene.ts) en el proyecto móvil.
 import { expect } from '@playwright/test';
-import { enterGame } from './helpers';
+import { NOT_VERIFIED } from './cadence';
+import { clerkSettled, enterGame, MIN_FRAME_MS, slowFrames } from './helpers';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
 const PUFF = 7; // SHAPE.puff: bocanada de humo de daño (P_ALPHA)
@@ -106,7 +107,10 @@ test.describe('Humo y fuego de daño en móvil', () => {
 // La Cañonera echa humo también por socket_smoke_02 (VFX-SPEC §6, D25): su huella L·B es grande para su mástil
 test.describe('Humo de daño de la Cañonera', () => {
   test('D25: al 40 % echa humo por sus 2 sockets, cada uno con la tasa completa (2 × 10–11 bocanadas vivas) @gpu', async ({ page }) => {
+    if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS); // el control de O-283 (a): frames de más de 100 ms
     await enterGame(page);
+    // O-295: las muestras de las bocanadas (un frame largo de Clerk las invalida), con Clerk fuera de `loading`
+    await clerkSettled(page, 'D25');
     await page.evaluate(() => {
       const rt = window.__SEA_BATTLE__!.runtime();
       rt.setCameraPreset('game');
@@ -117,16 +121,43 @@ test.describe('Humo de daño de la Cañonera', () => {
       scene.setPose('g-gunboat', scene.focus.x, scene.focus.z, Math.PI / 2);
       const g = scene.getShip('g-gunboat')!;
       g.hp = Math.round(0.4 * g.maxHp);
+      // O-283 (a): el instante de cada frame desde que arranca la escena (más de 3,4 s antes de la primera muestra)
+      const w = window as unknown as { __d25frames: number[] };
+      w.__d25frames = [];
+      const rec = (ts: number) => {
+        w.__d25frames.push(ts);
+        requestAnimationFrame(rec);
+      };
+      requestAnimationFrame(rec);
     });
     await page.waitForTimeout(4500); // > 3,4 s de vida del humo: régimen estable
-    const puffs: number[] = [];
+    const samples: { puffs: number; at: number }[] = [];
     for (let i = 0; i < 10; i++) {
-      puffs.push(await page.evaluate((puff) => { const fx = window.__SEA_BATTLE__!.runtime().effects; return fx.alpha.live(fx.time, puff); }, PUFF));
+      samples.push(await page.evaluate((puff) => { const fx = window.__SEA_BATTLE__!.runtime().effects; return { puffs: fx.alpha.live(fx.time, puff), at: performance.now() }; }, PUFF));
       await page.waitForTimeout(150);
     }
-    console.log(`D25 Cañonera al 40 %: bocanadas vivas ${Math.min(...puffs)}–${Math.max(...puffs)} (10 muestras; con un solo socket, ≈ 10)`);
+    // O-283 (a): la emisión avanza con un paso de efectos de 0,1 s como mucho (runtime.ts, deliberado) y la vida, con el reloj de
+    // pared, así que un frame de más de 100 ms emite menos de lo que dura. Una muestra solo cuenta para el mínimo si ningún frame
+    // de los 3,4 s anteriores (la vida del humo, VFX-SPEC §6) pasa de 100 ms; si no queda ninguna, el mínimo queda NO VERIFICADO.
+    // El máximo se aserta con todas: los frames largos solo pueden dar menos bocanadas, no más
+    const LIFE_MS = 3400;
+    const ft = await page.evaluate(() => (window as unknown as { __d25frames: number[] }).__d25frames);
+    const longestBefore = (at: number) => {
+      let worst = 0;
+      for (let k = 1; k < ft.length && ft[k] <= at; k++) if (ft[k] > at - LIFE_MS) worst = Math.max(worst, ft[k] - ft[k - 1]);
+      return worst;
+    };
+    const valid = samples.filter((m) => longestBefore(m.at) <= 100).map((m) => m.puffs);
+    const puffs = samples.map((m) => m.puffs);
+    const worstFrame = Math.max(...samples.map((m) => longestBefore(m.at)));
+    console.log(`D25 Cañonera al 40 %: bocanadas vivas ${Math.min(...puffs)}–${Math.max(...puffs)} (10 muestras; con un solo socket, ≈ 10) · ${valid.length} muestras sin frames de más de 100 ms en sus 3,4 s (el peor frame, ${worstFrame.toFixed(0)} ms)`);
     // 3/s × 3,4 s = 10–11 vivas por socket, y salen de 2 en 2: 20 o 22 (con un solo socket, 10 u 11)
-    expect(Math.min(...puffs)).toBeGreaterThanOrEqual(20);
+    if (valid.length > 0) expect(Math.min(...valid), `mínimo de las ${valid.length} muestras válidas`).toBeGreaterThanOrEqual(20);
+    else {
+      const why = `D25: el mínimo de bocanadas (${Math.min(...puffs)}) NO VERIFICADO: las 10 muestras tienen algún frame de más de 100 ms en sus 3,4 s (el peor, ${worstFrame.toFixed(0)} ms)`;
+      console.log(why);
+      test.info().annotations.push({ type: NOT_VERIFIED, description: why }); // O-312 (ii): nada más comprueba el mínimo
+    }
     expect(Math.max(...puffs)).toBeLessThanOrEqual(22);
     await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stopScene());
   });

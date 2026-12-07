@@ -5,7 +5,7 @@ import { BrowserContext, expect, Page, test } from '@playwright/test';
 import { CAPTAIN_CLASS, INTEREST_RADIUS } from '../src/game/constants';
 import { CAPTAIN_BAIT_POINT, CAPTAIN_DOWN_POINT } from '../server/scenarios';
 import { describeNoticeVerdict, noticeBound, noticeVerdict, REACT_COMMIT_FRAMES, syncDue } from './frame-rule';
-import { DebugShip, enterGame, me, MIN_FRAME_MS, ships, slowFrames, waitFor } from './helpers';
+import { clerkSettled, DebugShip, enterGame, me, MIN_FRAME_MS, ships, slowFrames, waitFor } from './helpers';
 import { startOwnServer } from './own-server';
 
 const VIEWPORT = { width: 1440, height: 900 };
@@ -156,6 +156,8 @@ test.describe('Capitán pirata (AC-111)', () => {
       await sailTo(a, CAPTAIN_BAIT_POINT.x, CAPTAIN_BAIT_POINT.z - 45);
       const bait = (await ships(a)).find((s) => s.kind === 'pirate')!;
       expect(bait).toBeDefined();
+      // O-295: la ventana de AC-111 (de la aparición del capitán al aviso), con Clerk fuera de `loading` en las 2 páginas
+      for (const [label, page] of [['A', a], ['B', b]] as const) await clerkSettled(page, `AC-111 ${label}`);
       await attackNearest(a, bait.id);
 
       for (const [label, page] of [['A', a], ['B', b]] as const) {

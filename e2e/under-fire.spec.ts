@@ -15,7 +15,7 @@ import path from 'path';
 import { expect, Locator, Page, test, TestInfo } from '@playwright/test';
 import { UNDER_FIRE } from '../server/scenarios';
 import { cadence, msBound, REACT_COMMIT_FRAMES, syncDue } from './frame-rule';
-import { DebugShip, enterGame, hud, me, MIN_FRAME_MS, ships, slowFrames, waitFor } from './helpers';
+import { clerkSettled, DebugShip, enterGame, hud, me, MIN_FRAME_MS, ships, slowFrames, waitFor } from './helpers';
 import { sailTo } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -198,6 +198,8 @@ for (const mobile of [false, true]) {
     // Fuera y bajo fuego: la píldora, que desaparece al caducar (AC-254)
     await goTo(page, UNDER_FIRE.outside);
     await expect(page.getByTestId('safe-zone')).toHaveCount(0);
+    // O-295: las ventanas de AC-254 y AC-255, con Clerk fuera de `loading`
+    await clerkSettled(page, `AC-254 y AC-255${tag}`);
     const uf1 = await fireOnce(page);
     await expect(page.getByTestId('under-fire')).toBeVisible();
     await expect(portButton(page, mobile)).toHaveAttribute('data-port-block', 'zone'); // fuera manda la zona, sin cuenta
@@ -247,6 +249,8 @@ for (const mobile of [false, true]) {
 
     // Con la tienda abierta dispara (un ataque en curso): se cierra con la marca, y sale el aviso con N = 10. Un registro por
     // frame (su inicio, si el barco trae la marca y si la tienda sigue), hasta verla cerrada con la marca (tope de 15 s)
+    // O-295: las ventanas de AC-253, con Clerk fuera de `loading`
+    await clerkSettled(page, `AC-253${tag}`);
     const closing = page.evaluate(
       () =>
         new Promise<{ p: number; mark: boolean; shop: boolean }[]>((resolve) => {

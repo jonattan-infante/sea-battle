@@ -8,7 +8,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { LEGIBILITY_I2 } from '../server/scenarios';
 import { SHIP_GLB } from '../src/client/models/ship-glb';
-import { DebugShip, enterGame, me, waitFor } from './helpers';
+import { clerkSettled, DebugShip, enterGame, me, waitFor } from './helpers';
 import { sailTo } from './net';
 import { startOwnServer } from './own-server';
 
@@ -127,6 +127,8 @@ test.describe('AC-193 a: el cambio al GLB del Capitán', () => {
       const ship = scene.getShip('g-captain')!;
       ship.hp = Math.round(0.1 * ship.maxHp);
     });
+    // O-295: los frames grabados (un repintado de la raíz de R3F cae en uno), con Clerk fuera de `loading`. Va antes de grabar
+    await clerkSettled(page, 'GLB del Capitán con fuego y humo');
     const puesta = await placaPuesta(page, 'g-captain'); await record(page, 'g-captain');
     await page.waitForTimeout(2_000); const grabadosAntes = await grabados(page, 'antes', 31); // el humo y el fuego, en régimen, con el procedural (2 s como mínimo), y > 30 frames antes del cambio (:154)
     release();
@@ -173,6 +175,8 @@ test.describe('AC-193 a: el cambio al GLB del Capitán', () => {
       await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - LEGIBILITY_I2.self.x, s.z - LEGIBILITY_I2.self.z) < 4, 45_000, 200); const quieto = await parado(page, LEGIBILITY_I2.self);
       const id = await page.evaluate(() => (window.__SEA_BATTLE__!.ships() as { id: string; classId: string }[]).find((s) => s.classId === 'captain')?.id ?? null);
       expect(id).not.toBeNull();
+      // O-295: los frames grabados (un repintado de la raíz de R3F cae en uno), con Clerk fuera de `loading`. Va antes de grabar
+      await clerkSettled(page, 'GLB del Capitán seleccionado');
       await page.evaluate((id) => window.__SEA_BATTLE__!.select(id), id!);
       await record(page, id!);
       await page.waitForTimeout(1_500);

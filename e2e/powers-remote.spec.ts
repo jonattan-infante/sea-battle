@@ -13,8 +13,9 @@ import fs from 'fs';
 import { Browser, expect, Page, test } from '@playwright/test';
 import { PERTRECHOS } from '../server/scenarios';
 import { INTERPOLATION_DELAY_MS, POWER_DURATION, SNAPSHOT_RATE } from '../src/game/constants';
+import { NOT_VERIFIED } from './cadence';
 import { cadence, describeCadence, syncDue } from './frame-rule';
-import { closePwWelcome, enterGame, me, waitFor } from './helpers';
+import { clerkSettled, closePwWelcome, enterGame, me, waitFor } from './helpers';
 import { sailTo } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -267,7 +268,7 @@ function checkPower(label: string, r: Recording, k: Power, end: number, remote: 
   } else {
     const why = `${label} ${NAME[k]}: las 2 fases de los últimos 3 s NO VERIFICADAS (frames de hasta ${c.max.toFixed(0)} ms ≥ 250 ms; cada frame sí se comprueba) · ${describeCadence(c)}`;
     console.log(why);
-    test.info().annotations.push({ type: 'NO VERIFICADA', description: why });
+    test.info().annotations.push({ type: NOT_VERIFIED, description: why }); // O-312 (ii): no es una cota en ms
   }
 
   // La placa (D134), con su refresco de 10 Hz (la regla (b) de O-157 con el margen de O-158): entra, pasa a is-ending con los
@@ -331,6 +332,8 @@ test.describe('AC-277 (c): otro cliente ve los poderes', () => {
       await sailToPost(a, atA);
       await sailToPost(b, atB);
       const idA = (await me(a))!.id;
+      // O-295: la ventana (~30 s) no cruza el repintado de Clerk en ninguna de las 2 páginas
+      for (const [p, label] of [[a, 'AC-277 (c) A'], [b, 'AC-277 (c) B']] as const) await clerkSettled(p, label);
       for (const p of [a, b]) await record(p, idA);
       // A activa el Viento y, 6 s después, la Pólvora, con las teclas (GDD §5): la Pólvora empieza con el Viento activo y el fin
       // del Viento cae con los 2 halos (concéntricos, §17.3)

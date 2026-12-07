@@ -12,7 +12,7 @@ import { SHOP_UNAVAILABLE } from '../src/client/hud-logic';
 import { FAMILY_BUY_FAILED, FAMILY_SELECT_FAILED } from '../src/client/shop-logic';
 import { PLAYER_SHIP_ORDER, PlayerShipClass, upgradePrice } from '../src/game/constants';
 import { SHIP_PREVIEWS } from '../src/client/ship-previews';
-import { commits, enterGame, installCommitCounter, trackSocket, waitFor } from './helpers';
+import { clerkSettled, commits, enterGame, installCommitCounter, trackSocket, waitFor } from './helpers';
 import { intents, Net } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -152,6 +152,8 @@ test.describe('La tienda por barco (D103; AC-216, AC-217, AC-162)', () => {
       await waitFor(() => loadedPreviews(page, '[data-testid^="ship-preview-"]'), (ok) => ok, 10_000, 100);
       await page.mouse.move(5, 450); // fuera del panel, sin hover
       await page.waitForTimeout(1500);
+      // O-295: los 5 s con 0 commits, con Clerk fuera de `loading`
+      await clerkSettled(page, 'AC-83 con el Astillero');
       const c0 = await commits(page);
       net.reset();
       await page.waitForTimeout(5000);

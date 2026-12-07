@@ -6,7 +6,7 @@
 // devuelve el servidor al instante (relanzar el proceso tarda segundos y no permitiría el caso de "vuelve en 1 s").
 import { expect, Page, test } from '@playwright/test';
 import net from 'net';
-import { enterGame } from './helpers';
+import { clerkSettled, enterGame } from './helpers';
 import { freePort, OwnServer, startOwnServer } from './own-server';
 
 const NO_RESPONSE = 'El servidor no responde. Vuelve a intentarlo en unos segundos';
@@ -128,6 +128,8 @@ async function toFailed(page: Page, proxy: Awaited<ReturnType<typeof tcpProxy>>)
   await enterGame(page, proxy.url);
   await proxy.set('closed');
   await expect(page.getByTestId('connection-overlay')).toHaveAttribute('data-state', 'failed', { timeout: 15_000 });
+  // O-295: el sondeo y el aviso de «Salir» que mide cada test, con Clerk fuera de `loading`
+  await clerkSettled(page, 'AC-126');
 }
 
 // Sondeo tras el clic: número, separación máxima entre inicios (contando desde el clic) y último inicio

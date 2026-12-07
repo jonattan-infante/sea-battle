@@ -12,7 +12,7 @@ import { POWER_COOLDOWN, POWER_DURATION } from '../src/game/constants';
 import { noChargesText, powerActiveText, stockFullText } from '../src/game/pertrechos-texts';
 import type { PlayerView } from '../src/game/types';
 import { cadence, msBound } from './frame-rule';
-import { closePwWelcome, DebugShip, enterGame, glbBeforeEntry, installCommitCounter, commits, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
+import { clerkSettled, closePwWelcome, DebugShip, enterGame, glbBeforeEntry, installCommitCounter, commits, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { intents, intentNames, Net, sailTo, volleysBy } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -276,6 +276,8 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     expect(Math.abs(Number(/(\d+) s$/.exec(toastText)![1]) - slot.seconds)).toBeLessThanOrEqual(1);
     expect(slot.title).toBe(`Pólvora fina: lista en ${slot.seconds} s`);
     await expect(pwToast(page)).toHaveAttribute('data-pertrecho', 'powder');
+    // O-295: la cuenta del Viento (sus commits) y el fin de la ranura, con Clerk fuera de `loading`. Va antes de activarlo
+    await clerkSettled(page, 'AC-276');
     await page.keyboard.press('1');
     await page.keyboard.press('3');
     const wind = page.getByTestId('btn-wind');
@@ -491,6 +493,8 @@ test.describe('Pertrechos sin cargas ("pertrechos-out")', () => {
         if (!w.__toast && document.querySelector('[data-toast-key="ammo-out"]')) w.__toast = { t: performance.now(), f: w.__frame };
       }).observe(document.querySelector('[data-testid="toasts"]')!, { childList: true, subtree: true });
     });
+    // O-295: la regla en frames del aviso de la calibrada agotada, con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-271');
     net.reset();
     await page.keyboard.press('Space');
     const out = await waitFor(() => probe(page), (p) => p.stock.calibrated === 0 && p.am === 'normal', 20_000);
@@ -807,8 +811,10 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
   test('1440×900: sale sin pistas, en su caja con las 4 ranuras marcadas, y se va con ✕, con la tecla 1, al abrir el puerto y a los 20 s', async ({ page }) => {
     test.setTimeout(180_000);
     const net = trackSocket(page);
-    // El control de O-301: con E2E_MIN_FRAME_MS (≥ 1000), el primer frame tras montarse el panel tarda ≥ 1 s. Va antes que
-    // watchWelcome, para que la medida use los mismos frames que la página
+    // El control de O-301: con E2E_MIN_FRAME_MS, el primer frame tras montarse el panel se retrasa. slowFrames cuenta desde el
+    // frame anterior y no desde el montaje, así que el retraso es menor que el freno (0,90-0,99 s a 1000 ms, QA-115) y puede ser
+    // 0: se corre a 1500 y se mira en el log el retraso de cada pasada. Va antes que watchWelcome, para que la medida use los
+    // mismos frames que la página
     if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
     await watchWelcome(page);
     await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3'));
@@ -869,8 +875,8 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
     const HOLD_MS = 22_000;
     const sloop = await startOwnServer({ SEA_BATTLE_NPCS: '0' });
     try {
-      // O-258: con E2E_MIN_FRAME_MS (≥ 1000 en el control), el primer frame tras montarse el panel tarda ≥ 1 s. Va antes que
-      // el resto de scripts de inicio, para que la medida use los mismos frames que la página
+      // O-258: con E2E_MIN_FRAME_MS, el primer frame tras montarse el panel se retrasa, menos que el freno (como en el control de
+      // O-301, arriba). Va antes que el resto de scripts de inicio, para que la medida use los mismos frames que la página
       if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
       await page.route('**/hold-entry.glb', async (route) => {
         await new Promise((r) => setTimeout(r, HOLD_MS));
