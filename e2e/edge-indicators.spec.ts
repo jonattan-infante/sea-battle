@@ -166,6 +166,8 @@ test.describe('Indicadores de borde y Centrar (E13)', () => {
           if (e.type === 'volley' && e.targetId === rt.client.myShipId) w.__volleys.push(performance.now());
         });
       });
+      // O-295: los 3 s del chip tras el último disparo, con Clerk fuera de `loading`. Va antes del ataque, para no esperar bajo el fuego
+      await clerkSettled(page, 'AC-124');
       // Dentro del marco útil (zoom normal) no sale
       await page.keyboard.press('Tab');
       await page.keyboard.press('Space');
@@ -191,8 +193,6 @@ test.describe('Indicadores de borde y Centrar (E13)', () => {
       expect(await mode(page)).toBe('follow');
       expect(Math.hypot(cam1.x - cam0.x, cam1.z - cam0.z)).toBeLessThan(0.5);
       // Fuera de su alcance ya no dispara: el chip sigue hasta 3 s después del último disparo y se va en 300 ms
-      // O-295: los 3 s del chip tras el último disparo, con Clerk fuera de `loading`
-      await clerkSettled(page, 'AC-124');
       await page.evaluate(([x, z]) => window.__SEA_BATTLE__!.runtime().client.moveTo(x, z), [post.x, post.z - 60]);
       const gone = await page.evaluate(
         () =>
