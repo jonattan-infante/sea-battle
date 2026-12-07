@@ -1,0 +1,102 @@
+{
+  "suites": [
+    {
+      "title": "free-view.spec.ts",
+      "file": "free-view.spec.ts",
+      "specs": [],
+      "suites": [
+        {
+          "title": "Vista libre (E13)",
+          "file": "free-view.spec.ts",
+          "specs": [
+            {
+              "title": "AC-119 (daño, muerte y reaparición): cada uno devuelve la cámara al barco en ≤ 300 ms @gpu",
+              "tags": [
+                "gpu"
+              ],
+              "file": "free-view.spec.ts",
+              "line": 261,
+              "tests": [
+                {
+                  "expectedStatus": "passed",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "status": "timedOut",
+                      "duration": 123353,
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 120000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "message": "Error: page.evaluate: Test timeout of 120000ms exceeded.\n\n  292 |       const measure = (label: string, cond: Cond) =>\n  293 |         page\n> 294 |           .evaluate(\n      |            ^\n  295 |             (c: Cond) =>\n  296 |               new Promise<{ firstInMs: number | null; stayed: boolean; mode: string }>((resolve) => {\n  297 |                 const dbg = window.__SEA_BATTLE__!;\n    at measure (/Users/runner/work/sea-battle/sea-battle/e2e/free-view.spec.ts:294:12)\n    at /Users/runner/work/sea-battle/sea-battle/e2e/free-view.spec.ts:335:13"
+                        }
+                      ],
+                      "stdout": [],
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjM1OTIsIm9rU2hhcmUiOjAuMzc3MjY1Mzg1NjQwMDc0NywicDUwIjoxNi43LCJwOTAiOjY2LjcsIm1heCI6NDY2LjYsImZwcyI6MjkuOSwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "gameplay.spec.ts",
+      "file": "gameplay.spec.ts",
+      "specs": [],
+      "suites": [
+        {
+          "title": "Partida como invitado",
+          "file": "gameplay.spec.ts",
+          "specs": [
+            {
+              "title": "AC-14 (a, c): marcador ≤ 50 ms y la posición renderizada cambia en ≤ 350 ms en 10 de 10 corridas @gpu",
+              "tags": [
+                "gpu"
+              ],
+              "file": "gameplay.spec.ts",
+              "line": 62,
+              "tests": [
+                {
+                  "expectedStatus": "passed",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "status": "failed",
+                      "duration": 30557,
+                      "errors": [
+                        {
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m50\u001b[39m\nReceived:    \u001b[31m94.19999999995343\u001b[39m\n\n  146 |     }\n  147 |     console.log(`AC-14: marcador ${markers.map((v) => v.toFixed(0)).join(', ')} ms · primer movimiento ${moves.map((v) => v.toFixed(0)).join(', ')} ms`);\n> 148 |     expect(Math.max(...markers)).toBeLessThanOrEqual(50);\n      |                                  ^\n  149 |     expect(markers.every((v) => v >= 0)).toBe(true);\n  150 |     expect(Math.max(...moves)).toBeLessThanOrEqual(350);\n  151 |   });\n    at /Users/runner/work/sea-battle/sea-battle/e2e/gameplay.spec.ts:148:34"
+                        }
+                      ],
+                      "stdout": [],
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjU2NCwib2tTaGFyZSI6MC4yNDczMjc0NjAyMjgxNTEzNiwicDUwIjoxNi43LCJwOTAiOjEwMCwibWF4IjoxMjY2LjYsImZwcyI6MjEuMywibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

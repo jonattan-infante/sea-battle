@@ -2,7 +2,7 @@
 // tags sin la @, el cuerpo de los adjuntos en base64 y el stdout por entradas), con la vara única de O-280 y la salvaguarda
 import fs from 'fs';
 import path from 'path';
-import { CADENCE_NOT_VERIFIED, cadenceStats, describeStats, FRAMES_VERIFIED, gpuVerdict, NOT_VERIFIED, NOT_VERIFIED_MS, NOTE_NOT_VERIFIED } from '../cadence';
+import { CADENCE_NOT_VERIFIED, cadenceStats, describeStats, FRAMES_VERIFIED, gpuVerdict, NOT_VERIFIED, NOT_VERIFIED_MS, NOTE_NOT_VERIFIED, TIMEOUT_RED } from '../cadence';
 import { gpuRows, gpuSummary, JsonReport } from '../gpu-verdict';
 
 const SMOOTH = cadenceStats(Array(600).fill(16.7)); // pasa la vara
@@ -196,5 +196,37 @@ describe('O-312: las anotaciones de un @gpu que pasa', () => {
     expect(typesOf('damage-vfx.spec.ts')).toEqual(['NOT_VERIFIED']);
     expect(typesOf('hud-plates.spec.ts')).toEqual(['NOT_VERIFIED_MS']);
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ts'))) for (const t of typesOf(f)) expect([f, t]).toEqual([f, expect.stringMatching(/^NOT_VERIFIED(_MS)?$/)]);
+  });
+});
+
+// O-322 (producto, 2026-12-07; BACKLOG, «O-322: un @gpu que agota su tiempo es un rojo, también sin la vara de cadencia»): con el
+// informe real del run 47743440802, recortado. AC-119 agotó sus 120 s en una sola espera, y el job salía en verde
+describe('O-322: un @gpu que agota su tiempo es rojo', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const real = require('./fixtures/gpu-report-47743440802-timeout.json') as JsonReport;
+  const READ = 'Agotan su tiempo: ';
+
+  test('AC-119 (timedOut, sin la vara) sale rojo con su texto y tumba el job; AC-14 (failed, sin la vara) sigue NO VERIFICADO', () => {
+    expect(gpuRows(real).map((r) => [r.where, r.status, Math.round(r.cadence!.okShare! * 1000) / 10, r.verdict])).toEqual([
+      ['free-view.spec.ts:261', 'timedOut', 37.7, TIMEOUT_RED],
+      ['gameplay.spec.ts:62', 'failed', 24.7, CADENCE_NOT_VERIFIED]
+    ]);
+    const s = gpuSummary(real);
+    expect(s.fail).toBe(true);
+    expect(s.text).toContain(`verdes 0 · ${CADENCE_NOT_VERIFIED} 1 · rojos 1 · saltados 0`);
+    const lines = s.text.split('\n');
+    const at = lines.findIndex((l) => l.startsWith('- free-view.spec.ts:261 AC-119'));
+    expect(lines[at]).toContain(`[desktop], ${TIMEOUT_RED} · 37.7 % del tiempo`);
+    expect(lines[at + 1]).toBe('  - Test timeout of 120000ms exceeded.');
+  });
+
+  test('el resumen explica la regla junto a la vara y, solo si hay un timedOut, remite a cómo se lee', () => {
+    const rule = (t: string) => t.split('\n').find((l) => l.startsWith('La vara única (O-280)'))!;
+    const s = gpuSummary(real).text;
+    expect(rule(s)).toContain('Uno que no acaba, porque agota su tiempo o se interrumpe, es rojo también sin la vara (O-322)');
+    expect(s).toContain(`**${READ}free-view.spec.ts:261 AC-119`);
+    expect(s).toContain('§2 de «O-322» en BACKLOG.md');
+    expect(gpuSummary(report([spec('A @gpu', 1, 'desktop', [result('timedOut', SMOOTH)])])).text).toContain(`**${READ}camera.spec.ts:1 A @gpu [desktop]`);
+    expect(gpuSummary(report([spec('A @gpu', 1, 'desktop', [result('failed', BIMODAL)])])).text).not.toContain(READ);
   });
 });
