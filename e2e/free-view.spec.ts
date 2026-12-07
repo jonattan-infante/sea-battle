@@ -269,6 +269,10 @@ test.describe('Vista libre (E13)', () => {
       await page.evaluate(([x, z]) => window.__SEA_BATTLE__!.runtime().client.moveTo(x, z), [post.x, post.z]);
       await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - post.x, s.z - post.z) < 4, 30_000, 200);
       const hp0 = (await me(page))!.hp;
+      // O-295: las 3 vueltas en ≤ 300 ms, con Clerk fuera de `loading`. Va antes del ataque: con el combate en marcha, la 3.ª
+      // andanada hundía el barco durante la espera y la vuelta por daño no llegaba nunca (run 47743440802). Y después de hp0: la
+      // protección de aparición (15 s) puede caducar mientras espera, y entonces el pirata dispara ya; esa es la 1.ª andanada
+      await clerkSettled(page, 'AC-119 (daño, muerte y reaparición)');
       await page.keyboard.press('Tab');
       await page.keyboard.press('Space');
       await waitFor(() => me(page), (s) => !!s && s.hp < hp0, 10_000, 50); // la 1.ª andanada, todavía en seguimiento
@@ -329,8 +333,6 @@ test.describe('Vista libre (E13)', () => {
             expect(r.mode).toBe('follow');
           });
 
-      // O-295: las 3 vueltas en ≤ 300 ms, con Clerk fuera de `loading`
-      await clerkSettled(page, 'AC-119 (daño, muerte y reaparición)');
       await goFree();
       await measure('daño', { kind: 'below', hp: (await me(page))!.hp });
       await goFree();
@@ -367,13 +369,13 @@ test.describe('Vista libre (E13)', () => {
         });
       });
       const volleys = () => page.evaluate(() => (window as unknown as { __volleys: number[] }).__volleys.length);
+      // O-295: la vuelta tras la andanada (frames desde los 300 ms), con Clerk fuera de `loading`. Va antes del ataque
+      await clerkSettled(page, 'AC-119 (andanada sin daño)');
       // Atacarlo le quita la protección; tras la 1.ª andanada se deja de atacar (Esc) y él sigue disparando desde su puesto
       await page.keyboard.press('Tab');
       await page.keyboard.press('Space');
       await waitFor(volleys, (n) => n >= 1, 15_000, 100);
       await page.keyboard.press('Escape');
-      // O-295: la vuelta tras la andanada (frames desde los 300 ms), con Clerk fuera de `loading`
-      await clerkSettled(page, 'AC-119 (andanada sin daño)');
       const hp0 = (await me(page))!.hp;
       await minimapCenter(page, { x: -300, z: -300 });
       await waitFor(() => camera(page), (c) => c.mode === 'free', 2000, 50);

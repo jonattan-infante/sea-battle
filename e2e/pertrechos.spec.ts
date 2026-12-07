@@ -276,6 +276,8 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     expect(Math.abs(Number(/(\d+) s$/.exec(toastText)![1]) - slot.seconds)).toBeLessThanOrEqual(1);
     expect(slot.title).toBe(`Pólvora fina: lista en ${slot.seconds} s`);
     await expect(pwToast(page)).toHaveAttribute('data-pertrecho', 'powder');
+    // O-295: la cuenta del Viento (sus commits) y el fin de la ranura, con Clerk fuera de `loading`. Va antes de activarlo
+    await clerkSettled(page, 'AC-276');
     await page.keyboard.press('1');
     await page.keyboard.press('3');
     const wind = page.getByTestId('btn-wind');
@@ -307,8 +309,6 @@ test.describe('Pertrechos, escritorio ("pertrechos")', () => {
     await expect(page.locator('[data-plate][data-relation="self"] [data-testid="ammo-chip"]')).toHaveText('13');
     await expect(page.locator('[data-plate][data-relation="self"] .wo-pw[data-power="wind"]')).toHaveText('Viento');
 
-    // O-295: la cuenta del Viento (sus commits) y el fin de la ranura, con Clerk fuera de `loading`
-    await clerkSettled(page, 'AC-276');
     // Los segundos bajan de 1 en 1 y la cuenta no pasa por React (AC-281 b: ≤ 1 commit/s)
     const before = await commits(page);
     const rec = await page.evaluate(

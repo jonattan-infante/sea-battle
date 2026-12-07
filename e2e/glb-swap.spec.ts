@@ -127,10 +127,10 @@ test.describe('AC-193 a: el cambio al GLB del Capitán', () => {
       const ship = scene.getShip('g-captain')!;
       ship.hp = Math.round(0.1 * ship.maxHp);
     });
+    // O-295: los frames grabados (un repintado de la raíz de R3F cae en uno), con Clerk fuera de `loading`. Va antes de grabar
+    await clerkSettled(page, 'GLB del Capitán con fuego y humo');
     const puesta = await placaPuesta(page, 'g-captain'); await record(page, 'g-captain');
     await page.waitForTimeout(2_000); const grabadosAntes = await grabados(page, 'antes', 31); // el humo y el fuego, en régimen, con el procedural (2 s como mínimo), y > 30 frames antes del cambio (:154)
-    // O-295: el frame del cambio (un repintado de la raíz de R3F cae ahí), con Clerk fuera de `loading`
-    await clerkSettled(page, 'GLB del Capitán con fuego y humo');
     release();
     await captainLoaded(page);
     await page.waitForTimeout(2_000); const grabadosDespues = await grabados(page, 'después', 31); // 2 s como mínimo y > 30 frames desde el cambio (:155)
@@ -175,11 +175,11 @@ test.describe('AC-193 a: el cambio al GLB del Capitán', () => {
       await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - LEGIBILITY_I2.self.x, s.z - LEGIBILITY_I2.self.z) < 4, 45_000, 200); const quieto = await parado(page, LEGIBILITY_I2.self);
       const id = await page.evaluate(() => (window.__SEA_BATTLE__!.ships() as { id: string; classId: string }[]).find((s) => s.classId === 'captain')?.id ?? null);
       expect(id).not.toBeNull();
+      // O-295: los frames grabados (un repintado de la raíz de R3F cae en uno), con Clerk fuera de `loading`. Va antes de grabar
+      await clerkSettled(page, 'GLB del Capitán seleccionado');
       await page.evaluate((id) => window.__SEA_BATTLE__!.select(id), id!);
       await record(page, id!);
       await page.waitForTimeout(1_500);
-      // O-295: el frame del cambio (un repintado de la raíz de R3F cae ahí), con Clerk fuera de `loading`
-      await clerkSettled(page, 'GLB del Capitán seleccionado');
       release();
       await captainLoaded(page);
       await page.waitForTimeout(1_500);
