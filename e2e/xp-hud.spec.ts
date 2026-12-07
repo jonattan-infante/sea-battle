@@ -7,7 +7,7 @@ import { CAPTAIN_DOWN_POINT, XP_BAIT_POINT } from '../server/scenarios';
 import { rankBadgeSvg } from '../src/client/badges';
 import { CAPTAIN_CLASS, LEVEL_XP, SHIP_CLASSES, STARTING_GOLD } from '../src/game/constants';
 import { deathPenalty } from '../src/game/world';
-import { DebugShip, enterGame, me, ships, waitFor } from './helpers';
+import { clerkSettled, DebugShip, enterGame, me, ships, waitFor } from './helpers';
 import { sailTo } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -204,6 +204,8 @@ test.describe('HUD de la experiencia (1.1)', () => {
         const own = plates.find((p) => p.relation === 'self')!;
         expect([own.rank, markup(own.html)]).toEqual(['2', rankBadgeSvg(2, 12)]);
 
+        // O-295: el aviso ≤ 200 ms tras el frame con la XP, con Clerk fuera de `loading`
+        await clerkSettled(page, `AC-151 ${size}`);
         await watchLevelUp(page, LEVEL_XP[8]);
         await sinkBait(page);
         const lv = await waitFor(() => levelUp(page), (v) => v.domAt !== null && v.frameAt !== null, 30_000, 50);
@@ -276,6 +278,8 @@ test.describe('HUD de la experiencia (1.1)', () => {
     try {
       const page = await open(browser, server, 'desktop', contexts);
       await expectPlayerPanel(page, 'desktop', 1, 1, '0 / 60 XP', 0, 60);
+      // O-295: el aviso ≤ 200 ms tras el frame con la XP, con Clerk fuera de `loading`
+      await clerkSettled(page, 'AC-151 varios niveles');
       await watchLevelUp(page, 240);
       await arrive(page, CAPTAIN_DOWN_POINT.x, CAPTAIN_DOWN_POINT.z + 55);
       const captain = (await ships(page)).find((s) => s.classId === CAPTAIN_CLASS)!;
@@ -407,6 +411,10 @@ test.describe('HUD de la experiencia (1.1)', () => {
         if (size === 'landscape') await arrive(page, anchor.x + 60, anchor.z);
         await page.waitForTimeout(500);
 
+        // QA-118, observación 2: desde dónde se ve a B depende del amarre. Si cae fuera, el test lo dice aquí y no en el toque
+        const at = (await ships(page)).find((s) => s.id === meB.id)?.screen;
+        const view = page.viewportSize()!;
+        expect(!!at && at.sx >= 0 && at.sx < view.width && at.sy >= 0 && at.sy < view.height, `B fuera de la pantalla del observador (${label}): ${JSON.stringify(at ?? null)}`).toBe(true);
         await select(page, meB.id, touch);
         const t = await targetPanel(page);
         console.log(`AC-153 caso largo ${label}: ${JSON.stringify({ ...t, badge: !!t.badge })}`);

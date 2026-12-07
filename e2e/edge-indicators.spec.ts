@@ -8,7 +8,7 @@ import { EDGE_ATTACK } from '../server/scenarios';
 import { hudLayout } from '../src/client/art';
 import type { ChipRect } from '../src/client/edge-chip-layer';
 import { USABLE_FRAME } from '../src/client/edge-chips';
-import { enterGame, hud, me, presetOptions, waitFor } from './helpers';
+import { clerkSettled, enterGame, hud, me, presetOptions, waitFor } from './helpers';
 import { startOwnServer } from './own-server';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
 
@@ -96,6 +96,8 @@ test.describe('Indicadores de borde y Centrar (E13)', () => {
 
   test('AC-121 y AD-30 en 1440×900: 8 direcciones, el rayo sobre el minimapa y Centrar, y bajo la barra de acciones sí sale @gpu', async ({ page }) => {
     await enterGame(page);
+    // O-295: las esperas fijas de 250 ms tras las que el chip ya no está, con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-121 1440×900');
     await expect(page.getByTestId('recenter')).toHaveCount(0); // Centrar solo existe en vista libre
     await eightAndBlocked(page, '1440×900', { x: 150, z: -60 });
     // En pantalla pero bajo la barra de acciones (808–884): fuera del marco útil, así que sale
@@ -138,6 +140,8 @@ test.describe('Indicadores de borde y Centrar (E13)', () => {
   test('AC-121 y AD-30 @mobile en 390×844 (el rayo sobre Centrar) y 844×390 (sobre Reparar) @gpu', async ({ page }) => {
     test.setTimeout(120_000);
     await enterGame(page);
+    // O-295: las esperas fijas de 250 ms tras las que el chip ya no está, con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-121 móvil');
     await eightAndBlocked(page, '390×844', { x: 80, z: 110 });
     await page.evaluate(() => window.__SEA_BATTLE__!.runtime().freeView.returnToFollow(performance.now()));
     await page.setViewportSize({ width: 844, height: 390 });
@@ -162,6 +166,8 @@ test.describe('Indicadores de borde y Centrar (E13)', () => {
           if (e.type === 'volley' && e.targetId === rt.client.myShipId) w.__volleys.push(performance.now());
         });
       });
+      // O-295: los 3 s del chip tras el último disparo, con Clerk fuera de `loading`. Va antes del ataque, para no esperar bajo el fuego
+      await clerkSettled(page, 'AC-124');
       // Dentro del marco útil (zoom normal) no sale
       await page.keyboard.press('Tab');
       await page.keyboard.press('Space');

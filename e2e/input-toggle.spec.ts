@@ -9,7 +9,7 @@
 import { expect, Page } from '@playwright/test';
 import { CANNON_LEVELS, SHIP_CLASSES } from '../src/game/constants';
 import { ScenarioName, TARGET_FAN, TARGETS_POINT } from '../server/scenarios';
-import { DebugShip, enterGame, hud, me, ships, trackSocket, waitFor } from './helpers';
+import { clerkSettled, DebugShip, enterGame, hud, me, ships, trackSocket, waitFor } from './helpers';
 import { frames, intents, Net, sailTo } from './net';
 import { installNetDelay, setNetDelay } from './net-delay';
 import { OwnServer, startOwnServer } from './own-server';
@@ -303,6 +303,7 @@ test.describe('Doble pulsación con el estado del servidor en camino', () => {
     const net = trackSocket(page);
     await enterGame(page, own.url);
     const myId = (await me(page))!.id;
+    await clerkSettled(page, 'AC-125 Espacio'); // O-295: las rondas (el HUD en ≤ 50 ms), con Clerk fuera de `loading`
     const targets = inRangeTarget(page, async (t) => {
       await page.mouse.click(t.screen!.sx, t.screen!.sy);
       await page.mouse.move(5, 450);
@@ -340,6 +341,7 @@ test.describe('Doble pulsación con el estado del servidor en camino', () => {
     const net = trackSocket(page);
     await enterGame(page, own.url);
     const myId = (await me(page))!.id;
+    await clerkSettled(page, 'AC-125 Esc'); // O-295: las rondas (el HUD en ≤ 50 ms), con Clerk fuera de `loading`
     const targets = inRangeTarget(page, async (t) => {
       await page.mouse.click(t.screen!.sx, t.screen!.sy);
       await page.mouse.move(5, 450);
@@ -414,6 +416,7 @@ test.describe('Doble pulsación con el estado del servidor en camino', () => {
     const net = trackSocket(page);
     await enterGame(page, own.url);
     const myId = (await me(page))!.id;
+    await clerkSettled(page, 'AC-128 (c)'); // O-295: las rondas (el HUD en ≤ 50 ms), con Clerk fuera de `loading`
     const targets = inRangeTarget(page, selectByClick(page));
     const lines: string[] = [];
     const fails: string[] = [];
@@ -471,6 +474,7 @@ test.describe('Doble toque en Atacar @mobile', () => {
     const net = trackSocket(page);
     await enterGame(page, own.url);
     const myId = (await me(page))!.id;
+    await clerkSettled(page, 'AC-125 Atacar'); // O-295: las rondas (el HUD en ≤ 50 ms), con Clerk fuera de `loading`
     // Objetivo elige primero el más cercano y luego rota por distancia: se toca hasta llegar al del puesto
     const targets = inRangeTarget(page, async (t) => {
       for (let i = 0; i < TARGET_FAN.length && (await hud(page)).selectedId !== t.id; i++) {
@@ -517,6 +521,7 @@ test.describe('Reparar y atacar cruzados con el casco dañado (AC-128)', () => {
     const net = trackSocket(page);
     await enterGame(page, own.url);
     const myId = (await me(page))!.id;
+    await clerkSettled(page, 'AC-128 (a)'); // O-295: las rondas (el HUD en ≤ 50 ms), con Clerk fuera de `loading`
     const targets = inRangeTarget(page, selectByClick(page));
     const expected = ['repairing', 'firing'];
     const results: Result[] = [];
@@ -560,6 +565,7 @@ test.describe('Reparar y atacar cruzados con el casco dañado (AC-128)', () => {
       const net = trackSocket(page);
       await enterGame(page, own.url);
       const myId = (await me(page))!.id;
+      await clerkSettled(page, 'AC-128 (b)'); // O-295: las rondas (el HUD en ≤ 50 ms), con Clerk fuera de `loading`
       const targets = inRangeTarget(page, selectByClick(page));
       const expected = ['firing', 'repairing'];
       const results: Result[] = [];
@@ -644,6 +650,7 @@ test.describe('Reparar, navegar y reparar con el casco dañado (AC-128 d)', () =
       const net = trackSocket(page);
       await enterGame(page, own.url);
       const myId = (await me(page))!.id;
+      await clerkSettled(page, 'AC-128 (d)'); // O-295: las rondas (el HUD en ≤ 50 ms), con Clerk fuera de `loading`
       await page.mouse.move(5, 450);
       await setNetDelay(page, delay);
       const expected = ['repairing', 'idle', 'repairing'];

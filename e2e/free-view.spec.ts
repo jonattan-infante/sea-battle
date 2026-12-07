@@ -8,7 +8,7 @@ import { C2S, S2C } from '../src/game/protocol';
 import type { ServerFrame, ShipSnapshot } from '../src/game/types';
 import { EDGE_ATTACK, VIEW_RETURN } from '../server/scenarios';
 import { PORTS } from '../playwright.config';
-import { enterGame, hud, me, presetOptions, ships, trackSocket, waitFor } from './helpers';
+import { clerkSettled, enterGame, hud, me, presetOptions, ships, trackSocket, waitFor } from './helpers';
 import { intents } from './net';
 import { startOwnServer } from './own-server';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
@@ -149,6 +149,8 @@ test.describe('Vista libre (E13)', () => {
   test('AC-118: 2 s con una flecha pulsada mueven la vista 300 ±30 m; S detiene el barco y no mueve la vista @gpu', async ({ page }) => {
     const net = trackSocket(page); // antes de entrar: el WebSocket se abre al conectar y no se ve el que ya existe
     await enterGame(page);
+    // O-295: los 2 s de flecha (distancia por tiempo de pared), con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-118');
     const start = await camera(page);
     await page.keyboard.down('ArrowUp');
     await page.waitForTimeout(2000);
@@ -168,6 +170,8 @@ test.describe('Vista libre (E13)', () => {
 
   test('AC-119 (C): con C la cámara vuelve al barco en ≤ 300 ms y el barco queda en el 10 % central', async ({ page }) => {
     await enterGame(page);
+    // O-295: la vuelta con C (frames desde los 300 ms), con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-119 (C)');
     const ship = (await me(page))!;
     await minimapCenter(page, { x: -300, z: 300 });
     // O-156: el foco salta al punto del minimapa en el siguiente frame; sin esperarlo, la C podría salir con la vista aún
@@ -265,6 +269,10 @@ test.describe('Vista libre (E13)', () => {
       await page.evaluate(([x, z]) => window.__SEA_BATTLE__!.runtime().client.moveTo(x, z), [post.x, post.z]);
       await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - post.x, s.z - post.z) < 4, 30_000, 200);
       const hp0 = (await me(page))!.hp;
+      // O-295: las 3 vueltas en ≤ 300 ms, con Clerk fuera de `loading`. Va antes del ataque: con el combate en marcha, la 3.ª
+      // andanada hundía el barco durante la espera y la vuelta por daño no llegaba nunca (run 47743440802). Y después de hp0: la
+      // protección de aparición (15 s) puede caducar mientras espera, y entonces el pirata dispara ya; esa es la 1.ª andanada
+      await clerkSettled(page, 'AC-119 (daño, muerte y reaparición)');
       await page.keyboard.press('Tab');
       await page.keyboard.press('Space');
       await waitFor(() => me(page), (s) => !!s && s.hp < hp0, 10_000, 50); // la 1.ª andanada, todavía en seguimiento
@@ -361,6 +369,8 @@ test.describe('Vista libre (E13)', () => {
         });
       });
       const volleys = () => page.evaluate(() => (window as unknown as { __volleys: number[] }).__volleys.length);
+      // O-295: la vuelta tras la andanada (frames desde los 300 ms), con Clerk fuera de `loading`. Va antes del ataque
+      await clerkSettled(page, 'AC-119 (andanada sin daño)');
       // Atacarlo le quita la protección; tras la 1.ª andanada se deja de atacar (Esc) y él sigue disparando desde su puesto
       await page.keyboard.press('Tab');
       await page.keyboard.press('Space');
@@ -416,6 +426,8 @@ test.describe('Vista libre (E13)', () => {
     let observer: Socket | null = null;
     try {
       await enterGame(page, server.url);
+      // O-295: los 500 ms tras cada centro, con Clerk fuera de `loading`
+      await clerkSettled(page, 'AC-122');
       const ship = (await me(page))!;
       // Observador: otro cliente del mismo servidor con la vista en el mismo centro; lo que recibe es lo que el servidor
       // tiene en esos 300 m

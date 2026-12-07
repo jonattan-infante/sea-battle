@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { PORTS } from '../playwright.config';
 import { UNDER_FIRE } from '../server/scenarios';
-import { closePwWelcome, commits, DebugShip, enterGame, hud, installCommitCounter, me, renderInfo, ships, trackSocket, waitFor } from './helpers';
+import { clerkSettled, closePwWelcome, commits, DebugShip, enterGame, hud, installCommitCounter, me, renderInfo, ships, trackSocket, waitFor } from './helpers';
 import { startOwnServer } from './own-server';
 
 const EMPTY = `http://localhost:${PORTS.empty}`;
@@ -14,6 +14,8 @@ test.describe('Rendimiento @perf', () => {
     // Recién entrado no está bajo fuego: si lo estuviera, el estado cambiaría solo a los 3 s (commit en reposo)
     expect(((await hud(page)).me as { underFire: boolean }).underFire).toBe(false);
     await page.mouse.move(5, 450); // fuera del HUD y sin hover sobre barcos
+    // O-295: los 5 s con 0 commits, con Clerk fuera de `loading`
+    await clerkSettled(page, 'AC-83');
     await page.waitForTimeout(2000); // asentarse tras la entrada
     const c0 = await commits(page);
     socket.reset();
@@ -38,6 +40,9 @@ test.describe('Rendimiento @perf', () => {
       await enterGame(page, server.url);
       await closePwWelcome(page);
       await page.mouse.move(5, 450); // fuera del HUD y sin hover sobre barcos
+      // O-295: los 10 s de commits con el Viento, con Clerk fuera de `loading`. Va antes de activarlo: dura 15 s, y la espera se
+      // comería casi toda la parte de la ventana con el poder activo
+      await clerkSettled(page, 'AC-281 (b)');
       await page.keyboard.press('1');
       const end = (await waitFor(
         () => page.evaluate(() => (window.__SEA_BATTLE__!.runtime() as unknown as { client: { ownPowers(): { w?: number } | undefined } }).client.ownPowers()?.w ?? 0),
@@ -138,6 +143,9 @@ test.describe('Rendimiento @perf', () => {
       await waitFor(async () => { const a = await me(page); await page.waitForTimeout(300); const b = await me(page); return Math.hypot(a!.x - b!.x, a!.z - b!.z); }, (d) => d < 0.05, 15_000, 0);
       await page.mouse.move(5, 450);
       await page.waitForTimeout(1000);
+      // O-295: los 10 s de commits con NPC, con Clerk fuera de `loading`. Va antes de comprobar el dado, que tiene que valer al
+      // empezar la ventana
+      await clerkSettled(page, 'AC-84');
       start = await npcsOnScreen();
     }
     if (start.length === 0) throw new Error(`AC-84 NO VERIFICADO: en ${GIVEN_TIMEOUT_MS / 1000} s no hubo ningún NPC vivo en pantalla con el barco parado (${attempts} intento${attempts === 1 ? '' : 's'})`);
