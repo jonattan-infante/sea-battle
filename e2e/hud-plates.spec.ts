@@ -9,7 +9,7 @@
 // que entra sobre una placa quieta la oculta desde el primer frame en que se pinta (y vuelve en ≤ 250 ms cuando sale).
 import { expect, Page } from '@playwright/test';
 import { PORTS } from '../playwright.config';
-import { CADENCE_MAX_MS, CADENCE_OK_SHARE } from './cadence';
+import { CADENCE_MAX_MS, CADENCE_OK_SHARE, NOT_VERIFIED_MS } from './cadence';
 import { Cadence, cadence, describeCadence, msAsserted } from './frame-rule';
 import { clerkSettled, commits, enterGame, installCommitCounter, MIN_FRAME_MS, slowFrames } from './helpers';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
@@ -70,7 +70,7 @@ function expectReturn(label: string, r: ReturnMeasure, bound: number): void {
   }
   const why = `${label}: vuelta en ${ms} NO VERIFICADA (la cota de ${bound} ms solo se aserta a ≥ 30 fps: ≥ ${RETURN_MIN_FRAMES} frames y ≥ ${CADENCE_OK_SHARE * 100} % del tiempo en frames de ≤ ${CADENCE_MAX_MS} ms, O-280) · ${cad}`;
   console.log(why);
-  test.info().annotations.push({ type: 'NO VERIFICADA', description: why });
+  test.info().annotations.push({ type: NOT_VERIFIED_MS, description: why }); // O-312 (i): la regla en frames ya está asertada, arriba
 }
 
 // O-283 (b), punto 1 de la -v2 (QA-112 §4.12): el presupuesto de tiempo de los 3 tests crece con el freno. Lo que se acababa

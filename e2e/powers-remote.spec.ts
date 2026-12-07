@@ -13,6 +13,7 @@ import fs from 'fs';
 import { Browser, expect, Page, test } from '@playwright/test';
 import { PERTRECHOS } from '../server/scenarios';
 import { INTERPOLATION_DELAY_MS, POWER_DURATION, SNAPSHOT_RATE } from '../src/game/constants';
+import { NOT_VERIFIED } from './cadence';
 import { cadence, describeCadence, syncDue } from './frame-rule';
 import { clerkSettled, closePwWelcome, enterGame, me, waitFor } from './helpers';
 import { sailTo } from './net';
@@ -267,7 +268,7 @@ function checkPower(label: string, r: Recording, k: Power, end: number, remote: 
   } else {
     const why = `${label} ${NAME[k]}: las 2 fases de los últimos 3 s NO VERIFICADAS (frames de hasta ${c.max.toFixed(0)} ms ≥ 250 ms; cada frame sí se comprueba) · ${describeCadence(c)}`;
     console.log(why);
-    test.info().annotations.push({ type: 'NO VERIFICADA', description: why });
+    test.info().annotations.push({ type: NOT_VERIFIED, description: why }); // O-312 (ii): no es una cota en ms
   }
 
   // La placa (D134), con su refresco de 10 Hz (la regla (b) de O-157 con el margen de O-158): entra, pasa a is-ending con los

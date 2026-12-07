@@ -1,0 +1,69 @@
+{
+  "suites": [
+    {
+      "title": "damage-vfx.spec.ts",
+      "file": "damage-vfx.spec.ts",
+      "specs": [],
+      "suites": [
+        {
+          "title": "Humo de daño de la Cañonera",
+          "file": "damage-vfx.spec.ts",
+          "specs": [
+            {
+              "title": "D25: al 40 % echa humo por sus 2 sockets, cada uno con la tasa completa (2 × 10–11 bocanadas vivas) @gpu",
+              "tags": [
+                "gpu"
+              ],
+              "file": "damage-vfx.spec.ts",
+              "line": 108,
+              "tests": [
+                {
+                  "expectedStatus": "passed",
+                  "projectName": "desktop",
+                  "annotations": [
+                    {
+                      "type": "NO VERIFICADA",
+                      "description": "D25: el mínimo de bocanadas (12) NO VERIFICADO: las 10 muestras tienen algún frame de más de 100 ms en sus 3,4 s (el peor, 167 ms)"
+                    }
+                  ],
+                  "results": [
+                    {
+                      "status": "passed",
+                      "duration": 8471,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "D25 Cañonera al 40 %: bocanadas vivas 12–14 (10 muestras; con un solo socket, ≈ 10) · 0 muestras sin frames de más de 100 ms en sus 3,4 s (el peor frame, 167 ms)\n"
+                        },
+                        {
+                          "text": "D25: el mínimo de bocanadas (12) NO VERIFICADO: las 10 muestras tienen algún frame de más de 100 ms en sus 3,4 s (el peor, 167 ms)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] D25: al 40 % echa humo por sus 2 sockets, cada uno con la tasa completa (2 × 10–11 bocanadas vivas) @gpu: 2.1 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 150 / p90 166.6 / máx. 183.2 ms, 7.6 fps, 60 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "annotations": [
+                        {
+                          "type": "NO VERIFICADA",
+                          "description": "D25: el mínimo de bocanadas (12) NO VERIFICADO: las 10 muestras tienen algún frame de más de 100 ms en sus 3,4 s (el peor, 167 ms)"
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjYwLCJva1NoYXJlIjowLjAyMTA1NzU1MTQxMjI1ODA4LCJwNTAiOjE1MCwicDkwIjoxNjYuNiwibWF4IjoxODMuMiwiZnBzIjo3LjYsIm1heE1zIjozNCwib2tTaGFyZU1pbiI6MC45fQ=="
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": []
+}
