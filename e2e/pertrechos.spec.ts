@@ -811,8 +811,10 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
   test('1440×900: sale sin pistas, en su caja con las 4 ranuras marcadas, y se va con ✕, con la tecla 1, al abrir el puerto y a los 20 s', async ({ page }) => {
     test.setTimeout(180_000);
     const net = trackSocket(page);
-    // El control de O-301: con E2E_MIN_FRAME_MS (≥ 1000), el primer frame tras montarse el panel tarda ≥ 1 s. Va antes que
-    // watchWelcome, para que la medida use los mismos frames que la página
+    // El control de O-301: con E2E_MIN_FRAME_MS, el primer frame tras montarse el panel se retrasa. slowFrames cuenta desde el
+    // frame anterior y no desde el montaje, así que el retraso es menor que el freno (0,90-0,99 s a 1000 ms, QA-115) y puede ser
+    // 0: se corre a 1500 y se mira en el log el retraso de cada pasada. Va antes que watchWelcome, para que la medida use los
+    // mismos frames que la página
     if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
     await watchWelcome(page);
     await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3'));
@@ -873,8 +875,8 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
     const HOLD_MS = 22_000;
     const sloop = await startOwnServer({ SEA_BATTLE_NPCS: '0' });
     try {
-      // O-258: con E2E_MIN_FRAME_MS (≥ 1000 en el control), el primer frame tras montarse el panel tarda ≥ 1 s. Va antes que
-      // el resto de scripts de inicio, para que la medida use los mismos frames que la página
+      // O-258: con E2E_MIN_FRAME_MS, el primer frame tras montarse el panel se retrasa, menos que el freno (como en el control de
+      // O-301, arriba). Va antes que el resto de scripts de inicio, para que la medida use los mismos frames que la página
       if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS);
       await page.route('**/hold-entry.glb', async (route) => {
         await new Promise((r) => setTimeout(r, HOLD_MS));

@@ -411,6 +411,10 @@ test.describe('HUD de la experiencia (1.1)', () => {
         if (size === 'landscape') await arrive(page, anchor.x + 60, anchor.z);
         await page.waitForTimeout(500);
 
+        // QA-118, observación 2: desde dónde se ve a B depende del amarre. Si cae fuera, el test lo dice aquí y no en el toque
+        const at = (await ships(page)).find((s) => s.id === meB.id)?.screen;
+        const view = page.viewportSize()!;
+        expect(!!at && at.sx >= 0 && at.sx < view.width && at.sy >= 0 && at.sy < view.height, `B fuera de la pantalla del observador (${label}): ${JSON.stringify(at ?? null)}`).toBe(true);
         await select(page, meB.id, touch);
         const t = await targetPanel(page);
         console.log(`AC-153 caso largo ${label}: ${JSON.stringify({ ...t, badge: !!t.badge })}`);
