@@ -6397,3 +6397,30 @@ Escribí, con el dato de QA-114, que un comando detrás del `esac` dejaba en ver
 | Id | QA | Producto | Decisión | Se cierra con |
 |---|---|---|---|---|
 | **O-329** · la portada da la Fragata por el último barco (`src/app/page.tsx:11`) | P3 | **P3, 1.4.x** | Se acepta, y no frena la 1.4: está así en prod desde la 1.3, y no promete nada falso. Entra en el siguiente PR que toque `page.tsx` o con la portada nueva (`:2183`), lo que llegue antes. No entra ahora, porque cambiaría `src/` en la v2 por una frase | La tarjeta «Mejora» dice «Invierte el botín en cañones, casco y velas, y pasa de la Balandra al Navío de línea.», o el texto que prefiera `game-ux` si nombra el Navío o ningún barco. QA lo lee en la portada, en 1440×900 y en 390×844 |
+
+## QA-127 (#172, AC-291) y QA-125 (#171, O-327): se aceptan
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-127.md` (`c6d05e0`, 12 de 12 APROBADOS) y `-125.md` (`2ce1ccb`, 9 de 9 APROBADOS). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto: el #172 y el #171 se fusionan en la v2 (B4).** Con eso, A15 y A17 quedan hechos, y O-327 se cierra.
+
+### 1. AC-291, aceptado
+- **(a) y (b) cumplen la letra de `:6162`, con (5a) y (5b) de `:6243-6245`:** 2 000 filas por formato y 500 más de (5b), de las que 377 son del grupo pedido (el mínimo era 200). Los 4 mutantes caen, y la CI 48090510378 sale en verde a la primera.
+- **No salta el P0 de `:6163`:** ninguna fila válida pierde progreso. QA lo repitió con su generador y los escritores reales de los tags: 45 000 filas, y 384 por el servidor con Postgres.
+- **El paso 9 de AC-289 queda cumplido** cuando el #172 esté en la v2. El test va en `verify`, así que C2 lo vuelve a correr sobre el candidato. Si un PR toca después `server/progress.ts`, vuelve a producto.
+- **El texto del riesgo para Jonattan no cambia** (`:6167`). Esta prueba es la de «miles de filas de todos los formatos», y sigue sin decir nada de las filas reales de prod.
+- **La línea `:23` del CHANGELOG deja de estar condicionada** con esa fusión (`:6352`).
+
+**Las 2 observaciones se aceptan, sin id y sin otro commit:**
+- **El orden de compra de los barcos en una `v: 1`:** lo protege `progress.test.ts` (AC-219), donde caen los 2 mutantes de QA, y QA probó 726 filas así.
+- **Las 607 filas `v: 2` a mano:** la letra lo permite donde no hay escritor (`rowV2`), y ningún escritor publicado las produce.
+- **El siguiente PR que toque esos archivos** baraja los barcos en el generador y lo dice en la línea de `TECH-ARCHITECTURE.md`.
+
+### 2. O-327, cerrado
+- **Cumple los 5 puntos de `:6207-6214`.** La parte más larga tarda 76,5 s, el 32 % de su tope de 240 s, con una cota de 120. De las 10 corridas que cuentan, 4 son en máquina lenta (el mínimo era 3).
+- **El control separa:** con 2 núcleos, las partes nuevas tardan 92,8 s como mucho, y el test de antes agota los 240.
+- **La causa no es del juego:** con WebGL por CPU, la 2.ª página tarda en entrar de 11,7 a 14,9 s; con la gráfica normal, de 1,1 a 1,4 (QA-125 §3).
+- **La medida con el otro jugador frenando se acepta:** mueve 0,39 px como mucho, y 0,73 si recorriera los 4 m enteros, frente a 1,5 que admite la medida. Si no llega a su puesto, los 3 tests caen.
+- **Las 2 observaciones de QA-125 §7** no piden nada. El «168-234 s» del comentario se corrige cuando alguien toque el archivo.
+
+### 3. Lo que falta para abrir el PR de la versión
+**Solo el #169** (A14, O-323), con QA-129 y la aceptación de producto, con las cotas de `:6250`. Después, la tabla de `:6322`.
