@@ -162,26 +162,32 @@ test.describe('▬ de la Cañonera pirata en el minimapa (O-40)', () => {
 // y el puesto del otro jugador, el de AC-115), las llamadas de dibujo del minimapa en los 3 tamaños: el pirata es un ◆ de
 // 8 px de diagonal, el mercante un ■ de 7 y el otro jugador un ○ de 8 (banda de su color de radio 2 a 3,5 px y contorno de
 // 1 a 4,5, sin relleno). El otro jugador es un 2.º contexto que zarpa a su puesto; cada tamaño entra con un jugador nuevo
-// que zarpa a su propio puesto, a ≥ 25 m de los demás, para que el área de interés (300 m) los vea a todos
+// que zarpa a su propio puesto, a ≥ 25 m de los demás, para que el área de interés (300 m) los vea a todos.
+// O-327 (producto, 2026-12-08; BACKLOG, «O-327»): era 1 test con los 3 tamaños en serie, y gastaba 168-234 s de sus 240 en la
+// CI. Cada tamaño entraba con la página del otro jugador ya abierta, y con el WebGL por CPU (llvmpipe) esas 3 entradas
+// tardaban 20-40 s cada una, frente a los ~2 s de la primera (qa-artifacts/o327). Ahora es 1 test por tamaño, como A12, cada
+// uno con su servidor y su otro jugador, y nunca más de 2 páginas a la vez. El otro jugador navega a su puesto mientras entra la
+// página del tamaño, y se le espera en su puesto antes de medir. Las aserciones son las de siempre
 test.describe('Marcadores de D63 en el minimapa', () => {
   const POSTS = [LEGIBILITY_I2.self, { x: 0, z: 175 }, { x: 0, z: 150 }];
 
-  test('D63: con el I2, el pirata es un ◆ de 8 px de diagonal, el mercante un ■ de 7 y el otro jugador un ○ de 8 (banda de radio 2 a 3,5 px, contorno de 1 a 4,5 y sin relleno), a DPR 1 y 2 (1440×900 y 390×844)', async ({ browser }) => {
-    test.setTimeout(240_000);
-    const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_I2: '1', SEA_BATTLE_SCENARIO: 'legibility-i2' });
-    const otherCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    try {
-      const other = await otherCtx.newPage();
-      await enterGame(other, server.url);
-      await sailTo(other, LEGIBILITY_I2.other.x, LEGIBILITY_I2.other.z);
-      const otherShip = (await waitFor(() => me(other), (s) => !!s && Math.hypot(s.x - LEGIBILITY_I2.other.x, s.z - LEGIBILITY_I2.other.z) < 4, 45_000, 200))!;
-      for (const [k, [size, { pixels: _pixels, ...options }]] of Object.entries(SIZES).entries()) {
+  for (const [k, [size, { pixels: _pixels, ...options }]] of Object.entries(SIZES).entries()) {
+    test(`D63 en ${size}: con el I2, el pirata es un ◆ de 8 px de diagonal, el mercante un ■ de 7 y el otro jugador un ○ de 8 (banda de radio 2 a 3,5 px, contorno de 1 a 4,5 y sin relleno)`, async ({ browser }) => {
+      test.setTimeout(240_000);
+      const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_I2: '1', SEA_BATTLE_SCENARIO: 'legibility-i2' });
+      const otherCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      try {
+        const other = await otherCtx.newPage();
+        await enterGame(other, server.url);
+        await sailTo(other, LEGIBILITY_I2.other.x, LEGIBILITY_I2.other.z);
+        const otherArrived = () => waitFor(() => me(other), (s) => !!s && Math.hypot(s.x - LEGIBILITY_I2.other.x, s.z - LEGIBILITY_I2.other.z) < 4, 45_000, 200);
         const ctx = await browser.newContext(options);
         try {
           await ctx.addInitScript(minimapRecorder);
           const page = await ctx.newPage();
           await enterGame(page, server.url);
           await sailTo(page, POSTS[k].x, POSTS[k].z);
+          const otherShip = (await otherArrived())!;
           await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - POSTS[k].x, s.z - POSTS[k].z) < 4, 45_000, 200);
           const list = await ships(page);
           const pirate = list.find((s) => s.classId === 'pirate')!;
@@ -212,12 +218,12 @@ test.describe('Marcadores de D63 en el minimapa', () => {
         } finally {
           await ctx.close();
         }
+      } finally {
+        await otherCtx.close();
+        await server.kill();
       }
-    } finally {
-      await otherCtx.close();
-      await server.kill();
-    }
-  });
+    });
+  }
 });
 
 // ⚓ del puerto (D73, D87; ART-DIRECTION §4.3, r11 52dd3a1): en lugar del disco de arena del puerto, el ancla de la lámina
