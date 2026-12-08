@@ -3,3 +3,6 @@ da33ba1173f34ff3a03415594d0da40d1b454094fc1450b280661b548f7d8688  qa/clave.json
 b6ab31931afc58b6651f86574091ec094344a1002083291135973fbcc2422f55  qa/puntuar.py
 e795766d11366a60d28309529bba3d7bedb7655c2edec0a66611efd474510b70  manifiesto.json
 8f674507e7fbb7e2315d902e57bfd90e060f4acf37a80a8d3dac1e591eb6d526  qa/sha256.txt
+
+# Salida de la tanda (2026-12-08): sha256 de qa-artifacts/ac277-tanda/salida.sha256, que lista los 42 archivos
+f1a70ae3be4aef133df1f8a21bef8fd3bd5ca047c48bd04bb92993837d51ec23  salida.sha256
