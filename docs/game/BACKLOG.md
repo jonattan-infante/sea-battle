@@ -6180,3 +6180,44 @@ Los puntos (a), (b) y (c) de O-312 no cambian. Si D25 sale rojo o `timedOut` en 
   - **A15** (AC-291);
   - **A16** (los 3 `expect` y el comentario de `ci.yml`).
 - **Después, C1 a C9,** con C5 (el ensayo de AC-285) como puerta. De Jonattan quedan, que producto sepa, el sí de B3 y el botón.
+
+## O-327: D63 (`gunboat-minimap.spec.ts:169`) gasta hasta el 97,5 % de su tope de 240 s en la CI (A17)
+*Lo decide producto el 2026-12-08, a pregunta del lead, con `qa-artifacts/o323/topes-75.md`, la tabla que sacó dev-flaky de las mismas 8 CI de O-323 (sin QA y sin comprobar por el lead). El id lo pone producto y sigue a O-326. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: se abre ya, como P2 de la 1.4, en el bloque A (A17),** con el criterio de O-323: primero el diagnóstico, y sin subir el tope. Lo hace dev-flaky, en un PR aparte del #169, para no cambiar la cabeza de O-323 mientras se mide.
+
+| Máquina (compila en) | Duraciones de D63 | % del tope |
+|---|---|---|
+| Rápida (10,9 a 12,1 s) | 180, 192 y 198 s | 75 a 82,5 % |
+| Lenta (13,5 a 14,4 s) | 222, 228 y 234 s | 92,5 a 97,5 % |
+| Sin máquina en la tabla | 168 y 168 s | 70 % |
+
+- **El margen, en el peor caso, es de 6 s,** con un log que redondea de 6 en 6 s. Un `timedOut` es un rojo, y en el PR de la versión no vale la regla del rojo ajeno (`:4904`).
+- **Le toca una máquina lenta con facilidad:** 27 de 72 jobs cayeron en una. En las rápidas también pasa del 75 %, así que no es solo cosa del runner.
+- **Es el único test, además de AC-206, que pasa del 75 % de su tope** entre los 1 744 resultados (dato de dev-flaky).
+- **La causa es desconocida.** Lo que se ve en el test (`:170-215`): un servidor propio, 4 entradas (`enterGame`) y 4 travesías a un puesto (`sailTo`, hasta 45 s cada una), todas en serie, con WebGL por CPU. **Hipótesis para comprobar, sin decidir ninguna:**
+  - **H1:** el timeout de 15 s de Clerk cae en cada una de las 4 entradas (como la H1 de O-323);
+  - **H2:** las travesías se alargan con 2 páginas WebGL a la vez en una máquina lenta;
+  - **H3:** el test hace en serie 3 tamaños que no dependen entre sí.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-327** | **P2 de la 1.4, A17** | dev-flaky, antes del PR de la versión; QA, con una lectura corta y las corridas | Los 5 puntos de abajo |
+
+1. **El diagnóstico, con evidencia:** cuánto tiempo se va en cada entrada, en cada travesía y en cada medida, leído en los logs de las 8 CI o en sus trazas. Con sus 5 porqués, y diciendo si la causa es del test o del juego.
+2. **El arreglo ataca la causa.** No vale subir el tope de 240 s, ni quitar o aflojar una aserción (los `expect.soft` de `:200-211`, en los 3 tamaños), ni añadir una espera fija.
+   - **Si la causa es el test o el runner,** la salida decidida es partirlo con el patrón de A12 (`:5515`): las mismas aserciones, un test por tamaño con su otro jugador, ninguno con más de 2 páginas a la vez, y cada parte en ≤ 50 % de su tope en la CI.
+   - **Si la causa es del juego** (por ejemplo, una entrada o una travesía que tarda de verdad), vuelve a producto con su severidad antes de arreglar nada: podría notarlo el jugador.
+3. **10 de 10 con `--retries=0` en una CI desechable** (con las 5 condiciones de §2 de «QA-99», `:4265-4270`), **cada parte en ≤ 50 % de su tope,** con la máxima y la distribución en el PR.
+   - **Al menos 3 de las 10 en una máquina lenta** (la que compila en más de 12,5 s, la regla de `topes-75.md`), y el PR da la máquina de cada corrida. Si salen menos de 3, se corren más hasta tenerlas: sin ellas, la prueba no toca la causa. Con 27 de 72 jobs lentos, en 10 corridas salen menos de 3 alrededor de 1 vez de cada 5.
+4. **Si la causa se puede forzar** (por ejemplo, el timeout de Clerk en cada entrada), un control que la fuerza: las partes nuevas siguen en ≤ 50 % de su tope, y el test de hoy no.
+5. **La CI del PR sale en verde a la primera.**
+
+**Dos precisiones que valen también para O-323** (`:6106-6115`):
+- **Su punto 3 se lee por parte:** con el test partido en 3 en el #169, cada parte en ≤ 50 % de su tope, la cota de su punto 2, y no la suma en ≤ 45 s. **Y suma la condición de las 3 corridas en máquina lenta.** Las corridas que ya están en marcha cuentan: basta con leer en su log cuánto tarda en compilar cada job.
+- **Su punto 5 se generaliza:** en la CI del PR de la versión, QA lee la duración de cada test frente a su tope (con `topes.py` o algo equivalente). Si alguno pasa del 75 %, vuelve a producto antes de aceptar la CI. Sustituye a la lectura solo de AC-206.
+
+**O-323, de paso** (dato del lead, sin QA): está en el #169 (`0f0f7b1`), con el test partido en 3, y la causa es la máquina del runner, no el juego. Se cierra con sus 5 puntos y las precisiones de arriba, y no hay nada más que decidir hasta que estén las medidas.
+
+### La lista de la versión
+- **Falta antes del PR de la versión:** **[J]** el sí a las 40 llamadas de AC-277, y la tanda (B3); **A14** (O-323, en el #169); **A15** (AC-291); **A16** (los 3 `expect` y el comentario de `ci.yml`); **A17** (O-327).
