@@ -6269,3 +6269,34 @@ Los puntos (a), (b) y (c) de O-312 no cambian. Si D25 sale rojo o `timedOut` en 
 1. El vigilante arranca antes del gesto y sigue encendido durante la espera. Los frames que se suman, con la cámara quieta, cuentan también en `outside` y `notFollow`, así que la comprobación se alarga y no se afloja.
 2. La espera es por condición y con plazo. Si no pasa de 30 frames en ese plazo, el test cae: no es una espera fija.
 3. El PR da los frames de cada parte, y un mutante que congela el render o apaga el vigilante sigue haciendo caer (c).
+
+## QA-124 (#170, A16): se acepta; O-328, P3 fuera de la 1.4, con una lectura en C3
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-124.md` (PR #170, `532a7c0`, 6 de 6 APROBADOS; CI 48087548345 en verde en el intento 1). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **A16 se acepta, y el #170 se fusiona en la v2.**
+- **O-328 es P3 y no entra en la 1.4:** va en el siguiente PR que toque `ci-workflow.test.ts`, o en la 1.4.x. Su hueco que importa, B7, se cubre en la 1.4 con una lectura de QA en C3, sin código.
+- **Producto corrige `:5202`, `:5206` y `:6171`,** con el dato que rectifica QA-124 §4.
+
+### 1. A16, aceptado
+Se cumple el cierre de `:6172` (la lectura del diff, los mutantes, W8 y la CI a la primera), y QA da por buenos los 6 criterios de su informe (§2):
+- el diff toca 2 archivos y no lleva nada de la copia de prod;
+- m12, Q1 y Q4 caen por aserción, cada uno en su test nuevo, y W8 sigue cayendo;
+- el comentario de `gpu-tests` coincide con `gpu-verdict.ts`;
+- la CI sale en verde a la primera: Jest 3 002 de 3 002, y e2e con 218 que pasan, 0 flaky y 0 que fallan.
+
+### 2. O-328
+
+| Id | QA | Producto | Por qué | Se cierra con |
+|---|---|---|---|---|
+| **O-328** · 5 de 18 mutantes propios sobreviven a los `expect` de A16 | P3 | **P3, fuera de la 1.4:** en el siguiente PR que toque `ci-workflow.test.ts`, o en la 1.4.x | Hoy `ci.yml` no tiene ninguno de los 5 (QA-124 §5). A5, A6, A7 y C4 son formas de escribir que nadie añade sin querer. B7 sí importa, porque dejaría pasar una oficial mala de AC-142 sin que el job caiga, pero para la 1.4 lo cubre la lectura de abajo. Meterlo ahora cambiaría otra vez la v2 por 5 líneas de test | Lo que pide QA-124 §5: A5, A6, A7, B7 y C4 caen por aserción, y el comentario de `ci-workflow.test.ts:664-665` habla solo del humo |
+
+- **La lectura en C3, para la 1.4** (`:5058`): QA comprueba que el `ci.yml` del candidato no tiene ningún `continue-on-error`, y lo apunta en el QA-REPORT de la versión con el comando y su salida. Si tiene alguno, vuelve a producto antes de aceptar C3.
+- **Por qué esta lectura, y no basta con «el diff se vería»:** no depende de que `ci.yml` no cambie de aquí al PR de la versión, ni de que alguien lo vea en un diff largo. Es un `grep` sobre el candidato.
+
+### 3. Corrección de producto: qué protege Q1
+Escribí, con el dato de QA-114, que un comando detrás del `esac` dejaba en verde «una oficial mala» (`:5202`, `:5206` y `:6171`). **QA-124 §4 lo rectifica, ejecutando el `run:` real:**
+- **con un comando detrás (Q1), la oficial mala sigue en rojo,** porque `set -e` corta antes del comando; sale en verde **un humo con salida distinta de 2**;
+- **con `esac || true`, salen en verde las 4 corridas malas,** también la oficial.
+
+**Lo que protege el `expect` de Q1, bien dicho:** que un humo malo no salga en verde por un comando detrás del `esac`, y que ninguna rama del veredicto (oficial, humo o control) salga en verde por un `|| true`. Por eso sigue haciendo falta. Esto vale en lugar de lo que dicen `:5202`, `:5206` y `:6171` sobre la oficial.
