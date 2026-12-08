@@ -6300,3 +6300,83 @@ Escribí, con el dato de QA-114, que un comando detrás del `esac` dejaba en ver
 - **con `esac || true`, salen en verde las 4 corridas malas,** también la oficial.
 
 **Lo que protege el `expect` de Q1, bien dicho:** que un humo malo no salga en verde por un comando detrás del `esac`, y que ninguna rama del veredicto (oficial, humo o control) salga en verde por un `|| true`. Por eso sigue haciendo falta. Esto vale en lugar de lo que dicen `:5202`, `:5206` y `:6171` sobre la oficial.
+
+## El PR de la versión 1.4.0: la lista C en una sola tabla
+*Lo decide producto el 2026-12-08, a pregunta del lead. **Sustituye a la tabla C de `:5052-5065`** y a lo que la cambió después. Lo de `ci.yml`, `src/` y los `.md` públicos está leído en el checkout `sea-battle-e2e`; el estado de los PR es dato del lead. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El texto del CHANGELOG está en `qa-artifacts/release-1-4/CHANGELOG-1.4.0.md`,** con los huecos marcados `[[…]]`.
+- **El PR lleva 2 cabezas, no 1.** Los huecos de (b), (c), (d) y (e3) salen de la CI del propio PR, así que el CHANGELOG no puede estar completo en la primera (§1).
+- **El ensayo de AC-285 nunca coincide con un `entry-staging` en marcha:** usan el mismo staging y el mismo usuario QA (C5).
+- **Faltaban 4 cosas en la lista** (§4). Ninguna frena a los PR que están en curso.
+
+### 1. Las 2 cabezas, H1 y H2 (decidido antes de medir)
+- **H1** es el commit de versión con los huecos sin rellenar. Su CI completa, con la etiqueta, da los resultados.
+- **H2** es H1 más los huecos rellenos con **el primer run completo de H1,** salga lo que salga. No se relanza para mejorar la lista. Solo se relanza lo que ya tiene regla: (e1) fuera de la vara (`:4864`) y un `timedOut` que no se puede leer (`:5974`).
+- **H2 solo cambia archivos `.md`.** El lead lo enseña con `git diff --name-only H1 H2`. Con eso, lo medido sobre H1 en C2, C3 y C5 vale para H2 por contenido, también AC-142: es la excepción a `:4217`. Si H2 toca cualquier otro archivo, se repite todo.
+- **La CI de H2 sale en verde a la primera,** porque es la cabeza que se fusiona. Sus jobs de macOS vuelven a correr:
+  - un NO VERIFICADO distinto del de H1 va al QA-REPORT y no cambia el CHANGELOG, porque un verde en H1 ya verificó ese mismo código;
+  - **un rojo de verdad cuenta, salga en H1 o en H2,** y vuelve a producto antes del botón.
+- **Ningún hueco llega a `main`:** `grep -c '\[\[' CHANGELOG.md` da 0 en H2. El job de prod publica esa sección tal cual como release de GitHub (`ci.yml:419-424`).
+
+### 2. La tabla
+
+**Antes de abrir el PR,** con la tanda de AC-277 ya aceptada (B3, abajo, «QA-126»), faltan en la v2 el #172 (A15, AC-291), el #169 (A14, O-323) y el #171 (A17, O-327), cada uno con su QA y su aceptación.
+
+| # | Qué, y con qué se da por hecho | Quién | Después de | Paso de AC-289 |
+|---|---|---|---|---|
+| **C1** | **H1:** `package.json` y el lock en 1.4.0, y el CHANGELOG con los huecos. El texto del PR lista los interruptores: `SEA_BATTLE_I2` y `SEA_BATTLE_MAP`, los 2 encendidos por defecto, así que no queda nada sin ver. E21 no tiene interruptor (`server/features.ts`). **H2:** los huecos, con §1 y §3 | lead; producto revisa el texto de H2 | Lo de arriba; H2, después de C2 | 8 |
+| **C2** | **La CI de cada cabeza, con la etiqueta de staging.** (1) `verify` y el e2e en verde a la primera; aquí no vale la regla del rojo ajeno (`:4904`). (2) **Las duraciones:** QA compara la de cada test con su tope, y si alguno pasa del 75 % vuelve a producto antes de aceptar la CI (`:6218`). (3) **(e1) en verde;** un rojo se lee con `:4861-4867`. (4) **(b), solo dato,** sin alarma (`:4778`): su A/B va al texto del PR. (5) **(c), (d) y (e3):** en verde, o NO VERIFICADO y declarado. Un `timedOut` de (d) se lee con `:5967-5976`, y un rojo que no depende del ritmo de frames es un rojo de verdad (`:4510`). La comparación con la versión anterior no puede saltar: la 1.4 es la primera referencia (`:4509`) | QA; lead | C1 | 4 y 5 |
+| **C3** | **La regresión del candidato,** sobre H1: (1) `test:perf`, con AC-281 (a) y (b), ≤ 100 draw calls y P_CONTACT ≤ 96 (`:4397`). (2) La soak de 10 min con poderes, que cierra AC-281 (e). (3) `qa:capture`: la captura B frente a la lámina B, con las cifras de `:5093` y las 2 placas cortadas en móvil aceptadas (`:5651`); y AC-72, AC-115 y AC-165, cada una por su nombre (`:5797`), con un Python que tenga `numpy`. (4) **AC-142, la oficial y su control.** El PR no los lanza: van con `workflow_dispatch` (`ci.yml:800-801`). Un NO VERIFICADO se relanza sobre el mismo SHA, y 2 seguidos, o un bot con menos de 10 usos, vuelven a producto (`:4212-4215`). El 50 % se comprueba como dato (`:5340`). (5) **`ci.yml` sin ningún `continue-on-error`,** con el comando y su salida (`:6294`). (6) Si hay un objetivo seleccionado con la placa oculta y sin su panel, fuera de un modal, O-321 sube a P1 y frena (`:5825`). (7) **La tanda de AC-277 vale para el candidato:** QA lee que desde `10d65a7` no cambian los barcos, los efectos de los poderes ni las placas (`:5766`) | QA; el lead lanza AC-142 | C1 (H1) | 2, 4 y 6 |
+| **C4** | El informe de (d) del primer run completo de H1, en `docs/game/qa/`, con la versión en el nombre (O-306 b, `:4858`). Es la referencia de la versión siguiente | QA | C2 de H1 | 5 |
+| **C5** | **El ensayo de AC-285 en staging:** el puente, la 1.4, el puente y la 1.4, con la letra de `:3164`. El puente va con un PR temporal desde `main`, con un commit vacío y la etiqueta, que nunca se fusiona. **Nunca con un `entry-staging` en marcha:** la etiqueta lo lanza también en el PR temporal y al volver a la 1.4 (`ci.yml:433-440`), usa el usuario QA del ensayo y cancela al que esté corriendo (`:722-727` de `ci.yml`). El lead espera a que acabe `deploy-staging` y cancela el resto de ese run antes de que QA entre. Los jobs de macOS de esos runs no dan veredicto | QA; lead | C2, con (e) acabado | 7 |
+| **C6** | Dato, no puerta: el A/B de (b) con la GPU AMD de QA, si la RAM lo permite. Si llega antes de H2, va al hueco de (b). No se espera por él | QA | C1 (H1) | 5 |
+| **C7** | **El QA-REPORT de la versión,** con los 10 pasos de AC-289, y la aceptación de producto. Lleva 2 cotejos: (1) **el paso 2,** una fila por AC P0 de E21 con el informe que lo aprobó. Abiertos hoy: AC-281 (e) y AC-285; AC-281 (c) es informativo (`:4892`). (2) **El paso 3,** la sha256 de las 12 láminas A a F frente a `:3179-3184` (AC-192 f) | QA; producto | C2 a C5 | 2, 3 y 9 |
+| **C8** | `/healthz` de prod da el puente, `24d6ace`, o un commit que lo contiene. El lead lo lee justo antes de pedir el botón | lead | C7 | 1 |
+| **C9** | **[J] El botón de prod, sin copia.** Antes, el lead le da 3 cosas: qué cambia, el riesgo con el texto de `:6167` y la vuelta atrás, que es a la 1.3.1. **Después:** el job acaba en verde, con el tag `v1.4.0` y la release; el lead lee en `/healthz` de prod el commit desplegado; y, recomendado y no puerta, Jonattan entra con su cuenta y ve su progreso como antes (`:6159`). Nadie más entra en prod ni lee su BD | Jonattan; lead | C8 | 10 |
+
+**El paso 9 de AC-289** es AC-291 (`:6146`), y se cumple antes de abrir el PR, con el #172.
+
+### 3. Los huecos del CHANGELOG
+
+| Hueco | De dónde sale | Si sale verificado |
+|---|---|---|
+| `H1: FECHA` | El día del PR. Si el botón cae otro día, no se cambia | — |
+| `H2-b` | La mediana del A/B de `ac90-relative`. Con el dato de C6, si está, se añade una frase | No aplica: (b) no da veredicto (AC-235 b y AC-281 c) |
+| `H2-c` | `gpu-probe` (a) y (c), en 1 frase: qué tarjeta vio la sonda, o que no hay GPU real | Se borra la línea entera |
+| `H2-d` | `gpu-verdict.ts` sobre el primer run completo de H1: N, M y la lista. Cada test va con lo que comprueba, en llano, y su AC entre paréntesis. Entran los NO VERIFICADOS por cadencia y los que lo son por anotación | Se borra la línea entera. **Si en la lista no hay ninguno de `input-toggle`, se borra su última frase,** que es la de O-281 |
+| `H2-e3` | El log de `entry-staging`: el Δ del p95 y la cadencia de casa y del hotspot (`:4452`) | Se borra la línea entera |
+
+- **O-321 ya está escrito en «Límites conocidos»** y no depende de ningún run.
+- **La falta de copia de prod no va en el CHANGELOG.** No es algo que el jugador note en el juego, y el riesgo se le dice a Jonattan en C9.
+- **2 líneas dependen de algo que no está cerrado:** «Tu partida sigue como estaba» y la prueba de las partidas guardadas, de AC-291. Si el #172 no se acepta, el PR no se abre.
+- **Las 2 primeras líneas «Interno» son HIPÓTESIS de producto:** que la prueba del servidor lleno con pertrechos y el job de los `@gpu` son nuevos frente a la 1.3.1. El lead lo comprueba con `git diff 24d6ace` sobre `ci.yml` y `e2e/stress/`. La que no lo sea, se borra.
+
+### 4. Lo que faltaba en la lista
+
+| Qué | Severidad | Decisión |
+|---|---|---|
+| **Los 3 textos públicos siguen en la 1.2.** El README dice «Versión actual: 1.2.0» (`README.md:24`), la hoja de ruta también (`ROADMAP.md:5`), y la guía del jugador no tiene la Goleta, el Navío, las familias, «bajo fuego» ni los pertrechos (`docs/GUIA-DEL-JUGADOR.md:57-82`). Dice además que la zona segura protege siempre (`:60`), y desde la 1.3 no es así | **P2 de la 1.4** | Entran antes del PR de la versión, en un PR solo de docs contra la v2, que no corre el e2e. Producto escribe los textos en `qa-artifacts/release-1-4/` y el lead los lleva. **No es puerta:** si no llegan, van con la 1.4.x. No van después en un PR suelto a `main`, porque cada push a `main` pide el botón de prod (`ci.yml:366`) |
+| **GDD §13 todavía pide la copia de prod** (`GDD.md:1177`), contra la decisión de Jonattan de hoy | **P2 de la 1.4** | Producto cambia su última frase por: «Antes del deploy de la 1.4 no hay copia de la BD de prod (decisión de Jonattan del 2026-12-08). Lo que protege la fila es BACKLOG AC-291, AC-282 (c) y el puente (AC-284 y AC-285)». Va en el mismo PR de docs. Las de `:1173` y `:1175` son historia de la 1.1 y la 1.3, y no se tocan |
+| **El cotejo de las láminas de la 1.4 (AC-192 f).** `:3175` lo dejaba al lead y a QA, y producto no lo encuentra en ningún informe de `docs/game/qa/` | Parte del paso 3 | Va en C7. Son 12 `sha256sum` |
+| **Las Opciones se reinician enteras, también la cámara,** si el jugador había puesto `1` a `4` en una acción (`src/client/options.ts:32`). AC-273 (g) solo hablaba de la tabla de teclas | Sin id | Se acepta: es la regla de AC-207, descartar entero lo que no vale. El CHANGELOG lo dice |
+
+- **De `game-ux` no falta nada para la 1.4.0,** que producto sepa. Su trabajo abierto es el diseño de O-321, para la 1.4.x.
+
+## QA-126: la tanda de AC-277 (a) y (b), aceptada. B3 queda hecho
+*Lo decide producto el 2026-12-08 sobre `docs/game/qa/QA-REPORT-2026-12-08-126.md`. Va al final del archivo, sin notas en otras líneas.*
+
+**Se aceptan AC-277 (a) y (b): 5 de 5 en las 8 imágenes,** con un umbral de 4 de 5 en cada una (`:5721-5722`). Con (c), que producto aceptó en `:5140` y está en la v2 con el #161 (`:5660`), **AC-277 queda cerrado entero, y B3, hecho.**
+- **Vale para la v2 de hoy, `28aeb3e`:** desde `10d65a7` no cambian `src/`, `public/` ni las escenas de la tanda (QA-126 §1; producto no ha corrido el `diff`). De ahí al candidato lo lee QA en C3, punto 7. Si un PR cambia los barcos, los efectos de los poderes o las placas, vuelve a producto antes del botón.
+- **Las reglas no cambiaron después de la primera respuesta:** los 5 archivos congelados y los 51 del material dan su sha256 (QA-126 §2).
+- **No se repitió ninguna llamada,** así que el permiso para repetir no se usó.
+- **O-168 no necesita la salida de `game-ux`:** la familia sale 10 de 10 con las banderas teñidas.
+
+**Lo que la tanda no demuestra, y se acepta así:**
+- que el tinte y el halo basten sin la palabra de la placa. D134 puso la placa para eso, y la letra de (a) no pide más;
+- que 5 personas lean lo mismo: son 5 evaluadores del mismo modelo, como en AC-72;
+- la clase con la española y con la sin familia. Es la extrapolación que producto declaró antes de medir (`:5744`).
+
+**Las 2 observaciones van a `game-ux` como dato, sin id:** en grises, la Fragata y el Navío se separan sobre todo por el tamaño, y el Bergantín y la Goleta son los que más cuestan en 390×844; y el casco español pequeño se parece al de sin familia. Todos acertaron. Se miran si un diseño vuelve a tocar esos barcos.
+
+**Para el lead:** la sha256 de `salida.sha256` va al commit de docs, junto a `docs/game/qa/AC-277-tanda.sha256`. `qa-artifacts/` no va a git, y es la prueba de que las respuestas no cambian después.
