@@ -6246,3 +6246,26 @@ Los puntos (a), (b) y (c) de O-312 no cambian. Si D25 sale rojo o `timedOut` en 
 - **Sin pérdida en ninguna de las 2:** sin partida entre escrituras no hay más de 16 claves con cargas (AC-282 c rechaza un `stock` con 17), así que no actúa nunca el punto 3 de la regla, el único que pierde algo (`:3632`).
 
 **§2 de la sección de AC-291 (`:6152`), resuelto:** los tests de progreso son los mismos en la v2. `git diff --stat eb8fa08 f7ec54b` no los toca (dato del lead).
+
+## O-323 (#169): la cota de la parte (a), fijada antes de la tanda siguiente
+*Lo decide producto el 2026-12-08, a pregunta del lead, con `qa-artifacts/o323/medidas/resumen.md` (medidas de dev-flaky sobre `0f0f7b1`, sin QA). Se fija sin ver más medidas: la tanda siguiente se juzga con esto. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: la parte (a) tiene una cota propia de 40 s (2/3 de su tope de 60), no los 45 que propone el lead. (b) y (c) siguen en 30 s (50 %). El control con 2 núcleos se juzga con 45 s (75 %) en cada parte.**
+
+| Cota para (a) | Qué pasa con los datos | |
+|---|---|---|
+| 30 s (50 %, la regla de O-323) | 2 de las 5 corridas en máquina lenta ya pasan (30,4 y 30,9 s, `resumen.md:18-19`). Para bajar habría que cortar el gesto de 22 toques, y eso cambia lo que se prueba | No |
+| **40 s (2/3)** | **Deja 9 s (29 %) sobre el máximo visto en máquina lenta, 30,9 s, y queda por debajo de los 44,0 a 50,5 s del test entero (`:6095`). Una (a) por encima de 40 s tardaría casi lo que el problema que se arregla** | **Sí** |
+| 45 s (75 %, la del lead) | No separa el arreglo del problema: el test entero dio 44,0 s en la CI del #168, por debajo de 45 | No |
+
+- **Por qué no vale igual que la alarma del 75 %:** la alarma de `:6218` es una red ancha para todos los tests en el PR de la versión. La cota de un arreglo tiene que ser más estrecha que el problema que arregla.
+- **Cómo se cuenta:** las corridas que cuentan son las mismas de `:6212` y `:6217`, las 10 primeras y las siguientes hasta tener 3 en máquina lenta. Si alguna (a) pasa de 40 s, o (b) o (c) de 30, vuelve a producto con los datos, sin relanzar para buscar otra corrida.
+
+**El control con 2 núcleos (`taskset`): 45 s por parte, sin timeout.** El punto 4 de O-323 (`:6114`) se precisa así:
+- **La causa no se puede forzar exactamente.** Es la CPU de la máquina, y 2 núcleos solo la imitan. El test de hoy, con 2 núcleos en una EPYC 9V45, dio 31,6 a 44,6 s (`resumen.md:26`), y (a), en una Xeon 8573C lenta, 34,0 a 39,7. Son máquinas distintas, así que no se pueden comparar entre sí.
+- **Por eso el control prueba margen, no que separe el arreglo del problema:** con un freno más duro que cualquier máquina real de la CI, cada parte queda en ≤ 45 s y ninguna llega al tope. No se le pide que el test de hoy pase de 45.
+
+**(c) y sus frames: se acepta esperar a que el vigilante pase de 30,** sin tocar la aserción (`camera-options.spec.ts:131`), con 3 condiciones:
+1. El vigilante arranca antes del gesto y sigue encendido durante la espera. Los frames que se suman, con la cámara quieta, cuentan también en `outside` y `notFollow`, así que la comprobación se alarga y no se afloja.
+2. La espera es por condición y con plazo. Si no pasa de 30 frames en ese plazo, el test cae: no es una espera fija.
+3. El PR da los frames de cada parte, y un mutante que congela el render o apaga el vigilante sigue haciendo caer (c).
