@@ -1,22 +1,25 @@
 # Guía del jugador
 
-Sea Battle es un juego de barcos para el navegador. Navegas con un clic, hundes piratas y mercantes, cobras su oro y lo gastas en el puerto en mejoras y en barcos más grandes. Compartes el mar con otros jugadores.
+Sea Battle es un juego de barcos para el navegador. Navegas con un clic, hundes piratas y mercantes, cobras su oro y lo gastas en el puerto en barcos, en mejoras, en aspectos para tu flota y en poderes y munición especial. Compartes el mar con otros jugadores.
+
+Esta guía es de la versión 1.4.0.
 
 ## Lo básico
 
 - **Navegar:** haz clic (o toca) en el agua. Tu barco va solo hasta allí y esquiva las islas. `S` lo detiene.
 - **Atacar:** selecciona un barco con un clic (o con `Tab`) y pulsa `Espacio` o **Atacar**. Tus cañones disparan solos mientras esté a tiro.
 - **Reparar:** `R` o **Reparar**. El barco se para y recupera vida, gratis.
-- **Puerto:** dentro de la zona segura, `P` o **Puerto** abre el astillero, donde compras mejoras y barcos con el oro del botín.
+- **Pertrechos:** `1` y `2` activan un poder durante 15 s, y `3` y `4` cargan munición especial. En el móvil, con sus 3 botones. Son opcionales.
+- **Puerto:** dentro de la zona segura, y sin estar bajo fuego, `P` o **Puerto** abre el astillero, donde gastas el oro del botín en barcos, mejoras, familias y pertrechos.
 - **Cámara:** sigue a tu barco. En **Opciones** puedes elegir la cámara **Libre**, y con **Centrar** (`C`) vuelves al barco. La rueda del ratón o el pellizco acercan y alejan la vista.
 - **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias.
 
 ## Antes de empezar
 
 - Se juega en el navegador, en el ordenador o en el móvil, en vertical o en horizontal.
-- Necesitas una cuenta. En ella se guardan tu oro, tus mejoras, tus barcos y tu experiencia.
+- Necesitas una cuenta. En ella se guardan tu oro, tus barcos con sus mejoras, tus familias, tus pertrechos y tu experiencia.
 - Activa la aceleración por hardware del navegador, la que usa la tarjeta gráfica. Sin ella, el juego va muy lento.
-- La primera vez, el juego descarga los modelos de las islas y del puerto. Con una conexión lenta, puede que los veas un momento en una versión sencilla.
+- La primera vez, el juego descarga los modelos de las islas, del puerto y de los barcos, casi todos mientras ya juegas. Con una conexión lenta, puede que veas un momento las islas en una versión sencilla, o un barco sin su familia.
 
 ## Cómo se entra
 
@@ -24,7 +27,7 @@ Sea Battle es un juego de barcos para el navegador. Navegas con un clic, hundes 
 2. Inicia sesión o crea tu cuenta. Al crearla, guarda bien tu contraseña, porque no se puede recuperar.
 3. Apareces atracado en un amarre libre del puerto, con la proa hacia el mar. El puerto tiene 12 amarres; si están todos ocupados, apareces junto al puerto.
 
-Empiezas con una Balandra y 100 de oro. Caben 20 jugadores a la vez; si el servidor está lleno, la portada te lo dice. La primera vez, tres pistas te enseñan a navegar, a seleccionar un barco y a atacar.
+Empiezas con una Balandra, 100 de oro, 1 carga de cada poder y 20 andanadas de cada munición especial. Caben 20 jugadores a la vez; si el servidor está lleno, la portada te lo dice. La primera vez, tres pistas te enseñan a navegar, a seleccionar un barco y a atacar, y después un aviso te presenta los pertrechos.
 
 ## Navegar
 
@@ -33,7 +36,7 @@ Empiezas con una Balandra y 100 de oro. Caben 20 jugadores a la vez; si el servi
 - Un clic nuevo cambia el destino y no corta el ataque.
 - `S`, o el botón **Detener** en el ordenador, borra el destino y el barco frena.
 - Los barcos no chocan entre sí: se atraviesan. Las islas y el borde del mapa, en cambio, no se pueden cruzar.
-- El mar mide 1 × 1 km, con el puerto en el centro. Al sureste, tres escollos dejan pasos estrechos. Por ellos caben la Balandra y el Bergantín, pero no la Fragata, las cañoneras ni el Capitán pirata.
+- El mar mide 1 × 1 km, con el puerto en el centro. Al sureste, tres escollos dejan pasos estrechos. Por ellos caben la Balandra, la Goleta y el Bergantín, pero no la Fragata, el Navío de línea, las cañoneras ni el Capitán pirata.
 
 ## Atacar
 
@@ -45,7 +48,32 @@ A partir de ahí:
 - Si el objetivo se sale de tu alcance, el ataque sigue preparado y el panel dice «Fuera de alcance». En cuanto vuelve a estar a tiro, disparas otra vez. Tu barco no lo persigue: acercarte es cosa tuya.
 - Puedes navegar mientras atacas, por ejemplo para mantener la distancia.
 - El ataque termina si lo cancelas (`Espacio`, **Atacar** o `Esc`), si el objetivo se hunde o se aleja a más de 200 m, si te hunden o si empiezas a reparar. Una segunda pulsación de `Esc` quita la selección, igual que la cruz (X) del panel del objetivo.
-- **Otros jugadores:** puedes atacar a otro jugador, y él a ti, solo si los dos estáis fuera de la zona segura y ninguno tiene protección.
+- **Otros jugadores:** puedes atacar a otro jugador, y él a ti, solo si a ninguno de los dos os protege la zona segura ni la protección de 15 s al entrar o al zarpar. Si no puedes, su panel dice «No atacable». La zona no protege a quien está bajo fuego (más abajo, en «El puerto y la zona segura»).
+
+## Pertrechos
+
+Los pertrechos son 2 poderes y 2 municiones especiales. Se compran con oro en el puerto y se gastan al usarlos. Son opcionales: tu munición de siempre, la **bala rasa**, es infinita y gratis. Los pertrechos son tuyos, no de un barco, así que valen en todos, y sirven contra los piratas, los mercantes y los demás jugadores.
+
+| Pertrecho | Qué hace | Precio | Lo que puedes llevar | Tecla |
+|---|---|---|---|---|
+| **Viento a favor** (poder) | +25 % de velocidad máxima durante 15 s. El giro y la aceleración no cambian | 100 de oro por carga | 5 cargas | `1` |
+| **Pólvora fina** (poder) | +25 % de daño en las andanadas que dispares durante 15 s | 100 de oro por carga | 5 cargas | `2` |
+| **Bala calibrada** (munición) | +15 puntos de aciertos, hasta un máximo del 95 % | 300 de oro por 20 andanadas | 100 andanadas | `3` |
+| **Bala ligera** (munición) | +15 m de alcance, pero un 20 % menos de daño | 300 de oro por 20 andanadas | 100 andanadas | `4` |
+
+Lo que cambia, según el nivel de tus Cañones:
+
+| Cañones | Bala rasa | Con Pólvora fina | Con Bala calibrada | Con Bala ligera |
+|---|---|---|---|---|
+| Nivel 1 | 30 de daño por bala, 70 % de aciertos, 60 m | 38 de daño | 85 % de aciertos | 24 de daño, 75 m |
+| Nivel 2 | 38 de daño por bala, 75 % de aciertos, 70 m | 48 de daño | 90 % de aciertos | 30 de daño, 85 m |
+| Nivel 3 | 48 de daño por bala, 80 % de aciertos, 80 m | 60 de daño | 95 % de aciertos | 38 de daño, 95 m |
+
+- **Los poderes.** Cada activación gasta 1 carga. Puedes repetir el mismo poder 45 s después de activarlo, y tener los 2 activos a la vez. Los puedes activar en cualquier parte, también dentro de la zona segura.
+- **La munición.** La que cargas vale desde la siguiente andanada. Cada andanada gasta 1 carga, acierte o no. La misma tecla, pulsada otra vez, vuelve a la bala rasa. Cuando se acaba una munición especial, tu barco sigue disparando con la bala rasa, y un aviso te lo dice.
+- **En el móvil** hay 3 botones: **Viento**, **Pólvora** y el de la munición, que enseña la que llevas cargada (**Rasa**, **Calibrada** o **Ligera**) y, al tocarlo, pasa a la siguiente que tengas.
+- Activar un poder o cambiar de munición no corta el ataque, la reparación ni el rumbo, y no te pone bajo fuego. Disparar, sí.
+- **Cómo se ve un poder,** en tu barco y en los demás. El Viento a favor tiñe las velas de turquesa y enciende un halo turquesa en el agua. El halo de la Pólvora fina es naranja. La etiqueta del barco dice «Viento» o «Pólvora», y en los últimos 3 s todo parpadea.
 
 ## Reparar
 
@@ -57,29 +85,58 @@ A partir de ahí:
 ## El puerto y la zona segura
 
 - La **zona segura** es el círculo de 110 m alrededor del puerto. La marcan unas boyas y una línea discontinua en el agua.
-- Dentro de ella nadie te puede atacar. Los piratas, además, nunca se acercan a menos de 130 m del puerto.
-- Solo dentro de la zona segura, `P` o el botón **Puerto** abren el **Astillero del Puerto**, que tiene dos partes: **Mejoras** y **Barcos**. Abrirlo no para el barco, y si sales de la zona con el astillero abierto, se cierra.
-- Las mejoras se compran en orden: primero el nivel 2 y después el 3. Se conservan al cambiar de barco y al hundirte.
-- Al comprar un barco pasas a él con la vida llena. Los barcos que compras son tuyos, y en el astillero puedes cambiar entre ellos gratis con **Usar**; al cambiar, conservas el porcentaje de vida que tenías.
-- Comprarlo todo cuesta 12 800 de oro.
+- Dentro de ella, y sin estar bajo fuego, nadie te puede atacar. Los piratas, además, nunca se acercan a menos de 130 m del puerto.
+
+### Bajo fuego
+
+- Quedas **bajo fuego** durante 10 s cada vez que disparas una andanada o te la disparan, acierte o no. Cada andanada nueva vuelve a empezar la cuenta. El juego te lo dice con «Bajo fuego» y los segundos que faltan.
+- **Mientras dura, la zona segura no te protege.** Si entras en ella bajo fuego, el combate sigue: un pirata que te tenga a tiro y un jugador que te atacaba pueden seguir disparándote, y tú puedes responder. 10 s después de la última andanada, la zona te protege.
+- Si disparas desde dentro de la zona, también quedas bajo fuego.
+- **El puerto cierra bajo fuego:** no puedes comprar ni cambiar de barco hasta que se acabe la cuenta. Si tienes el astillero abierto y disparas, se cierra.
+
+### El astillero
+
+- Dentro de la zona segura, y sin estar bajo fuego, `P` o el botón **Puerto** abren el **Astillero del Puerto**, que tiene 3 pestañas: **Barcos**, **Familia** y **Pertrechos**. Abrirlo no para el barco, y si sales de la zona con el astillero abierto, se cierra.
+- Al comprar un barco pasas a él con la vida llena y con sus 3 mejoras a nivel 1. Los barcos que compras son tuyos, y en el astillero puedes cambiar entre ellos gratis con **Elegir**; al cambiar, conservas el porcentaje de vida que tenías.
+- Los 4 barcos que se compran, las mejoras de los 5 y las 2 familias cuestan 50 200 de oro en total, sin contar los pertrechos.
 
 ### Tus barcos
 
-| Barco | Precio | Vida | Velocidad máxima | Cañones por costado |
-|---|---|---|---|---|
-| Balandra | La de partida | 800 | 14 m/s | 4 |
-| Bergantín | 2 000 de oro | 1 400 | 12 m/s | 6 |
-| Fragata | 6 000 de oro | 2 200 | 10 m/s | 8 |
+| Barco | Precio | Nivel que pide | Vida | Velocidad máxima | Cañones por banda (por cada lado) |
+|---|---|---|---|---|---|
+| Balandra | La de partida | — | 800 | 14 m/s | 4 |
+| Bergantín | 2 000 de oro | — | 1 400 | 12 m/s | 6 |
+| Goleta | 3 000 de oro | 5 (Marinero) | 1 100 | 15 m/s | 4 |
+| Fragata | 6 000 de oro | — | 2 200 | 10 m/s | 8 |
+| Navío de línea | 12 000 de oro | 9 (Contramaestre) | 3 200 | 8,5 m/s | 10 |
 
-La Balandra es rápida y frágil. La Fragata es lenta, pero es la que más daño hace en cada andanada.
+La Balandra es ágil y frágil, y la Goleta es la más rápida. El Navío de línea es el más lento y el que peor gira, pero también el que más vida tiene y el que más daño hace en cada andanada.
 
 ### Mejoras
 
+Cada barco tiene sus propias mejoras, y las conserva cuando cambias de barco y cuando te hunden. En la pestaña **Barcos**, el botón **Mejoras** de cada barco tuyo abre las suyas, también si no es el que navegas. Se compran en orden: primero el nivel 2 y después el 3.
+
 | Mejora | Nivel 1 (de serie) | Nivel 2 | Nivel 3 |
 |---|---|---|---|
-| Cañones | Alcance de 60 m, recarga de 4 s, 30 de daño por bala y 70 % de aciertos | 70 m, 3,5 s, 38 de daño y 75 %, por 500 de oro | 80 m, 3 s, 48 de daño y 80 %, por 1 500 de oro |
-| Casco | La vida del barco | +20 % de vida, por 400 de oro | +40 % de vida, por 1 200 de oro |
-| Velas | La velocidad del barco | +10 % de velocidad, por 300 de oro | +20 % de velocidad, por 900 de oro |
+| Cañones | Alcance de 60 m, recarga de 4 s, 30 de daño por bala y 70 % de aciertos | 70 m, 3,5 s, 38 de daño y 75 % | 80 m, 3 s, 48 de daño y 80 % |
+| Casco | La vida del barco | +20 % de vida | +40 % de vida |
+| Velas | La velocidad del barco | +10 % de velocidad | +20 % de velocidad |
+
+El precio depende del barco. En oro, el nivel 2 y el nivel 3:
+
+| Barco | Cañones | Casco | Velas |
+|---|---|---|---|
+| Balandra y Goleta | 250 y 750 | 200 y 600 | 150 y 450 |
+| Bergantín | 375 y 1 125 | 300 y 900 | 225 y 675 |
+| Fragata | 500 y 1 500 | 400 y 1 200 | 300 y 900 |
+| Navío de línea | 625 y 1 875 | 500 y 1 500 | 375 y 1 125 |
+
+### Familias
+
+- Una familia cambia cómo se ven tus barcos, nunca cómo navegan ni cómo combaten. Los demás jugadores también la ven.
+- Hay 2: la **británica**, con el casco azul marino y franjas blancas, y la **española**, con el casco rojo y franjas doradas.
+- Cada una cuesta 4 000 de oro y no pide nivel. Se compra una vez y vale para todos tus barcos, también los que compres después.
+- Empiezas **sin familia**, con el aspecto de siempre. En la pestaña **Familia** puedes cambiar gratis entre ese aspecto y las familias que tengas.
 
 ## La cámara
 
@@ -88,14 +145,14 @@ La Balandra es rápida y frágil. La Fragata es lenta, pero es la que más daño
 - En **Opciones** (el engranaje) eliges la cámara:
   - **Centrada:** sigue siempre a tu barco.
   - **Libre:** mueves la vista arrastrando en el agua, con las flechas del teclado o con un clic en el minimapa. Un clic corto sigue sirviendo para navegar. **Centrar**, o `C`, devuelve la vista a tu barco, y también vuelve sola si te dan, si te hunden o al reaparecer. Si tu barco queda fuera de la pantalla, una marca en el borde te dice dónde está.
-- En el ordenador, con ratón, **Opciones** deja además cambiar las teclas de la vista, la de Centrar y la de Detener. **Restablecer** vuelve a las de siempre.
+- En el ordenador, con ratón, **Opciones** deja además cambiar las teclas de la vista, la de Centrar y la de Detener. Las teclas que el juego ya usa para otra cosa, como `Espacio` o `1` a `4`, no se pueden elegir. **Restablecer** vuelve a las de siempre.
 
 ## Los otros barcos
 
 | Barco | Cómo se comporta | Vida | Alcance | Oro | Experiencia |
 |---|---|---|---|---|---|
-| Mercante | Pasivo: nunca dispara. Si le disparas, huye durante 12 s | 300 | — | 60 | 10 |
-| Pirata | Te ataca si te acercas a 70 m o si le disparas, y da vueltas a tu alrededor a unos 45 m | 450 | 55 m | 105 | 30 |
+| Mercante | Pasivo: nunca dispara. Si le das, huye durante 12 s | 300 | — | 60 | 10 |
+| Pirata | Te ataca si te acercas a 70 m o si le das, y da vueltas a tu alrededor a unos 45 m | 450 | 55 m | 105 | 30 |
 | Cañonera pirata | Te ataca a 80 m y mantiene la distancia: si te acercas a menos de 55 m, se aleja sin dejar de disparar. Es más lenta que cualquiera de tus barcos | 900 | 65 m | 210 | 60 |
 | Capitán pirata | El jefe. Te ataca a 90 m | 1 800 | 65 m | 600 | 240 |
 
@@ -106,7 +163,7 @@ La Balandra es rápida y frágil. La Fragata es lenta, pero es la que más daño
 
 ## Oro y botín
 
-- Empiezas con 100 de oro. La munición no se paga.
+- Empiezas con 100 de oro. La bala rasa no se paga; la munición especial y los poderes, sí.
 - Cuando se hunde uno de los barcos de la tabla de arriba, su oro se reparte entre los jugadores que le dieron durante el último minuto, según el daño que hizo cada uno. Por eso al Capitán conviene atacarlo en grupo.
 - Además, deja una caja de restos con más oro: 15 el mercante, 25 el pirata, 50 la cañonera y 150 el Capitán. Se la lleva el primero que pase a menos de 8 m, y desaparece a los 30 s.
 
@@ -127,7 +184,7 @@ La Balandra es rápida y frágil. La Fragata es lenta, pero es la que más daño
 
 ## Si te hunden
 
-- Tu barco tarda 3 s en hundirse. Pierdes el 10 % de tu oro, y si te hundió otro jugador, se lo lleva él. La experiencia no se pierde.
+- Tu barco tarda 3 s en hundirse. Pierdes el 10 % de tu oro, y si te hundió otro jugador, se lo lleva él. La experiencia no se pierde, y los pertrechos que te quedan, tampoco, pero un poder activo se acaba.
 - Una pantalla te dice quién te hundió y cuánto oro perdiste, con una cuenta atrás de 8 s.
 - Cuando acaba, pulsa **Zarpar** (o `Espacio` o `Enter`). Vuelves atracado al puerto con la vida llena, el mismo barco y las mismas mejoras.
 - Al entrar al juego y al zarpar tienes protección durante 15 s, o hasta que ataques: ni los piratas ni los demás jugadores pueden atacarte. Un escudo con los segundos que quedan te lo indica.
@@ -145,7 +202,11 @@ La Balandra es rápida y frágil. La Fragata es lenta, pero es la que más daño
 | Quitar la selección | La cruz (X) del panel del objetivo | La cruz (X) del panel del objetivo |
 | Detener el barco | `S` o **Detener** | — |
 | Reparar | `R` o **Reparar** | **Reparar** |
-| Abrir o cerrar el astillero (en la zona segura) | `P` o **Puerto**; `Esc` también lo cierra | **Puerto** |
+| Activar el Viento a favor | `1` o su ranura de la barra | **Viento** |
+| Activar la Pólvora fina | `2` o su ranura de la barra | **Pólvora** |
+| Cargar la Bala calibrada, o volver a la rasa | `3` o su ranura de la barra | El botón de la munición |
+| Cargar la Bala ligera, o volver a la rasa | `4` o su ranura de la barra | El botón de la munición |
+| Abrir o cerrar el astillero (en la zona segura y sin estar bajo fuego) | `P` o **Puerto**; `Esc` también lo cierra | **Puerto** |
 | Acercar o alejar la vista | Rueda del ratón | Pellizco con dos dedos |
 | Mover la vista (cámara Libre) | Arrastrar en el agua, flechas o minimapa | Arrastrar un dedo en el agua, o el minimapa |
 | Volver a tu barco (cámara Libre) | `C` o **Centrar** | **Centrar** |
