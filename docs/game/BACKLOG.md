@@ -6081,3 +6081,46 @@ Los puntos (a), (b) y (c) de O-312 no cambian. Si D25 sale rojo o `timedOut` en 
 | C1 a C10, el PR de la versión (`:5052`) | Todo lo anterior |
 
 **Lo de Jonattan es el camino crítico:** las 40 llamadas, y A1 con A2.
+
+## O-323: AC-206 en móvil tarda 44-50 s de sus 60 en 3 de 8 CI (A14)
+*Lo decide producto el 2026-12-08, a pregunta del lead, con las duraciones de `camera-options.spec.ts:107` en 8 CI en verde, que leyó el lead en los logs (sin QA). El id lo pone producto y sigue a O-322. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: se abre ya, como P2 de la 1.4, en el bloque A (A14).** Lo hace dev-flaky, con el diagnóstico antes del PR de la versión. No frena al #168.
+
+**Corrección de producto:** la regla de `:6065-6067` se fijó con «un solo dato» y miraba solo hacia delante. El 49,5 s del #162 es anterior a ella, pero pasa de su cota de 45. **Con 2 duraciones por encima de 45 s, se cumple lo que la regla quería detectar:** que se repite. Esperar a la 2.ª CI no aportaría nada que no esté ya en estas 8.
+
+| CI | Móvil | Escritorio |
+|---|---|---|
+| 5 de las 8 | 26,5 a 31,8 s | 13,9 a 21,0 s |
+| #162, #167 (`ee2b039`) y #168 | **49,5, 50,5 y 44,0 s** | 19,5, 13,6 y 20,1 s |
+
+- **Son 2 grupos, separados por unos 18-24 s.** El escritorio no sube a la vez, así que un runner lento no lo explica solo.
+- **Tampoco es del #167:** el #162 ya daba 49,5 s, y la cabeza `b5cf0c9`, con la misma espera de `enterGame`, 27,4.
+- **La causa es desconocida.** Hipótesis para comprobar, sin decidir ninguna:
+  - **H1:** el timeout de 15 s de Clerk, con la clave ficticia, cae dentro de un paso del test de móvil;
+  - **H2:** los toques por CDP (`Input.dispatchTouchEvent`, unos 50 en el test) se atascan;
+  - **H3:** algo del runner que solo afecta a la emulación móvil.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-323** | **P2 de la 1.4, A14** | dev-flaky, antes del PR de la versión; QA, con una lectura corta y las corridas | Los 5 puntos de abajo |
+
+1. **El diagnóstico, con evidencia:** en qué paso se van los 18-24 s de más en los 3 runs lentos frente a los 5 rápidos, leído en sus logs, y en las trazas que no hayan caducado. Con sus 5 porqués, y diciendo si la causa es del test o del juego.
+2. **El arreglo ataca la causa.** No vale subir el tope de 60 s (`:5155`), ni quitar o aflojar una aserción, ni añadir una espera fija.
+   - **Si la causa es el runner y no se puede quitar,** la salida decidida es partir el test con el patrón de A12 (`:5515`): las mismas aserciones, y cada parte en ≤ 50 % de su tope en la CI.
+   - **Si la causa es del juego** (por ejemplo, la entrada táctil se atasca en móvil), vuelve a producto con su severidad antes de arreglar nada: podría notarlo el jugador.
+3. **10 de 10 con `--retries=0` en una CI desechable** (con las 5 condiciones de §2 de «QA-99», `:4265-4270`), **cada una en ≤ 45 s,** con la máxima y la distribución en el PR.
+   - **Por qué 10 bastan:** si siguiera saliendo lento 3 de cada 8 veces, la probabilidad de 10 rápidas seguidas sería (5/8)^10, menos del 1 %.
+4. **Si la causa se puede forzar** (por ejemplo, el timeout de Clerk en un instante concreto), un control que la fuerza: el test arreglado sigue en ≤ 45 s, y el de hoy no.
+5. **La CI del PR sale en verde a la primera.** En la CI del PR de la versión, QA lee la duración de AC-206 en móvil, y si pasa de 45 s vuelve a producto.
+
+- **La regla de `:6065-6067` queda sustituida por O-323.**
+
+### La lista de la versión
+*Datos del lead, sin comprobar por producto.*
+- **Están en la v2 (`eb8fa08`):** el #165 (A13, O-320) y el #167 (O-282 b a d, O-283, O-295, O-312 y O-322).
+- **El #168 sustituye al #150** (AC-236, B2). Lo que se pedía del #150 se pide al #168: los 3 `expect`, el comentario de `ci.yml:504-506` y su QA, después de A1 y A2.
+- **Falta antes del PR de la versión:**
+  - **[J]** el sí a las 40 llamadas de AC-277, y la tanda (B3);
+  - **[J]** A1 y A2, y después el #168 con su QA;
+  - **A14 (O-323).**
