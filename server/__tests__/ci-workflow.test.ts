@@ -430,6 +430,15 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     }
     for (const name of JOBS) expect(job(name)).not.toMatch(/RAILWAY|contents: write/);
   });
+
+  // QA-108, m12 (producto, «Aceptación de QA-108 y QA-113»): (b) es informativo (decisión de Jonattan). Si otro job dependiera
+  // de ac90-relative, (b) volvería a frenarlo sin una decisión. Vale para needs: x, needs: [a, x] y la lista en bloque
+  test('ningún job depende de ac90-relative: ningún needs: lo nombra', () => {
+    const needs = [...CI.matchAll(/^ {4}needs:(.*)((?:\n {6}- .+)*)$/gm)].map((m) => `${m[1]} ${m[2]}`.trim());
+    expect(needs.length).toBeGreaterThan(0);
+    expect(needs.filter((n) => /\bac90-relative\b/.test(n))).toEqual([]);
+    expect(CI).not.toMatch(/\bneeds\.ac90-relative\b/);
+  });
 });
 
 // AC-232 (c): test:map11 dentro de verify, el único check obligatorio del ruleset de main (O-175), cuando el PR toca el
@@ -650,5 +659,21 @@ describe('AC-142: el job stress', () => {
     expect(upload).toContain('if: ${{ !cancelled() }}');
     expect(upload).toContain('path: qa-artifacts/stress/');
     expect(upload).toMatch(/retention-days: 7$/m);
+  });
+
+  // QA-114, Q1 (producto, «Las 2 observaciones: 2 expect en el #150»): el case es el veredicto del paso. Un comando detrás del
+  // esac deja la salida del paso en la suya, y una oficial o un humo malos salen en verde. El run: acaba en esac, o en un
+  // exit $? justo detrás del esac, que propaga la salida del case
+  test('el veredicto es lo último del paso: su run: acaba en esac, o en un exit $? justo detrás', () => {
+    const verdict = stepsOf().filter((s) => s.includes('case "$MODE" in'));
+    expect(verdict).toHaveLength(1);
+    const lines = verdict[0].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    const [prev, last] = lines.slice(-2);
+    expect(last === 'esac' || (/^exit "?\$\?"?$/.test(last) && prev === 'esac') ? 'acaba en el case' : `acaba en «${last}»`).toBe('acaba en el case');
+  });
+
+  // QA-114, Q4: O-268 (b), el job no usa secretos con ninguna sintaxis: ni secrets.X, ni secrets['X'], ni toJSON(secrets)
+  test('sin secretos con ninguna sintaxis: ninguna palabra secrets en el job', () => {
+    expect(stress()).not.toMatch(/\bsecrets\b/);
   });
 });
