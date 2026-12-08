@@ -6221,3 +6221,28 @@ Los puntos (a), (b) y (c) de O-312 no cambian. Si D25 sale rojo o `timedOut` en 
 
 ### La lista de la versión
 - **Falta antes del PR de la versión:** **[J]** el sí a las 40 llamadas de AC-277, y la tanda (B3); **A14** (O-323, en el #169); **A15** (AC-291); **A16** (los 3 `expect` y el comentario de `ci.yml`); **A17** (O-327).
+
+## AC-291 (5) frente a la regla de recorte del `stock` (O-215): manda la regla
+*Lo decide producto el 2026-12-08, a pregunta del lead, con la sonda de dev-filas sobre `eb8fa08` (dato de dev, sin QA). Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: manda la regla de O-215 (GDD §13 d; `:3628-3646`), y (5) de AC-291 se precisa (opción 1).** `rowStock` no se toca. **No es el P0 de AC-291:** no se pierde ninguna carga.
+
+**Corrección de producto:** escribí (5) de AC-291 (`:6162`) sin mirar el punto 2 de la regla, que «se omiten todas las claves que valen 0» cuando las 4 conocidas y las desconocidas pasan de 16 (`:3631`). Lo que encontró la sonda es justo eso.
+
+| Escritura | Claves del `stock` | Por qué |
+|---|---|---|
+| Fila del puente | 13 desconocidas: 5 a 0 y 8 a 1 | — |
+| 1.ª de la 1.4 | Las 8 a 1 | 4 conocidas + 13 = 17: fuera todas las que valen 0 (`:3631`) |
+| 2.ª y siguientes | Las 8 a 1 y las 4 conocidas a 0 | 4 + 8 = 12: cabe, y se escribe tal cual (AC-282 d y e) |
+
+**Por qué no es pérdida:** una clave que falta cuenta como 0 para la versión que la conoce (AC-282 e, GDD §13 c). Las 5 a 0 que salen siguen valiendo 0, y el oro, la XP, los barcos, las familias y las 8 cargas no cambian (dato de dev-filas). Además, el caso necesita ≥ 13 claves desconocidas, y hoy ninguna versión las escribe (`:3527`).
+
+**Por qué no la opción 2:** cambiar `rowStock` toca el escritor del progreso al final de la versión y sin copia de prod, a cambio de nada que el jugador note.
+
+**(5) de AC-291 queda así:**
+- **(5a) Si las 4 conocidas y las desconocidas de la fila caben en 16 claves,** escribir otra vez lo releído da la misma fila, byte a byte (como está hoy).
+- **(5b) Si no caben,** la 1.ª escritura tiene ≤ 16 claves y las mismas cargas que la fila de partida, contando como 0 la clave que falta, y la fila es estable desde la 2.ª escritura: la 3.ª sale igual que la 2.ª, byte a byte. El puente congelado lee las 2 escrituras con el mismo progreso, como pide (4).
+- **En el generador, las de (5b) son un grupo propio, no se excluyen:** dentro de las `v: 4`, ≥ 200 filas cuyo `stock` lleva desconocidas a 0 y con cargas, y que con las 4 conocidas pasan de 16, con su recuento impreso aparte. El caso de la sonda va además como caso literal. El resto de las `v: 4` lleva desconocidas de 0 a 16 claves en el `stock`.
+- **Sin pérdida en ninguna de las 2:** sin partida entre escrituras no hay más de 16 claves con cargas (AC-282 c rechaza un `stock` con 17), así que no actúa nunca el punto 3 de la regla, el único que pierde algo (`:3632`).
+
+**§2 de la sección de AC-291 (`:6152`), resuelto:** los tests de progreso son los mismos en la v2. `git diff --stat eb8fa08 f7ec54b` no los toca (dato del lead).
