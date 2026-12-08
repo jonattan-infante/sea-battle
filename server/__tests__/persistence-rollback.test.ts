@@ -28,6 +28,7 @@ import { connectGame, joinGame, Joined, sleep, waitFor } from './fixtures/game-s
 import { parseRow as parseBridge, SavedProgress as BridgeProgress, serializeProgress as serializeBridge } from './fixtures/progress-1.3.x';
 import { carryAfterWrite, parseProgress as parse121, progressKey as key121, RowCarry, SavedProgress as Saved121, serializeProgress as serialize121 } from './fixtures/progress-1.2.1';
 import { LegacyProgress, migrated, rowV1, rowV3, Played, rowV4, STARTER } from './fixtures/progress-rows';
+import { AC282C } from './fixtures/progress-v4-rows';
 import { createTestDb, TestDb } from './pg/test-db';
 
 const testAuth = async (auth: unknown) => {
@@ -300,6 +301,12 @@ function tryJoin(c: ClientSocket): Promise<{ welcome?: Welcome; error?: Notice }
 
 describe('AC-156 y AC-219: se rechazan las demás filas, sin tocarlas', () => {
   const V3 = rowV3({ ...PLAYED, families: ['gb'], family: 'gb' });
+  // AC-291 (b): 3 de los casos de AC-282 (c), que hasta ahora solo pasaban por el lector
+  const ac282c = (label: string): [string, unknown] => {
+    const found = AC282C.find(([l]) => l === label);
+    if (!found) throw new Error(`AC282C no tiene «${label}»`);
+    return [`${label} (AC-282 c)`, found[1]];
+  };
   test.each([
     ['una v: 4 sin stock (AC-282 c)', { ...V3, v: 4 }],
     ['una v: 2 con ships', { ...V2, ships: V3.ships }],
@@ -317,7 +324,10 @@ describe('AC-156 y AC-219: se rechazan las demás filas, sin tocarlas', () => {
     ['xp negativa', { ...V2, xp: -1 }],
     ['xp por encima del tope', { ...V2, xp: 10_000_000 }],
     ['un barco fuera de los 5 ids', { ...V2, ownedShips: ['sloop', 'brigantine'], activeShip: 'sloop' }],
-    ['oro negativo en una v: 2 (AC-131)', { ...V2, gold: -5 }]
+    ['oro negativo en una v: 2 (AC-131)', { ...V2, gold: -5 }],
+    ac282c('una v: 3 con stock'),
+    ac282c('un stock con 17 claves'),
+    ac282c('un stock con un valor −1')
   ])('%s: «No podemos cargar tu progreso ahora mismo», no entra y la fila queda igual byte a byte', async (_label, corrupt) => {
     await seed('u-lia', corrupt);
     const before = await rawRow('u-lia');
