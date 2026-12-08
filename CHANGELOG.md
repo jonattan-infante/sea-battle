@@ -6,6 +6,43 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-08
+
+### Añadido
+
+- **Pertrechos: 2 poderes y 2 municiones especiales.** Se compran con oro en el puerto y se gastan al usarlos. Son opcionales: el juego se juega igual sin ellos, y la bala de siempre, que ahora se llama **bala rasa**, sigue siendo infinita y gratis. Valen en todos tus barcos, contra los piratas y contra otros jugadores.
+- **Viento a favor.** Durante 15 s, la velocidad máxima de tu barco sube un 25 %: una Fragata con las Velas a nivel 3 pasa de 12 a 15 m/s. Gira y acelera como siempre. Cada carga cuesta 100 de oro, y puedes llevar 5.
+- **Pólvora fina.** Durante 15 s, cada bala que disparas hace un 25 % más de daño: 38, 48 o 60 según el nivel de tus Cañones, en lugar de 30, 38 o 48. Cada carga cuesta 100 de oro, y puedes llevar 5.
+- **Bala calibrada.** Acierta más: el 85, el 90 o el 95 % de las balas según el nivel de tus Cañones, en lugar del 70, el 75 o el 80 %. Un lote de 20 andanadas cuesta 300 de oro, y puedes llevar 100.
+- **Bala ligera.** Llega 15 m más lejos, a 75, 85 o 95 m según el nivel de tus Cañones, pero cada bala hace menos daño: 24, 30 o 38. El círculo de alcance y el «En alcance» del objetivo cuentan con ella mientras la llevas cargada. Un lote de 20 andanadas cuesta 300 de oro, y puedes llevar 100.
+- **Cómo se usan.** En el ordenador, `1` activa el Viento a favor y `2` la Pólvora fina; `3` carga la Bala calibrada y `4` la Bala ligera, y la misma tecla otra vez vuelve a la bala rasa. También puedes hacer clic en sus 4 ranuras nuevas de la barra. En el móvil hay 3 botones nuevos: **Viento**, **Pólvora** y el de la munición, que enseña la que llevas cargada y, al tocarlo, pasa a la siguiente que tengas. Nada de esto corta el ataque, la reparación ni el rumbo.
+- **Las reglas, en corto.** Puedes tener los 2 poderes activos a la vez, y cada uno se puede repetir 45 s después de activarlo. Cada andanada especial gasta una carga, acierte o no. Cuando se acaba una munición especial, el barco sigue disparando con la bala rasa y un aviso te lo dice. Activar un poder o cambiar de munición no te pone bajo fuego; disparar, sí, como siempre. Si te hunden, el poder activo se acaba, pero no pierdes las cargas que te quedan.
+- **De regalo, para todos.** La primera vez que entras en la 1.4 tienes 1 carga de cada poder y 20 andanadas de cada munición especial, también si ya jugabas. Un aviso te lo cuenta al entrar.
+- **La pestaña Pertrechos del Astillero.** Enseña lo que hace cada uno con las cifras de tu barco, lo que cuesta y cuántas cargas llevas. Como el resto del puerto, está cerrada mientras estás bajo fuego.
+- **Se ve quién lleva un poder, y cuál.** El Viento a favor tiñe las velas de turquesa y la Pólvora fina enciende un halo naranja alrededor del casco. El Viento también tiene el suyo, turquesa. La etiqueta del barco dice «Viento» o «Pólvora», y en los últimos 3 s todo parpadea. Las andanadas también se distinguen: la Bala calibrada deja una raya blanca, la ligera es más pequeña, vuela más alta y deja un rastro de puntos, y con la Pólvora las balas van al rojo y el número de daño lleva un barril delante.
+
+### Cambiado
+
+- **La barra del ordenador tiene 9 ranuras.** Las 5 de siempre van a la izquierda y los pertrechos, a la derecha, así que el botón Puerto está más a la izquierda que antes.
+- **Las teclas `1` a `4` son ahora de los pertrechos.** Si en Opciones habías puesto alguna de ellas para mover la vista, para Centrar o para Detener, tus Opciones vuelven a las de serie: las 6 teclas que se pueden cambiar y también la cámara, que pasa a Centrada. Puedes volver a elegirlas.
+- **Tu partida sigue como estaba.** Conservas tu oro, tu experiencia, tus barcos con sus mejoras y tus familias. Desde esta versión, tu cuenta guarda también las cargas que te quedan.
+- **Interno: la prueba del servidor lleno usa los pertrechos.** Los 20 jugadores simulados activan poderes y disparan munición especial durante los 10 minutos que dura.
+- **Interno: las pruebas que piden tarjeta gráfica corren en la integración continua al publicar,** en un runner de macOS de GitHub, con una regla que dice cuándo ese runner ha ido lo bastante fluido para que el resultado valga.
+- **Interno: una prueba pasa miles de partidas guardadas con cada formato anterior por la 1.4,** y comprueba que no se pierde nada al leerlas ni al guardarlas.
+
+### Operación
+
+- **Los pertrechos vienen encendidos, sin ninguna variable y sin interruptor.** No hay ninguna migración de la base de datos.
+- **La vuelta atrás es a la 1.3.1, no a una versión anterior.** La 1.3.1 lee las partidas que guarda la 1.4 y conserva las cargas, aunque no las muestre. La 1.3.0 y las anteriores no las leen.
+
+### Límites conocidos
+
+- **A veces no se ve la etiqueta de otro barco que está junto a los botones.** El juego esconde la etiqueta de un barco, con su nombre, su vida y el poder que lleva, cuando chocaría con un botón o un panel, y con los botones nuevos pasa en algo más de pantalla que antes. El barco se sigue viendo, con el color de sus velas y su halo si lleva un poder, y si lo seleccionas, su panel te dice su nombre y su vida. Se arreglará en una próxima versión.
+- **No está comprobado cuántas imágenes por segundo da esta versión con una tarjeta gráfica real.** Detalle técnico: los runners de GitHub, donde corren las pruebas, no tienen una GPU real. [[H2-c: RESULTADO DE (c) Y DE LA SONDA (a)]]
+- **No está comprobado que dibujar cada imagen cueste lo mismo que en la 1.3.1.** Sí se comprueba que el juego no dibuja más de lo previsto. Detalle técnico: la comparación corre en un runner sin GPU real y cambia de una corrida a otra, así que se publica como dato, sin veredicto: en esta versión da [[H2-b: A/B]] veces lo que la 1.3.1.
+- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Detalle técnico: son [[H2-d: N]] de [[H2-d: M]]: [[H2-d: LISTA CON SU NOMBRE]]. En las de pulsar dos veces seguidas (Espacio, Esc o Atacar), que una salga verificada depende en parte del azar de cada corrida; se arreglará antes de la próxima versión.
+- **[[H2-e3: SOLO SI DA NO VERIFICADO]] No está comprobado cuánto alarga la entrada esperar al modelo de tu barco, si tiene familia.** La espera tiene un tope de medio segundo, y eso sí se comprueba. Detalle técnico: el runner no fue lo bastante fluido para dar un veredicto. La diferencia medida es de [[H2-e3: Δ EN CASA]] ms en una red de casa y de [[H2-e3: Δ EN EL HOTSPOT]] ms con el móvil como punto de acceso, con el [[H2-e3: CADENCIA DE CADA PERFIL]] del tiempo a 30 fps o más.
+
 ## [1.3.1] - 2026-11-29
 
 ### Cambiado
@@ -271,7 +308,9 @@ Detalle y criterios en `docs/game/BACKLOG.md`, «Conocidos de la 1.0.0».
 - **clerk-js fijada en 5.128.0** (`src/lib/clerk-js.ts`). El navegador carga esa versión y no la última 5.x, así que Clerk no puede cambiar textos ni comportamiento en prod sin un deploy nuestro. Mantenimiento: cada subida de `@clerk/nextjs` o de clerk-js cambia la versión fijada a propósito, en un commit propio, y vuelve a pasar las pruebas de los textos en español del inicio de sesión y el registro (AC-140 c y AD-35 d). Así ningún texto nuevo de Clerk en inglés llega a prod sin que nadie lo vea.
 - **Node 24 en todo**: local, CI y Railway usan la misma versión mayor. La fijan `engines.node` (`24.x`) en `package.json`, `.nvmrc` y la CI, que lee `.nvmrc`. Si `verify` corre con otra versión mayor, falla `server/__tests__/node-runtime.test.ts`.
 
-[Unreleased]: https://github.com/jonattan-infante/sea-battle/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/jonattan-infante/sea-battle/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/jonattan-infante/sea-battle/compare/v1.3.1...v1.4.0
+[1.3.1]: https://github.com/jonattan-infante/sea-battle/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/jonattan-infante/sea-battle/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/jonattan-infante/sea-battle/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/jonattan-infante/sea-battle/compare/v1.1.4...v1.2.0
