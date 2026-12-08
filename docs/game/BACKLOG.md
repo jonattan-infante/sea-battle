@@ -6377,6 +6377,23 @@ Escribí, con el dato de QA-114, que un comando detrás del `esac` dejaba en ver
 - que 5 personas lean lo mismo: son 5 evaluadores del mismo modelo, como en AC-72;
 - la clase con la española y con la sin familia. Es la extrapolación que producto declaró antes de medir (`:5744`).
 
-**Las 2 observaciones van a `game-ux` como dato, sin id:** en grises, la Fragata y el Navío se separan sobre todo por el tamaño, y el Bergantín y la Goleta son los que más cuestan en 390×844; y el casco español pequeño se parece al de sin familia. Todos acertaron. Se miran si un diseño vuelve a tocar esos barcos.
+**Ninguno va a «Límites conocidos» como línea propia.** Son el alcance de una prueba, no algo que falle en el juego, y la letra no los pedía. Quedan en QA-126 y aquí.
+- **El primero sí toca a O-321:** cuando el juego esconde la placa de un barco junto al HUD, se va también la palabra del poder, y quedan el tinte y el halo, que es justo lo que la tanda no midió solo. La línea de O-321 en el CHANGELOG ya lo dice, y **AC-290 (`:5805`) suma el poder activo** a lo que el jugador tiene que seguir viendo. O-321 sigue en P2, para la 1.4.x.
+
+**Las 2 observaciones van a `game-ux` como dato, sin id:** en grises, la Fragata y el Navío se separan sobre todo por el tamaño, y el Bergantín y la Goleta son los que más cuestan en 390×844; y el casco español pequeño se parece al de sin familia.
+- **Por qué sin id:** la clase salió 10 de 10 y la familia, 10 de 10. Un id sin un criterio que falle no tendría con qué cerrarse.
+- **Qué lo abriría:** una respuesta que confunda uno de esos pares en una tanda futura, o un diseño que vuelva a tocar esos barcos.
 
 **Para el lead:** la sha256 de `salida.sha256` va al commit de docs, junto a `docs/game/qa/AC-277-tanda.sha256`. `qa-artifacts/` no va a git, y es la prueba de que las respuestas no cambian después.
+
+## QA-128: los textos públicos de la 1.4, aceptados con sus correcciones, y O-329
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-128.md`. El id lo pone producto y sigue a O-328. Va al final del archivo, sin notas en otras líneas.*
+
+- **C1 a C4, aplicadas** con los textos de QA: la guía (`:22`, `:154` y `:155`), el README (`:64`) y la hoja de ruta (`:12`).
+- **T1 y T3, aplicadas:** la guía dice «por banda», como la tienda, y aclara «por cada lado»; la hoja de ruta deja de llamar nuevo a un mapa de la 1.2.
+- **T2, de otra forma:** las 4 líneas técnicas de «Límites conocidos» (`CHANGELOG-1.4.0.md:33-36`) dicen primero, en llano, qué no está comprobado, y dejan lo demás detrás de «Detalle técnico». No empiezan por «Interno», porque al jugador sí le importa saber que algo no está comprobado. **Los huecos y sus reglas no cambian** (`:6340`).
+- **`CHANGELOG-1.4.0.md:23` sigue condicionada** al #172 (`:6352`).
+
+| Id | QA | Producto | Decisión | Se cierra con |
+|---|---|---|---|---|
+| **O-329** · la portada da la Fragata por el último barco (`src/app/page.tsx:11`) | P3 | **P3, 1.4.x** | Se acepta, y no frena la 1.4: está así en prod desde la 1.3, y no promete nada falso. Entra en el siguiente PR que toque `page.tsx` o con la portada nueva (`:2183`), lo que llegue antes. No entra ahora, porque cambiaría `src/` en la v2 por una frase | La tarjeta «Mejora» dice «Invierte el botín en cañones, casco y velas, y pasa de la Balandra al Navío de línea.», o el texto que prefiera `game-ux` si nombra el Navío o ningún barco. QA lo lee en la portada, en 1440×900 y en 390×844 |

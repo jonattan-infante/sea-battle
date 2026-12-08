@@ -13,7 +13,8 @@ Batallas navales multijugador en el navegador, inspiradas en Seafight: navega co
 - **Navegar:** haz clic (o toca) en el agua. Tu barco va solo hasta allí y esquiva las islas. `S` lo detiene.
 - **Atacar:** selecciona un barco con un clic (o con `Tab`) y pulsa `Espacio` o **Atacar**. Tus cañones disparan solos mientras esté a tiro.
 - **Reparar:** `R` o **Reparar**. El barco se para y recupera vida, gratis.
-- **Puerto:** dentro de la zona segura, `P` o **Puerto** abre el astillero, donde compras mejoras y barcos con el oro del botín.
+- **Pertrechos:** `1` y `2` activan un poder durante 15 s (más velocidad o más daño), y `3` y `4` cargan munición especial (más aciertos o más alcance). En el móvil, con sus 3 botones. Son opcionales y se compran con oro del juego.
+- **Puerto:** dentro de la zona segura, y sin estar bajo fuego, `P` o **Puerto** abre el astillero, donde gastas el oro del botín en barcos, mejoras, familias y pertrechos.
 - **Cámara:** sigue a tu barco. En **Opciones** puedes elegir la cámara **Libre**, y con **Centrar** (`C`) vuelves al barco. La rueda del ratón o el pellizco acercan y alejan la vista.
 - **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias.
 
@@ -21,9 +22,10 @@ Todo lo demás está en la [guía del jugador](docs/GUIA-DEL-JUGADOR.md).
 
 ### Qué hay nuevo y qué viene
 
-- **Versión actual: 1.2.0.** Un mapa nuevo con 8 islas, 4 calas piratas, un paso entre escollos y un puerto con forma de isla, y el Capitán pirata y las cañoneras como parte fija del juego. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).
+- **Versión actual: 1.4.0.** Trae los pertrechos: 2 poderes de 15 s y 2 municiones especiales que se compran en el puerto. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).
+- **Lo que ya hay en el mar:** 5 barcos, de la Balandra al Navío de línea, cada uno con sus mejoras; 2 familias que cambian el aspecto de tu flota, la británica y la española; 8 islas, 4 calas piratas y un paso entre escollos; y mercantes, piratas, cañoneras y el Capitán pirata.
 - **Lo que viene**, en lenguaje llano y sin fechas, está en la [hoja de ruta](ROADMAP.md).
-- **Para que vaya fluido**, el navegador tiene que usar la tarjeta gráfica (la «aceleración por hardware», que suele venir activada). Sin ella, el mapa nuevo va muy lento.
+- **Para que vaya fluido**, el navegador tiene que usar la tarjeta gráfica (la «aceleración por hardware», que suele venir activada). Sin ella, el juego va muy lento.
 
 ---
 
@@ -59,7 +61,7 @@ Todo lo demás está en la [guía del jugador](docs/GUIA-DEL-JUGADOR.md).
 | `npm run build` / `npm start` | Build de producción (Next.js + servidor en `dist/`) y su arranque |
 | `npm run typecheck` | TypeScript estricto: cliente, servidor y tests |
 | `npm test` | Jest: simulación por criterio de aceptación, protocolo y servidor con sockets reales |
-| `npm run test:map11` | Jest: la economía del mapa 1.1 con 20 semillas |
+| `npm run test:map11` | Jest: las pruebas largas en el mapa del juego (la economía, la curva hasta el Navío de línea, el balance de los pertrechos y las rutas con el Viento a favor) |
 | `npm run test:e2e` | Playwright: jugabilidad y multijugador sobre el build de pruebas |
 | `npm run test:perf` | Rendimiento: commits de React, mensajes de red y draw calls |
 | `npm run test:soak` | 10 minutos de juego sin fugas de memoria, DOM ni geometrías (`AC91_MINUTES=2` para el modo corto) |
