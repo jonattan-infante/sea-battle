@@ -6424,3 +6424,76 @@ Escribí, con el dato de QA-114, que un comando detrás del `esac` dejaba en ver
 
 ### 3. Lo que falta para abrir el PR de la versión
 **Solo el #169** (A14, O-323), con QA-129 y la aceptación de producto, con las cotas de `:6250`. Después, la tabla de `:6322`.
+
+## O-323 (#169): el control con 2 núcleos vale con las 2 medidas juntas
+*Lo decide producto el 2026-12-08, a pregunta del lead y antes de QA-129, con `qa-artifacts/o323/medidas/lectura.txt` y `lectura-arreglo.txt` (medidas de dev-flaky, sin QA), leídos por producto. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: basta, y no se lanza otra tanda del control.** Las cotas de `:6253` no cambian. Lo que cambia, **después de ver los datos,** es de dónde sale la prueba: de 2 runs y no de 1.
+
+**Corrección de producto:** `:6266` pedía «un freno más duro que cualquier máquina real de la CI» y daba por hecho que 2 núcleos lo son siempre. No lo son: depende de la máquina que toque, y no se elige.
+
+| Run | Máquina | ms por toque en (a) | (a) | (b) | (c) |
+|---|---|---|---|---|---|
+| Las 7 pasadas en máquina lenta de `908e8e8`, sin freno | Lenta (13,2 a 14,9 s) | 808 a 972; en la cabeza anterior, 997 como mucho | ≤ 31,1 s | ≤ 14,7 s (dato del lead) | ≤ 11,9 s (dato del lead) |
+| 48094407231, la cabeza de hoy, `908e8e8` | Rápida (8,4 s), 2 núcleos | 597 a 822 | ≤ 25,4 s | ≤ 14,9 s | ≤ 11,5 s |
+| **48084239738, la cabeza anterior, `0f0f7b1`** | **Lenta (13,1 s), 2 núcleos** | **1 098 a 1 309** | **≤ 39,7 s** | **≤ 25,6 s** | **≤ 18,2 s, en rojo por los frames** |
+
+- **El freno duro que pedía la letra es el de 48084239738:** cada toque cuesta más que en cualquier máquina lenta real. Ahí (a) y (b) quedan por debajo de 45 s.
+- **(c) con su arreglo, lenta y frenada, no está medida, pero está acotada.** Tardó 18,2 s como mucho, y la espera nueva tiene un plazo de 10 s (`camera-options.spec.ts:134` de la rama). Serían unos 28 s, más las aserciones del cierre, frente a 45.
+- **El plazo de 10 s le sobra:** en ese run le faltaban de 2 a 5 frames para pasar de 30, y en los gestos salía uno cada 0,4 s, más o menos.
+- **Por qué no otra tanda:** (a) es la que va justa y no cambia, y de (c) ya se sabe el máximo. Relanzar hasta que toque una máquina lenta sería elegir la corrida.
+
+**Lo que tiene que enseñar QA-129 para que esto valga,** sin ningún run nuevo:
+1. **El diff entre `0f0f7b1` y `908e8e8`:** los gestos de (a) y (b) son los mismos, y lo único que cambia es la espera por frames, su log y sus comentarios. Si cambia algo más de (a) o (b), el run anterior no vale para ellas, y vuelve a producto.
+2. **Las cifras de los 2 runs, leídas en sus logs.**
+
+**La aceptación del #169 sigue esperando a QA-129.** Esto solo resuelve el punto 4 de O-323 (`:6114`).
+
+## O-330 (QA-129, #169): P2 de la 1.4, y alcanza también a la parte (a)
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-129.md` (`908e8e8`, RECHAZADO por 1 criterio) y con la lectura de `e2e/camera-options.spec.ts` de la rama. El id lo puso QA. **Se fija antes de las medidas de la cabeza nueva.** Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **O-330 es P2 de la 1.4 y va en el #169.** El #169 no se acepta sin él, así que frena el PR de la versión. El rechazo de QA es correcto: con el barco parado, una cámara clavada también lo deja en el centro.
+- **Además de (b) y (c), entra (a),** que tiene el mismo hueco (§1).
+- **La prueba comprueba metros recorridos, no que el barco siga en marcha al acabar** (§2).
+- **La medida vieja del control ya no vale sola para ninguna parte.** Vale como base, con 2 reglas (§3).
+
+### 1. Por qué también (a)
+- **(a) acaba unos 300 ms después del `moveTo`,** con 2 frames del barco en marcha y 0,3 m (QA-129 §3). Si el arrastre dejara la cámara clavada, aunque siguiera diciendo `follow`, el barco no llegaría a salir del centro, y (a) pasaría.
+- **El test de antes sí lo vería:** después del arrastre vigilaba 80 frames y 103 m.
+- **Es lo que pide AC-206:** la cámara sigue al barco «también cuando» el jugador arrastra (`:1915`).
+- **Es lectura de producto, sin correr.** QA la confirma con un mutante más, **G7:** el arrastre con un dedo navega, pero deja la cámara clavada sin cambiar el modo.
+
+### 2. O-330
+
+| Id | QA | Producto | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|
+| **O-330** · al partir AC-206 en móvil, la cámara casi no se vigila con el barco navegando | P2 | **P2 de la 1.4, en el #169 (A14)** | dev-flaky, antes de lanzar las medidas | Los 5 puntos de abajo |
+
+1. **(b) y (c) empiezan con el barco navegando,** con el toque en el agua y la espera por condición que ya está en marcha.
+2. **(a) no empieza navegando.** Alarga la vigilancia después de soltar, por condición y con plazo. Con el barco ya en marcha, el punto bajo el dedo se movería durante el arrastre, y la aserción de ≤ 3 m caería en falso.
+3. **Las 3 partes asertan los metros.** Desde el inicio del gesto en (b) y (c), y desde que se suelta en (a), el barco recorre lo bastante para salir de la caja central si la cámara se quedara clavada: **al menos 1,5 veces la distancia del centro al borde de esa caja, en la dirección en que navega.** Si al acabar el gesto no ha llegado, la vigilancia sigue hasta llegar, con el mismo patrón que los 30 frames.
+   - **Por qué metros y no «sigue en marcha» al acabar:** el test de antes recorría 103 m, que la Balandra hace en unos 9 s, y en una máquina lenta los toques de (b) ya suman 10,7 s (`lectura.txt`, maquina-1). Puede llegar y pararse antes de que acabe el gesto, y el test caería sin que nada falle (HIPÓTESIS).
+   - **Por qué un mínimo:** en una máquina rápida el gesto dura menos. Sin él, la prueba volvería a vigilar un barco casi quieto sin avisar, como le pasa a `G5` en escritorio, con 12 m.
+4. **Los mutantes, por aserción:** `G4` cae en (b), `G5` en (c) y G7 en (a). `G1`, `G2`, `G3` y `G6` siguen cayendo, y los 3 de la espera de frames, también. QA corre además G7 con el test de antes: tiene que caer.
+5. **Las aserciones de hoy no cambian,** salvo el número de `moveTo` de (b) y (c), que pasa de 0 a 1 por el toque nuevo, y sus títulos.
+
+**Si G7 no cae con el test de antes,** (a) no ha perdido nada: se queda como está en `908e8e8`, y los puntos 2 y 3 valen solo para (b) y (c).
+
+### 3. Las medidas y el control
+**Se repite todo sobre la cabeza nueva,** con las cotas de siempre: (a) ≤ 40 s, (b) y (c) ≤ 30 s, y el control, ≤ 45 s por parte. También la regla de las 10 corridas con 3 en máquina lenta, y la CI del PR en verde a la primera.
+
+**El control nuevo se lanza 1 vez.** Si cae en una máquina lenta, vale solo. Si cae en una rápida, se junta con 48084239738 (`:6439`), y esa medida vale así:
+
+| Parte | Lo medido, lenta y frenada | Vale si, en la cabeza nueva |
+|---|---|---|
+| (a) | 39,7 s | **La espera nueva de (a) dura ≤ 5 s en todas las corridas.** 39,7 + 5 = 44,7. Esa espera depende sobre todo de lo que tarda el barco en recorrer los metros, no de la máquina. El log da cuánto dura |
+| (b) y (c) | 25,6 y 18,2 s | **Cada una tarda ≤ 25 s en las máquinas lentas sin freno.** El freno multiplicó (b) por 1,74 como mucho (25,6 frente a 14,7), y 25 × 1,74 = 43,5 |
+
+- **Para (b), la respuesta corta:** la medida vieja sigue sirviendo. Le quedan 19 s hasta los 45, y lo nuevo son 2 toques, unos 2,6 s con el freno duro, y la espera a que arranque.
+- **Si no se cumple alguna de las 2 reglas,** vuelve a producto con los datos, sin relanzar.
+
+### 4. Lo demás de QA-129
+- **Se aceptan sus otros 6 criterios para `908e8e8`.** El diagnóstico vale también para la cabeza nueva: es la máquina, no el juego. Las medidas, la CI y el texto del PR se miran otra vez.
+- **El texto del PR** corrige el «×2,33» de `xp-hud` o dice de dónde sale, y la tabla de aserciones, como pide QA-129 §6.
+- **QA, en la cabeza nueva:** el diff, los mutantes de arriba, las corridas y el control. No repite el diagnóstico.
