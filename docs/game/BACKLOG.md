@@ -4911,3 +4911,1691 @@ Si los 3 ya los tiene otro dev, a dev-tick no le queda nada de la 1.4 que no cho
 - AC-289.
 
 AC-281 (c) queda informativo (§1).
+
+## Aceptación de QA-107 (#145: AC-277 c), la oficial del #151 en NO VERIFICADO y lo que falta para el PR de la versión 1.4
+*Lo decide producto el 2026-12-05, a pregunta del lead, al retomar la 1.4 tras el reinicio de la máquina del 2026-12-01. Fuentes: `docs/game/qa/QA-REPORT-2026-11-30-107.md` (PR #145); el log del run 46538449109 (`qa-artifacts/runs/r46538449109/stress.log`, SHA `738960c`); los logs de las 3 corridas de QA-105 (`qa-artifacts/qa105/`); y el estado de los PR del 2026-12-05, dato del lead con `gh`, sin QA. El id O-310 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **QA-107 se acepta. El #145 se fusiona como su `-v2`** sobre la base de hoy, con O-310 dentro. No hace falta otro QA completo, pero la CI sola no basta: QA hace una lectura corta, sin Playwright (§1).
+- **La oficial del #151 no se relanza y el mínimo de 10 no cambia.** Se retira O-303, porque aligeró la carga en lugar de subirla. El bot se cambia después de un diagnóstico por mitades, con el artefacto del run, que caduca el 2026-12-07 (§2). **Esto frena el PR de la versión,** porque su regresión corre la oficial con este arnés.
+- **Lo que falta para el PR de la versión va en orden en §3.** De Jonattan: el usuario de solo lectura con su secreto y la clave pública de age, ya, y el botón al final.
+
+### 1. QA-107: se acepta, y el #145 se fusiona como `-v2`
+- **Se acepta entero** (16 APROBADOS, 0 FALLAS, 2 NO VERIFICABLES y O-310):
+  - los 5 puntos de la adenda y su ampliación (`:4559-4586`) se cumplen en la CI 46344821352 (2 841 tests; 214 passed y 0 flaky) y en los logs de dev que recontó QA (QA-107 §4.5 a §4.9 y §4.15);
+  - 5 de los 7 mutantes de QA caen en los 12 unitarios. q3 y q4 son O-310 (abajo);
+  - el HUD y el barco propio no cambian (AC-276 en verde, §4.11), y el estado de la salida no fuga memoria (§4.12).
+- **4.16b, las corridas 2 y 3 del e2e local: se aceptan así.** Vale la CI (la regla de §2 de «QA-99», `:4259-4271`), y QA recontó la tanda de dev de 20 de 20. El mutante m0 lo caza el unitario, que corre en `verify` en cada PR (§4.18, nota 1).
+- **4.17, la base de hoy:** la resuelve la `-v2`, con las condiciones de abajo.
+- **Las 4 observaciones sin id y las 2 notas de §4.12 no van al backlog.** El ×4 queda NO VERIFICADO en la CI por diseño del test, y en local se aserta (§4.6).
+
+**O-310 (P3) entra en la `-v2`, como último commit, aparte.** Son 2 casos en `src/client/vfx/__tests__/powers.test.ts`, sin tocar nada más de `src/`:
+- **(e)** el fin natural con frames de 300 ms y el frame anterior en la fase encendida da ≤ 0,25 en el primer frame tras el fin;
+- **(f)** tras una salida entera, en una 2.ª activación con hundimiento y el nivel en 1, la salida parte de 1.
+
+Los modelos son E1 y E2 de QA (`qa-artifacts/qa107/scripts/qa107-fade-extra.test.ts`).
+- **Por qué ahora y no en una 1.4.x:** la `-v2` pasa la CI de todos modos, y QA lo comprueba con Jest, sin navegador.
+- **Se cierra con** q3 cayendo en (e) y q4 en (f), con `mutants-qa107.py`.
+
+**Para fusionar la `-v2`** (el precedente de §2 de «QA-104», `:4813-4816`):
+1. `git range-diff` da los 4 commits del #145 iguales, salvo la fila «VFX» de `TECH-ARCHITECTURE.md`.
+2. La resolución es la de QA-107 §4.17: la fila «VFX» del PR y la «Escenas» de la base.
+3. El commit de O-310 solo toca `powers.test.ts` (y, si hace falta, la lista de tests de `TECH-ARCHITECTURE.md`), y q3 y q4 caen.
+4. La CI de la cabeza nueva sale completa en verde a la primera (decisión 8, `:3565`), con la regla de los flaky ajenos (`:4056`).
+
+QA lee los puntos 1 a 3 en el diff y corre los 2 mutantes con Jest: es una lectura corta, sin Playwright. Si antes se fusiona otro PR y la `-v2` vuelve a chocar solo en docs, vale lo mismo. **Con eso, AC-277 (c) queda hecho.** AC-277 sigue abierto por la tanda de (a) y (b).
+
+### 2. La oficial del #151: no se relanza, el mínimo no cambia, se retira O-303 y el bot se cambia después de un diagnóstico
+
+**Por qué vuelve a producto:** por la excepción de O-259 (§3 de «QA-97», `:4215`), la (d) de `:4617` y el punto 3 de O-303 (`:4898`). No hay otra regla: un NO VERIFICADO por los pertrechos vuelve a producto a la primera, sin relanzar. La oficial cumple todas las cotas (`stress.log:411`), y solo le falta esa carga (`:462`).
+
+**Lo que dicen los datos.** Son los 5 runs del arnés de O-259, con el peor bot de cada grupo. «Acaba en PvE» son los bots 01 a 10, que empiezan en PvP: los bots cambian de rol a los 5 min, así que cada uno hace las 2 cosas (AC-142, `:1243`).
+
+| Run | SHA | Peor bot | Del grupo que acaba en PvE | Del que acaba en PvP |
+|---|---|---|---|---|
+| Oficial 46336410150 | `ba9290b` | 9 | 9: Bot 01 (10 NPC hundidos y 5 `selectAmmo`) y Bot 09 | 30 (`:4592`) |
+| Oficial 46342990016 | `1196309` | 11 | 11 | 30 |
+| Control 46342992677 | `1196309` | 9 | 9: Bot 06 (4 `selectAmmo`) | 22 |
+| Oficial 46538449109 | `738960c` | 8 | 8: Bot 04 (6 NPC hundidos y 5 `selectAmmo`) | 25 |
+| Control 46538462248 | `738960c` | 9 | Sin el desglose (dato del lead) | — |
+
+Fuentes, en `qa-artifacts/`: `qa105/prev-official/…/stress.log:139-147` y `:168-176`; `qa105/official/…/stress.log:109` y `:167-186`; `qa105/control/…/stress.log:110` y `:168-187`; `runs/r46538449109/stress.log:491-539`.
+- **El problema no es el rol, sino el orden.** En los 4 runs con cifra por bot, todos los que quedan por debajo de 10 son del grupo que empieza en PvP, y lo que les falta son `selectAmmo` (de 4 a 6), no `usePower`.
+- **4 de las 5 corridas dejan a ese grupo por debajo de 10.** Relanzar es tirar una moneda que sale mal 4 de cada 5 veces, y la excepción de O-259 existe precisamente para no relanzar (`:4603`).
+- **O-303 aligeró la carga, al revés de lo que dijo su aceptación** («usar más pertrechos sube la carga, no la ablanda», `:4898`). Antes de O-303 están las 3 corridas de QA-105; después, `738960c`:
+  - **NPC hundidos:** de 118, 132 y 121 a 105;
+  - **compras:** de 103 en las 3 a 81;
+  - **hundimientos de PvP:** de 85, 79 y 88 a 84, sin cambio.
+- **En el grupo que acaba en PvE,** de la oficial de `1196309` a la de `738960c`:
+  - `usePower` baja de 48 a 36: en combate, de 45 a 25, y navegando sube de 3 a 11;
+  - las compras bajan de 53 a 42, y 33 de ellas son de Viento;
+  - hay 125 intentos de Viento sin cargas.
+- **HIPÓTESIS de producto,** coherente con los datos pero sin demostrar: las vueltas al puerto por 1 carga de Viento le quitan tiempo de caza, y el oro va al Viento en lugar de a la Pólvora, que solo se usa en combate. Con 3 corridas frente a 1, basta para retirar O-303: su premisa no se cumple, y tampoco sube la cifra (9, 11 y 9 antes; 8 y 9 después).
+
+**Decisión:**
+1. **No se relanza** sobre `738960c` (arriba).
+2. **El mínimo de 10 por bot no cambia.** Tampoco se separa por rol ni se cuentan otras cosas:
+   - separarlo por rol no tiene sentido, porque cada bot hace los 2;
+   - bajarlo a 8, o contar las andanadas especiales después de ver un 8, sería elegir el resultado (`:3964` y `:4603`);
+   - el mínimo protege que ningún bot juegue como uno de la 1.3, con 3 intenciones en 10 min (`:3953`).
+3. **Se retira O-303.** `RESTOCK_FROM_GOLD` vuelve a 200 (`e2e/stress/bot.ts:70` en este checkout, `f8c75b8`), y su unitario se invierte: con 0 cargas de Viento y entre 100 y 199 de oro, el bot no va al puerto. Las columnas «Compras de Viento» y «Viento sin cargas» se quedan, como dato. **Producto corrige lo suyo:** aceptó O-303 sin una medida de la carga, y la medida lo contradice.
+4. **El bot se cambia, pero primero se mide la causa.** Los 5 porqués llegan hasta aquí:
+   - el Bot 04 da 8 usos;
+   - le faltan `selectAmmo`;
+   - el bot cambia de munición 2 veces por combate, y solo si le quedan especiales (`bot.ts:638-648`);
+   - el que se queda corto es siempre el grupo que empieza en PvP;
+   - el porqué de esto último está sin medir.
+
+   **La causa más probable es H1:** ese grupo gasta las 40 andanadas especiales de bienvenida en el calentamiento y en la primera mitad, y no repone munición, porque el bot compra antes los poderes (`SPENT_ORDER`, `bot.ts:82-83`). Con O-303, el oro iba aún más a los poderes. Sin especiales, `manageAmmo` no envía nada en la 2.ª mitad.
+   - **La evidencia:** con una especial cargada en cada combate, cada NPC hundido daría 2 `selectAmmo`. Pero el Bot 01 de `ba9290b` hunde 10 NPC con 5, y el Bot 04 de `738960c`, 6 con 5.
+   - **La alternativa, H2:** pocos combates y largos. En PvP persigue a bots de PvE que cazan lejos del puerto y no huyen.
+
+   **El diagnóstico se hace con el artefacto del run 46538449109,** que caduca a los 7 días (`:4132`), hacia el **2026-12-07 a las 23:53Z**. dev lo baja ya. Para cada bot del grupo que empieza en PvP y para cada mitad (minutos 1-5 y 6-10), da:
+   - los combates empezados, los `selectAmmo` y las andanadas especiales;
+   - las cargas de calibrada y de ligera al cambiar de rol y al final, si el artefacto las tiene. Si no las tiene, dev lo dice y aplica los 2 cambios de abajo.
+5. **El cambio que se aplica, autorizado desde ya,** va en el mismo #151:
+   - **Si sale H1:** sin calibrada ni ligera y con ≥ 300 de oro, la siguiente compra del bot es un lote de la última especial que gastó, antes que los poderes. Es la regla de O-259, «compra en el puerto un lote de lo que gastó» (`:3953`), que hoy nunca llega a la munición. El precedente es el bot de AC-288 (`:3169`).
+   - **Si sale H2:** la munición según la distancia, que ya estaba autorizada (`:4612`). La ligera, con el blanco entre el alcance de sus cañones y 15 m más (GDD §7b, `GDD.md:491`); la calibrada, dentro del alcance. Como mucho 1 `selectAmmo` cada 10 s por bot.
+   - **Si salen las 2,** se aplican las 2. **Si no sale ninguna,** vuelve a producto con las cifras por mitad, antes de la oficial.
+   - **Lo que no cambia:**
+     - el mínimo y la cuenta: `usePower` y `selectAmmo`, sin la forzada;
+     - el rechazo forzado;
+     - que no salga ningún `usePower` sin cargas o en enfriamiento;
+     - el Viento al navegar del #137;
+     - O-300 y O-304.
+6. **Criterio:**
+   - (a) **H1:** un unitario en `e2e/stress/__tests__/bot.test.ts`. Un bot sin calibrada ni ligera, con ≥ 300 de oro, sin objetivo y con un poder gastado, compra un lote de munición especial. Con 299 de oro, no va a por ella. Con especiales en stock, sigue el orden de hoy. El mutante con el `SPENT_ORDER` de hoy cae.
+   - (b) **H2:** un unitario. Un bot en combate con la calibrada cargada, ligera en stock y el blanco a su alcance + 5 m envía un `selectAmmo` de ligera, y dentro del alcance vuelve a la calibrada. Nunca envía 2 en menos de 10 s. Caen el mutante sin la regla y el mutante sin la espera de 10 s.
+   - (c) **O-303 retirado:** el unitario invertido, y el mutante con 100 de oro cae.
+   - (d) **El informe** da, por bot y por mitad, los usos, los combates empezados y las andanadas especiales, y las cargas de las 2 especiales al cambiar de rol y al final.
+   - (e) **Una oficial nueva sobre la cabeza nueva,** con los 2 controles: el de la memoria externa y el de las órdenes descartadas. Como el SHA cambia, se lanzan los 3 (§3 de «QA-97», `:4217`). Corren en el runner de GitHub y no gastan RAM de esta máquina. Cada bot da ≥ 10 usos, y los 20 disparan ≥ 8 min. **Si algún bot queda por debajo de 10,** vuelve a producto a la primera, con las cifras por mitad.
+   - (f) QA da, como dato, los totales de la carga (NPC, PvP, compras, usos y andanadas especiales) frente a `1196309` y `738960c`.
+   - (g) **Recomendado, no obligatorio** (§3 de «QA-97», `:4216`): un humo de dev de 10 min, con el informe por mitades, antes de gastar la oficial. No da veredicto.
+7. **Lo que ya vale de esta tanda:** los 2 controles separan como deben.
+   - La fuga sale RECHAZADA por memoria externa (run 46538454485).
+   - El de las órdenes descartadas sale RECHAZADO por 261 pérdidas (run 46538462248), que es el punto (b) de O-304 (`:4900`).
+   - La oficial da 0 órdenes perdidas.
+
+   QA los lee junto con el diff cuando llegue la oficial nueva.
+
+**¿Frena el PR de la versión? Sí.** La regresión de la versión corre AC-142 sobre el candidato (AC-289, paso 6, como AC-228, `:2473`) con este arnés. Con ese grupo por debajo de 10 en 4 de cada 5 corridas, la oficial de la versión volvería casi siempre a producto, y pararía el botón. **El #151 va antes del PR de la versión.** No frena los demás PR.
+
+### 3. Lo que falta para el PR de la versión 1.4
+El PR de la versión se abre cuando A y B están hechos, con el release entero (como pidió Jonattan en la 1.3). Dentro de cada bloque, lo de arriba va primero. **[J]** marca lo de Jonattan.
+
+**A. Ya, en paralelo**
+
+| # | Qué | Quién | Bloquea | Cita |
+|---|---|---|---|---|
+| A1 | **[J]** Crear el usuario de solo lectura `sb_backup_ro` en la BD de prod y guardar `PROD_BACKUP_DATABASE_URL` como secreto del environment `production` | Jonattan | El #150 y el paso 9 | `:4464`, `:4480` |
+| A2 | **[J]** Dar la clave pública de age (`age-keygen`) y guardar la privada. dev la pone en `.github/age/prod-backup.pub`, en lugar de `PENDIENTE-DE-JONATTAN` | Jonattan; dev | Ídem | `:4467`, `:4480` |
+| A3 | Bajar el artefacto del run 46538449109 antes del 2026-12-07 a las 23:53Z, y hacer el diagnóstico por mitades | dev (#151) | El #151 | §2 |
+| A4 | El #145 como `-v2`, con O-310 | dev; QA (lectura corta) | AC-277 (c) | §1 |
+| A5 | El #138 (AC-235 b v3): resolver el conflicto, CI en verde y QA-108 | dev; QA | El job de (b) del paso 5 | `:4778-4779` |
+| A6 | El re-QA corto del #148 (O-270 v2), con los 3 puntos de `:4813-4816` | QA | — | `:4813` |
+| A7 | El QA del #147 (la semilla del escaparate): el diff, el unitario y las cifras de cada captura | QA | Las capturas del paso 6 | `:4765-4770` |
+| A8 | El QA del #152 (O-305 y O-307 a) y del #153 (O-282 b a d, O-283 y O-295), con su CI en verde | QA | La lectura de (e1) y (d) en el paso 5, y la CI del PR de la versión | `:4857`, `:4859`, `:4826` |
+| A9 | Abrir el PR de O-301 (después del #148) y el de O-302, cada uno con su control y 10 de 10 con `--retries=0` en la CI | dev; QA | La CI del PR de la versión | `:4901-4904` |
+| A10 | Comprobar si se fusionó el PR del job con O-267 y O-268. Si no, va antes del PR de la versión: O-268 (b) toca los `if:` de deploy, como el #150 | lead (con `gh`); dev | El paso 9 | `:4169-4170`, `:4232`, `:4475` |
+
+**Corrección del #153.** `:4826` dejaba O-295 fuera de la puerta, como flaky conocido si no llegaba a tiempo. Pero un flaky en la CI del PR de la versión cuenta contra él, porque ese PR cambia todo el código (`:4904`). **El #153 entra antes del PR de la versión, como O-301 y O-302.** Si su QA lo rechaza, vuelve a producto antes de abrir el PR de la versión.
+
+**B. Después de A, en este orden**
+
+| # | Qué | Quién | Depende de | Cita |
+|---|---|---|---|---|
+| B1 | El #151 con lo de §2: la oficial nueva, los 2 controles y QA | dev; QA | A3 | §2 |
+| B2 | El #150 (AC-236) con la clave real. QA lee el diff y el control con la URL falsa | dev; QA | A1, A2 y A10 | `:4474-4482` |
+| B3 | La tanda de AC-277 (a) y (b): 5 evaluadores con Sonnet, sobre capturas de la v2 con el #145 y el #147 dentro. El visto bueno de Jonattan ya está, si la tanda no cambia | QA | A4 y A7 | `:4432` |
+| B4 | Fusionar en la v2 cada PR aprobado. Si al rebasar solo choca en docs, basta con la CI completa en verde | lead | Su QA | `:3565`, `:4760` |
+
+**C. El PR de la versión, contra `main` y con la etiqueta de staging**
+
+| # | Qué | Quién | Paso de AC-289 |
+|---|---|---|---|
+| C1 | El commit de versión: `package.json` en 1.4.0 y el CHANGELOG. En «Límites conocidos»: AC-235 (b) y AC-281 (c), informativos (`:4719`, `:4892`); (e3), (c) y los `@gpu` de (d) que den NO VERIFICADO, con su nombre según el run (`:4849`); y O-281, si no entró (`:4524`). El PR lista los interruptores de `server/features.ts` | lead; producto (el texto) | 5 y 8 |
+| C2 | Los jobs de AC-235 en la CI del PR: (e1) en verde, con la regla de O-307 (b) para un rojo (`:4861-4867`); el A/B de (b) en el texto del PR; (e3), (c) y (d) en verde, o NO VERIFICADOS y declarados. Si salta la salvaguarda de (d), se relanza una vez (O-306 a) | dev; QA | 5 |
+| C3 | La regresión del candidato, como AC-228: `verify` (con AC-232 y las filas de AC-286); el e2e; `test:perf` (AC-281 a y b, y P_CONTACT ≤ 96, `:4397`); la soak de 10 min con poderes (AC-281 e); `qa:capture` (la captura B frente a la lámina B, con las cifras del #147); y **AC-142 sobre el candidato, con su control** | QA | 2, 4 y 6 |
+| C4 | El informe de (d) del PR, en `docs/game/qa/`, con un nombre que lleve la versión (O-306 b) | QA | 5 |
+| C5 | El ensayo de AC-285 en staging: el puente, la 1.4, el puente y la 1.4. El puente se despliega con un PR temporal desde `main`, que nunca se fusiona, con un commit vacío y la etiqueta | QA; lead | 7 |
+| C6 | Como dato, no como puerta: el A/B de (b) con la GPU AMD de QA, si la RAM lo permite | QA | 5 (`:4718`) |
+| C7 | El QA-REPORT de la versión, con cada paso (el 3 ya se cumplió el 2026-11-28, `:3175`), y la aceptación de producto | QA; producto | 2 y 3 |
+| C8 | `/healthz` de prod sigue dando el puente o un commit que lo contiene. Ya se cumplió en QA-93 (`24d6ace`), y el lead lo vuelve a leer antes de pedir el botón | lead | 1 |
+| C9 | **[J]** El botón de prod. El job de prod hace la copia de AC-236, y si falla no despliega | Jonattan | 9 y 10 |
+| C10 | **[J], recomendado y no puerta:** tras el primer deploy, descifrar el volcado y comparar su sha256 con el del log | Jonattan | — (`:4478`) |
+
+**El camino crítico** tiene 2 ramas que llevan a C: A1 y A2 (de Jonattan) → B2, y A3 → B1. Lo demás va en paralelo.
+
+**E21 tras esta adenda.** Lo hecho no cambia hasta que entre la `-v2` del #145, que cierra AC-277 (c). Siguen abiertos AC-277 (la tanda), AC-281 (e), AC-285 y AC-289. AC-281 (c) queda informativo.
+
+## Aceptación de QA-109 (#148) y QA-110 (#147), y triaje de O-311
+*Lo decide producto el 2026-12-05, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-109.md` (PR #148) y `-110.md` (PR #147). El id O-311 lo puso QA, y no estaba en este archivo. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el #148 y el #147 se aceptan, y el lead puede fusionarlos ya en `feat/release-1-4-v2`** (B4 de la lista de `:5023`). O-311 es P3: entra antes de las capturas de la regresión si hay un dev libre, y no frena C3. O-306 (b) sigue sin hacer, con razón.
+
+### 1. QA-109: el #148 se acepta
+- **Cumple las 3 condiciones de §2 de «Aceptación de QA-104»** (`:4813-4816`), así que vale la aceptación de QA-104 y no hace falta otro QA completo (QA-109: 11 APROBADOS, 0 FALLAS y 0 NO VERIFICABLES):
+  - `range-diff` da los mismos commits;
+  - la resolución es la pedida: `cadence.ts` es el del #142, con el mismo sha256, y en `frame-rule.ts` quedan las 2 líneas del #144;
+  - los 5 archivos son, byte a byte, los que aprobó QA-104 (`3411611`), y los 14 mutantes dan lo mismo caso a caso.
+- **La CI 46523637641 vale como verde a la primera.** Su único flaky, `[mobile] loop.spec.ts:487` (AC-127), es O-295: la misma firma en la traza, con el timeout de Clerk dentro del único frame largo. Por la regla de los flaky ajenos (`:4056`), no cuenta contra el PR: QA leyó la traza, los tests del PR pasan a la primera y el diff no toca lo que ejercita esa aserción.
+- **La base de hoy** (`926ccc1`): la fusión sale limpia (`merge-tree`), y la v2 solo cambió `docs/` y `e2e/stress/`. Si GitHub obliga a rebasar, basta con la CI completa en verde (decisión 8, `:3565`).
+- **La observación:** el texto del PR suma, sin commit, «CI 46523637641: verde a la primera; 1 flaky ajeno, `[mobile] loop.spec.ts:487` (AC-127), O-295». Lo hace dev, o el lead si dev no está.
+- **Para el cierre de O-295 (#153, QA-112):** esta es la 3.ª vez que sale en la CI, la 2.ª con la misma firma (QA-109 §4.3).
+- **Con el #148 fusionado,** O-301 ya no espera a nadie (A9 de `:5023`).
+
+### 2. QA-110: el #147 se acepta
+- **Cumple los 4 puntos** de `:4765-4769` (QA-110: 9 APROBADOS, 0 FALLAS y 0 NO VERIFICABLES):
+  - con la semilla 3, en «3-impacto» la calibrada da 8 impactos y la rasa 7, y en los otros 2 instantes la calibrada da ≥;
+  - el unitario aserta el criterio y no solo la cifra, porque el mutante s2 cae por el criterio;
+  - QA reprodujo las 12 cifras con su barrido y en las capturas reales;
+  - la CI sale en verde a la primera, sin flaky.
+- **Las cifras para C3** (la captura B frente a la lámina B en la regresión) son las del PR: en «3-impacto», −336, −384, −266 y −420 (QA-110 §5). Sustituyen a las de QA-103.
+- **La guarda de 0,95** cumple la regla de `:4761`, y sus 4 mutantes caen.
+- **Las 2 observaciones, sin cambio:**
+  - la ventaja es de 1 impacto y no de 2, porque la Fragata tiene 8 cañones por banda. La lámina comunica el sentido de la diferencia, y la captura lo enseña. Cambiar de barco tocaría la lámina A por una cifra;
+  - la semilla 1 también cumplía. La 3 cumple una condición más fuerte.
+
+### 3. O-311: el número de la Pólvora, cortado en la captura B de móvil
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-311 | P3 | P3, **antes de las capturas de la regresión si hay un dev libre. No frena C3** | **Se acepta la (a) de QA.** En las escenas sintéticas, el jitter horizontal del número sale de un dado con la semilla de la escena, con los mismos ±10 px de VFX-SPEC (`VFX-SPEC.md:173`); en partida sigue igual. En 390×844, el escaparate deja el número de la Pólvora entero; cómo (el foco del escaparate en móvil u otro ajuste del encuadre) lo decide dev. **Descartada la (b) sola:** arregla una tirada, pero la captura sigue cambiando en cada corrida. **No es un defecto del juego:** un número anclado a un barco junto al borde se corta igual en partida, y la spec no pide otra cosa (QA-110 §8). **No hace falta `game-ux`,** por el precedente de la semilla (`:4764`): no cambia la lámina ni la spec, solo la captura que se compara con ella. Si dev necesita cambiar el rango o el anclaje de VFX-SPEC, vuelve a `game-ux` | Un dev libre (lo asigna el lead), en un PR pequeño contra la v2 después del #147, que no toque `ci.yml` | (1) Un unitario: 2 escenas con la misma semilla dan el mismo jitter, siempre dentro de ±10 px. El mutante que vuelve a `Math.random()` en las escenas sintéticas cae. (2) 3 corridas de la captura B de móvil sacan el número de la Pólvora en el mismo sitio, entero y a ≥ 8 px del borde (con `number-edge.py` de QA-110). (3) Las cifras de escritorio no cambian, y en móvil salen las 4 enteras. (4) La CI sale en verde a la primera |
+
+**Por qué no frena C3:** en escritorio salen enteros los 4 números de «3-impacto» (QA-110 §5), y con ellos se cotejan las cifras. **Si O-311 no ha entrado cuando llegue la regresión,** en móvil QA coteja los 3 números que se leen enteros y, en el de la Pólvora, el barril y las cifras visibles. El corte va al informe de la versión con el id O-311. No se repite la captura hasta que salga entera: eso sería elegir la tirada.
+
+### 4. O-306 (b): sigue sin hacer, con razón
+Se confirma: (b) guarda el informe de (d) **del PR de la versión 1.4** (`:4858`). Es C4, y ese PR todavía no existe. Guardar el de otro run daría al job de la versión siguiente una referencia que no es de una versión, contra la salvaguarda de (d): «la primera referencia es el run de la 1.4» (`:4509`).
+
+## Aceptación de QA-108 (#155: AC-235 b v3) y QA-113 (#154: AC-277 c), y O-193 a P2
+*Lo decide producto el 2026-12-05, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-108.md` (PR #155, que sustituye al #138) y `-113.md` (PR #154, la `-v2` del #145). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #155 y el #154 se aceptan, y el lead puede fusionarlos ya en `feat/release-1-4-v2`** (B4 de `:5023`).
+- **AC-277 (c) queda hecho,** y se cierra O-310.
+- **De los 2 mutantes vivos del #155,** m12 se tapa con 1 `expect` en el #150, y m14b no pide nada.
+- **O-193 sube a P2, y su diagnóstico entra en el bloque A** como A11. La razón: la traza apunta a una posible rotura de AC-96, no solo a un test inestable.
+
+### 1. QA-108: el #155 se acepta
+- **Se acepta entero** (QA-108: 13 APROBADOS, 0 FALLAS y 1 NO VERIFICABLE):
+  - fuera de la doc, es el #138 sin cambios: el mismo `patch-id` y 752 líneas idénticas;
+  - la fila «AC-235 en la CI» se resuelve sin perder nada, comprobado palabra a palabra;
+  - (b) queda informativo, sin la puerta de 1,10 ni la alarma de 1,25, como decidió Jonattan con el resultado de V2b (`:4741` y `:4778`). Lo fijan `ci.yml`, el script y los unitarios;
+  - las cifras de V1 y V2b cuadran con este archivo.
+- **La CI 47605279512 vale como verde a la primera.** Su flaky es O-193 (abajo), y por la regla de los flaky ajenos (`:4056`) no cuenta contra el PR: el diff no toca `src/`, `e2e/` ni el servidor.
+- **El NO VERIFICABLE,** el paso informativo sobre trazas reales, se acepta así. La medida no cambia desde V2b, y los 26 unitarios cubren el informe y la salida. Se ve en C2, que es donde corre el job.
+- **Los 2 mutantes que sobreviven:**
+  - **m12 (un job nuevo con `needs: ac90-relative`): se tapa, y es barato.** Hoy ningún job depende de (b). Pero si alguno dependiera, (b) volvería a frenar algo sin una decisión, contra la de Jonattan (informativo). Basta con 1 `expect` en `ci-workflow.test.ts`: ningún `needs:` nombra `ac90-relative`, y el mutante m12 cae. Va en el #150, que ya toca ese test y espera la clave de Jonattan. Si el #150 ya estuviera cerrado, va en el siguiente PR que toque el archivo. No frena nada.
+  - **m14b (la comprobación del freno de V2 con umbral 0): no hace falta nada.** El freno solo corre en una rama desechable, y V2b ya enseñó que frenó los 14 bloques B (QA-108 §4.9). Si un día se repite V2, QA vuelve a contar esas líneas en el log.
+- **Las observaciones:**
+  - la 2, la frase heredada «con la alarma de 1,25 si V2 la valida», se corrige en el texto del PR, sin commit;
+  - la 3, adelantar el paso informativo con un `workflow_dispatch`, no hace falta: (b) es solo dato y C2 lo enseña. Si el lead lo quiere antes, no gasta RAM de esta máquina, y su resultado no da ningún veredicto.
+
+### 2. QA-113: el #154 se acepta, y AC-277 (c) queda hecho
+- **Se cumplen las 4 condiciones de `:4940-4946`.**
+  - **El código es el de QA-107:** el mismo `patch-id` fuera de la doc, y el merge de 3 vías da los 6 archivos byte a byte.
+  - **La línea de contexto de los commits 2 y 4 es la esperada.** Es la fila «Escenas» de la base, la que la condición 2 manda conservar, y las líneas que cambia el PR son idénticas a las del #145.
+  - **O-310:** q3 cae solo en (e) y q4 solo en (f), por aserción. En `f92dee8`, sin ese commit, los 2 sobreviven, así que los caza el commit de O-310.
+  - **La CI 47606324173** sale completa en verde a la primera, con 0 flaky.
+- **AC-277 (c): hecho.** Lo aprobó QA en QA-107, más esta lectura, y producto lo acepta. **Se cierra O-310.**
+- **AC-277 sigue abierto por la tanda de (a) y (b) (B3 de `:5023`).** Ya no le falta nada: tiene el #154 y el #147, que se aceptaron, y el visto bueno de Jonattan (`:4432`).
+
+### 3. O-193: sube a P2, y su diagnóstico entra en el bloque A
+- **La regla dice P2.** O-193 estaba en vigilancia sin plazo, como O-210 (`:3734`), y la decisión 6 de O-210 dice: «si cae una vez: se relanza, la cuenta de AC-204 vuelve a 0 y sube a P2», con su 5 Whys (`:3549`). Cayó en la CI 47605279512 (QA-108 §3.2).
+- **Lo que enseña la traza (QA-108 §3.2):**
+  - el contexto *landscape* entra como `ship-5`, recibe el `moveTo` y, unos 20 s después, su barco propio es `ship-6`, en el punto de salida y sin destino;
+  - las placas de los 2 barcos salen también en los otros 2 contextos.
+- **Por qué no es solo un test inestable.** AC-96 dice: «si reconecta en ese tiempo, recupera el mismo barco con la misma vida» (`:1344`). Si la 2.ª entrada es una reconexión del socket, que es la HIPÓTESIS de QA, entonces el jugador perdió su barco y su orden, y eso es un defecto que vería un jugador con una red inestable. Si es una recarga o una entrada nueva del test, es del arnés. **No se sabe todavía cuál de las 2.**
+- **Por qué entra en el bloque A:**
+  - en el PR de la versión, un flaky cuenta contra él (`:4904`);
+  - el diagnóstico es barato: la traza ya está en el artefacto `e2e-blob-2` del run, que caduca el 2026-12-13, y se lee sin navegador, como hizo QA.
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-193 | P3 (propone P2) | **P2 de la 1.4. El diagnóstico va en el bloque A (A11).** Si la causa es del juego, **pasa a P1 y es puerta** | **Primero el diagnóstico, después el arreglo de la causa.** dev hace los 5 porqués de la 2.ª entrada del *landscape*: si hubo una desconexión y reconexión del socket, una recarga de la página o una entrada nueva del test, y por qué el servidor dio otro barco. **Si es del juego** (AC-96 roto en la reconexión): P1, arreglo en el servidor o el cliente, y vuelve a producto con la causa antes de arreglar. **Si es del arnés:** se arregla en el test, y queda en P2. **Descartado** subir los plazos de espera del test: ataca el síntoma | Un dev libre (lo asigna el lead), contra la v2. El diagnóstico, antes del 2026-12-13 (cuando caduca la traza) y antes del PR de la versión | (1) Los 5 porqués en el PR, con la evidencia de la traza. (2) **Un Jest+socket de AC-96 por el camino de la CI:** un invitado, como en los e2e, al que se le corta el transporte y socket.io reconecta en ≤ 10 s, recupera el mismo id de barco y la misma vida. Si cae, es el defecto P1. (3) El arreglo de la causa, con un control que haga caer el test de hoy y pasar el arreglado. (4) `danger-mark.spec.ts:153` sale 10 de 10 con `--retries=0` en la CI (§2 de «QA-99»). (5) Si la traza no basta para atribuir la causa, el test vuelca al fallar los eventos de conexión del cliente y las entradas y salidas del servidor, como el volcado de O-211, y vuelve a producto con eso |
+
+**Si el arreglo no llega antes del PR de la versión** (decidido antes de medir):
+- **Si la causa es del juego:** no se abre el PR de la versión. Es P1 y puerta.
+- **Si la causa es del arnés,** o no se ha podido atribuir: el PR de la versión se abre con el volcado del punto 5. Si `danger-mark.spec.ts:153` cae en su CI, QA lee la traza y el volcado, y vuelve a producto antes del botón. No cuenta como rojo automático, ni se relanza hasta sacar un verde.
+
+**La lista de `:5023` suma A11:** el diagnóstico de O-193 y, si llega, su arreglo. Quién: un dev libre. Bloquea: la CI del PR de la versión y, si la causa es del juego, la versión entera.
+
+## Aceptación de QA-114 (#158: O-267 y O-268), y la regla del rojo ajeno
+*Lo decide producto el 2026-12-05, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-114.md` (PR #158). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el #158 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4), sin relanzar el shard. Se cierran O-267 y O-268. La regla de los flaky ajenos se extiende a un rojo ajeno en los 2 intentos, con una condición más, y nunca vale para el PR de la versión. Las 2 observaciones van como 2 `expect` en el #150.
+
+### 1. Lo que se acepta
+- **Lo que trae el #158, entero** (QA-114: 11 APROBADOS):
+  - **O-267**, sus 3 puntos: el humo solo pasa con salida 2, con `checks` y con «corrida corta»; el test lo ejecuta en bash, y W10 cae en 5 casos; y el humo del run 47606962946 sale en verde;
+  - **O-268**, (a) a (c): los 5 vivos de QA-97 caen por aserción y en la base siguen vivos;
+  - los 21 mutantes de dev dan lo mismo en QA;
+  - el #150 no choca (`merge-tree` limpio, 123 de 123), y los 2 tests del `if:` de `deploy-production` coinciden.
+- **La FALLA de 4.12 es la CI, no el PR:** el diff no toca nada de lo que ejercita `danger-mark.spec.ts:153` (§2).
+- **Se cierran O-267 y O-268.** La fila A10 de `:5023` queda hecha cuando se fusione.
+
+### 2. Un rojo ajeno en los 2 intentos: vale la regla de QA-96, con una condición más, y no se relanza
+- **Por qué no relanzar para sacar un verde:** «relanzar para conseguir un verde limpio no dice nada nuevo del PR» (`:4056`). Que el test ajeno caiga 1 vez o 2 tampoco dice nada del PR, si no toca lo que ese test ejercita. Y relanzar hasta el verde es justo lo que `:5159` descarta para O-193.
+- **La regla, desde hoy:** un rojo en los 2 intentos, en un test que el PR no toca, no cuenta contra el PR si se cumplen las 3 condiciones de `:4056` y una 4.ª:
+  1. QA atribuye la causa con la traza;
+  2. los tests del propio PR pasan a la primera;
+  3. el diff no toca lo que ejercita el test que cae;
+  4. **el test no es determinista en la base:** pasa en otra CI sobre la misma base en esos días. Si cae siempre, es un rojo de la base: vuelve a producto como hallazgo con su prioridad, y se arregla antes del PR de la versión.
+- **Aquí se cumplen las 4:**
+  - la traza del intento 1 atribuye la caída a O-193 (QA-114 §3.2);
+  - `verify` sale en verde, con los 2 tests del PR;
+  - el PR no toca `src/`, el servidor ni `e2e/` de Playwright;
+  - `danger-mark.spec.ts:153` pasa a la primera en la CI 47606324173 del #154 (QA-113 §5) y en el reintento del #155 (QA-108 §3.2), las 2 sobre `926ccc1`.
+- **Lo que no cambia:**
+  - **en el PR de la versión no vale** (`:4904`), y para O-193 se aplica `:5157-5159`;
+  - **la caída cuenta para su hallazgo:** O-193 lleva 2 caídas en 3 CI de hoy, y este 2.º síntoma va al diagnóstico de A11 (abajo).
+- **Si GitHub exige el check en verde para fusionar en la v2,** el lead relanza solo el shard 2 para que GitHub deje fusionar. El veredicto es el de arriba, y no depende del resultado.
+
+### 3. O-193: el 2.º síntoma entra en el diagnóstico de A11
+Es el síntoma con el que QA-85 abrió O-193. El juego hunde la cañonera (el oro pasa de 250 a 355), pero el panel del objetivo desaparece sin enseñar nunca «Hundido» (QA-114 §3.2).
+- **Lo que pregunta producto:** si un jugador puede ver cómo el panel de su objetivo se va sin pasar por «Hundido».
+  - **Si puede, es un defecto del HUD,** no solo del test. El hundimiento dura 3 s antes de `dead` (QA-107 §4.11), así que hay frames de sobra para pintarlo, también a 4 fps.
+  - **La HIPÓTESIS de QA,** la CPU de la CI, no lo explica sola.
+- **A11 cubre los 2 síntomas,** con los mismos criterios de `:5155` y la misma regla: si la causa es del juego, pasa a P1 y es puerta. Para este síntoma, el equivalente del punto 2 es un unitario o un Jest+socket con el que el panel de un objetivo que se hunde enseña «Hundido» en algún frame antes de irse, con frames de 300 ms. La traza está en el artefacto `e2e-blob-2` del run 47607021279.
+
+### 4. Las 2 observaciones: 2 `expect` en el #150
+Las 2 protegen veredictos de la versión. La 1 protege que una oficial de AC-142 mala nunca salga en verde (C3). La 2 protege la regla de que el job `stress` no usa secretos (O-268 b). Las 2 son baratas.
+
+| Observación | Qué se pide | Se cierra con |
+|---|---|---|
+| 1. Un comando detrás del `esac` deja en verde un humo malo, y también una oficial mala | 1 `expect` en `ci-workflow.test.ts`: el `run:` del paso del veredicto de `stress` acaba en `esac`, o en un `exit` que propague la salida | El mutante Q1 de QA-114 cae por aserción |
+| 2. «Sin `secrets.`» no ve `secrets['X']` ni `toJSON(secrets)` | El test del job `stress` busca `\bsecrets\b`, no `secrets.` | El mutante Q4 cae por aserción, y W8 sigue cayendo |
+
+- **Dónde:** en el #150, con el `expect` de m12 (`:5128`). Ya toca `ci-workflow.test.ts` y espera la clave de Jonattan, así que no retrasa nada. Si el #150 ya estuviera cerrado, va en el siguiente PR que toque ese archivo, antes del PR de la versión.
+- **No van en el #158:** cambiarían su cabeza y repetirían su CI, para 2 líneas de test que pueden ir en un PR que ya está abierto.
+
+## Aceptación de QA-115 (#156: O-301 y O-302)
+*Lo decide producto el 2026-12-05, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-115.md` (PR #156). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** **el #156 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Se cierran O-301 y O-302, y con ellos la fila A9 de `:5023`. El comentario de `pertrechos.spec.ts:807` no pide una `-v2`: se corrige en el siguiente PR que toque ese archivo.
+
+- **Se acepta entero** (QA-115: 12 APROBADOS, 0 FALLAS y 0 NO VERIFICABLES), con los criterios de las filas O-301 y O-302 (`:4901-4902`):
+  - **los 2 arreglos son los de la letra.** O-301 fecha `shownAt` en el primer `requestAnimationFrame` tras el montaje, como cuenta el juego desde O-258 (`Hud.tsx:907`). O-302 espera los 3 «Fallo» de B, con un tope de 5 s, antes de leer A, y la aserción sobre A sale más fuerte;
+  - **los 2 controles separan con su condición.** En O-301, con el primer frame retenido ≥ 1 s, el mutante cae 4 de 4 y la base pasa 3 de 3. La pasada del mutante que sobrevive no tuvo retención, así que no cumple la condición. En O-302, a 1 500 ms, cae 3 de 3 y la base pasa 3 de 3;
+  - **10 de 10 con `--retries=0` en la CI,** en los 2 tests, con la rama desechable dentro de las 5 condiciones de §2 de «QA-99» (`:4265-4270`). Además, 2 de las 10 pasadas de O-301 sin freno habrían caído con la medida de antes (21,40 y 21,43 s), y con la de ahora dan 20,00 s. Es el flaky de verdad, cazado y arreglado;
+  - **la CI 47605852432** sale en verde a la primera, con 0 flaky.
+- **Los 20,42 s del run 46524795904,** como HIPÓTESIS declarada: se aceptan así. No se repiten en las 16 pasadas de la base, y aun repitiéndose caben en la tolerancia de 0,5 s.
+- **La observación 1, el comentario de `:807`** («≥ 1 s», cuando `slowFrames` retiene desde el frame anterior): **se corrige en el siguiente PR que toque `pertrechos.spec.ts`,** como la nota 2 de QA-102 (`:4686`). No se hace una `-v2` del #156: cambiaría su cabeza y repetiría los 9 shards por un comentario. No frena nada.
+- **Las observaciones 2 y 3 quedan como regla, si alguna vez se repiten estos controles:**
+  - se corren a 1 500 ms;
+  - en O-301, antes de contar cada pasada, se mira en el log que hubo retención;
+  - en los logs de los mutantes de O-301, la retención se lee en lo que pasa de 20 s, no en «primer frame a 0 ms».
+
+## O-193: el diagnóstico de A11 lo atribuye al arnés; (A) no, y los 2 comportamientos del juego
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre el diagnóstico de dev, `qa-artifacts/o193/DIAGNOSTICO.md` (sin QA; las trazas están copiadas ahí, y en GitHub caducan el 2026-12-13). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La causa es del arnés, así que O-193 sigue en P2 (no pasa a P1) y no frena la versión por el juego.** AC-96 se cumple también por el camino de un invitado.
+- **(A), tal como viene, no.** No se repite la orden tras una reentrada. Sí entra una comprobación local en `danger-mark.spec.ts` que falla con un mensaje claro.
+- **Los 2 comportamientos del juego se aceptan en la 1.4.** El de la orden con «Sin conexión» va al backlog como P3, y el del panel sin «Hundido» no abre nada.
+- **O-193 se cierra** cuando entre el PR del arnés, con 10 de 10.
+
+### 1. Lo que se acepta del diagnóstico
+- **AC-96 se cumple por el camino de la CI,** con el servidor real, un invitado con `guestId` y un corte del transporte:
+  - (a) dentro de los 10 s, recupera el mismo barco con la misma vida;
+  - (b) pasado el margen, entra con otro barco, como dicen AC-96 y AC-129;
+  - el mutante «`addPlayer` nunca reutiliza el barco» cae en (a).
+- **Los 2 síntomas salen del mismo origen:** 3 páginas de WebGL por CPU en el mismo runner. Con eso, el hilo de una página se bloquea varios segundos (4,3 y 4,7 s durante el hundimiento; `ready()` en 64,5 s).
+  - En el síntoma 1, la página pierde el socket y vuelve a entrar pasado el margen.
+  - En el síntoma 2, el cliente borra la cañonera sin haber interpolado nunca el hundimiento.
+- **El cierre por el latido de engine.io es HIPÓTESIS,** sin log del servidor, y no cambia la decisión. El volcado del punto 5 de `:5155` lo dará si vuelve a pasar.
+- **Por qué no es del juego** (la condición de `:5155` y `:5194` para que pasara a P1): un jugador tiene 1 página con GPU. Además, los 2 síntomas piden un hilo bloqueado varios segundos (§3).
+
+### 2. (A): no como viene. Sí una comprobación local que falla claro
+- **La parte que repite la orden tras una reentrada: no.** Una reentrada con barco nuevo es un hecho que el e2e tiene que enseñar, no tragarse.
+  - Con (B), el origen desaparece de este test. Si aun así vuelve a pasar con 1 página, es una señal nueva, más seria: un hilo bloqueado más de 30 s con una sola página.
+  - AC-96 ya lo protege su Jest+socket, que no depende del ritmo de la CI.
+- **La parte que confirma la orden en el servidor: sí, pero en `danger-mark.spec.ts`, no en `sailTo`** (`e2e/net.ts`). `sailTo` lo usan muchos e2e, y cambiarlo justo antes del PR de la versión toca tests que hoy pasan. Así que, en este test:
+  - antes de la orden, la página está en `connected`;
+  - después de la orden, `me()` deja su punto;
+  - el id del barco propio no cambia entre `ready()` y el final.
+
+  Si algo de eso falla, el test cae en ese punto con el motivo («reentrada: ship-5 → ship-6», o «la orden no llegó al servidor»), con el volcado, y no 2 minutos después en otra espera.
+- **Llevarlo a `sailTo`, para toda la familia:** P3, en una 1.4.x. Dev enumera primero los e2e que lo usan y dice en cuáles cambia algo (la lección de O-255).
+
+### 3. Los 2 comportamientos del juego
+
+| Comportamiento | Decisión | Por qué | Destino |
+|---|---|---|---|
+| (i) Una orden dada con «Sin conexión» se pierde. Socket.IO la guarda y la manda antes del `join`, el servidor la descarta (`game-server.ts:210`), y además `disconnectPlayer` borra el destino (`world.ts:563`) | **Se acepta en la 1.4. Va al backlog como P3** | **No es silenciosa para el jugador:** el overlay «Sin conexión» se ve (AC-99, `:1357`). Al reconectar dentro del margen recupera su barco, quieto, y vuelve a dar la orden. Una orden descartada no gasta nada, porque el servidor no la aplica. En la e2e se dio por el gancho de depuración, no por la interfaz | **P3, en una 1.4.x. No frena.** (a) Con un estado distinto de `connected`, el cliente no envía ni guarda intenciones, así que al reconectar no sale ninguna antes del `join`. (b) Un e2e comprueba que, con el overlay, ni el clic ni los atajos (`1` a `4`, Espacio y los de E18) envían nada. El caso (c) del Jest de dev pasa a asertar 0 intenciones antes del `join`, y el mutante que vuelve a usar el búfer cae |
+| (ii) El panel del objetivo se va sin «Hundido» si el hilo de la página pasa ≥ 3,1 s sin frames durante el hundimiento | **Se acepta en la 1.4, sin backlog** | **Con el criterio de `:5194`, no es un defecto:** con frames de 300 ms (unos 3 fps), el panel enseña «Hundido» (el caso 1 del unitario de dev). Solo se pierde si la página no pinta en 3,1 s, por ejemplo con la pestaña en segundo plano. Y el hundimiento no queda sin respuesta: llegan el oro y la recompensa, y el barco desaparece (en las trazas, el oro pasa de 250 a 355 con el «105») | El caso 1 del unitario entra en el PR del arnés como guarda: con frames de 300 ms, el panel enseña «Hundido» antes de irse. Cae el mutante que borra la entidad al empezar el hundimiento. El caso 2 (3,5 s de bloqueo) queda como documentación del límite |
+
+### 4. Cómo se cierra O-193
+**Sigue en P2 hasta que entre el PR del arnés, y entonces se cierra.** No pasa a P3 entretanto: está en el bloque A, porque en la CI del PR de la versión un flaky cuenta contra él (`:4904`). Se cierra con los puntos 1, 3, 4 y 5 de `:5155`, ya concretados:
+1. **(B):** 1 test por tamaño (`desktop`, `portrait` y `landscape`), cada uno con su página, sin subir ningún plazo. El PR da el tiempo del test en la CI frente a los 3,3-5,1 min de hoy.
+2. **La comprobación local de §2,** con su control: un spec que corta el transporte tras `ready()` y reconecta pasados los 10 s cae en la comprobación, con el mensaje de reentrada. No cae en la espera de `:169`.
+3. **El volcado,** al fallar: los cambios de `ConnectionState` del cliente y las entradas y salidas del servidor del test.
+4. **Los 2 Jest de dev, en el mismo PR:**
+   - `ac96-guest-reconnect.test.ts`, con (a), (b) y (c) y su mutante;
+   - `o193-sink-frames.test.ts`, con su mutante (§3).
+5. **`danger-mark.spec.ts:153`, 10 de 10 con `--retries=0` en la CI** (§2 de «QA-99»).
+6. **La familia** (la lección de O-255, y el precedente de O-227, `:4556`, para no abrir una 3.ª página WebGL sin necesidad): el PR enumera los e2e que abren ≥ 3 páginas a la vez, y dice en cada uno si hace falta o si se parte. Partir los demás no entra en este PR, salvo que alguno haya caído por lo mismo.
+
+**Si el PR no llega antes del PR de la versión,** vale lo decidido en `:5157-5159` para una causa del arnés: el PR de la versión se abre con el volcado, y si el test cae, vuelve a producto antes del botón.
+
+## La oficial del #151 sobre `59d4d3a`: APROBADO válido, pero H1 no actúa y la 2.ª mitad corre casi sin pertrechos
+*Lo decide producto el 2026-12-06, a pregunta del lead, con el informe de dev, sin QA: `qa-artifacts/o151/corridas.md`, `diagnostico.md`, `diagnostico-tablas.md` y `humo/resumen.md`. Las corridas son la oficial 47609085348, el control de fuga 47609087822 y el de órdenes descartadas 47609090567. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La oficial sobre `59d4d3a` vale: es el APROBADO de AC-142 para ese SHA, y no se reetiqueta.**
+- **Pero el #151 no pasa a QA tal cual.** H1, como lo escribió producto, no actúa nunca, y por eso en los minutos 6 a 10 los 20 bots casi no usan pertrechos. Es un hueco en lo que mide la corrida, más serio que el margen del peor bot.
+- **Se corrige H1 en el mismo PR,** y se lanzan otra vez la oficial y los 2 controles.
+- **El mínimo no cambia.** El cambio hace la prueba más dura, no más blanda.
+
+### 1. Lo que vale de esta tanda
+- **La oficial 47609085348 cumple la letra:** todas las cotas en verde, 0 órdenes perdidas, el peor bot con 10 usos y los 20 disparando (`corridas.md:7`). Es una corrida oficial de ese SHA (§3 de «QA-97», `:4211`), y su APROBADO no se descarta.
+- **Los 2 controles separan:**
+  - el de fuga sale RECHAZADO por memoria externa (14,5 MB, frente a una cota de 10);
+  - el de órdenes descartadas, por 256 pérdidas (O-304 b).
+- **El diagnóstico confirma las 2 HIPÓTESIS de `:4989-4991`:**
+  - **H1:** 0 compras de munición en 120 de 120 bots de 6 corridas, y los 10 bots que empiezan en PvP llegan al cambio de rol con 0 de calibrada y 0 de ligera;
+  - **H2:** de 2,5 a 9,5 andanadas especiales por cada especial cargada en PvP.
+
+  Dev aplicó los 2 cambios, como decía la letra para un artefacto sin las cargas. Los 4 mutantes caen, 68 de 68 en `bot.test.ts`.
+
+### 2. Lo que no vale todavía: H1 no actúa, y la 2.ª mitad no representa la 1.4
+- **H1 no se activó ni una vez en la oficial,** y 2 veces en el humo (`corridas.md:28` y `:36`). **El error es de la letra de producto, no de dev.**
+  - La letra decía «con ≥ 300 de oro, su siguiente compra es un lote de la última especial que gastó, antes que los poderes» (`:4997`).
+  - Pero el bot repone los poderes en cuanto tiene 200 (`RESTOCK_FROM_GOLD`, `bot.ts:70`). El oro se va en lotes de 100 antes de llegar a 300, así que la prioridad sobre los poderes nunca llega a decidir nada.
+  - Dev lo implementó al pie de la letra. **Producto corrige lo suyo.**
+- **Cuando H1 sí actúa, funciona.** En el humo, los 2 bots que compraron munición en la 2.ª mitad (el 03 y el 08) dan 17 y 9 usos en esa mitad, frente a 4 los demás de su grupo (`humo/resumen.md:143` y `:148`).
+- **El dato que cambia la decisión: en los minutos 6 a 10, los 20 bots casi no usan pertrechos.**
+  - En la oficial, los que empiezan en PvP hacen de 1 a 5 usos en la 2.ª mitad, todos `usePower`, sin ningún `selectAmmo` ni andanada especial. Los que empiezan en PvE hacen de 1 a 3, y acaban todos sin especiales (`corridas.md:23-27`).
+  - En el humo pasa lo mismo: 15 de los 20 bots lanzan 0 andanadas especiales en la 2.ª mitad (`humo/resumen.md:141-160`).
+- **Por qué importa más que el margen:** las cotas de deriva comparan mitades. La memoria externa compara los minutos 8 a 10 con los 3 a 5, la CPU los 9 y 10 con el 1 y el 2, y la pendiente del heap mide de 5 a 10 (AC-142, `:1273-1274`). Hoy comparan media corrida con pertrechos con media sin ellos. **Una fuga ligada a las andanadas especiales dejaría de crecer en la ventana que la tiene que ver.** El mínimo por bot sumaba los 10 minutos y no lo veía. O-259 pedía que «la corrida represente la carga de la 1.4» (`:3953`), y eso no se cumple en la 2.ª mitad.
+- **Por qué no es elegir el resultado:**
+  - el veredicto de `59d4d3a` se queda como está;
+  - el mínimo y la cuenta no cambian;
+  - el cambio hace que el bot haga lo que ya se decidió, que es reponer la munición que gastó;
+  - y la prueba sale más exigente, no más fácil.
+
+### 3. La decisión
+1. **H1, corregido.** Mientras el bot no tenga ni calibrada ni ligera, el oro se reserva para un lote de la última especial que gastó:
+   - **no compra poderes,** ni va al puerto a por ellos con 200, hasta haber comprado ese lote;
+   - con ≥ 300 de oro y sin objetivo, va al puerto a comprarlo;
+   - si está en el puerto (al zarpar tras hundirse, o tras otra compra) y tiene ≥ 300, lo compra antes que nada.
+
+   Con alguna especial en stock, el orden de hoy no cambia. **Es lo que haría un jugador** que quiere seguir disparando munición especial, y es la regla de O-259 («compra un lote de lo que gastó», `:3953`) con la prioridad que el bot de AC-288 ya tiene (`:3169`).
+2. **Lo demás del #151 se queda:** H2 (la munición por distancia y 1 `selectAmmo` cada 10 s), la retirada de O-303, el informe por mitades, O-300 y O-304.
+3. **Criterio del cambio** (se suma a la (a) de `:5007`):
+   - (a') **Un unitario:** un bot sin especiales, con 200 a 299 de oro, un poder gastado y sin objetivo, no va a comprar poderes. Con ≥ 300 va a por el lote de munición. En el puerto, con ≥ 300, compra el lote antes que los poderes. Con especiales en stock, sigue el orden de hoy.
+   - (b') **El mutante** que deja la reposición de poderes a 200 por delante de la reserva (el código de `59d4d3a`) cae en (a').
+4. **Una oficial nueva sobre la cabeza nueva, con los 2 controles** (`:4217`), en el runner de GitHub. El veredicto de AC-142 sigue la misma regla: cada bot da ≥ 10 usos, y los 20 disparan ≥ 8 min.
+5. **Para cerrar el cambio de H1** (no es parte del veredicto de AC-142, que no cambia), en esa oficial:
+   - ≥ 1 compra de munición en al menos 10 de los 20 bots;
+   - **las andanadas especiales de los 20 en los minutos 6 a 10 suman ≥ 50 % de las de los minutos 1 a 5.** Así, las ventanas de deriva comparan cargas parecidas.
+
+   Si la oficial sale APROBADA y alguna de las 2 no se cumple, el cambio no hace su trabajo: vuelve a producto con las cifras por mitad, antes de QA. El APROBADO de ese SHA sigue valiendo.
+6. **Si algún bot da menos de 10,** vuelve a producto a la primera (la excepción de O-259, `:4215`).
+7. **Este es el último ajuste del bot antes de la versión** (decidido antes de medir):
+   - si la oficial nueva cumple los puntos 4 y 5, el #151 pasa a QA tal cual, sin más ajustes por margen;
+   - en C3, la oficial de la versión usa este mismo arnés. Si da NO VERIFICADO por pertrechos, vuelve a producto con las cifras por mitad, como dice la regla.
+
+### 4. Para C3 y el CHANGELOG
+- **El 50 % del punto 5 va también al informe de la oficial de la versión (C3), como dato que QA comprueba.** Si no se cumple, vuelve a producto antes del botón, con las cifras por mitad. No es un NO VERIFICADO automático: es la misma salvaguarda, sin cambiar el veredicto de AC-142.
+- **El #151 sigue antes del PR de la versión** (`:5021`), y no frena los demás PR.
+
+## Aceptación de QA-111 (#152), rechazo de QA-112 (#153) y triaje de O-312
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-05-111.md` (PR #152) y `-112.md` (PR #153). El id O-312 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #152 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Basta con C2: no hace falta un `mac=entry` antes.
+- **El #153 vuelve como `-v2`.** Lo hace otro dev, y tiene que traer lo de §2. Sigue en el bloque A: el PR de la versión no se abre sin ella (`:5041`).
+- **O-312 es P2 y va en la misma `-v2`, en un commit aparte,** después de fusionar el #152. Mientras no entre, QA lee a mano las anotaciones de cualquier run de (d).
+
+### 1. QA-111: el #152 se acepta
+- **Se acepta entero** (14 APROBADOS, 0 FALLAS y 1 NO VERIFICABLE):
+  - **O-305, sus 3 puntos.** El informe real de QA-106 lista las 2 aserciones que caen en `hud-plates :322` y en `:349`, y el mutante `errors[0]` cae;
+  - **O-307 (a):** la cadencia de la ventana de las 10 con la vara única, la p95 de la red del brazo B y los 4 casos de O-307 (b) en el log;
+  - los 3 comentarios desfasados quedan corregidos;
+  - la CI 47604752281 sale en verde a la primera, con 0 flaky.
+- **El NO VERIFICABLE, la línea de (e1) en una corrida real: basta con C2,** sin un `mac=entry` antes.
+  - Las 2 aserciones de la puerta de (e1) no cambian: son las del #142, que se vieron en QA-106. El PR solo añade lo que el log dice de un rojo.
+  - Si en C2 faltara la línea, un verde de (e1) vale igual (caso 1 de O-307 b). Un rojo saldría como caso 3, «no se puede decidir», y se relanza una vez: cuesta un relanzamiento, no un veredicto falso (QA-111 §4.9).
+- **Los 2 mutantes vivos y las observaciones:**
+  - **n1** (el unitario de «sin `responseEnd` no cuenta» no distingue): se arregla con 1 línea, una entrada con `start: 50, end: 0`, en el siguiente PR que toque `entry-verdict.test.ts`. No frena.
+  - **n11** (un rojo sin el dato de la red): sin cambio. Solo puede salir con un JSON de antes del PR.
+  - **El choque con el #155,** solo en `TECH-ARCHITECTURE.md`: el que entre segundo rebasa y basta con la CI completa en verde (decisión 8, `:3565`; precedente `:4760`). El orden lo elige el lead.
+  - **La frase del PR** sobre el JSON viejo se corrige en el texto, sin commit.
+  - **Las observaciones 5 y 6** (la ventana de más de 60 s y un rojo sin frames medidos) se aceptan como límites. Ninguna puede dar un verde falso.
+
+### 2. QA-112: el #153 se rechaza. Lo que tiene que traer la `-v2`
+**Lo que ya vale y no se repite,** si la `-v2` no lo toca: O-282 (b) a (d), O-283 (a) y (c), y O-283 (b) en 17, 50, 100 y 150 ms. Son las 15 corridas locales de QA-112 §5, que valen como evidencia para la `-v2`.
+
+**La `-v2`,** de un dev que asigna el lead, va rebasada sobre la v2 con el #148 y el #152 dentro, y trae:
+1. **Falla 1, el control a 300 ms: el presupuesto de tiempo de los 3 tests de `hud-plates` crece con el freno.** Sin freno se quedan los de hoy (150 y 60 s), y con `E2E_MIN_FRAME_MS` crecen en proporción. Cómo, lo decide dev.
+   - **No es subir un plazo para tapar un síntoma** (lo descartado en O-193, `:5155`). La regla en frames pasa a 300 ms (QA-112 r13: 1 frame, debido ≤ 1), y lo que se acababa era el tiempo total del test, no una espera medida. Ninguna aserción cambia.
+   - **Se cierra con:** la base a 300 ms en verde en los 3 tests, con su log. El mutante M1 puede sobrevivir a 300 ms, como admitía la letra (`:4787`).
+2. **Falla 2, O-295: toda la familia, con su lista en el PR** (`:4820-4831`).
+   - **La lista:** por cada e2e de invitado que asierta un tiempo o una regla en frames con la clave ficticia, dev dice si su ventana puede cruzar los +15 s de la carga y si aplica la letra. Como mínimo, los de QA-112 §4.18: AC-111 (`captain.spec.ts:138`), AC-58 (`loop.spec.ts:223`), AC-254 y AC-255 (`under-fire.spec.ts:191`), AC-253 (`under-fire.spec.ts:239`), AC-126 (`exit-offline.spec.ts`, por red), AC-125 y AC-128 (`input-toggle`) y AC-276 (`pertrechos.spec.ts`, ya con el #148).
+   - **La letra,** aplicada a cada uno que la necesite.
+   - **El punto 2:** el mutante que fuerza un repintado de `GameApp` dentro de la ventana de AC-127 cae sin la letra y queda fuera con ella.
+   - **El punto 3:** `loop.spec.ts:487`, 10 de 10 en móvil con `--retries=0` en la CI, con la regla de §2 de «QA-99» (`:4265-4270`).
+3. **Las observaciones 2 y 3 de QA-112, en el mismo archivo y de una vez:**
+   - **la ventana en frames de la vuelta empieza en el mismo instante que la de los ms** (`clearAt`), no en `freeAt`. Así, el bloque `safe-zone` también ve el fundido de 400 ms a 50-150 ms, y el mutante M1 cae también en ese bloque;
+   - **la vuelta es un solo retraso con su ventana:** pasa por la vara única con un mínimo de 3 frames, como AC-111 y AC-276 (`:4664`). No se queda con 1 intervalo.
+4. **O-312** (§3), en un commit aparte.
+5. **1 dispatch `mac=gpu` sobre la cabeza de la `-v2`,** con su resumen de (d). Los 4 tests que cambia el PR son `@gpu` y no corren en la CI del PR (QA-112 §3). Así se ven en su job real antes de C2, con el veredicto de O-312. Es el runner de GitHub y no gasta RAM de esta máquina.
+6. **El texto del PR** dice qué verifica la CI del PR y qué no (QA-112, observación 1), y trae la tabla de la familia.
+7. **La CI del PR** sale completa en verde a la primera.
+
+**QA lee la `-v2`** con los puntos 1 a 7 y repite solo el control a 300 ms y los mutantes de O-295 y O-312. Lo demás de QA-112 vale si el diff de `hud-plates.spec.ts` y de `damage-vfx.spec.ts` solo cambia lo de los puntos 1 y 3.
+
+### 3. O-312: el resumen de (d) lee las anotaciones «NO VERIFICADA»
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-312 | P2 (propuesto) | **P2 de la 1.4, en el bloque A, con la `-v2` del #153** | **Se acepta el diagnóstico** (QA-112 §7): `gpu-verdict.ts` decide solo con el estado del test y la cadencia, y no lee `annotations`. Así, D25 a 150 ms y D25 sin el 2.º socket salen «verde». Con la opción A de Jonattan (`:4513-4515`), un verde queda verificado en la versión. **Se escondería un NO VERIFICADO, y por eso es P2.** **La lectura** (decidida por producto, sin cambiar la opción A): un `@gpu` que pasa con una anotación «NO VERIFICADA» sale en una fila propia, con el texto de la anotación. (i) **Cuenta como verificado** si la anotación es de una cota en ms y el mismo test aserta su regla en frames (como AD-32, con la regla (b) de O-157). (ii) **Cuenta como NO VERIFICADO**, y va a «Límites conocidos» con su nombre, si la anotación deja una aserción sin nada equivalente (como el mínimo de bocanadas de D25). Cada anotación dice en cuál de los 2 casos cae; cómo, lo decide dev | El dev de la `-v2` del #153, en un commit aparte, después de fusionar el #152 (`gpu-verdict.ts` es de O-305). **Por qué juntos:** el #153 es el que hace que D25 acabe con una anotación, así que el cambio que crea el caso trae su lectura | (a) Un unitario con el JSON de r7, recortado: D25 sale NO VERIFICADO (caso ii), con el texto de su anotación. (b) Un unitario con una anotación del caso (i) sale verificado en frames. (c) El mutante que ignora las anotaciones cae en (a). (d) El dispatch `mac=gpu` del punto 5 de §2 enseña la fila de D25 con su caso |
+
+**Mientras O-312 no esté fusionado,** cualquier run de (d) se lee con la (c) de QA. Eso incluye un dispatch sobre la v2. QA lee las anotaciones del `gpu-report.json` y declara cada `@gpu` con la lectura de arriba. Ninguno pasa a «verificado» sin esa lectura. El PR de la versión no se abre sin la `-v2` (bloque A), así que en C2 y C4 ya lo lee `gpu-verdict.ts`.
+
+## El #151 con la reserva de H1 (`74a2fc8`): NO VERIFICADO, y la causa es el oro, no la regla de compra
+*Lo decide producto el 2026-12-06, a pregunta del lead, con `qa-artifacts/o151/corridas-h1b.md` (dato de dev, sin QA). Las corridas son la oficial 47611803559, el control de fuga 47611806944 y el de órdenes descartadas 47611809672. Llega por la excepción de O-259 (`:4215`) y por los puntos 5 y 6 de `:5331-5334`. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **No se relanza, el mínimo de 10 no cambia y no se toca más la regla de compra.**
+- **Se retira la reserva,** que empeoró a un grupo de bots.
+- **Los bots entran con la munición especial en su tope.** Lo que agota la 2.ª mitad es que la munición depende de un oro que en 5 min no llega.
+- **Antes de gastar otra oficial,** un humo de 10 min sin veredicto tiene que enseñar margen.
+- **El #151 sigue frenando el PR de la versión.**
+
+### 1. Lo que dicen las 3 oficiales seguidas
+- **La reserva funciona en PvE, pero tarde,** y en PvP no llega nunca a 300 (`corridas-h1b.md:46-50`):
+  - los 10 que empiezan en PvP compran su primera munición entre los minutos 6,7 y 9,7. El Bot 04 compra en el 9,7 y acaba con 17 cargas sin usar;
+  - los que empiezan en PvE no compran munición en su mitad de PvP, y como la reserva les quita los poderes, 7 de 10 hacen **0 usos** en los minutos 6 a 10. Con `59d4d3a` hacían de 1 a 3;
+  - las compras de la corrida bajan de 97 a 67. **La reserva aligeró la carga,** que es lo contrario de lo que pedía su decisión.
+- **Producto corrige lo suyo:** la reserva suponía que un jugador junta 300 de oro para un lote. En PvP, en 5 min, el bot no los junta: 0 compras de munición en las 10 mitades de PvP. Es la HIPÓTESIS de dev, coherente con los datos. El oro por mitad la confirmará.
+- **Los 5 porqués, con las 3 oficiales:**
+  1. La 2.ª mitad se queda sin pertrechos.
+  2. Las 40 andanadas especiales de bienvenida (`STARTER_STOCK`, `constants.ts:432`) se acaban en el calentamiento y la 1.ª mitad.
+  3. Reponerlas depende del oro: 300 por lote (`:3041`).
+  4. En 5 min, el oro de un bot no llega, sobre todo en PvP.
+  5. **El arnés solo modela jugadores recién llegados,** con la bienvenida y su oro. Ningún ajuste de la regla de compra cambia cuánto oro entra.
+- **AC-142 no mide la economía:** eso es de AC-60 y AC-287. Mide si el servidor aguanta la carga de la 1.4, y E21 la define con los 20 jugadores usando pertrechos (AC-280 c, AC-281 a y d, `:3157-3158`). Que la munición dependa del oro de 5 min convierte la prueba de carga en una prueba de economía.
+
+### 2. La decisión
+1. **No se relanza** sobre `74a2fc8`. La excepción de O-259 existe para no hacerlo, y con el peor bot en 8 no diría nada.
+2. **El mínimo de 10 por bot, la cuenta y las cotas no cambian.** Tampoco el 50 % de `:5331`.
+3. **Se retira la reserva.** La compra vuelve a la de `59d4d3a`: H1 con ≥ 300 de oro, H2 y la retirada de O-303. El H1 de `59d4d3a` casi nunca actúa, pero no hace daño, y deja el camino de compra de munición para el bot que se queda sin ella.
+4. **Los 20 bots entran con la munición especial en su tope:** 100 de calibrada y 100 de ligera (`:3041`). Los poderes, el oro y los barcos siguen como hoy, con la bienvenida de poderes (1 de cada) y su compra con 200 de oro.
+   - **Cómo:** `run.ts` escribe la fila de cada `testUser` en el Postgres temporal antes de que entren los bots, una `v: 4` con ese `stock`. Es una fila que la 1.4 acepta (AC-282). No toca el servidor.
+   - **Por qué es lo que haría un jugador:** es un jugador de la 1.4 que ya compró munición, 10 lotes, el perfil que más pertrechos usa. Es el peor caso que piden AC-281 (a) y (d). El recién llegado lo cubren AC-261 y la bienvenida.
+   - **Por qué solo la munición:** lo que se agota es la munición. Los poderes siguen dependiendo del oro, y así los rechazos «sin cargas» siguen llegando (criterio 2 de O-259, `:3969`), y el camino de compra de poderes sigue en la carga.
+   - **Por qué no es elegir el resultado:** el mínimo, la cuenta y las cotas no cambian. La carga sale más pesada y pareja en los 10 minutos, así que las cotas de deriva comparan mitades con carga parecida (`:1273-1274`). Y se decide antes de medir, con la causa que dan 3 oficiales seguidas.
+5. **El informe suma, por bot y por mitad,** el oro al cambiar de rol y al final, y el oro ganado en cada mitad. Así queda medida la HIPÓTESIS de dev.
+6. **Unitarios:**
+   - (a) `run.ts` escribe la fila con `calibrated: 100` y `light: 100` y la bienvenida de poderes, y el primer frame de cada bot lo enseña. El mutante sin la fila cae;
+   - (b) los unitarios de H1, H2 y O-303 de `59d4d3a` siguen en verde;
+   - (c) se quitan los de la reserva, junto con ella.
+
+### 3. Antes de la oficial: un humo con margen (decidido antes de medir)
+- **Un humo de 10 min medidos sobre la cabeza nueva,** en local (con la regla de la RAM compartida) o en el runner con un modo que no sea `official`. No da veredicto (`:4116`).
+- **Para lanzar la oficial, el humo tiene que dar las 3 cosas:**
+  - el peor bot con **≥ 15 usos,** un 50 % por encima del mínimo, para que la oficial no vuelva a ser una moneda al aire;
+  - las andanadas especiales de la 2.ª mitad, **≥ 50 %** de las de la 1.ª;
+  - ≥ 20 rechazos de D146 de ≥ 2 claves.
+- **Si no las da,** vuelve a producto con las cifras por mitad y el oro, antes de gastar la oficial.
+- **El 15 solo decide si se lanza la oficial.** No es la cota de AC-142, que sigue en 10.
+
+### 4. La oficial y el cierre
+- **Si el humo pasa,** se lanzan la oficial y los 2 controles sobre esa cabeza (`:4217`).
+- **El veredicto de AC-142** sigue la regla de siempre: cada bot ≥ 10, y los 20 disparan ≥ 8 min.
+- **El cierre del cambio:** el 50 % de la 2.ª mitad. Si sale APROBADO sin el 50 %, vuelve a producto antes de QA.
+- **Si algún bot da menos de 10,** vuelve a producto a la primera.
+- **El APROBADO de `59d4d3a` sigue siendo de ese SHA,** y la NO VERIFICADA de `74a2fc8` queda como dato. Ninguna de las 2 es la de la cabeza final.
+- **El #151 sigue antes del PR de la versión** (`:5021`). En C3, la oficial de la versión usa este arnés, con la munición en su tope, y el 50 % se comprueba como dato (`:5340`).
+
+## O-295, punto 2 (`-v2` del #153): el mutante de `GameApp`, como propone dev
+*Lo decide producto el 2026-12-06, a pregunta del lead, con la propuesta de dev para el punto 2 de la `-v2` del #153 (`:5367`; la letra de cierre de O-295, `:4829`). Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: se acepta el mutante de dev,** con 3 condiciones. **Se descarta la alternativa** de un repintado caro que cae k de N veces.
+- **Lo que tiene que probar el mutante:** que con la letra, un repintado de `GameApp` por el cambio de estado de Clerk queda fuera de la ventana de medida, y sin la letra cae dentro. Es una cuestión de orden entre 2 instantes, no de cuánto tarda el frame. El mutante de dev hace ese orden determinista:
+  - con `scriptLoadTimeout` a 20 s, el timeout cae dentro de la vida del aviso;
+  - el repintado rearma los temporizadores de los avisos visibles, así que un repintado dentro de la ventana siempre deja una huella que el test ve.
+- **Que el efecto sea más grande que el real** (un aviso que vive de más, en lugar de 1 o 2 frames de retraso) **no lo debilita.** Lo que se juzga es si el repintado cae dentro o fuera de la ventana, que es lo que cambia la letra.
+- **Por qué no k de N:** un control que separa por azar no demuestra nada pasada a pasada. Es la lección de QA-115 (`:5224-5227`): mejor un control que separa en cada pasada válida.
+
+**Condiciones:**
+1. **El rearme solo ocurre en el repintado que dispara la salida de Clerk de `loading`,** una sola vez. En ningún otro repintado.
+2. **Los 2 brazos solo difieren en la llamada a `clerkSettled`** de `loop.spec.ts`, y el mismo mutante va en los 2 builds.
+3. **Una pasada sin la letra solo cuenta si el log enseña que el timeout de Clerk cayó dentro de la vida del aviso:** el instante de Clerk, el inicio de la ventana y la vida del aviso. Si no cayó dentro, la pasada no cumple la condición del control y no cuenta, como en el control de O-301 (`:5226`).
+
+**Se cierra con:**
+- 10 pasadas con la letra y el mutante: 10 en verde;
+- 10 sin la letra y con el mutante: 10 que caen por aserción, no por tiempo (la regla de los mutantes, `:579`);
+- las 2 tandas en la CI, en una rama desechable, con las 5 condiciones de §2 de «QA-99» (`:4265-4270`).
+
+Si alguna pasada válida no separa, vuelve a producto con los logs.
+
+## Aceptación de QA-116 (#159: el arnés de O-193), O-313 y `xp-hud.spec.ts:371`
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-116.md` (PR #159). El id O-313 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #159 se acepta** y se fusiona en `feat/release-1-4-v2` (B4) **en cuanto dev corrija el texto del PR** y `DIAGNOSTICO.md`. Con su fusión, **O-193 queda cerrado.**
+- **O-313 es P3,** en una 1.4.x o en el siguiente PR que toque `GameApp.tsx`.
+- **`xp-hud.spec.ts:371` cuenta para la excepción de `:5277`, y se parte.** Va en un PR aparte, en el bloque A (A12), antes del PR de la versión.
+
+### 1. QA-116: el #159 se acepta
+- **Cumple los 6 puntos de cierre de `:5268-5277`** (15 APROBADOS):
+  - **(B), sin debilitar nada:** las mismas aserciones, el `MutationObserver` byte a byte igual, las mismas esperas y la misma cañonera comprobada, ahora en cada tamaño;
+  - **la comprobación local de §2** cae en la 1.ª lectura del id nuevo y no espera a que «vuelva». Así no tapa una reentrada, y los 3 mutantes de QA (e1 a e3) caen;
+  - **el control cae en los 3 tamaños** en `orderReached`, no en la espera del puesto, y lleva el volcado;
+  - **los 2 Jest:** los 2 mutantes de dev caen, y de los 9 de QA caen 8. q7 es O-313;
+  - **30 de 30 con `--retries=0` en la CI,** 10 por tamaño, con la desechable dentro de las 5 condiciones de §2 de «QA-99»;
+  - **la CI 47611648453** sale en verde a la primera, con 0 flaky;
+  - **la familia,** con la misma lista que el PR.
+- **La FALLA es del texto, no del código.** El panel no se va «dentro del bloqueo, a la vez que el oro». Sigue hasta el final del bloqueo, el oro cambia a los 416,01 s y el panel se va antes de los 416,27 s, en un commit posterior (QA-116 §8). No cambia el mecanismo ni ninguna decisión: §3 (ii) de `:5261-5266` y el caso 2 de la guarda siguen valiendo.
+  - **Se corrige** con la redacción de QA (QA-116 §9, observación 1), en el texto del PR y en `DIAGNOSTICO.md`, sin commit.
+  - **El lead fusiona cuando esté corregido.** No hace falta otro QA.
+- **Se acepta también la corrección de QA a QA-114 §3.2:** el panel no se fue a los 410,6-411 s.
+- **Con la fusión, O-193 se cierra.** A11 de la lista de `:5023` queda hecho.
+
+**Las observaciones 2, 3 y 5:**
+- **2 y 3** (que `orderReached` reescribe cualquier error y pierde el original; y que el Jest de AC-96 corta a los 5 s antes de su propia espera de 8 s): solo cambian el mensaje, no el veredicto. Se corrigen en el siguiente PR que toque `danger-mark.spec.ts` o `ac96-guest-reconnect.test.ts`: el error original como `cause`, y el tope de ese Jest por encima de los 8 s. No frenan.
+- **5** (el tope de 360 s, ahora por tamaño): se acepta. Es el tiempo total de un test, no una espera medida, que es lo que descartaba `:5155`, y cada test tarda en torno a 1 min en la CI.
+
+### 2. O-313: la guarda del panel copia la condición de `GameApp.tsx`
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-313 | P3 | P3 | **Se acepta la propuesta de QA.** La condición de deselección de un objetivo que se hunde (`DESELECT_SUNK_MS` y la condición de `GameApp.tsx:300`) pasa a una función pura, que usan `GameApp.tsx` y la guarda. Hoy la guarda cubre el cliente (q8, q9 y m2), pero no el HUD: si el HUD dejara de enseñar «Hundido», ningún Jest lo vería. Que lo cacen los 3 e2e del hundimiento es HIPÓTESIS sin ejecutar. **No frena el #159:** la letra de la guarda (`:5266`) se cumple | dev, en una 1.4.x o en el siguiente PR que toque `GameApp.tsx`. No es puerta | El mutante q7 de QA-116 (`DESELECT_SUNK_MS = 0`) cae por aserción en la guarda. Los casos de hoy siguen en verde |
+
+### 3. `xp-hud.spec.ts:371`: cuenta para la excepción, y se parte aparte (A12)
+- **Sí cuenta.** La excepción de `:5277` dice «salvo que alguno haya caído por lo mismo», y `:371` cayó por lo mismo. En QA-75 (H-1, `:1978`), `danger-mark.spec.ts:152` y `xp-hud.spec.ts:371` agotaron juntos los 30 s de la entrada desde la 2.ª página, con varias páginas WebGL por CPU. Su hermano de entonces es el que dio O-193 en la 1.4.
+- **No consta otra caída desde H-1,** pero es el único e2e con 4 páginas a la vez (QA-116 §7), el más expuesto de la familia. Además, en la CI del PR de la versión un flaky cuenta contra él (`:4904`).
+- **No va en el #159,** que ya está aprobado: cambiaría su cabeza y repetiría su CI y su QA. Va en un PR pequeño aparte, antes del PR de la versión.
+
+| Qué | Prioridad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **A12.** Partir `xp-hud.spec.ts:371` (AC-153) con el patrón de (B) de O-193: cada test con las páginas que necesitan sus aserciones, y ninguno con más de 2 a la vez | **P2 de la 1.4, en el bloque A** | El dev del #159 (ya conoce el patrón), contra la v2, después de fusionar el #159 | (1) Las aserciones de AC-153 son las de hoy, sin quitar ni aflojar ninguna, y ninguna espera cambia de plazo. (2) Ningún test abre más de 2 páginas a la vez. (3) Los tests nuevos salen 10 de 10 con `--retries=0` en la CI, con las 5 condiciones de §2 de «QA-99». (4) La CI del PR sale en verde a la primera. (5) El PR da el tiempo de los tests nuevos frente al de hoy |
+
+- **`xp-hud.spec.ts:413`** (AC-152 en PvP, 3 páginas) **se queda como está:** necesita 3 jugadores y no ha caído. Si cae, se trata igual.
+- **La lista de `:5023` suma A12.** Bloquea la CI del PR de la versión, como A11.
+
+## Aceptación de QA-117 (#151: el arnés de estrés con la munición en su tope)
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-117.md` (PR #151, `8de3a64`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #151 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4).
+- **Se cierran O-300, O-304 y el cambio del bot de `:5397-5451`.** O-303 queda retirado.
+- **El umbral de «≥ 10 bots compran munición» se retiró con la reserva.** El cierre vigente es solo el 50 %.
+- **AC-142 no queda cerrado para la versión:** C3 lo vuelve a correr sobre el candidato. Lo que sí queda cerrado es el arnés con el que se corre.
+
+### 1. Lo que se acepta
+- **El #151 entero** (QA-117: 17 APROBADOS, 0 FALLAS y 0 NO VERIFICABLES):
+  - **el servidor no cambia:** el `git diff` de `src/` y `server/` sale vacío, y un usuario sin fila entra con `STARTER_STOCK`. Su mutante cae;
+  - **la reversión de la reserva es exacta:** `bot.ts` y `bot.test.ts` quedan como en `59d4d3a`, más el oro por mitad;
+  - **siguen O-300, O-304 y H2,** y caen los 8 mutantes de dev y los 9 de QA;
+  - **el humo previo** cumple las 3 condiciones de `:5436-5443`: el peor bot con 38, el 104,1 % y 199 rechazos de 2 claves;
+  - **la oficial 47615957691,** la única `official` sobre `8de3a64`, sale APROBADA: todas las cotas en verde, 0 órdenes perdidas, el peor bot con **39** usos, los 20 disparando 10 min y la fila en el primer frame de los 20;
+  - **los 2 controles separan:** la fuga sale RECHAZADA por memoria externa (14,7 MB) y el de órdenes descartadas por 280 pérdidas;
+  - **el cierre de `:5448`:** la 2.ª mitad tiene el **99,1 %** de las andanadas especiales de la 1.ª;
+  - **la CI 47614752491** sale en verde, con 0 flaky.
+- **La carga es la más pesada de las 5 oficiales** (QA-117 §12), pareja en los 10 minutos, que es lo que pedía la decisión:
+  - 906 usos, 1,6 veces los de `1196309`;
+  - 1 310 andanadas especiales, 2,5 veces, con 658 en la 1.ª mitad y 652 en la 2.ª;
+  - 132 NPC hundidos, 97 PvP y 111 compras.
+- **El APROBADO de `8de3a64` es el de AC-142 para ese SHA.** El de `59d4d3a` y la NO VERIFICADA de `74a2fc8` quedan como dato.
+
+### 2. El umbral de «≥ 10 bots compran munición»: retirado
+**Se confirma: quedó retirado con la reserva.**
+- Era el cierre del cambio de `:5317` (`:5330`). Ese cambio se sustituyó entero en `:5421`, y su cierre vigente es solo el 50 % (`:5448`).
+- Con 100 de calibrada y 100 de ligera, ningún bot se queda sin munición en 10 minutos. Por eso 0 compras de munición es lo esperado (`:5424`), no un defecto.
+- **La compra sigue en la carga por los poderes:** 108 `usePower` y 111 compras en la corrida, con los rechazos «sin cargas» que pide O-259.
+
+### 3. AC-142 y el PR de la versión
+**AC-142 no queda cerrado: el PR de la versión lo vuelve a correr en C3 sobre el candidato** (AC-289, paso 6, como AC-228, `:2473`), con este arnés y sus 2 controles.
+- **Lo que sí queda cerrado** es el arnés, y por eso deja de frenar el PR de la versión (`:5021`).
+- **En C3:**
+  - el veredicto sigue la regla de siempre;
+  - el 50 % se comprueba como dato (`:5340`);
+  - un NO VERIFICADO por ruido se relanza sobre el mismo SHA (`:4212-4213`).
+- **Un dato para C3** (observación 5): esta oficial arrancó con una carga de 1,9 frente a una cota de 2,0. Si en C3 sale NO VERIFICADO por ruido, no es un fallo del arnés: se aplica esa regla, con la espera de O-266.
+
+### 4. Las observaciones de QA-117 §13
+Las 2, 3 y 4 no frenan nada:
+- **2. Una corrida local marcada como `official`:** en el siguiente PR que toque `run.ts`, el informe dice «humo (fuera del runner)» cuando no corre en el runner. No afecta a la CI.
+- **3. La comprobación del primer frame no tiene unitario:** se acepta. La letra de 6 (a) (`:5432`) la cubre `seed.test.ts`, y en la corrida se ve en el log y en las cargas al cambiar de rol. Si un PR vuelve a tocar `run.ts`, se suma el unitario.
+- **4. `goldEarned` cuenta de menos** si en el mismo frame entran una recompensa y una compra: se acepta como dato. No cambia la conclusión: de 0 a 121 de oro en una mitad de PvP, frente a 375 a 829 en una de PvE.
+
+## Aceptación de QA-118 (#160: A12, `xp-hud.spec.ts:371` partido), y la regla del verde por cabeza
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-118.md` (PR #160, `97c4777`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #160 se acepta, y el lead puede fusionarlo en `feat/release-1-4-v2`** (B4), después del #159. Con su fusión, A12 queda hecho.
+- **Se acepta la regla de QA sobre el verde a la primera, contado por cabeza,** con sus 4 condiciones. No vale en el PR de la versión.
+- **La observación 1** se corrige en el texto del PR. **La 2** va al siguiente PR que toque `xp-hud.spec.ts`, y no frena.
+
+### 1. QA-118: el #160 se acepta
+- **Cumple los 5 puntos de A12** (`:5515`; QA-118: 14 APROBADOS):
+  - (1) las aserciones de AC-153 son byte a byte las de antes, y ninguna espera cambia de plazo. El tope de 360 s por test es el tiempo total del test, no una espera, como en `:5500`;
+  - (2) ningún test abre más de 2 páginas;
+  - AC-153 no se debilita: las medidas del panel salen idénticas en los 3 tamaños, y cada observador mira desde el mismo punto de antes (QA-118 §3);
+  - (3) 30 de 30 con `--retries=0` en la CI, con la desechable dentro de las 5 condiciones de §2 de «QA-99»;
+  - (4) la CI de `97c4777` sale en verde al primer intento, con 0 reintentos (abajo, §2);
+  - (5) el tiempo, en el texto del PR, que cuadra con los logs.
+- **El rojo de la 1.ª cabeza (`7a6b461`) tiene la causa atribuida:** el orden de los amarres en el vertical. QA lo reproduce sin navegador, y en el mismo runner da 0 de 12 sin el arreglo y 11 de 11 con él (QA-118 §4).
+- **El orden con el #159:** la letra de A12 decía «después de fusionar el #159», y el #160 sale de `926ccc1`. Se acepta así: tocan archivos distintos, los 2 de test, y `merge-tree` sale limpio (QA-118, observación 3).
+  - El lead fusiona primero el #159 y después el #160.
+  - No hace falta otra CI con los 2 dentro antes del PR de la versión. La primera será la del siguiente PR contra la v2, o la del PR de la versión.
+  - Si algo cae ahí por la combinación, se lee con la regla del rojo ajeno (`:5179-5185`). Si no es ajeno, vuelve a producto.
+- **La desechable 2** (`test/a12-ci-passes-throwaway-2`, en `origin`) la borra el lead, como dice su `ci.yml`.
+
+### 2. El verde a la primera, contado por cabeza (regla)
+**Se acepta la propuesta de QA (QA-118 §7) como regla.** Generaliza O-158 (`:2302`, «el SHA que cuenta es el que lleva también su arreglo») y la lectura de `:4944`, «la CI de la cabeza nueva sale completa en verde a la primera».
+
+**La regla:** en un PR, un rojo de un test del propio PR en una cabeza anterior no cuenta contra el «verde a la primera» de la cabeza nueva si se cumplen 4 cosas:
+1. la causa está atribuida con evidencia: la traza, un guion reproducible o la captura;
+2. el commit nuevo ataca esa causa, sin subir plazos de espera ni quitar o aflojar aserciones, y QA lo lee en el diff;
+3. las N de N que pida la letra corren sobre la cabeza nueva;
+4. la CI de la cabeza nueva sale en el intento 1, con 0 reintentos.
+
+- **Si la causa no se atribuye,** o el rojo era intermitente y sin causa, cuenta, y vuelve a producto.
+- **No vale en el PR de la versión** (`:4904`): ese PR cambia todo el código.
+- **Por qué no es aflojar:** lo que protege «a la primera» es no relanzar hasta sacar un verde (`:4056`). Aquí no se relanza nada: se corrige la causa, y la cabeza nueva pasa sola.
+- **Recomendado, no regla:** lanzar la CI del PR después de las N de N de la desechable, no a la vez. Así, un rojo determinista sale en la desechable y no en la CI del PR (QA-118 §7).
+
+**Con esta regla, el #160 cumple su punto (4).**
+
+### 3. Las observaciones
+- **1. El texto del PR** dice que ningún e2e abre más de 2 páginas, y en su árbol `danger-mark.spec.ts:153` aún abre 3 hasta que entre el #159. Se corrige en el texto, sin commit, con la redacción de QA: «Con este PR y el #159, ningún e2e abre más de 2 páginas a la vez, salvo `:413`».
+- **2. El vertical depende del orden de los amarres** (`world.rng()` con la semilla 1): no es nuevo, porque el test de 4 páginas ya dependía de eso, y ahora lo explica su comentario. **Se acepta la propuesta de QA,** en el siguiente PR que toque `xp-hud.spec.ts`: antes del toque, comprobar que el punto de B cae dentro del viewport del observador, con un mensaje como «B fuera de la pantalla del observador». Solo mejora el diagnóstico, y no frena nada.
+- **3 y 4:** en §1.
+
+## QA-119 (#163: O-311): el test del cableado va en el mismo PR, y O-314
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-119.md` (PR #163, `b821707`). El id O-314 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #163 todavía no se fusiona.** Le falta 1 test, en un commit más del mismo PR. El código del juego no cambia.
+- **«El mutante» de la letra incluye el código de antes del PR.** Vale la lectura de QA.
+- **O-314 es P3** y se cierra con ese commit.
+- **La cabeza nueva no necesita otro QA completo** si solo añade el test (§3).
+- **Las 2 placas cortadas en la captura B de móvil se aceptan** (§4).
+
+### 1. Qué cubre «el mutante que vuelve a `Math.random()`»
+- **Cubre cualquier punto del camino del número pintado en una escena sintética,** no solo el dado. Ese camino es `overlays.ts:724` → `runtime.ts:1183` → `SyntheticSource.numberJitter`.
+- **Por qué:**
+  - O-311 pide que la captura salga igual en cada corrida (`:5103`), y eso depende de lo que se pinta, no de lo que devuelve una función suelta;
+  - el bug estaba en `overlays.ts`. El mutante que devuelve esa línea, m9, es al pie de la letra el que «vuelve a `Math.random()`»;
+  - hoy sobrevive en Jest, y en el navegador el build con m9 y m10 mueve la rasa hasta 13 px entre corridas (QA-119 §3.2 y §4).
+- **La letra era ambigua, y es de producto:** pedía comparar «el mismo jitter» de 2 escenas, sin decir que fuera el del número pintado. Dev cumplió esa mitad.
+- **m11 también entra** (en partida, sin jitter). La decisión de O-311 dice «en partida sigue igual» (`:5103`), y ningún test lo guarda.
+- **El RECHAZADO de C1 se mantiene** hasta que entre el test. Se aceptan ya C2, C3 y C4, la partida sin cambios y el alcance.
+
+### 2. O-314
+
+| Id | QA | Producto | Decisión | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|---|
+| O-314 | P3 | P3, **en el #163** | **Se acepta la propuesta de QA.** Un test pasa por `FloatingTextLayer` y por `GameRuntime.numberJitter`, y comprueba 2 cosas: (a) 2 escenas con la misma semilla ponen los números en la misma x, sin llamar a `Math.random`; (b) con una fuente sin `numberJitter`, sale la fórmula de partida, con 1 tirada por número. Es P3 porque el código de hoy es correcto y el jugador no ve nada distinto | El dev del #163, en un commit aparte. `qa119-wiring.test.ts` (`qa-artifacts/qa119/scripts/`) sirve de punto de partida | m9, m10 y m11 caen por aserción con los tests del repo, y la base pasa |
+
+### 3. Lo que hace falta para aceptar la cabeza nueva
+1. **`git diff b821707 <cabeza nueva>` solo toca tests de `src/client/__tests__/`** y, si hace falta, la lista de tests de `TECH-ARCHITECTURE.md`. QA lo lee.
+2. **QA repite solo m9, m10 y m11,** con los tests del repo y sin su `qa119-wiring.test.ts`. Los 3 caen por aserción.
+3. **La CI de la cabeza nueva sale completa en verde a la primera** (decisión 8, `:3565`), con la regla de los flaky ajenos (`:4056`).
+
+- **Las capturas y los demás mutantes no se repiten.** Valen los de `b821707`, con una condición: si el commit cambia `number-jitter.test.ts` en vez de añadir casos, QA repite también m1 a m8, m12 y m13.
+- **Si el diff toca algo más** (`src/` fuera de los tests, o `capture-pertrechos.spec.ts`), esta vía corta no vale: se repiten las 3 capturas de móvil y la de escritorio.
+- **Con los 3 puntos, el #163 queda aceptado** sin otra vuelta a producto, y el lead lo fusiona (B4). Se cierran O-311 y O-314.
+
+### 4. Las placas cortadas en la captura B de móvil: se aceptan
+- **Se confirma:** la de la Capitana Morgana pierde 12,0 px y la del Mercante, 1,7 px (QA-119 §6). No cambia nada.
+- **Por qué:**
+  - la lámina B compara las 4 andanadas y su número de daño (`ART-DIRECTION.md:2284`). El barco propio y el pirata, que son los del duelo, salen enteros y con su placa;
+  - la placa de la Capitana Morgana se compara en la captura A, que no cambia;
+  - el corrimiento de 23 px deja el número entero con cualquier tirada. Uno más corto volvería a depender de la semilla.
+- **En C3,** QA no abre hallazgo por esas 2 placas. Sí lo abre si se corta un número, el barco propio, el pirata o la placa de uno de los 2.
+
+**Las observaciones de QA-119 §8:**
+- **1.** El texto del PR se corrige sin commit: son 12,0 px y no «unos 10», y el corte de la lámina es el del recorte de su panel.
+- **2.** Un `expect` de ≥ 8 px en la captura B: se acepta, en el siguiente PR que toque `capture-pertrechos.spec.ts`. No va en este commit, porque obligaría a repetir las capturas.
+- **3.** Un foco más corto: no.
+
+### 5. La lista de `:5023`, al 2026-12-06
+*Dato del lead, sin QA. Producto no tiene `gh` y no lo ha comprobado.*
+- **Ya en la v2:** #147, #148, #151, #155, #156, #159, #160 y #161 (el rebase del #154). Con eso quedan hechos A3 a A7, A9, A11, A12 y B1, y se cierran O-193 y AC-277 (c).
+- **Lo que falta antes del PR de la versión:**
+
+| Qué | Espera a | Cita |
+|---|---|---|
+| **[J]** El scope `workflow` del token de `gh` de Jonattan | Jonattan | — |
+| #162 (el rebase del #152, con la CI en verde) | El scope `workflow` | `:5351` |
+| #158 (O-267 y O-268; A10), rebasado | El #162 | `:5163` |
+| La `-v2` del #153, con O-312 | El #162 y su QA | `:5367` |
+| **[J]** A1 y A2: el usuario `sb_backup_ro` con su secreto, y la clave pública de age | Jonattan | `:5023` |
+| #150 (AC-236), con los 3 `expect` de m12, Q1 y Q4 | A1 y A2, el #158 y su QA | `:5128`, `:5201` |
+| La tanda de evaluadores de AC-277 (a) y (b) (B3) | Nada: ya tiene el #147 y el #161 en la v2 | `:4432` |
+
+- **El #163 no es puerta:** O-311 es P3 y no frena C3 (`:5105`). Si llega antes del PR de la versión, entra.
+- **HIPÓTESIS, para que el lead la compruebe:** el #158 y el #150 también cambian `ci.yml` (QA-114 §4.10), así que es probable que su fusión pida el mismo scope `workflow`.
+
+## AC-277 (a) y (b): la escena, la pregunta y las 40 llamadas de la tanda (B3)
+*Lo decide producto el 2026-12-06, a pregunta del lead, con el diagnóstico de QA sobre `0f51f44` (`qa-artifacts/ac277-tanda/qa/diagnostico/`), antes de generar el material y de medir nada. Precisa la letra de AC-277 (`:3152`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Lucía va sin poder.** Es una decisión de la escena de prueba, no de arte: la lámina A no cambia.
+- **La instrucción suma la pregunta de los poderes,** con el texto de QA. Sin ella, (a) no se podía puntuar.
+- **La tanda son 8 imágenes y 40 llamadas:** la mezcla (20), la familia (10) y la clase (10).
+- **El visto bueno de Jonattan no cubre esas 40.** Se lo pide el lead, y sin él no se lanza nada.
+- **Antes de lanzar falta 1 PR de dev:** las 3 escenas con poderes y la guarda de `evaluadores.py`, que `:2715` pedía «antes del próximo lote» y no está hecha.
+
+**Correcciones de producto:**
+- `:5141` y `:5671` decían que a la tanda no le faltaba nada. Es falso: faltan la escena, la pregunta, la guarda y el permiso para el número real de llamadas.
+- `:4432` daba por cumplido el visto bueno a «5 evaluadores» sin decir cuántas llamadas eran. El protocolo pide 5 agentes nuevos **por imagen** (AC-72, punto 3, `:1129`).
+
+### 1. La escena de la mezcla
+Es la de AC-194 (d) (`e2e/capture.spec.ts:665`), en 1440×900 y 390×844, en color y en grises, con los poderes y el objetivo que pide AC-277:
+
+| Barco | Poder | Para qué está |
+|---|---|---|
+| El propio (Bergantín sin familia) | Viento y Pólvora | Los 2 a la vez, como en la lámina A |
+| Capitana Morgana (Navío británico) | Viento | El par de color del mercante |
+| Rodrigo (Fragata española) | Pólvora | El par de color del pirata |
+| **Lucía (Goleta sin familia)** | **Ninguno** | Ver si alguien marca un barco de más |
+| Pirata, seleccionado como objetivo | Ninguno | Los 5 elementos de AC-72 |
+| Mercante | Ninguno | Los 5 elementos de AC-72 |
+
+- **Por qué Lucía, sin poder:**
+  - la letra pide «otro jugador con Viento» y «otro con Pólvora», que son Morgana y Rodrigo. No pide los últimos 3 s en (a): son de (c), que ya está hecho (`:5140`);
+  - en la fase apagada, el efecto baja a 0,25 a propósito (D133) y en el juego parpadea. En una imagen fija se mediría ese instante, no el poder;
+  - sin un jugador sin poder, quien respondiera «todos los jugadores» acertaría.
+- **Los poderes van fijos,** fuera de los últimos 3 s.
+- **El HUD dice lo mismo que el barco propio** (la regla de `:2721`, aplicada a los poderes, porque ahora se pregunta por ellos): en la captura, las ranuras de Viento y de Pólvora salen activas. En la captura de hoy salen sin activar y con ×1, lo que contradiría al barco.
+- **El objetivo:** basta el anillo, y que el JSON de cajas marque al pirata como seleccionado. En el diagnóstico, `selectedId` sale `null` (`escaparate.log:32`). El panel del objetivo no es obligatorio: sin él, la prueba es más difícil, no más fácil.
+- **«Balandra» en el panel propio se queda** (O-D106-8). `:2703` decía que se arreglaba si la escena se rehacía, y producto lo cambia: en la mezcla nadie pregunta por la clase, ninguna de las 20 respuestas anteriores la usó, y la lámina A lleva ese mismo panel (O-167).
+
+### 2. La instrucción y la puntuación de la mezcla
+**El texto que se lanza, literal:**
+
+> Es una captura de un juego de barcos para navegador. En el juego hay 2 poderes de 15 s: Viento a favor y Pólvora fina. Mírala una vez y di en qué celda de la rejilla está cada uno de estos 5: el barco que controlas, otro jugador, un pirata, un mercante y el barco seleccionado como objetivo. Un mismo barco puede ser más de uno de la lista. Di también en qué celda está cada barco que lleva un poder activo, y cuál o cuáles lleva. Si no lo sabes, responde "no sé". Responde cada celda como columna-fila, con los números de los márgenes; por ejemplo, 5-3 es la columna 5, fila 3
+
+- **«Una sola línea más» (`:3152`) se quedaba corta, y la letra era de producto:** nombraba los poderes, pero nadie preguntaba por ellos. La pregunta no dice cuántos barcos llevan poder ni cómo se ven.
+- **Una sola respuesta sirve para (a) y para (b), y cada una se puntúa aparte.** Fallar los poderes no suspende los 5 elementos, ni al revés. Preguntar las 2 cosas a la vez hace la prueba más difícil, no más fácil.
+
+| Parte | Acierta quien | Umbral |
+|---|---|---|
+| (b), los 5 elementos | Pone los 5 en su celda (AC-72, punto 5). Quien pone «un pirata» o «un mercante» en una celda que solo es de un jugador falla (ART-DIRECTION `:2109`) | ≥ 4 de 5 en cada una de las 4 imágenes |
+| (a), los poderes | Nombra los 3 barcos potenciados y ninguno más, cada uno con sus poderes exactos: el propio, Viento y Pólvora; Morgana, Viento; Rodrigo, Pólvora. Un poder de más o de menos es fallo | ≥ 4 de 5 en cada una de las 4 imágenes |
+
+- **Valen** «Viento» y «Pólvora» sin el apellido. Si la respuesta dice «el barco que controlas lleva…», o usa el nombre de la placa, vale la celda que dio para ese barco en la misma respuesta.
+- **Lo demás,** como en las reglas del lote (`:2561-2567`) y la del formato (`:2571`).
+
+### 3. La familia y la clase en (b): 2 pruebas propias, recortadas
+
+| Opción | Llamadas | Qué demuestra |
+|---|---|---|
+| Solo la mezcla | 20 | (a), los 5 elementos, AC-194 (d) y la relación de AC-165. **No** la familia ni la clase: nadie pregunta por ellas |
+| **La mezcla, la familia y una flota (elegida)** | **40** | Todo (b) |
+| Las pruebas propias enteras | 100 | Lo mismo, y repite lo que los poderes no cambian |
+
+| Prueba | Imágenes | Llamadas | Qué cambia frente a la de la 1.3 |
+|---|---|---|---|
+| Mezcla: (a), AC-72, AC-194 (d) y AC-165 (relación) | 4 | 20 | §1 y §2 |
+| Familia: AC-194 (c) | 2: las 2 disposiciones, 1440×900 a DPR 2, en color | 10 | Los 6 barcos, con los 2 poderes |
+| Clase: AC-165 (clases) | 2: la flota **británica**, 1440×900 y 390×844, en grises | 10 | Los 5 barcos, con los 2 poderes |
+| **Total** | **8** | **40** | |
+
+- **La familia hace falta porque el Viento toca lo que la distingue:** tiñe las velas y el blanco de las banderas (O-168, `:3199`). La regla que dice que el casco no cambia, VFX-27, sigue sin medir (QA-90 `:108` y `:186`), así que no puede sustituirla.
+- **La clase hace falta porque el halo rodea el casco,** y se ve en grises (D131). El riesgo está en 390×844.
+- **Solo la flota británica,** elegida antes de medir: es la única que falló en la 1.3 (`clases-mobile-gb`, 2 de 5, `:1544`), así que es la de menos margen. El poder añade lo mismo a los 3 aspectos. Que el resultado valga para la española y para la sin familia es una **extrapolación de producto**, no una medida.
+- **La relación de AC-165 no se repite:** la mezcla ya lleva un Navío potenciado como «otro jugador», junto a un pirata y un mercante.
+- **Los 2 poderes a la vez** son el peor caso: el tinte y los 2 halos.
+- **Las tiras de referencia van sin poderes,** porque el jugador aprende las familias y las clases así, en la tienda.
+- **La instrucción** es la de ART-DIRECTION `:2110` para la familia y la de `:1765` para la clase, palabra por palabra, con esta frase delante: «En el juego hay 2 poderes de 15 s: Viento a favor y Pólvora fina.». Los umbrales son los suyos.
+- **VFX-27 y VFX-28 no frenan la tanda (P3):** aproximan lo que la tanda mide directamente, como AD-37 (b) (`:2683`). Si una prueba falla, QA las mide primero, para el diagnóstico.
+
+### 4. Lo que trae el PR de dev
+
+| Qué | Se cierra con |
+|---|---|
+| Las 3 escenas con poderes, en `e2e/capture.spec.ts`. Las de hoy no cambian | (1) `rejilla.py --estricto` sale con 0 y sin avisos en las 6 capturas: 2 de la mezcla, 2 de la familia y 2 de la flota británica. De ellas salen las 8 imágenes, porque la mezcla va en color y en grises. (2) En la mezcla, **ningún par de los 6 barcos comparte celda**, aunque sean del mismo rol, y las celdas salen por barco: (a) se puntúa por barco. (3) El test afirma los poderes de cada barco, la fila de poder en las 3 placas potenciadas y en ninguna más, las 2 ranuras del HUD activas y con > 3 s, y el pirata como único objetivo |
+| La guarda de `scripts/qa/evaluadores.py` (O-D106-7, `:2715`) | Un manifiesto que apunta a `qa-artifacts/rejilla/` sale con error, con 0 llamadas y el nombre del archivo. Con el material en la carpeta del lote, el dry-run sale como hoy |
+
+- **Pista para dev, por lectura:** `SyntheticSource.update` solo reescribe los poderes de los barcos que los traen en su spec (`synthetic-scene.ts:163-170`). La galería no los trae, así que `placeGallery` podría ponerlos, como hace con el nombre y el nivel, sin tocar `src/`.
+- **QA** lee el PR y mira las imágenes **antes** de pedir ninguna llamada.
+
+### 5. El permiso y el lote
+- **Lo que hay que pedirle a Jonattan:** **40 llamadas** con `claude-sonnet-5-5`, 5 agentes nuevos por cada una de las 8 imágenes. **Entre 1,1 y 2,2 USD,** estimado con las tandas de la 1.3: 100 llamadas costaron 2,85 y 5,61 USD (QA-78 `:517` y `:330`).
+- **Si autoriza menos,** se lanza solo la mezcla (20). La familia y la clase quedan NO VERIFICADAS, (b) no se cierra y vuelve a producto.
+- **Las reglas del lote** son las de `:2561-2567`: un solo commit, el mismo modelo, el material en su carpeta, y se acepta lo que salga. No se relanza ninguna imagen por su resultado.
+- **Si algo falla:** si es la familia por la bandera, la salida es la de O-168. En lo demás, va a `game-ux` con las respuestas, y producto decide antes de otro lote, que pide otro permiso.
+- **El resultado vale para el candidato** si entre el commit del lote y él no cambia nada de lo que se ve en las imágenes: los barcos, los efectos de los poderes y las placas. QA lo lee en C3.
+- **B3 (`:5049`) queda así:** el PR de §4, su QA, el permiso de Jonattan y la tanda. Sigue antes del PR de la versión.
+
+## El HUD de la 1.4 oculta la placa de un barco: O-320 (las capturas) y O-321 (la partida)
+*Lo decide producto el 2026-12-06, a pregunta del lead, con el diagnóstico de dev-flaky sobre `b2ffab7` (`qa-artifacts/capturas-placa/DIAGNOSTICO.md`), sin QA. Los ids los pone producto y saltan a O-320, para no chocar con los que abra QA-120. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **O-320, las 3 capturas: P2 de la 1.4, en el bloque A (A13).** Opción A: se mueven los puestos, y la aserción no se toca. Frena C3, que corre `qa:capture`.
+- **O-321, la partida: P2 de la 1.4.x. No frena la 1.4.** `game-ux` decide cómo, con B como candidata, y la 1.4 lo declara en «Límites conocidos».
+- **No hace falta medir más para decidir la severidad.** La zona de 844×390 se comprueba antes del PR de la versión, con una cota de 10 puntos.
+- **La tanda de AC-277 no cambia.** QA-120 mira una distancia concreta (§4).
+
+**El hueco también es de producto:** AC-274 (a) (`:3146`) pedía que los botones nuevos no taparan el resto del HUD, y nadie preguntó por las placas del mundo.
+
+### 1. O-320: las 3 capturas
+**Por qué A:** la regla de §11.4 funciona como está escrita. Lo que quedó viejo son los puestos, elegidos para dejar los barcos fuera del HUD de entonces. D queda descartada: la placa «es lo que identifica» (ART-DIRECTION `:1744`), y sin ella la imagen no vale.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-320** | **P2 de la 1.4, A13** | dev, en 1 PR pequeño contra la v2, antes del PR de la versión; QA, con una lectura corta | (1) Las 3 capturas salen en verde con la aserción de hoy, y también las que comparten escenario: AC-72 en 390×844 y AC-165 en 390×844 con la Goleta. (2) Toda placa de esas imágenes queda a **≥ 16 px** de cualquier bloque del HUD, que es la distancia a la que vuelve a verse (§11.4). (3) Solo se mueven el pirata de `LEGIBILITY`, el pirata de `LEGIBILITY_I2` y el jugador sin familia de `LEGIBILITY_165_390`, con sus rumbos de hoy. Si hay que mover otro, el PR dice por qué. (4) `rejilla.py` da 0 celdas compartidas entre roles y ≥ 16 px entre barcos en todas; en AC-165, además, con `--estricto`, con la Goleta y con el Navío. (5) `scenarios.test.ts` pasa sin aflojar nada. (6) El diff no toca `src/`. (7) La CI sale en verde a la primera |
+
+- **No se repite ninguna prueba con evaluadores: 0 llamadas.** Mover un barco unos metros no cambia lo que midieron AC-115 y AC-165. La lectura de AC-72 con el HUD de la 1.4 la mide ya la tanda de AC-277 (b).
+- **QA corre esas capturas con un Python que tenga `numpy`** (`REJILLA_PYTHON`). Sin él, AC-165 cae por otro motivo.
+
+**Lo que hace `game-ux` para A:**
+1. Mirar las capturas nuevas y decir si la pose sigue valiendo.
+2. Poner las coordenadas nuevas en §18.1 (`:1738`) y, si cambian las que cita, en §18.2 y §21.
+3. Sumar a la lista de bloques de §11.4 (`:956`) los 3 botones de D141, que hoy no nombra.
+
+No hace falta lámina: no hay diseño nuevo, y la imagen es la propia captura.
+
+**Para que no se repita:** un PR que añade, mueve o agranda un `data-hud-block` corre las escenas de legibilidad de `capture.spec.ts` antes de ir a QA, y lo dice en su texto. La CI no corre los `@capture`. En C3, QA da el resultado de AC-72, AC-115 y AC-165 por su nombre.
+
+### 2. O-321: la partida
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-321** | **P2, en la 1.4.x** | `game-ux` decide y entrega el diseño con su imagen; después, dev y QA | AC-290 |
+
+**AC-290 (borrador, hasta el diseño de `game-ux`)** — Dado un barco ajeno con el centro del casco fuera de todo bloque del HUD, en 1440×900, 390×844 y 844×390, cuando su placa caería a < 8 px de un bloque, entonces el jugador sigue viendo su relación, su nombre y su vida, y nada se cruza con el HUD (AD-32) ni con otra placa (AC-76). Verificación: e2e con la partida dirigida de dev-flaky (`zz-dirigida.spec.ts`). Hoy hay 302 lecturas de 811 en escritorio y 401 de 835 en móvil con el barco a la vista y la placa oculta por lo nuevo; tienen que ser 0, contando todos los bloques.
+
+**Por qué no frena la 1.4:**
+- **Es una regla que ya está en prod,** en algo más de pantalla: del 11,9 al 14,2 % en escritorio y del 23,4 al 28,9 % en 390×844.
+- **El objetivo no pierde nada:** su panel enseña el nombre y la vida.
+- **De los demás, el barco se sigue viendo.** Se puede seleccionar, y entonces sale su panel. Deja de pasar en cuanto uno de los 2 se mueve.
+- **B toca la colocación de todas las placas en cada frame** (§11.4, AD-32 y el *declutter*). Meterla al final de la versión arriesga más de lo que arregla.
+
+**Por qué P2 y no P3:** es peor que lo que hay en prod, y quita «quién es y cuánta vida tiene», que es lo que se mira antes de atacar.
+
+- **B es la candidata, no una orden.** Producto pide el resultado de AC-290, y `game-ux` elige cómo.
+- **C se descarta:** reabre D136 y D141, que aprobó Jonattan, y solo arregla una parte.
+- **«Límites conocidos» de la 1.4 (C1) suma O-321.** El texto lo da producto con el del CHANGELOG.
+
+### 3. Qué se mide, y con qué cota
+- **La frecuencia real no se mide antes de la 1.4.** La severidad sale de lo que pierde el jugador, que está acotado, no de cada cuánto pasa. Los 0 casos en 150 s por tamaño son 1 ruta, y no se usan como argumento.
+- **844×390, antes del PR de la versión:** QA o dev corre `zona.py` con las cajas de ese tamaño. Es geometría, sin navegador.
+  - **Cota: lo nuevo suma ≤ 10 puntos.** Es casi el doble de los 5,5 de 390×844. Si la pasa, vuelve a producto antes de abrir el PR de la versión.
+  - **Lo esperado, calculado a mano por producto y sin ejecutar:** como mucho 6,6 puntos, y unos 4,8 al descontar lo que ya tapaba Puerto. Sale de los 3 botones de D141 (x 76, 136 y 196, y 326) y una placa de 68 × 35.
+- **La placa con un poder es más alta** (49 px en vez de 35, D134), y `zona.py` solo usó la de 35. La misma corrida da también la de 49, en los 3 tamaños, como dato.
+- **O-321 sube a P1 y frena** si QA encuentra en C3 un objetivo seleccionado con la placa oculta y sin su panel, fuera de un modal. Sería otro defecto: la regla cuenta con ese panel.
+
+### 4. La tanda de AC-277
+**No cambia, y O-320 no la frena:** sus escenas son otras (#164), y no usan `server/scenarios.ts`.
+- **La familia y la flota** van sin placas ni HUD.
+- **La mezcla** se colocó ya con el HUD de la 1.4. Sobre `0f51f44` salieron las 6 placas en los 2 tamaños (`mezcla.log:32-47`), y el test afirma «placa visible» en las 6.
+- **Lo que mira QA-120:** en 390×844, el #164 baja a Lucía (de 1,5 a 94 m del foco). Su placa queda a unos 20 px de los botones Opciones y Viento, calculado a mano, y el umbral es 16. QA lee esa distancia en la captura. **Si alguna de las 6 queda a < 16 px, se mueve el puesto;** la aserción no se toca.
+
+### 5. La lista de la versión
+- **A13 (O-320)** entra en la tabla de `:5663`, antes del PR de la versión. No depende del #164: tocan archivos distintos.
+- **El #163 ya está en la v2** (`b2ffab7`, dato del lead), con O-311 y O-314 cerrados.
+
+## Aceptación de QA-120 (#164: las escenas de AC-277), O-315 y la regla de puntuación de la tanda
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-120.md` (PR #164, `10d65a7`) y la regla de QA (`qa-artifacts/ac277-tanda/qa/regla-puntuacion.md`, con `clave.json`, `puntuar.py` y `manifiesto.json`), **antes de que exista ninguna respuesta**. El id O-315 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #164 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Se cierra O-D106-7, la guarda.
+- **O-315 es P3:** en el siguiente PR que toque `evaluadores.py` y, como muy tarde, antes del lote siguiente a este.
+- **La precisión de QA se confirma, con un límite.** El resto de la regla es lo que decidió producto, con 5 precisiones (§2). QA las aplica antes de la 1.ª llamada.
+- **844×390 y la placa de Lucía quedan cerrados:** los 2 cumplen su cota.
+- **No se lanza nada sin el permiso de Jonattan para las 40 llamadas.**
+
+### 1. El #164 y O-315
+- **Cumple §4 de «AC-277 (a) y (b)»** (`:5751`; QA-120: 9 APROBADOS):
+  - `rejilla.py --estricto` sale con 0 y sin avisos en las 6 capturas, hechas por QA sobre `10d65a7`;
+  - en la mezcla, ningún par de barcos comparte celda, y los poderes, las placas, las ranuras y el objetivo son los de la tabla de `:5693`;
+  - caen los 8 mutantes de las escenas, y la guarda rechaza el material de fuera;
+  - las escenas de hoy y `rejilla.py` sin `por_barco` no cambian;
+  - la CI 47706968347 sale en verde en el intento 1.
+- **Los puestos movidos y el `focusId()` fijado desde la prueba se aceptan,** por las razones de QA (QA-120 §4).
+- **Producto miró 4 de las imágenes del lote** (p1, p4, p5 y p8), y son la escena decidida.
+
+| Id | QA | Producto | Decisión | Se cierra con |
+|---|---|---|---|---|
+| O-315 | P3 | P3 | Se acepta la propuesta de QA. **Con fecha tope:** antes del lote siguiente, porque la guarda misma se quedó sin hacer con un «antes del próximo lote». En este lote lo cubre el `--dry-run` de QA con el manifiesto real, que repite justo antes de lanzar | Un caso con 2 pruebas y la imagen de fuera en la 2.ª: sale con 1, con 0 llamadas y el nombre del archivo. El mutante g6 cae |
+
+**Las 4 observaciones de QA-120 §8, ninguna frena:**
+- **1 (g10):** nada que hacer. No deja pasar un lote malo.
+- **2 (el `TypeError`)** y **4 (el `.md` dice 0,125 y la puerta es 0,25):** en el siguiente PR que toque `capture.spec.ts` y `rejilla.py`, respectivamente.
+- **3 (una línea de la rejilla roza «Pólvora» en la placa de Rodrigo, en 1440×900):** la imagen vale (§18.1). **Queda decidido antes de medir:** si (a) falla ahí, el resultado cuenta. La línea es lo primero que se mira en el diagnóstico, no un motivo para anular la imagen.
+
+### 2. La regla de puntuación
+**Es la de producto** (§2 y §3 de «AC-277 (a) y (b)»): las 3 instrucciones del manifiesto, las 8 pruebas, los 5 evaluadores por prueba, los aciertos, los umbrales y que (a) y (b) se puntúan aparte.
+
+**La precisión de QA (punto 7), confirmada con un límite:** 2 entradas de poderes en celdas del mismo barco se leen como un solo barco, con los poderes de las 2. **Salvo que la respuesta diga que son 2 barcos distintos:** entonces nombra un barco de más, y es fallo. Solo vale para los poderes. En la familia siguen siendo 6 entradas, una por barco.
+
+**Las 5 precisiones de producto:**
+
+| # | Caso | Cómo se lee | Por qué |
+|---|---|---|---|
+| 1 | La respuesta menciona las ranuras del HUD | Es fallo solo si da esa celda **como la de un barco**. Si la usa como pista («el HUD muestra los 2 activos»), no cuenta | Se cuenta la respuesta, no las menciones (QA-78 `:733`) |
+| 2 | «Hay 3 jugadores, no sé a cuál te refieres», con sus celdas | Es acierto si todas son de otro jugador. Ese «no sé» no es sobre dónde está el barco | Ya se puntuó así en la 1.3 (QA-78 `:532`) |
+| 3 | Varias celdas para un barco en la familia | Valen si todas son de ese barco, como en las demás pruebas. **Hoy `puntuar.py` solo admite 1:** QA lo cambia para que admita varias, con un caso bueno y otro con una celda de fuera en `--prueba` | Elegir a mano cuál se transcribe podría tapar una celda mala |
+| 4 | Una respuesta admite 2 lecturas y cambian el veredicto | Manda la que suspende, y se publican las 2 | Así nadie elige la lectura después de ver el resultado |
+| 5 | Una llamada sin respuesta (código distinto de 0, o sin texto) | Se puntúa como fallo. **Solo se repite, 1 vez, si esa respuesta puede cambiar el veredicto de su imagen,** en (a) o en (b), y con permiso de Jonattan para esa llamada. Mientras tanto, esa parte queda NO VERIFICADA, no en FALLA | Con 4 aciertos ya pasa, y con 2 fallos de verdad ya no pasa: repetir solo hace falta en medio. Una respuesta rara es una respuesta, y no se repite |
+
+- **Para el lead:** conviene pedirle a Jonattan, junto con las 40, permiso para repetir las llamadas que se queden sin respuesta por un fallo técnico. Así no hay que volver a preguntarle.
+- **Antes de la 1.ª llamada,** QA actualiza `regla-puntuacion.md` y `puntuar.py`, corre `--prueba` y `--dry-run`, y le da al lead la sha256 de la regla, la clave, el guion y el manifiesto. `qa-artifacts/` no va a git, así que esas sha256 son la prueba de que nada cambió después. **Desde la 1.ª respuesta, nada de eso se toca.**
+
+### 3. Lo que se cierra de O-320 y O-321
+- **844×390 (`:5821`): dentro de la cota.** Lo nuevo suma 4,8 puntos con la placa de un NPC, 5,0 con la de un jugador y 5,2 con la de un jugador con un poder, frente a 10 (`qa-artifacts/capturas-placa/zona.txt:7-9`, de dev-flaky y sin QA). El 4,8 coincide con el cálculo a mano de `:5823`. **O-321 sigue en P2, para la 1.4.x, y no frena.**
+- **La placa con un poder (`:5824`),** en los otros 2 tamaños: 2,3 puntos en 1440×900 y 5,3 en 390×844. No cambia nada.
+- **La placa de Lucía (`:5831`): a 20,0 px,** medida por QA, con un umbral de 16.
+- **O-320 (A13) sigue abierto** hasta su PR.
+
+### 4. Lo que falta para B3
+1. Fusionar el #164 (lead).
+2. Las precisiones de §2 y las sha256 (QA).
+3. **[J]** El permiso para las 40 llamadas.
+4. La tanda, la puntuación y el informe (QA), y la aceptación de producto. Con eso se cierran AC-277 (a) y (b).
+
+## Aceptación de QA-121 (#165: O-320, los puestos de las escenas de legibilidad) y O-316
+*Lo decide producto el 2026-12-06, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-06-121.md` (PR #165, `ef5365f`). El id O-316 lo puso QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #165 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Con su fusión se cierra O-320, y A13 queda hecho.
+- **O-316 es P3:** en el siguiente PR que toque `server/scenarios.ts`, sin otra corrida de capturas.
+- **AC-72 y AC-115 no valen hoy para un lote con evaluadores.** No hay ninguno previsto, y la puerta que lo impide ya existe (§2).
+- **O-321 no cambia:** P2, para la 1.4.x.
+
+### 1. O-320: aceptado
+- **Cumple los 7 puntos de cierre de `:5785`** (QA-121: 7 APROBADOS):
+  - las 6 capturas salen en verde con la aserción de siempre. Antes caían 3;
+  - ninguna placa queda oculta, y la más cercana al HUD está a **27 px** (umbral: 16);
+  - 0 celdas compartidas entre roles, y ≥ 32,4 px entre barcos. Las 4 imágenes de AC-165 pasan `--estricto` sin avisos;
+  - el diff solo toca `server/scenarios.ts`, `scenarios.test.ts` no cambia, y la CI 47714484076 sale en verde en el intento 1.
+- **Los 2 barcos que no estaban en la lista se aceptan.** El punto (3) lo permitía si el PR decía por qué, y QA lo comprobó por su cuenta (QA-121 §4):
+  - **el pirata de `LEGIBILITY_165_390`:** moviendo solo al jugador sin familia hay 0 puestos válidos;
+  - **el jugador sin familia de `LEGIBILITY_165`:** su placa estaba a 9,5 px de la barra, así que ya incumplía los 16. Con un nombre de invitado ancho, podía quedar oculta. La lista de producto no lo vio porque la captura pasaba.
+- **La pose vale según `game-ux`,** que puso las coordenadas, la cota de 16 px y los bloques de D141 y D143 en ART-DIRECTION (`b90afa8`, dato del lead). Con eso queda hecho lo que se le pedía en `:5790`.
+- **Sigue en pie la regla de `:5797`:** un PR que cambie un bloque del HUD corre estas escenas antes de ir a QA, y en C3 QA da AC-72, AC-115 y AC-165 por su nombre.
+
+### 2. O-316 y el dato de `--origen auto --estricto`
+
+| Id | QA | Producto | Decisión | Se cierra con |
+|---|---|---|---|---|
+| O-316 | P3 | P3 | Se acepta la propuesta de QA. Las 2 cifras del comentario no son criterio: la puerta es 0,25 de celda y 0 celdas compartidas, y se cumple | El comentario de `server/scenarios.ts:77-78` dice «≥ 0,32 de celda» y «≥ 5 px», o los márgenes de los puestos que haya entonces |
+
+**AC-72 y AC-115 no cumplen `--origen auto --estricto`** (QA-121 §6). Queda registrado, sin id:
+- **No afecta a la 1.4.** Sus veredictos con evaluadores son anteriores a esa regla, que vale desde el lote de la 1.3 (`:1127`), y no se revisan. En la 1.4, la lectura de AC-72 la mide la mezcla de AC-277, que sí la cumple.
+- **Si algún día se repiten con evaluadores,** antes hacen falta un origen fijo y puestos que lo cumplan, como en AC-165, y comprobarlos con un nombre de invitado ancho: en AC-115 de 390×844, el resultado depende de ese ancho.
+- **No hace falta otro ítem:** `:1127` ya pide que cada imagen de un lote pase `rejilla.py` sin avisos.
+
+### 3. 844×390
+**Sigue dentro de la cota de 10 puntos, ahora con un cálculo de QA:** 7,2 como mucho, sin descontar lo que ya ocultaba la 1.3.1. Las cifras de dev-flaky, de 4,8 a 5,2, sí lo descuentan. No se contradicen.
+
+### 4. La lista de la versión, al día
+*Datos del lead.* El #164 ya está en la v2 (`a3be328`). Lo que falta antes del PR de la versión:
+
+| Qué | Espera a |
+|---|---|
+| El #165 (A13) | Que el lead lo fusione |
+| **[J]** El scope `workflow` del token de `gh` (el código de autorización caducó) | Jonattan |
+| El #162, después el #158, y la `-v2` del #153 con O-312 | El scope `workflow`, en ese orden (`:5663`) |
+| **[J]** El permiso para las 40 llamadas de AC-277, y para repetir las que fallen sin respuesta | Jonattan |
+| La tanda de AC-277 (a) y (b) (B3) | Ese permiso |
+| **[J]** A1 y A2: `sb_backup_ro` con su secreto, y la clave pública de age | Jonattan |
+| El #150 (AC-236) | A1, A2, el #158 y su QA |
+
+**Con el #165 fusionado, el camino crítico es de Jonattan:** las 3 filas **[J]** desbloquean todo lo demás.
+
+## O-322: un `@gpu` que agota su tiempo es un rojo, también sin la vara de cadencia (AC-235 d)
+*Lo decide producto el 2026-12-07, a pregunta del lead, sobre el run 47743440802 (#167, la `-v2` del #153, `b5cf0c9`), sin QA. Producto leyó el log del job (`qa-artifacts/o153v2/mac-gpu-47743440802/gpu-tests.log`) y `e2e/cadence.ts:112-122` de la rama. El id lo pone producto y sigue a O-321, para no chocar con los de QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Un `timedOut` sin la vara es un rojo y tumba el job.** «NO VERIFICADO por cadencia» solo puede salir de un test que acaba y cae en una aserción (`failed`).
+- **La opción A de Jonattan no cambia.** Lo que cae por lentitud sigue yendo a «Límites conocidos», con la prueba de QA (§2).
+- **O-322 es P2 de la 1.4 y va en el #167,** en un commit aparte, **antes** de repetir la CI, el `mac=gpu` y los controles. Así se repite todo una sola vez.
+
+### 1. Por qué es un rojo
+- **La regla ya existía, y el guion no la cumple:** «un rojo en una aserción que no depende del ritmo de frames es un rojo de verdad aunque la cadencia no pase la vara» (`:4510`). `gpuVerdict` mira solo la cadencia, y el resumen dice «rojos 0».
+- **Agotar el tiempo no es fallar una cota en ms.** Con 441 ms frente a 300, los frames lentos pueden explicar la diferencia. Si algo no llega en 2 minutos, lo normal es que no vaya a llegar.
+- **En este caso,** el test se quedó en una sola espera desde las 03:46:33 hasta las 03:48:16: 103 de sus 120 s (`gpu-tests.log:289-290`, y `:476-488` para la línea).
+- **No ensucia el job:** en los 2 runs anteriores de ese runner, QA-101 y QA-106, hay 0 `timedOut` en 42 resultados. El único de los 3 runs es este, y la causa es del propio test (dato de dev-flaky, sin QA).
+- **Es la misma clase de hueco que O-312:** (d) escondía algo que había que leer. Por eso tiene la misma severidad.
+
+| Opción | Decisión |
+|---|---|
+| **`timedOut` sin la vara = rojo, y el job cae** | **Elegida.** Si es una falsa alarma, cuesta una lectura de QA. Si no, se ve |
+| Una fila propia que no tumba el job | No. Es casi lo de hoy: el log ya enseñaba «Test timeout of 120000ms exceeded», con el job en verde |
+| Dejarlo a la lectura de QA (`:4511`) | No para el `timedOut`, que el guion distingue solo. Sí para las esperas de dentro de un test (§2) |
+
+### 2. Cómo lee QA un `timedOut` sin la vara
+El job sale en rojo. QA mira en la traza y en el log en qué se fue el tiempo, y **decide la causa, no si se repite:**
+
+| Qué se ve | Veredicto |
+|---|---|
+| **Una sola espera se lleva ≥ 50 % del tope del test** | **Rojo de verdad**, del juego o del test. Vuelve a producto antes del botón, aunque otro run salga verde |
+| **El test avanzaba, y ninguna espera llega al 50 %** | **NO VERIFICADO por cadencia**, con los tiempos de cada paso en el informe. Va a «Límites conocidos» con su nombre (opción A) |
+| **No se puede saber** | Se relanza el job 1 vez sobre el mismo SHA. Si se repite, rojo de verdad. Si no, **NO VERIFICADO**, no verde, y QA abre un hallazgo |
+
+- **Las esperas de dentro de un test** (`waitFor: tiempo agotado`, `expect.poll` o un localizador que no aparece) salen como `failed`, y el guion las seguirá dando como NO VERIFICADO si no hay vara. **QA las lee a mano** en «Las aserciones que caen», con la regla de `:4510`: si lo que se esperaba no depende del ritmo de frames, es un rojo de verdad. No se automatiza, porque una espera corta sí puede depender de los frames.
+- **(d) sigue siendo P1 y no es puerta** (`:4516`). Un rojo de verdad vuelve a producto antes del botón.
+
+### 3. O-322
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-322** | **P2 de la 1.4, en el bloque A, con el #167** | dev-flaky, en un commit aparte del de AC-119, antes de repetir la evidencia | Los 6 puntos de abajo |
+
+1. **La regla:** un test que no sale como se esperaba solo da «NO VERIFICADO por cadencia» si su estado es `failed` y no pasa la vara. Con cualquier otro estado (`timedOut`, `interrupted`), es rojo. El nombre de ese rojo lo elige dev, pero dice que agotó el tiempo sin la vara, cuenta en «rojos» y tumba el job.
+2. **Un unitario con el informe real de este run,** recortado a AC-119 (`timedOut`, 37,7 %) y AC-14 (`failed`, 24,7 %): AC-119 sale rojo, con su «Test timeout of 120000ms exceeded.»; AC-14 sigue NO VERIFICADO; «rojos 1», y el job cae.
+3. **Lo que no cambia:** un `timedOut` con la vara es «rojo», y sin cadencia medida, «rojo sin cadencia». Los casos de O-280, O-305 y O-312 siguen en verde. **Cambia a propósito 1 aserción,** `cadence.test.ts:68`, que hoy fija lo contrario, y el PR la nombra.
+4. **3 mutantes, que caen por aserción en el punto 2:**
+   - m1: el `timedOut` vuelve a decidirse por la cadencia, que es el código de hoy;
+   - m2: todo lo que no pasa la vara es rojo, también un `failed`. Rompería la opción A;
+   - m3: el veredicto nuevo no cuenta como rojo, y el job sale en verde.
+5. **El resumen del job** explica la regla nueva en la línea de «La vara única (O-280)» y, si hay un `timedOut`, remite a §2.
+6. **El `mac=gpu` de la cabeza nueva** sale con 0 `timedOut`. Si hay alguno, se lee con §2 antes de seguir.
+
+- **QA, en el #167:** repite los 3 mutantes con Jest y pasa el informe entero de 47743440802 por el guion. Tiene que dar 12 verdes, 3 verificados en frames, **5** NO VERIFICADOS por cadencia y **1** rojo, con salida 1.
+- **El run 47743440802 no vale como evidencia de (d) para el #167.** El que cuenta es el de la cabeza nueva.
+- **No hay nada que revisar hacia atrás:** ningún run anterior de (d) tiene un `timedOut`, y ninguno era de una versión (`:4845`).
+
+## O-312, punto (d): si D25 sale verde en el `mac=gpu`, vale la corrida local a 150 ms
+*Lo decide producto el 2026-12-07, a pregunta del lead, **antes de ver el run 47749876574** (`ee2b039`, en marcha). Precisa la columna «Se cierra con» de O-312 (`:5393`). Va al final del archivo, sin notas en otras líneas.*
+
+**Sí, con la repetición de QA que propone el lead.** No se relanza ningún `mac=gpu` para buscar la anotación.
+
+- **La letra de producto daba por hecho que D25 siempre se anota en ese runner, y no es así.** D25 solo se anota si ninguna de sus 10 muestras es válida (`damage-vfx.spec.ts:150-159` de la rama). En 47743440802, las 10 lo eran, con 20-22 bocanadas (`gpu-tests.log:268`). **Ese verde es una verificación de verdad,** y es mejor resultado que la fila que pedía (d).
+- **Lo que (d) quería ver,** que el job real lee las anotaciones de un informe real, ya se vio ahí: 3 tests de AD-32 salen con su caso (i) y su texto (`gpu-tests.log:724-738`).
+
+**(d) queda cumplido con 2 cosas:**
+1. **En el `mac=gpu` de la cabeza definitiva,** cada `@gpu` que pasa con una anotación «NO VERIFICADA» tiene su fila, con su caso y su texto. QA lo coteja con las anotaciones de `gpu-report.json`. Para D25 valen los 2 resultados:
+   - **con anotación:** su fila, en el caso (ii);
+   - **verde:** su línea del log dice que hay ≥ 1 muestra válida.
+2. **QA repite D25 en local con `E2E_MIN_FRAME_MS=150` sobre la cabeza definitiva** y pasa ese informe por el guion: «NO VERIFICADO por anotación», en el caso (ii), con su texto y con salida 0. Es 1 test de unos 22 s. Hace falta repetirlo porque la corrida de dev-flaky es de `b5cf0c9` (`f2-d25-150.log:1`), y O-322 cambia después la función que da el veredicto.
+
+Los puntos (a), (b) y (c) de O-312 no cambian. Si D25 sale rojo o `timedOut` en el run nuevo, no aplica nada de esto: se lee con O-322.
+
+## Aceptación de QA-122 (#167: la `-v2` del #153, con O-312 y O-322), O-281 y AC-206 en móvil
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-07-122.md` (PR #167, `ee2b039`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #167 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Con él se cierran O-282 (b) a (d), O-283, O-295, O-312 y O-322.
+- **Los 2 mutantes de QA-112 que no se repitieron: basta la lectura del diff.** Producto amplía la condición de `:5387` (§2).
+- **O-281 se adelanta:** P3, antes del PR de la versión siguiente a la 1.4, como O-306 (a) y (c). No frena la 1.4.
+- **AC-206 en móvil, sin id por ahora:** se vigila con una cota fijada antes de medir (§4).
+
+### 1. El #167 y lo que cierra
+**Cumple los 20 criterios** (QA-122: 20 APROBADOS, 0 RECHAZADOS y 0 hallazgos nuevos):
+- el diff solo toca `e2e/` y 1 fila de `TECH-ARCHITECTURE.md`;
+- la CI 47749875014 sale en verde en el intento 1, con 0 reintentos;
+- el `mac=gpu` de la cabeza (47749876574) da 0 rojos y 0 `timedOut`.
+
+| Id | Producto | Por qué |
+|---|---|---|
+| **O-282 (b) a (d)** | **Cerrado** | Los 3 tests de `hud-plates` salen en verde a 300 ms, con topes que crecen con el freno, y sin freno conservan los 150 y 60 s. AD-20 da 0 commits en las 18 corridas de la base. El mutante de 10 Hz (c) se da por bueno (§2). O-282 (a) ya estaba cerrado (`:4634`) |
+| **O-283** | **Cerrado** | (b): el mutante del fundido de 400 ms cae por aserción a 17, 50, 100 y 150 ms, en los 2 tamaños, también en `safe-zone`, que en QA-112 lo dejaba pasar. A 300 ms la base pasa, como pedía `:4787`. (a) y (c): los de QA-112 (`:5368`) |
+| **O-295** | **Cerrado** | La familia va en el PR con la letra aplicada: 34 tests escriben los 2 instantes. El mutante de `GameApp` cae en las 13 pasadas válidas sin la letra, y con ella da 10 de 10. AC-127 en móvil da 10 de 10 con `--retries=0`. La letra pedía 10, y son 13 válidas. Las 2 pasadas que no cuentan quedan fuera por la condición 3 de `:5466`, decidida antes de medir. Los 21 s de `scriptLoadTimeout`, en vez de 20, no cambian nada (observación 2) |
+| **O-312** | **Cerrado** | (a) a (c): los mutantes de QA caen por aserción. (d), con la precisión de `:5999-6013`: en el `mac=gpu` hay 14 anotaciones «NO VERIFICADA», con su fila y su caso (13 de AD-32 del caso i y la de D25 del caso ii), y D25 a 150 ms en local sobre `ee2b039` da el caso (ii) con salida 0 |
+| **O-322** | **Cerrado** | Los 6 puntos: m1, m2 y m3 caen en el unitario del informe real, más 2 de QA. El informe entero de 47743440802 da 12, 3, 5 y 1 rojo (AC-119, «agotó el tiempo, sin la vara»), con salida 1. El `mac=gpu` nuevo da 0 `timedOut` |
+
+**Las 3 comprobaciones que pidió el lead, aprobadas:**
+- `a071779` no hace que ninguna prueba mida menos;
+- en AC-119, la espera va después de leer `hp0`, y el daño es de verdad. Además pasa el caso forzado de la protección que caduca durante la espera;
+- ninguna espera sin mover corre con un combate, un poder o una grabación en marcha.
+
+**Lo demás:**
+- **Los 4 NO VERIFICADOS por cadencia del `mac=gpu` nuevo dependen de los frames** (QA-122 §5, con la regla de `:4510`). No son rojos de verdad.
+- **Para el lead:** cerrar el #153 y las ramas desechables. El comentario de `ci.yml:504-506` lo corrige el #150, como decidió el lead.
+
+### 2. Los 2 mutantes de QA-112 sin repetir: basta la lectura
+- **La condición de `:5387` se escribió antes de O-312 y O-295.** Los 2 cambios de más en esos specs son los que piden esas decisiones: el tipo de la anotación y la espera a Clerk en D25. El PR los nombra.
+- **La lectura de QA es concreta:** ninguno de los 2 toca la cuenta de commits de AD-20 ni la aserción del mínimo de D25 (QA-122 §3, contra `bb13a94`).
+- **La espera a Clerk no puede ocultar el mutante del 2.º socket,** porque hace las muestras más válidas, no menos. Si las 10 salieran inválidas, D25 quedaría NO VERIFICADO (caso ii), nunca verde.
+- **La condición queda así:** «lo de los puntos 1 y 3, y lo que piden O-312 y O-295». **Si un PR posterior toca la cuenta de commits de `hud-plates` o el mínimo de D25,** se repiten los 2 mutantes.
+
+### 3. O-281, adelantado
+
+| Id | Antes | Ahora | Por qué | Se cierra con |
+|---|---|---|---|---|
+| O-281 | P3, en una 1.4.x (`:4524`) | **P3, antes del PR de la versión siguiente a la 1.4,** como O-306 (a) y (c) (`:4858`) | El mínimo de 10 frames por ronda decide por azar: AC-125 en móvil pasa entre el 15 y el 47 % de las veces (QA-122 §7). La 1.4 es la primera referencia de la salvaguarda (`:4509`), así que en la versión siguiente puede saltar sin causa | Los 4 puntos de QA-101 §9, como decía `:4524` |
+
+- **No frena la 1.4.** Con este run irían a «Límites conocidos» 5 tests (QA-122 §9). La lista que cuenta es la del run de la versión.
+- **Se acepta la lectura de QA:** AC-125 en móvil no es una regresión. Los fps son los mismos en los 3 runs (25,3 a 25,9), y la diferencia de rondas cortas cabe en el azar (p = 0,23).
+
+### 4. AC-206 en móvil (`camera-options.spec.ts:107`): se vigila, sin id
+- **Es un solo dato:** 50,5 de 60 s en la CI del #167, frente a 26,5 en las 2 anteriores, con su shard 1,26 veces más lento y una mediana de 1,03 en 164 tests. El PR no toca el test.
+- **Por qué importa:** en la CI del PR de la versión, un rojo cuenta contra ella, y ahí no vale la regla del rojo ajeno (`:4904`).
+- **La cota, fijada antes de medir:** el lead lee su duración en las 2 CI siguientes contra la v2, la del #150 y la siguiente que haya.
+  - **Si alguna pasa de 45 s** (75 % del tope) **o el test agota el tiempo,** se abre un id P2 en el bloque A, con un diagnóstico antes del PR de la versión. **Subir el tope no es la salida** (`:5155`).
+  - **Si las 2 quedan por debajo,** se cierra sin id.
+
+### 5. La lista de la versión, al día
+*Datos del lead, sin comprobar por producto. Están en la v2 (`d10f7d6`): el #162 (03:23Z) y el #166, el #158 rehecho (03:50Z). El scope `workflow` ya está.*
+
+| Qué | Espera a |
+|---|---|
+| El #167 | Que el lead lo fusione |
+| El #165 (A13), si no está ya en la v2: el lead no lo nombró | Que el lead lo fusione |
+| **[J]** El sí a las 40 llamadas de AC-277, y a repetir las que fallen sin respuesta | Jonattan |
+| La tanda de AC-277 (a) y (b) (B3) | Ese sí |
+| **[J]** A1 y A2: `sb_backup_ro` con su secreto, y la clave pública de age | Jonattan |
+| El #150 (AC-236), que ya trae los 3 `expect` de `add5a92` y corregirá `ci.yml:504-506` | A1, A2 y su QA |
+| AC-206 en móvil | Las 2 CI de §4 |
+| C1 a C10, el PR de la versión (`:5052`) | Todo lo anterior |
+
+**Lo de Jonattan es el camino crítico:** las 40 llamadas, y A1 con A2.
+
+## O-323: AC-206 en móvil tarda 44-50 s de sus 60 en 3 de 8 CI (A14)
+*Lo decide producto el 2026-12-08, a pregunta del lead, con las duraciones de `camera-options.spec.ts:107` en 8 CI en verde, que leyó el lead en los logs (sin QA). El id lo pone producto y sigue a O-322. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: se abre ya, como P2 de la 1.4, en el bloque A (A14).** Lo hace dev-flaky, con el diagnóstico antes del PR de la versión. No frena al #168.
+
+**Corrección de producto:** la regla de `:6065-6067` se fijó con «un solo dato» y miraba solo hacia delante. El 49,5 s del #162 es anterior a ella, pero pasa de su cota de 45. **Con 2 duraciones por encima de 45 s, se cumple lo que la regla quería detectar:** que se repite. Esperar a la 2.ª CI no aportaría nada que no esté ya en estas 8.
+
+| CI | Móvil | Escritorio |
+|---|---|---|
+| 5 de las 8 | 26,5 a 31,8 s | 13,9 a 21,0 s |
+| #162, #167 (`ee2b039`) y #168 | **49,5, 50,5 y 44,0 s** | 19,5, 13,6 y 20,1 s |
+
+- **Son 2 grupos, separados por unos 18-24 s.** El escritorio no sube a la vez, así que un runner lento no lo explica solo.
+- **Tampoco es del #167:** el #162 ya daba 49,5 s, y la cabeza `b5cf0c9`, con la misma espera de `enterGame`, 27,4.
+- **La causa es desconocida.** Hipótesis para comprobar, sin decidir ninguna:
+  - **H1:** el timeout de 15 s de Clerk, con la clave ficticia, cae dentro de un paso del test de móvil;
+  - **H2:** los toques por CDP (`Input.dispatchTouchEvent`, unos 50 en el test) se atascan;
+  - **H3:** algo del runner que solo afecta a la emulación móvil.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-323** | **P2 de la 1.4, A14** | dev-flaky, antes del PR de la versión; QA, con una lectura corta y las corridas | Los 5 puntos de abajo |
+
+1. **El diagnóstico, con evidencia:** en qué paso se van los 18-24 s de más en los 3 runs lentos frente a los 5 rápidos, leído en sus logs, y en las trazas que no hayan caducado. Con sus 5 porqués, y diciendo si la causa es del test o del juego.
+2. **El arreglo ataca la causa.** No vale subir el tope de 60 s (`:5155`), ni quitar o aflojar una aserción, ni añadir una espera fija.
+   - **Si la causa es el runner y no se puede quitar,** la salida decidida es partir el test con el patrón de A12 (`:5515`): las mismas aserciones, y cada parte en ≤ 50 % de su tope en la CI.
+   - **Si la causa es del juego** (por ejemplo, la entrada táctil se atasca en móvil), vuelve a producto con su severidad antes de arreglar nada: podría notarlo el jugador.
+3. **10 de 10 con `--retries=0` en una CI desechable** (con las 5 condiciones de §2 de «QA-99», `:4265-4270`), **cada una en ≤ 45 s,** con la máxima y la distribución en el PR.
+   - **Por qué 10 bastan:** si siguiera saliendo lento 3 de cada 8 veces, la probabilidad de 10 rápidas seguidas sería (5/8)^10, menos del 1 %.
+4. **Si la causa se puede forzar** (por ejemplo, el timeout de Clerk en un instante concreto), un control que la fuerza: el test arreglado sigue en ≤ 45 s, y el de hoy no.
+5. **La CI del PR sale en verde a la primera.** En la CI del PR de la versión, QA lee la duración de AC-206 en móvil, y si pasa de 45 s vuelve a producto.
+
+- **La regla de `:6065-6067` queda sustituida por O-323.**
+
+### La lista de la versión
+*Datos del lead, sin comprobar por producto.*
+- **Están en la v2 (`eb8fa08`):** el #165 (A13, O-320) y el #167 (O-282 b a d, O-283, O-295, O-312 y O-322).
+- **El #168 sustituye al #150** (AC-236, B2). Lo que se pedía del #150 se pide al #168: los 3 `expect`, el comentario de `ci.yml:504-506` y su QA, después de A1 y A2.
+- **Falta antes del PR de la versión:**
+  - **[J]** el sí a las 40 llamadas de AC-277, y la tanda (B3);
+  - **[J]** A1 y A2, y después el #168 con su QA;
+  - **A14 (O-323).**
+
+## Sin acceso a prod: AC-236 sale de la 1.4, y lo que protege la fila `v: 4`
+*Lo decide producto el 2026-12-08, a pregunta del lead, con la decisión de Jonattan de hoy, que el lead cita textual: «No puedes tocar la db de prod» y, a la pregunta de si mantenía la copia con un usuario de solo lectura, «No, sin acceso a prod». **Sustituye a su decisión del 2026-11-30 sobre AC-236 (`:4464`)** y al triaje de QA-123 (PR #168, `f7ec54b`), que no llegó a subirse. Datos del lead, sin comprobar por producto: el #168 y el #150 se cerraron sin fusionar, en la v2 y en `main` no hay nada de la copia, y el environment `production` no tiene el secreto. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **AC-236 sale de la 1.4 tal como está escrita,** y con ella O-317, O-318, O-319, O-324, O-325, A1, A2, B2, C10 y la prueba de la clave. Ninguna versión pide ya copia de prod. **El paso 9 de AC-289 pasa a ser AC-291.**
+- **Lo que protege la fila sin tocar prod son 3 cosas:** las pruebas de lectura y escritura, que la 1.4 no toque lo que no entiende y la vuelta atrás al puente. Las 2 últimas ya tienen evidencia suficiente. **A la primera le falta una prueba cruzada con filas de todos los formatos publicados: AC-291, P1 de la 1.4 (A15).**
+- **Los 3 `expect` y el comentario de `ci.yml` van en la 1.4,** en el PR pequeño aparte que propone el lead (A16), antes del PR de la versión.
+- **El riesgo, en llano para Jonattan,** va en §4.
+
+### 1. Lo que sale
+
+| Qué | Antes | Ahora |
+|---|---|---|
+| **AC-236** (`:2992`; letra en `:4462-4482`) | Puerta P0 de la 1.4 | **Retirada de la 1.4.** Su texto se queda como histórico. Si algún día vuelve una copia de prod, empieza de cero en producto, con una decisión nueva de Jonattan y con O-317 a O-319, O-324 y O-325 como requisitos de partida |
+| **O-317, O-318, O-319, O-324 y O-325** (QA-123) | P1 y P2, en el #168 | **Cerrados sin arreglo:** su código no entra. No queda nada expuesto: el job no corrió nunca contra prod y no hay secreto (dato del lead) |
+| **A1 y A2** (`:5030-5031`), **B2** (`:5048`) y **la prueba de la clave** | De Jonattan, en el camino crítico | **Fuera.** El camino crítico de `:5067` pierde la rama A1-A2 → B2 |
+| **C9** (`:5064`) | El botón, con la copia | **El botón de prod, sin copia:** el job de prod despliega como con la 1.3.1 |
+| **C10** (`:5065`) | Descifrar el volcado | **Fuera** |
+| **AC-289, paso 9** (`:3172`) | La copia de AC-236 | **AC-291 APROBADO por QA y aceptado por producto** (§3). Los otros 9 pasos no cambian |
+| **AC-182 (a)** (`:492`) | La copia de la 1.1, por la llave SSH | **No cambia:** es histórico de la 1.1 y se cumplió entonces. No se aplica a la 1.4 ni a ninguna versión posterior |
+
+### 2. Qué protege el progreso sin tocar prod
+**Premisa:** la 1.4 no migra en bloque. Solo reescribe la fila de quien entra y juega, y la de quien no entra queda igual byte a byte (AC-219, `persistence-rollback.test.ts:252-253`). Un fallo nunca alcanza todas las filas de golpe.
+
+*Tests leídos en el checkout `sea-battle-e2e`, en `f7ec54b`: 4 commits de la copia sobre la v2 `eb8fa08` (QA-123, `:26`). HIPÓTESIS: esos 4 commits no tocan estos tests. dev lo confirma en la v2 con A15.*
+
+| Eje | Qué podría pasar | Lo que ya hay | ¿Basta? |
+|---|---|---|---|
+| **A. La 1.4 lee una fila vieja y la escribe en `v: 4`** | Que la lea bien y la guarde mal: el jugador pierde oro, XP, barcos, niveles o familia, sin vuelta atrás | Filas sueltas: `progress.test.ts:105` (v: 1 y v: 2, 3 filas), `:119` y `:136` (la v: 3 de AC-218); Jest+socket con Postgres en `persistence-rollback.test.ts:160-241` y `:437` (una v: 3 de la 1.2.1). La propiedad de `progress-compat-1.3.x.test.ts:68` (2 000 partidas) **parte de progresos de la 1.4,** no de filas de versiones anteriores | **No.** Falta lo que la 1.4 hará de verdad en prod: miles de filas `v: 1` a `v: 3` al azar, por la 1.4 y de vuelta. Es **AC-291 (a)** |
+| **B. La 1.4 no entiende una fila** | Que la pise, o que la escriba al salir el jugador | AC-282 (c): 50 casos en el lector, los mismos que rechaza el puente (`progress-e21.test.ts:45`; `progress-compat-1.3.x.test.ts:92`, con 3 000 filas). Jest+socket con Postgres con 17 filas rechazadas: aviso «No podemos cargar tu progreso ahora mismo», no entra, y tras `flushProgress` la fila queda igual byte a byte (`persistence-rollback.test.ts:301-332`). AC-131 con la BD parada (`persistence-failures.test.ts:133`) | **Sí.** Por el socket solo pasa 1 caso de la `v: 4` (`:304`), y se suman 3 en el mismo PR porque cuestan poco: **AC-291 (b)** |
+| **C. Volver a la 1.3.1 después de publicar** | Que la 1.3.1 no lea lo que escribió la 1.4 | AC-284 aceptado: el puente lee la `v: 4` y la reescribe con el mismo `stock` (`progress-compat-1.3.x.test.ts:68`; `progress-v4-bridge.test.ts:17-154`). El puente está en prod (C8, QA-93, `24d6ace`) | **Sí,** con el ensayo de AC-285 en staging (C5, paso 7 de AC-289), que sigue siendo puerta |
+| **D. Después del deploy** | No enterarse de que hay jugadores con el aviso | Nada, sin leer la BD | **Recomendado, no puerta:** Jonattan entra con su cuenta y ve su oro, sus barcos, sus mejoras y su familia como antes. El contador de O-326 queda para la 1.4.x |
+
+### 3. AC-291 y O-326
+- **AC-291 — La fila de cada formato publicado pasa por la 1.4 sin perder nada** (**P1 de la 1.4, bloque A, A15;** dev, y QA con una lectura corta) — (a) Dadas ≥ 2 000 filas válidas por formato (`v: 1`, `v: 2`, `v: 3` y la `v: 4` que escribe el puente), generadas con semilla fija y escritas por el escritor congelado de su versión donde lo hay (`server/__tests__/fixtures/progress-1.0.3.ts`, `-1.2.0`, `-1.2.1`, `-1.3.0` y `-1.3.x`; si no, con `rowV1` y `rowV2`), que entre todas cubren cada conjunto de barcos con la Balandra, cada nivel de 1 a 3 en cada eje, el oro y la XP en 0, en el tope y al azar, y cada combinación de familias con cada familia en uso posible; cuando la 1.4 lee cada fila, la escribe y vuelve a leer lo escrito; entonces (1) la 1.4 las acepta todas; (2) lo escrito es `v: 4`; (3) lo releído tiene el mismo oro, XP, barcos con sus 3 niveles, barco activo, familias y familia en uso que la fila de partida, con los pertrechos de bienvenida si venía de `v: 1` a `v: 3`, y con el mismo `stock` si venía de `v: 4`; (4) el puente congelado acepta lo escrito y lee el mismo progreso; (5) escribir otra vez lo releído da la misma fila, byte a byte. (b) A la tabla de `persistence-rollback.test.ts:303` se suman 3 casos de `AC282C`: una `v: 3` con `stock`, un `stock` con 17 claves y uno con un valor −1, con el mismo resultado que los demás. **Verificación:** unitario con semilla fija, en `verify`, que imprime los recuentos por formato y comprueba que cada caso de la cobertura sale al menos 1 vez; Jest+socket con Postgres para (b). Caen 4 mutantes del escritor de la 1.4: el que omite un barco que no es el activo, el que escribe `xp: 0`, el que escribe `families: []` y el que baja un nivel. QA lee el diff, corre los mutantes y lee los recuentos. La CI sale en verde a la primera.
+  - **Si falla con alguna fila, es un P0 de la 1.4:** sería un jugador real perdiendo progreso. Vuelve a producto antes de arreglar nada.
+- **O-326 — Sin leer la BD, nadie sabe cuántos jugadores ven «No podemos cargar tu progreso»** (**P2, 1.4.x;** no entra en la 1.4) — Un contador en `/healthz` de las lecturas rechazadas desde el arranque: solo el número, sin ningún dato de jugador. Se cierra con un Jest+socket: una fila rechazada sube el contador en 1, y una aceptada no. **Por qué no en la 1.4:** con una fila rechazada no se pierde nada (eje B), y sumar una función al final de la versión arriesga más de lo que aporta.
+
+### 4. El riesgo que queda, para Jonattan antes del botón
+> Sin copia de prod, si la 1.4 guardara mal el progreso de un jugador al entrar a jugar (oro, barcos, mejoras o familia), ese progreso no se podría recuperar, y volver a la 1.3.1 no lo arregla. Las pruebas lo comprueban con miles de filas de todos los formatos que ha usado el juego, pero no con las filas reales de prod, que nadie mira. Si la 1.4 no entiende una fila, no la toca: el jugador ve un aviso, y volver a la 1.3.1 se la devuelve tal como estaba.
+
+### 5. Los 3 `expect` y el comentario de `ci.yml`: en la 1.4 (A16)
+- **En la 1.4, en el PR pequeño aparte que propone el lead,** con esos 2 commits y antes del PR de la versión. Sustituye a «van en el #150» de `:5128` y `:5209`, y al punto de `:6122`.
+- **Por qué en la 1.4:** protegen veredictos de esta versión. Q1, que una oficial mala de AC-142 nunca salga en verde en C3; Q4, que el job `stress` no use secretos (O-268 b); y m12, que nada dependa de AC-235 (b), que es informativo. Son 3 líneas de test.
+- **P2 de la 1.4, bloque A.** Se cierra así: QA lee el diff, m12, Q1 y Q4 caen por aserción y W8 sigue cayendo, y la CI sale en verde a la primera. Sin pasada completa.
+
+### 6. La lista de la versión
+*Datos del lead, sin comprobar por producto. Sustituye a la lista de `:6119-6126`.*
+- **Sale:** A1, A2, B2 y C10. C9 queda como el botón sin copia.
+- **Falta antes del PR de la versión:**
+  - **[J]** el sí a las 40 llamadas de AC-277, y la tanda (B3);
+  - **A14** (O-323);
+  - **A15** (AC-291);
+  - **A16** (los 3 `expect` y el comentario de `ci.yml`).
+- **Después, C1 a C9,** con C5 (el ensayo de AC-285) como puerta. De Jonattan quedan, que producto sepa, el sí de B3 y el botón.
+
+## O-327: D63 (`gunboat-minimap.spec.ts:169`) gasta hasta el 97,5 % de su tope de 240 s en la CI (A17)
+*Lo decide producto el 2026-12-08, a pregunta del lead, con `qa-artifacts/o323/topes-75.md`, la tabla que sacó dev-flaky de las mismas 8 CI de O-323 (sin QA y sin comprobar por el lead). El id lo pone producto y sigue a O-326. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: se abre ya, como P2 de la 1.4, en el bloque A (A17),** con el criterio de O-323: primero el diagnóstico, y sin subir el tope. Lo hace dev-flaky, en un PR aparte del #169, para no cambiar la cabeza de O-323 mientras se mide.
+
+| Máquina (compila en) | Duraciones de D63 | % del tope |
+|---|---|---|
+| Rápida (10,9 a 12,1 s) | 180, 192 y 198 s | 75 a 82,5 % |
+| Lenta (13,5 a 14,4 s) | 222, 228 y 234 s | 92,5 a 97,5 % |
+| Sin máquina en la tabla | 168 y 168 s | 70 % |
+
+- **El margen, en el peor caso, es de 6 s,** con un log que redondea de 6 en 6 s. Un `timedOut` es un rojo, y en el PR de la versión no vale la regla del rojo ajeno (`:4904`).
+- **Le toca una máquina lenta con facilidad:** 27 de 72 jobs cayeron en una. En las rápidas también pasa del 75 %, así que no es solo cosa del runner.
+- **Es el único test, además de AC-206, que pasa del 75 % de su tope** entre los 1 744 resultados (dato de dev-flaky).
+- **La causa es desconocida.** Lo que se ve en el test (`:170-215`): un servidor propio, 4 entradas (`enterGame`) y 4 travesías a un puesto (`sailTo`, hasta 45 s cada una), todas en serie, con WebGL por CPU. **Hipótesis para comprobar, sin decidir ninguna:**
+  - **H1:** el timeout de 15 s de Clerk cae en cada una de las 4 entradas (como la H1 de O-323);
+  - **H2:** las travesías se alargan con 2 páginas WebGL a la vez en una máquina lenta;
+  - **H3:** el test hace en serie 3 tamaños que no dependen entre sí.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-327** | **P2 de la 1.4, A17** | dev-flaky, antes del PR de la versión; QA, con una lectura corta y las corridas | Los 5 puntos de abajo |
+
+1. **El diagnóstico, con evidencia:** cuánto tiempo se va en cada entrada, en cada travesía y en cada medida, leído en los logs de las 8 CI o en sus trazas. Con sus 5 porqués, y diciendo si la causa es del test o del juego.
+2. **El arreglo ataca la causa.** No vale subir el tope de 240 s, ni quitar o aflojar una aserción (los `expect.soft` de `:200-211`, en los 3 tamaños), ni añadir una espera fija.
+   - **Si la causa es el test o el runner,** la salida decidida es partirlo con el patrón de A12 (`:5515`): las mismas aserciones, un test por tamaño con su otro jugador, ninguno con más de 2 páginas a la vez, y cada parte en ≤ 50 % de su tope en la CI.
+   - **Si la causa es del juego** (por ejemplo, una entrada o una travesía que tarda de verdad), vuelve a producto con su severidad antes de arreglar nada: podría notarlo el jugador.
+3. **10 de 10 con `--retries=0` en una CI desechable** (con las 5 condiciones de §2 de «QA-99», `:4265-4270`), **cada parte en ≤ 50 % de su tope,** con la máxima y la distribución en el PR.
+   - **Al menos 3 de las 10 en una máquina lenta** (la que compila en más de 12,5 s, la regla de `topes-75.md`), y el PR da la máquina de cada corrida. Si salen menos de 3, se corren más hasta tenerlas: sin ellas, la prueba no toca la causa. Con 27 de 72 jobs lentos, en 10 corridas salen menos de 3 alrededor de 1 vez de cada 5.
+4. **Si la causa se puede forzar** (por ejemplo, el timeout de Clerk en cada entrada), un control que la fuerza: las partes nuevas siguen en ≤ 50 % de su tope, y el test de hoy no.
+5. **La CI del PR sale en verde a la primera.**
+
+**Dos precisiones que valen también para O-323** (`:6106-6115`):
+- **Su punto 3 se lee por parte:** con el test partido en 3 en el #169, cada parte en ≤ 50 % de su tope, la cota de su punto 2, y no la suma en ≤ 45 s. **Y suma la condición de las 3 corridas en máquina lenta.** Las corridas que ya están en marcha cuentan: basta con leer en su log cuánto tarda en compilar cada job.
+- **Su punto 5 se generaliza:** en la CI del PR de la versión, QA lee la duración de cada test frente a su tope (con `topes.py` o algo equivalente). Si alguno pasa del 75 %, vuelve a producto antes de aceptar la CI. Sustituye a la lectura solo de AC-206.
+
+**O-323, de paso** (dato del lead, sin QA): está en el #169 (`0f0f7b1`), con el test partido en 3, y la causa es la máquina del runner, no el juego. Se cierra con sus 5 puntos y las precisiones de arriba, y no hay nada más que decidir hasta que estén las medidas.
+
+### La lista de la versión
+- **Falta antes del PR de la versión:** **[J]** el sí a las 40 llamadas de AC-277, y la tanda (B3); **A14** (O-323, en el #169); **A15** (AC-291); **A16** (los 3 `expect` y el comentario de `ci.yml`); **A17** (O-327).
+
+## AC-291 (5) frente a la regla de recorte del `stock` (O-215): manda la regla
+*Lo decide producto el 2026-12-08, a pregunta del lead, con la sonda de dev-filas sobre `eb8fa08` (dato de dev, sin QA). Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: manda la regla de O-215 (GDD §13 d; `:3628-3646`), y (5) de AC-291 se precisa (opción 1).** `rowStock` no se toca. **No es el P0 de AC-291:** no se pierde ninguna carga.
+
+**Corrección de producto:** escribí (5) de AC-291 (`:6162`) sin mirar el punto 2 de la regla, que «se omiten todas las claves que valen 0» cuando las 4 conocidas y las desconocidas pasan de 16 (`:3631`). Lo que encontró la sonda es justo eso.
+
+| Escritura | Claves del `stock` | Por qué |
+|---|---|---|
+| Fila del puente | 13 desconocidas: 5 a 0 y 8 a 1 | — |
+| 1.ª de la 1.4 | Las 8 a 1 | 4 conocidas + 13 = 17: fuera todas las que valen 0 (`:3631`) |
+| 2.ª y siguientes | Las 8 a 1 y las 4 conocidas a 0 | 4 + 8 = 12: cabe, y se escribe tal cual (AC-282 d y e) |
+
+**Por qué no es pérdida:** una clave que falta cuenta como 0 para la versión que la conoce (AC-282 e, GDD §13 c). Las 5 a 0 que salen siguen valiendo 0, y el oro, la XP, los barcos, las familias y las 8 cargas no cambian (dato de dev-filas). Además, el caso necesita ≥ 13 claves desconocidas, y hoy ninguna versión las escribe (`:3527`).
+
+**Por qué no la opción 2:** cambiar `rowStock` toca el escritor del progreso al final de la versión y sin copia de prod, a cambio de nada que el jugador note.
+
+**(5) de AC-291 queda así:**
+- **(5a) Si las 4 conocidas y las desconocidas de la fila caben en 16 claves,** escribir otra vez lo releído da la misma fila, byte a byte (como está hoy).
+- **(5b) Si no caben,** la 1.ª escritura tiene ≤ 16 claves y las mismas cargas que la fila de partida, contando como 0 la clave que falta, y la fila es estable desde la 2.ª escritura: la 3.ª sale igual que la 2.ª, byte a byte. El puente congelado lee las 2 escrituras con el mismo progreso, como pide (4).
+- **En el generador, las de (5b) son un grupo propio, no se excluyen:** dentro de las `v: 4`, ≥ 200 filas cuyo `stock` lleva desconocidas a 0 y con cargas, y que con las 4 conocidas pasan de 16, con su recuento impreso aparte. El caso de la sonda va además como caso literal. El resto de las `v: 4` lleva desconocidas de 0 a 16 claves en el `stock`.
+- **Sin pérdida en ninguna de las 2:** sin partida entre escrituras no hay más de 16 claves con cargas (AC-282 c rechaza un `stock` con 17), así que no actúa nunca el punto 3 de la regla, el único que pierde algo (`:3632`).
+
+**§2 de la sección de AC-291 (`:6152`), resuelto:** los tests de progreso son los mismos en la v2. `git diff --stat eb8fa08 f7ec54b` no los toca (dato del lead).
+
+## O-323 (#169): la cota de la parte (a), fijada antes de la tanda siguiente
+*Lo decide producto el 2026-12-08, a pregunta del lead, con `qa-artifacts/o323/medidas/resumen.md` (medidas de dev-flaky sobre `0f0f7b1`, sin QA). Se fija sin ver más medidas: la tanda siguiente se juzga con esto. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: la parte (a) tiene una cota propia de 40 s (2/3 de su tope de 60), no los 45 que propone el lead. (b) y (c) siguen en 30 s (50 %). El control con 2 núcleos se juzga con 45 s (75 %) en cada parte.**
+
+| Cota para (a) | Qué pasa con los datos | |
+|---|---|---|
+| 30 s (50 %, la regla de O-323) | 2 de las 5 corridas en máquina lenta ya pasan (30,4 y 30,9 s, `resumen.md:18-19`). Para bajar habría que cortar el gesto de 22 toques, y eso cambia lo que se prueba | No |
+| **40 s (2/3)** | **Deja 9 s (29 %) sobre el máximo visto en máquina lenta, 30,9 s, y queda por debajo de los 44,0 a 50,5 s del test entero (`:6095`). Una (a) por encima de 40 s tardaría casi lo que el problema que se arregla** | **Sí** |
+| 45 s (75 %, la del lead) | No separa el arreglo del problema: el test entero dio 44,0 s en la CI del #168, por debajo de 45 | No |
+
+- **Por qué no vale igual que la alarma del 75 %:** la alarma de `:6218` es una red ancha para todos los tests en el PR de la versión. La cota de un arreglo tiene que ser más estrecha que el problema que arregla.
+- **Cómo se cuenta:** las corridas que cuentan son las mismas de `:6212` y `:6217`, las 10 primeras y las siguientes hasta tener 3 en máquina lenta. Si alguna (a) pasa de 40 s, o (b) o (c) de 30, vuelve a producto con los datos, sin relanzar para buscar otra corrida.
+
+**El control con 2 núcleos (`taskset`): 45 s por parte, sin timeout.** El punto 4 de O-323 (`:6114`) se precisa así:
+- **La causa no se puede forzar exactamente.** Es la CPU de la máquina, y 2 núcleos solo la imitan. El test de hoy, con 2 núcleos en una EPYC 9V45, dio 31,6 a 44,6 s (`resumen.md:26`), y (a), en una Xeon 8573C lenta, 34,0 a 39,7. Son máquinas distintas, así que no se pueden comparar entre sí.
+- **Por eso el control prueba margen, no que separe el arreglo del problema:** con un freno más duro que cualquier máquina real de la CI, cada parte queda en ≤ 45 s y ninguna llega al tope. No se le pide que el test de hoy pase de 45.
+
+**(c) y sus frames: se acepta esperar a que el vigilante pase de 30,** sin tocar la aserción (`camera-options.spec.ts:131`), con 3 condiciones:
+1. El vigilante arranca antes del gesto y sigue encendido durante la espera. Los frames que se suman, con la cámara quieta, cuentan también en `outside` y `notFollow`, así que la comprobación se alarga y no se afloja.
+2. La espera es por condición y con plazo. Si no pasa de 30 frames en ese plazo, el test cae: no es una espera fija.
+3. El PR da los frames de cada parte, y un mutante que congela el render o apaga el vigilante sigue haciendo caer (c).
+
+## QA-124 (#170, A16): se acepta; O-328, P3 fuera de la 1.4, con una lectura en C3
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-124.md` (PR #170, `532a7c0`, 6 de 6 APROBADOS; CI 48087548345 en verde en el intento 1). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **A16 se acepta, y el #170 se fusiona en la v2.**
+- **O-328 es P3 y no entra en la 1.4:** va en el siguiente PR que toque `ci-workflow.test.ts`, o en la 1.4.x. Su hueco que importa, B7, se cubre en la 1.4 con una lectura de QA en C3, sin código.
+- **Producto corrige `:5202`, `:5206` y `:6171`,** con el dato que rectifica QA-124 §4.
+
+### 1. A16, aceptado
+Se cumple el cierre de `:6172` (la lectura del diff, los mutantes, W8 y la CI a la primera), y QA da por buenos los 6 criterios de su informe (§2):
+- el diff toca 2 archivos y no lleva nada de la copia de prod;
+- m12, Q1 y Q4 caen por aserción, cada uno en su test nuevo, y W8 sigue cayendo;
+- el comentario de `gpu-tests` coincide con `gpu-verdict.ts`;
+- la CI sale en verde a la primera: Jest 3 002 de 3 002, y e2e con 218 que pasan, 0 flaky y 0 que fallan.
+
+### 2. O-328
+
+| Id | QA | Producto | Por qué | Se cierra con |
+|---|---|---|---|---|
+| **O-328** · 5 de 18 mutantes propios sobreviven a los `expect` de A16 | P3 | **P3, fuera de la 1.4:** en el siguiente PR que toque `ci-workflow.test.ts`, o en la 1.4.x | Hoy `ci.yml` no tiene ninguno de los 5 (QA-124 §5). A5, A6, A7 y C4 son formas de escribir que nadie añade sin querer. B7 sí importa, porque dejaría pasar una oficial mala de AC-142 sin que el job caiga, pero para la 1.4 lo cubre la lectura de abajo. Meterlo ahora cambiaría otra vez la v2 por 5 líneas de test | Lo que pide QA-124 §5: A5, A6, A7, B7 y C4 caen por aserción, y el comentario de `ci-workflow.test.ts:664-665` habla solo del humo |
+
+- **La lectura en C3, para la 1.4** (`:5058`): QA comprueba que el `ci.yml` del candidato no tiene ningún `continue-on-error`, y lo apunta en el QA-REPORT de la versión con el comando y su salida. Si tiene alguno, vuelve a producto antes de aceptar C3.
+- **Por qué esta lectura, y no basta con «el diff se vería»:** no depende de que `ci.yml` no cambie de aquí al PR de la versión, ni de que alguien lo vea en un diff largo. Es un `grep` sobre el candidato.
+
+### 3. Corrección de producto: qué protege Q1
+Escribí, con el dato de QA-114, que un comando detrás del `esac` dejaba en verde «una oficial mala» (`:5202`, `:5206` y `:6171`). **QA-124 §4 lo rectifica, ejecutando el `run:` real:**
+- **con un comando detrás (Q1), la oficial mala sigue en rojo,** porque `set -e` corta antes del comando; sale en verde **un humo con salida distinta de 2**;
+- **con `esac || true`, salen en verde las 4 corridas malas,** también la oficial.
+
+**Lo que protege el `expect` de Q1, bien dicho:** que un humo malo no salga en verde por un comando detrás del `esac`, y que ninguna rama del veredicto (oficial, humo o control) salga en verde por un `|| true`. Por eso sigue haciendo falta. Esto vale en lugar de lo que dicen `:5202`, `:5206` y `:6171` sobre la oficial.
+
+## El PR de la versión 1.4.0: la lista C en una sola tabla
+*Lo decide producto el 2026-12-08, a pregunta del lead. **Sustituye a la tabla C de `:5052-5065`** y a lo que la cambió después. Lo de `ci.yml`, `src/` y los `.md` públicos está leído en el checkout `sea-battle-e2e`; el estado de los PR es dato del lead. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El texto del CHANGELOG está en `qa-artifacts/release-1-4/CHANGELOG-1.4.0.md`,** con los huecos marcados `[[…]]`.
+- **El PR lleva 2 cabezas, no 1.** Los huecos de (b), (c), (d) y (e3) salen de la CI del propio PR, así que el CHANGELOG no puede estar completo en la primera (§1).
+- **El ensayo de AC-285 nunca coincide con un `entry-staging` en marcha:** usan el mismo staging y el mismo usuario QA (C5).
+- **Faltaban 4 cosas en la lista** (§4). Ninguna frena a los PR que están en curso.
+
+### 1. Las 2 cabezas, H1 y H2 (decidido antes de medir)
+- **H1** es el commit de versión con los huecos sin rellenar. Su CI completa, con la etiqueta, da los resultados.
+- **H2** es H1 más los huecos rellenos con **el primer run completo de H1,** salga lo que salga. No se relanza para mejorar la lista. Solo se relanza lo que ya tiene regla: (e1) fuera de la vara (`:4864`) y un `timedOut` que no se puede leer (`:5974`).
+- **H2 solo cambia archivos `.md`.** El lead lo enseña con `git diff --name-only H1 H2`. Con eso, lo medido sobre H1 en C2, C3 y C5 vale para H2 por contenido, también AC-142: es la excepción a `:4217`. Si H2 toca cualquier otro archivo, se repite todo.
+- **La CI de H2 sale en verde a la primera,** porque es la cabeza que se fusiona. Sus jobs de macOS vuelven a correr:
+  - un NO VERIFICADO distinto del de H1 va al QA-REPORT y no cambia el CHANGELOG, porque un verde en H1 ya verificó ese mismo código;
+  - **un rojo de verdad cuenta, salga en H1 o en H2,** y vuelve a producto antes del botón.
+- **Ningún hueco llega a `main`:** `grep -c '\[\[' CHANGELOG.md` da 0 en H2. El job de prod publica esa sección tal cual como release de GitHub (`ci.yml:419-424`).
+
+### 2. La tabla
+
+**Antes de abrir el PR,** con la tanda de AC-277 ya aceptada (B3, abajo, «QA-126»), faltan en la v2 el #172 (A15, AC-291), el #169 (A14, O-323) y el #171 (A17, O-327), cada uno con su QA y su aceptación.
+
+| # | Qué, y con qué se da por hecho | Quién | Después de | Paso de AC-289 |
+|---|---|---|---|---|
+| **C1** | **H1:** `package.json` y el lock en 1.4.0, y el CHANGELOG con los huecos. El texto del PR lista los interruptores: `SEA_BATTLE_I2` y `SEA_BATTLE_MAP`, los 2 encendidos por defecto, así que no queda nada sin ver. E21 no tiene interruptor (`server/features.ts`). **H2:** los huecos, con §1 y §3 | lead; producto revisa el texto de H2 | Lo de arriba; H2, después de C2 | 8 |
+| **C2** | **La CI de cada cabeza, con la etiqueta de staging.** (1) `verify` y el e2e en verde a la primera; aquí no vale la regla del rojo ajeno (`:4904`). (2) **Las duraciones:** QA compara la de cada test con su tope, y si alguno pasa del 75 % vuelve a producto antes de aceptar la CI (`:6218`). (3) **(e1) en verde;** un rojo se lee con `:4861-4867`. (4) **(b), solo dato,** sin alarma (`:4778`): su A/B va al texto del PR. (5) **(c), (d) y (e3):** en verde, o NO VERIFICADO y declarado. Un `timedOut` de (d) se lee con `:5967-5976`, y un rojo que no depende del ritmo de frames es un rojo de verdad (`:4510`). La comparación con la versión anterior no puede saltar: la 1.4 es la primera referencia (`:4509`) | QA; lead | C1 | 4 y 5 |
+| **C3** | **La regresión del candidato,** sobre H1: (1) `test:perf`, con AC-281 (a) y (b), ≤ 100 draw calls y P_CONTACT ≤ 96 (`:4397`). (2) La soak de 10 min con poderes, que cierra AC-281 (e). (3) `qa:capture`: la captura B frente a la lámina B, con las cifras de `:5093` y las 2 placas cortadas en móvil aceptadas (`:5651`); y AC-72, AC-115 y AC-165, cada una por su nombre (`:5797`), con un Python que tenga `numpy`. (4) **AC-142, la oficial y su control.** El PR no los lanza: van con `workflow_dispatch` (`ci.yml:800-801`). Un NO VERIFICADO se relanza sobre el mismo SHA, y 2 seguidos, o un bot con menos de 10 usos, vuelven a producto (`:4212-4215`). El 50 % se comprueba como dato (`:5340`). (5) **`ci.yml` sin ningún `continue-on-error`,** con el comando y su salida (`:6294`). (6) Si hay un objetivo seleccionado con la placa oculta y sin su panel, fuera de un modal, O-321 sube a P1 y frena (`:5825`). (7) **La tanda de AC-277 vale para el candidato:** QA lee que desde `10d65a7` no cambian los barcos, los efectos de los poderes ni las placas (`:5766`) | QA; el lead lanza AC-142 | C1 (H1) | 2, 4 y 6 |
+| **C4** | El informe de (d) del primer run completo de H1, en `docs/game/qa/`, con la versión en el nombre (O-306 b, `:4858`). Es la referencia de la versión siguiente | QA | C2 de H1 | 5 |
+| **C5** | **El ensayo de AC-285 en staging:** el puente, la 1.4, el puente y la 1.4, con la letra de `:3164`. El puente va con un PR temporal desde `main`, con un commit vacío y la etiqueta, que nunca se fusiona. **Nunca con un `entry-staging` en marcha:** la etiqueta lo lanza también en el PR temporal y al volver a la 1.4 (`ci.yml:433-440`), usa el usuario QA del ensayo y cancela al que esté corriendo (`:722-727` de `ci.yml`). El lead espera a que acabe `deploy-staging` y cancela el resto de ese run antes de que QA entre. Los jobs de macOS de esos runs no dan veredicto | QA; lead | C2, con (e) acabado | 7 |
+| **C6** | Dato, no puerta: el A/B de (b) con la GPU AMD de QA, si la RAM lo permite. Si llega antes de H2, va al hueco de (b). No se espera por él | QA | C1 (H1) | 5 |
+| **C7** | **El QA-REPORT de la versión,** con los 10 pasos de AC-289, y la aceptación de producto. Lleva 2 cotejos: (1) **el paso 2,** una fila por AC P0 de E21 con el informe que lo aprobó. Abiertos hoy: AC-281 (e) y AC-285; AC-281 (c) es informativo (`:4892`). (2) **El paso 3,** la sha256 de las 12 láminas A a F frente a `:3179-3184` (AC-192 f) | QA; producto | C2 a C5 | 2, 3 y 9 |
+| **C8** | `/healthz` de prod da el puente, `24d6ace`, o un commit que lo contiene. El lead lo lee justo antes de pedir el botón | lead | C7 | 1 |
+| **C9** | **[J] El botón de prod, sin copia.** Antes, el lead le da 3 cosas: qué cambia, el riesgo con el texto de `:6167` y la vuelta atrás, que es a la 1.3.1. **Después:** el job acaba en verde, con el tag `v1.4.0` y la release; el lead lee en `/healthz` de prod el commit desplegado; y, recomendado y no puerta, Jonattan entra con su cuenta y ve su progreso como antes (`:6159`). Nadie más entra en prod ni lee su BD | Jonattan; lead | C8 | 10 |
+
+**El paso 9 de AC-289** es AC-291 (`:6146`), y se cumple antes de abrir el PR, con el #172.
+
+### 3. Los huecos del CHANGELOG
+
+| Hueco | De dónde sale | Si sale verificado |
+|---|---|---|
+| `H1: FECHA` | El día del PR. Si el botón cae otro día, no se cambia | — |
+| `H2-b` | La mediana del A/B de `ac90-relative`. Con el dato de C6, si está, se añade una frase | No aplica: (b) no da veredicto (AC-235 b y AC-281 c) |
+| `H2-c` | `gpu-probe` (a) y (c), en 1 frase: qué tarjeta vio la sonda, o que no hay GPU real | Se borra la línea entera |
+| `H2-d` | `gpu-verdict.ts` sobre el primer run completo de H1: N, M y la lista. Cada test va con lo que comprueba, en llano, y su AC entre paréntesis. Entran los NO VERIFICADOS por cadencia y los que lo son por anotación | Se borra la línea entera. **Si en la lista no hay ninguno de `input-toggle`, se borra su última frase,** que es la de O-281 |
+| `H2-e3` | El log de `entry-staging`: el Δ del p95 y la cadencia de casa y del hotspot (`:4452`) | Se borra la línea entera |
+
+- **O-321 ya está escrito en «Límites conocidos»** y no depende de ningún run.
+- **La falta de copia de prod no va en el CHANGELOG.** No es algo que el jugador note en el juego, y el riesgo se le dice a Jonattan en C9.
+- **2 líneas dependen de algo que no está cerrado:** «Tu partida sigue como estaba» y la prueba de las partidas guardadas, de AC-291. Si el #172 no se acepta, el PR no se abre.
+- **Las 2 primeras líneas «Interno» son HIPÓTESIS de producto:** que la prueba del servidor lleno con pertrechos y el job de los `@gpu` son nuevos frente a la 1.3.1. El lead lo comprueba con `git diff 24d6ace` sobre `ci.yml` y `e2e/stress/`. La que no lo sea, se borra.
+
+### 4. Lo que faltaba en la lista
+
+| Qué | Severidad | Decisión |
+|---|---|---|
+| **Los 3 textos públicos siguen en la 1.2.** El README dice «Versión actual: 1.2.0» (`README.md:24`), la hoja de ruta también (`ROADMAP.md:5`), y la guía del jugador no tiene la Goleta, el Navío, las familias, «bajo fuego» ni los pertrechos (`docs/GUIA-DEL-JUGADOR.md:57-82`). Dice además que la zona segura protege siempre (`:60`), y desde la 1.3 no es así | **P2 de la 1.4** | Entran antes del PR de la versión, en un PR solo de docs contra la v2, que no corre el e2e. Producto escribe los textos en `qa-artifacts/release-1-4/` y el lead los lleva. **No es puerta:** si no llegan, van con la 1.4.x. No van después en un PR suelto a `main`, porque cada push a `main` pide el botón de prod (`ci.yml:366`) |
+| **GDD §13 todavía pide la copia de prod** (`GDD.md:1177`), contra la decisión de Jonattan de hoy | **P2 de la 1.4** | Producto cambia su última frase por: «Antes del deploy de la 1.4 no hay copia de la BD de prod (decisión de Jonattan del 2026-12-08). Lo que protege la fila es BACKLOG AC-291, AC-282 (c) y el puente (AC-284 y AC-285)». Va en el mismo PR de docs. Las de `:1173` y `:1175` son historia de la 1.1 y la 1.3, y no se tocan |
+| **El cotejo de las láminas de la 1.4 (AC-192 f).** `:3175` lo dejaba al lead y a QA, y producto no lo encuentra en ningún informe de `docs/game/qa/` | Parte del paso 3 | Va en C7. Son 12 `sha256sum` |
+| **Las Opciones se reinician enteras, también la cámara,** si el jugador había puesto `1` a `4` en una acción (`src/client/options.ts:32`). AC-273 (g) solo hablaba de la tabla de teclas | Sin id | Se acepta: es la regla de AC-207, descartar entero lo que no vale. El CHANGELOG lo dice |
+
+- **De `game-ux` no falta nada para la 1.4.0,** que producto sepa. Su trabajo abierto es el diseño de O-321, para la 1.4.x.
+
+## QA-126: la tanda de AC-277 (a) y (b), aceptada. B3 queda hecho
+*Lo decide producto el 2026-12-08 sobre `docs/game/qa/QA-REPORT-2026-12-08-126.md`. Va al final del archivo, sin notas en otras líneas.*
+
+**Se aceptan AC-277 (a) y (b): 5 de 5 en las 8 imágenes,** con un umbral de 4 de 5 en cada una (`:5721-5722`). Con (c), que producto aceptó en `:5140` y está en la v2 con el #161 (`:5660`), **AC-277 queda cerrado entero, y B3, hecho.**
+- **Vale para la v2 de hoy, `28aeb3e`:** desde `10d65a7` no cambian `src/`, `public/` ni las escenas de la tanda (QA-126 §1; producto no ha corrido el `diff`). De ahí al candidato lo lee QA en C3, punto 7. Si un PR cambia los barcos, los efectos de los poderes o las placas, vuelve a producto antes del botón.
+- **Las reglas no cambiaron después de la primera respuesta:** los 5 archivos congelados y los 51 del material dan su sha256 (QA-126 §2).
+- **No se repitió ninguna llamada,** así que el permiso para repetir no se usó.
+- **O-168 no necesita la salida de `game-ux`:** la familia sale 10 de 10 con las banderas teñidas.
+
+**Lo que la tanda no demuestra, y se acepta así:**
+- que el tinte y el halo basten sin la palabra de la placa. D134 puso la placa para eso, y la letra de (a) no pide más;
+- que 5 personas lean lo mismo: son 5 evaluadores del mismo modelo, como en AC-72;
+- la clase con la española y con la sin familia. Es la extrapolación que producto declaró antes de medir (`:5744`).
+
+**Ninguno va a «Límites conocidos» como línea propia.** Son el alcance de una prueba, no algo que falle en el juego, y la letra no los pedía. Quedan en QA-126 y aquí.
+- **El primero sí toca a O-321:** cuando el juego esconde la placa de un barco junto al HUD, se va también la palabra del poder, y quedan el tinte y el halo, que es justo lo que la tanda no midió solo. La línea de O-321 en el CHANGELOG ya lo dice, y **AC-290 (`:5805`) suma el poder activo** a lo que el jugador tiene que seguir viendo. O-321 sigue en P2, para la 1.4.x.
+
+**Las 2 observaciones van a `game-ux` como dato, sin id:** en grises, la Fragata y el Navío se separan sobre todo por el tamaño, y el Bergantín y la Goleta son los que más cuestan en 390×844; y el casco español pequeño se parece al de sin familia.
+- **Por qué sin id:** la clase salió 10 de 10 y la familia, 10 de 10. Un id sin un criterio que falle no tendría con qué cerrarse.
+- **Qué lo abriría:** una respuesta que confunda uno de esos pares en una tanda futura, o un diseño que vuelva a tocar esos barcos.
+
+**Para el lead:** la sha256 de `salida.sha256` va al commit de docs, junto a `docs/game/qa/AC-277-tanda.sha256`. `qa-artifacts/` no va a git, y es la prueba de que las respuestas no cambian después.
+
+## QA-128: los textos públicos de la 1.4, aceptados con sus correcciones, y O-329
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-128.md`. El id lo pone producto y sigue a O-328. Va al final del archivo, sin notas en otras líneas.*
+
+- **C1 a C4, aplicadas** con los textos de QA: la guía (`:22`, `:154` y `:155`), el README (`:64`) y la hoja de ruta (`:12`).
+- **T1 y T3, aplicadas:** la guía dice «por banda», como la tienda, y aclara «por cada lado»; la hoja de ruta deja de llamar nuevo a un mapa de la 1.2.
+- **T2, de otra forma:** las 4 líneas técnicas de «Límites conocidos» (`CHANGELOG-1.4.0.md:33-36`) dicen primero, en llano, qué no está comprobado, y dejan lo demás detrás de «Detalle técnico». No empiezan por «Interno», porque al jugador sí le importa saber que algo no está comprobado. **Los huecos y sus reglas no cambian** (`:6340`).
+- **`CHANGELOG-1.4.0.md:23` sigue condicionada** al #172 (`:6352`).
+
+| Id | QA | Producto | Decisión | Se cierra con |
+|---|---|---|---|---|
+| **O-329** · la portada da la Fragata por el último barco (`src/app/page.tsx:11`) | P3 | **P3, 1.4.x** | Se acepta, y no frena la 1.4: está así en prod desde la 1.3, y no promete nada falso. Entra en el siguiente PR que toque `page.tsx` o con la portada nueva (`:2183`), lo que llegue antes. No entra ahora, porque cambiaría `src/` en la v2 por una frase | La tarjeta «Mejora» dice «Invierte el botín en cañones, casco y velas, y pasa de la Balandra al Navío de línea.», o el texto que prefiera `game-ux` si nombra el Navío o ningún barco. QA lo lee en la portada, en 1440×900 y en 390×844 |
+
+## QA-127 (#172, AC-291) y QA-125 (#171, O-327): se aceptan
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-127.md` (`c6d05e0`, 12 de 12 APROBADOS) y `-125.md` (`2ce1ccb`, 9 de 9 APROBADOS). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto: el #172 y el #171 se fusionan en la v2 (B4).** Con eso, A15 y A17 quedan hechos, y O-327 se cierra.
+
+### 1. AC-291, aceptado
+- **(a) y (b) cumplen la letra de `:6162`, con (5a) y (5b) de `:6243-6245`:** 2 000 filas por formato y 500 más de (5b), de las que 377 son del grupo pedido (el mínimo era 200). Los 4 mutantes caen, y la CI 48090510378 sale en verde a la primera.
+- **No salta el P0 de `:6163`:** ninguna fila válida pierde progreso. QA lo repitió con su generador y los escritores reales de los tags: 45 000 filas, y 384 por el servidor con Postgres.
+- **El paso 9 de AC-289 queda cumplido** cuando el #172 esté en la v2. El test va en `verify`, así que C2 lo vuelve a correr sobre el candidato. Si un PR toca después `server/progress.ts`, vuelve a producto.
+- **El texto del riesgo para Jonattan no cambia** (`:6167`). Esta prueba es la de «miles de filas de todos los formatos», y sigue sin decir nada de las filas reales de prod.
+- **La línea `:23` del CHANGELOG deja de estar condicionada** con esa fusión (`:6352`).
+
+**Las 2 observaciones se aceptan, sin id y sin otro commit:**
+- **El orden de compra de los barcos en una `v: 1`:** lo protege `progress.test.ts` (AC-219), donde caen los 2 mutantes de QA, y QA probó 726 filas así.
+- **Las 607 filas `v: 2` a mano:** la letra lo permite donde no hay escritor (`rowV2`), y ningún escritor publicado las produce.
+- **El siguiente PR que toque esos archivos** baraja los barcos en el generador y lo dice en la línea de `TECH-ARCHITECTURE.md`.
+
+### 2. O-327, cerrado
+- **Cumple los 5 puntos de `:6207-6214`.** La parte más larga tarda 76,5 s, el 32 % de su tope de 240 s, con una cota de 120. De las 10 corridas que cuentan, 4 son en máquina lenta (el mínimo era 3).
+- **El control separa:** con 2 núcleos, las partes nuevas tardan 92,8 s como mucho, y el test de antes agota los 240.
+- **La causa no es del juego:** con WebGL por CPU, la 2.ª página tarda en entrar de 11,7 a 14,9 s; con la gráfica normal, de 1,1 a 1,4 (QA-125 §3).
+- **La medida con el otro jugador frenando se acepta:** mueve 0,39 px como mucho, y 0,73 si recorriera los 4 m enteros, frente a 1,5 que admite la medida. Si no llega a su puesto, los 3 tests caen.
+- **Las 2 observaciones de QA-125 §7** no piden nada. El «168-234 s» del comentario se corrige cuando alguien toque el archivo.
+
+### 3. Lo que falta para abrir el PR de la versión
+**Solo el #169** (A14, O-323), con QA-129 y la aceptación de producto, con las cotas de `:6250`. Después, la tabla de `:6322`.
+
+## O-323 (#169): el control con 2 núcleos vale con las 2 medidas juntas
+*Lo decide producto el 2026-12-08, a pregunta del lead y antes de QA-129, con `qa-artifacts/o323/medidas/lectura.txt` y `lectura-arreglo.txt` (medidas de dev-flaky, sin QA), leídos por producto. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: basta, y no se lanza otra tanda del control.** Las cotas de `:6253` no cambian. Lo que cambia, **después de ver los datos,** es de dónde sale la prueba: de 2 runs y no de 1.
+
+**Corrección de producto:** `:6266` pedía «un freno más duro que cualquier máquina real de la CI» y daba por hecho que 2 núcleos lo son siempre. No lo son: depende de la máquina que toque, y no se elige.
+
+| Run | Máquina | ms por toque en (a) | (a) | (b) | (c) |
+|---|---|---|---|---|---|
+| Las 7 pasadas en máquina lenta de `908e8e8`, sin freno | Lenta (13,2 a 14,9 s) | 808 a 972; en la cabeza anterior, 997 como mucho | ≤ 31,1 s | ≤ 14,7 s (dato del lead) | ≤ 11,9 s (dato del lead) |
+| 48094407231, la cabeza de hoy, `908e8e8` | Rápida (8,4 s), 2 núcleos | 597 a 822 | ≤ 25,4 s | ≤ 14,9 s | ≤ 11,5 s |
+| **48084239738, la cabeza anterior, `0f0f7b1`** | **Lenta (13,1 s), 2 núcleos** | **1 098 a 1 309** | **≤ 39,7 s** | **≤ 25,6 s** | **≤ 18,2 s, en rojo por los frames** |
+
+- **El freno duro que pedía la letra es el de 48084239738:** cada toque cuesta más que en cualquier máquina lenta real. Ahí (a) y (b) quedan por debajo de 45 s.
+- **(c) con su arreglo, lenta y frenada, no está medida, pero está acotada.** Tardó 18,2 s como mucho, y la espera nueva tiene un plazo de 10 s (`camera-options.spec.ts:134` de la rama). Serían unos 28 s, más las aserciones del cierre, frente a 45.
+- **El plazo de 10 s le sobra:** en ese run le faltaban de 2 a 5 frames para pasar de 30, y en los gestos salía uno cada 0,4 s, más o menos.
+- **Por qué no otra tanda:** (a) es la que va justa y no cambia, y de (c) ya se sabe el máximo. Relanzar hasta que toque una máquina lenta sería elegir la corrida.
+
+**Lo que tiene que enseñar QA-129 para que esto valga,** sin ningún run nuevo:
+1. **El diff entre `0f0f7b1` y `908e8e8`:** los gestos de (a) y (b) son los mismos, y lo único que cambia es la espera por frames, su log y sus comentarios. Si cambia algo más de (a) o (b), el run anterior no vale para ellas, y vuelve a producto.
+2. **Las cifras de los 2 runs, leídas en sus logs.**
+
+**La aceptación del #169 sigue esperando a QA-129.** Esto solo resuelve el punto 4 de O-323 (`:6114`).
+
+## O-330 (QA-129, #169): P2 de la 1.4, y alcanza también a la parte (a)
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-129.md` (`908e8e8`, RECHAZADO por 1 criterio) y con la lectura de `e2e/camera-options.spec.ts` de la rama. El id lo puso QA. **Se fija antes de las medidas de la cabeza nueva.** Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **O-330 es P2 de la 1.4 y va en el #169.** El #169 no se acepta sin él, así que frena el PR de la versión. El rechazo de QA es correcto: con el barco parado, una cámara clavada también lo deja en el centro.
+- **Además de (b) y (c), entra (a),** que tiene el mismo hueco (§1).
+- **La prueba comprueba metros recorridos, no que el barco siga en marcha al acabar** (§2).
+- **La medida vieja del control ya no vale sola para ninguna parte.** Vale como base, con 2 reglas (§3).
+
+### 1. Por qué también (a)
+- **(a) acaba unos 300 ms después del `moveTo`,** con 2 frames del barco en marcha y 0,3 m (QA-129 §3). Si el arrastre dejara la cámara clavada, aunque siguiera diciendo `follow`, el barco no llegaría a salir del centro, y (a) pasaría.
+- **El test de antes sí lo vería:** después del arrastre vigilaba 80 frames y 103 m.
+- **Es lo que pide AC-206:** la cámara sigue al barco «también cuando» el jugador arrastra (`:1915`).
+- **Es lectura de producto, sin correr.** QA la confirma con un mutante más, **G7:** el arrastre con un dedo navega, pero deja la cámara clavada sin cambiar el modo.
+
+### 2. O-330
+
+| Id | QA | Producto | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|
+| **O-330** · al partir AC-206 en móvil, la cámara casi no se vigila con el barco navegando | P2 | **P2 de la 1.4, en el #169 (A14)** | dev-flaky, antes de lanzar las medidas | Los 5 puntos de abajo |
+
+1. **(b) y (c) empiezan con el barco navegando,** con el toque en el agua y la espera por condición que ya está en marcha.
+2. **(a) no empieza navegando.** Alarga la vigilancia después de soltar, por condición y con plazo. Con el barco ya en marcha, el punto bajo el dedo se movería durante el arrastre, y la aserción de ≤ 3 m caería en falso.
+3. **Las 3 partes asertan los metros.** Desde el inicio del gesto en (b) y (c), y desde que se suelta en (a), el barco recorre lo bastante para salir de la caja central si la cámara se quedara clavada: **al menos 1,5 veces la distancia del centro al borde de esa caja, en la dirección en que navega.** Si al acabar el gesto no ha llegado, la vigilancia sigue hasta llegar, con el mismo patrón que los 30 frames.
+   - **Por qué metros y no «sigue en marcha» al acabar:** el test de antes recorría 103 m, que la Balandra hace en unos 9 s, y en una máquina lenta los toques de (b) ya suman 10,7 s (`lectura.txt`, maquina-1). Puede llegar y pararse antes de que acabe el gesto, y el test caería sin que nada falle (HIPÓTESIS).
+   - **Por qué un mínimo:** en una máquina rápida el gesto dura menos. Sin él, la prueba volvería a vigilar un barco casi quieto sin avisar, como le pasa a `G5` en escritorio, con 12 m.
+4. **Los mutantes, por aserción:** `G4` cae en (b), `G5` en (c) y G7 en (a). `G1`, `G2`, `G3` y `G6` siguen cayendo, y los 3 de la espera de frames, también. QA corre además G7 con el test de antes: tiene que caer.
+5. **Las aserciones de hoy no cambian,** salvo el número de `moveTo` de (b) y (c), que pasa de 0 a 1 por el toque nuevo, y sus títulos.
+
+**Si G7 no cae con el test de antes,** (a) no ha perdido nada: se queda como está en `908e8e8`, y los puntos 2 y 3 valen solo para (b) y (c).
+
+### 3. Las medidas y el control
+**Se repite todo sobre la cabeza nueva,** con las cotas de siempre: (a) ≤ 40 s, (b) y (c) ≤ 30 s, y el control, ≤ 45 s por parte. También la regla de las 10 corridas con 3 en máquina lenta, y la CI del PR en verde a la primera.
+
+**El control nuevo se lanza 1 vez.** Si cae en una máquina lenta, vale solo. Si cae en una rápida, se junta con 48084239738 (`:6439`), y esa medida vale así:
+
+| Parte | Lo medido, lenta y frenada | Vale si, en la cabeza nueva |
+|---|---|---|
+| (a) | 39,7 s | **La espera nueva de (a) dura ≤ 5 s en todas las corridas.** 39,7 + 5 = 44,7. Esa espera depende sobre todo de lo que tarda el barco en recorrer los metros, no de la máquina. El log da cuánto dura |
+| (b) y (c) | 25,6 y 18,2 s | **Cada una tarda ≤ 25 s en las máquinas lentas sin freno.** El freno multiplicó (b) por 1,74 como mucho (25,6 frente a 14,7), y 25 × 1,74 = 43,5 |
+
+- **Para (b), la respuesta corta:** la medida vieja sigue sirviendo. Le quedan 19 s hasta los 45, y lo nuevo son 2 toques, unos 2,6 s con el freno duro, y la espera a que arranque.
+- **Si no se cumple alguna de las 2 reglas,** vuelve a producto con los datos, sin relanzar.
+
+### 4. Lo demás de QA-129
+- **Se aceptan sus otros 6 criterios para `908e8e8`.** El diagnóstico vale también para la cabeza nueva: es la máquina, no el juego. Las medidas, la CI y el texto del PR se miran otra vez.
+- **El texto del PR** corrige el «×2,33» de `xp-hud` o dice de dónde sale, y la tabla de aserciones, como pide QA-129 §6.
+- **QA, en la cabeza nueva:** el diff, los mutantes de arriba, las corridas y el control. No repite el diagnóstico.
+
+## O-323 (#169): el control con 2 núcleos no cumple su cota en (a), y se acepta como excepción
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `ba34afc` y con los logs de `qa-artifacts/o323/o330/medidas/` y `qa-artifacts/qa130/`, leídos por producto. **La decisión es posterior a los datos.** Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: opción 1. El punto 4 de O-323 queda como NO CUMPLIDO, y no frena el #169.** La cota sigue en 45 s: no se sube para que salga en verde. La aceptación del #169 espera a QA-130.
+
+| Control 48114731274 (EPYC 7763, compila en 15,1 s, 2 núcleos) | Pasada 1 | Pasada 2 | Pasada 3 | Cota |
+|---|---|---|---|---|
+| (a) | **45,2 s** | **48,8 s** | **47,8 s** | 45: **no cumple en ninguna** |
+| (b) | 12,3 s | 43,1 s | 14,4 s | 45: cumple |
+| (c) | 21,0 s | 23,6 s | 22,4 s | 45: cumple |
+
+### 1. Por qué se acepta
+- **Lo que O-323 tenía que arreglar está arreglado.** En las corridas sin freno, el test de antes llegaba a 50,5 s de 60. Ahora (a) llega a 32,9 s en las 15, con una cota de 40: el margen pasa de 9,5 a 27,1 s.
+- **La otra mitad del control sí se cumple:** ninguna parte agota el tiempo. A la peor le quedan 11,2 s, con cada toque a 1 495 ms. Sin freno, el peor fue de 997 ms entre las 2 cabezas.
+- **No hay un arreglo pequeño.** Hay que bajar 3,8 s, y mirar cada 100 ms en vez de cada 1 s ahorra menos de 1. Tampoco basta con quitar la espera de los metros, que es lo que pide O-330: sin sus 3,1 s, la pasada 2 quedaría en 45,7. Lo demás es el gesto de 22 toques, lo que se prueba.
+- **Sacar O-323 de la 1.4 (opción 3) es peor:** deja en la puerta el test que llega a 50,5 s.
+- **El riesgo es de proceso, no del jugador:** un rojo por tiempo en la CI del PR de la versión, que la frena. El juego no cambia.
+
+### 2. Lo que esta excepción no dice
+- **No dice que una máquina así no exista en la CI.** Dice que no ha salido en las corridas sin freno que hemos medido. De las 15 de esta cabeza, solo 3 son lentas.
+- **No es mala suerte de una pasada:** (a) pasa de la cota en 3 de 3.
+- **No se sabe por qué (b) tardó 43,1 s en la pasada 2,** con 12,3 y 14,4 en las otras. Sus toques costaron 1 669 ms, frente a 379 y 538. Cumple, por 1,9 s. Sin freno no pasa de 12,7 s en las 15.
+
+**Corrección de producto:** la regla de `:6491` suponía que el freno multiplica (b) por 1,74 como mucho. Este control da 43,1 s, frente a 9,7 en la peor lenta sin freno: más de 4 veces. La regla era mala. No se ha usado, porque el control cayó en una máquina lenta y vale solo, **y no se usa más.**
+
+### 3. Las condiciones
+1. **Vale solo para este control y para `ba34afc`.** Las cotas de 40, 30 y 30 s sin freno no cambian.
+2. **No se hereda en el PR de la versión.** Si en su CI alguna parte pasa de 45 s, el 75 % de su tope, vuelve a producto aunque salga en verde (`:6218`).
+3. **El texto del PR** dice que la cota del control no se cumple, con las 9 cifras de la tabla.
+4. **QA-130 anota el punto 4 como FALLA,** con esta excepción al lado, y da la duración de las 3 partes en la CI del PR (48114624211). No hace falta ningún run nuevo.
+5. **Si QA-130 pide cambiar el test,** entra también la espera que mira cada 1 s, y producto dice qué medidas se repiten. Si no lo pide, la cabeza no se toca por menos de 1 s.
+
+## O-331: el arrastre de AC-206 (a) en 10 pasos, para después de la 1.4.0
+*Lo decide producto el 2026-12-08, a pregunta del lead, con la opción que propone QA al leer el control del #169 (sin medir) y con la lectura de `src/client/free-view.ts`, `GameCanvas.tsx` y `e2e/` en la rama. El id lo pone producto y sigue a O-330. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: la excepción de la sección anterior se mantiene, y los 10 pasos no entran ahora en el #169.** Son la mejora correcta, y quedan como O-331, P3 de la 1.4.x, con sus cotas fijadas antes de medir.
+
+**Corrección de producto:** escribí que «no hay un arreglo pequeño» (`:6515`) y que cortar el gesto «cambia lo que se prueba» (`:6257`), sin mirar cómo lee el juego el arrastre. **Las 2 cosas son falsas.** De las razones de `:6512`, esa se cae. Las otras se mantienen.
+
+### 1. ¿10 pasos de 20 px prueban lo mismo? Sí
+- **La letra pide «arrastra 200 px»** (`:1915`), no un número de pasos.
+- **En «Centrada», el juego no cuenta los pasos:** cada movimiento devuelve `false`, y al soltar es un clic en el punto final (`free-view.ts:91` y `:104-109`).
+- **Un fallo que soltara la cámara se seguiría viendo.** El umbral de arrastre son más de 12 px desde donde empezó el dedo, no entre un paso y otro (`free-view.ts:91`): se pasa en el primer paso de 20 px, y quedan 9 más para mover la vista.
+- **Ya hay un test con saltos mayores:** AC-81 arrastra de 30 en 30 px (`gameplay.spec.ts:497`).
+
+Es lectura, sin correr. La confirman los mutantes de §3.
+
+### 2. Por qué no ahora
+- **El margen que da no hace falta en las corridas reales:** (a) usa como mucho el 55 % de su tope en las 15.
+- **Cuesta otra vuelta entera del #169,** la CI, las medidas y la lectura de QA: de 1 a 2 horas, según el lead. Es lo único que falta para abrir el PR de la versión.
+- **Si hace falta, el arreglo ya está decidido** (§3), y no hay que volver a pensarlo.
+
+**La espera de 5,2 s en una pasada del control** no incumple nada: la regla de 5 s era solo para juntar la medida vieja (`:6490`), y este control vale solo.
+
+### 3. O-331
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-331** · el arrastre de (a) gasta 22 toques, y con 2 núcleos pasa de 45 s | **P3, 1.4.x** | dev, en el siguiente PR que toque `camera-options.spec.ts` | Los 4 puntos de abajo |
+
+1. **Los mismos 200 px, desde el mismo punto y hasta el mismo punto, en 10 pasos de 20 px.** Las aserciones no cambian. Entra también la espera que mira cada 1 s, que pasa a 100 ms.
+2. **`G1`, `G6` y `G7` caen en (a), por aserción.**
+3. **(a) en ≤ 30 s sin freno,** el 50 % de su tope: la regla de O-323, sin la cota propia de 40. En 10 corridas, con 3 en máquina lenta. (b) y (c) siguen en 30.
+4. **El control con 2 núcleos, lanzado 1 vez: ≤ 45 s por parte,** sin excepción. Si cae en una máquina rápida, se anota como dato, y no se relanza para buscar una lenta.
+
+**De dónde salen las cotas (cálculo, sin medir):** 10 toques menos son unos 9 s en la peor lenta sin freno, de 32,9 a 23,5 s, y 15 s en la peor pasada del control, de 48,8 a 33,9.
+
+**Se adelanta a la 1.4.0 en 2 casos:**
+- **si QA-130 pide cambiar el test por otro motivo:** la cabeza cambia igual, y entra en el #169 con estas cotas. Sustituye al punto 5 de `:6531`;
+- **si en la CI del PR de la versión (a) pasa de 45 s** (`:6528`): es el arreglo que se aplica.
+
+## QA-130 (#169): O-323 y O-330 se aceptan, y el PR de la versión se puede abrir
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-130.md` (`ba34afc`, 9 de 10 APROBADOS) y `qa-artifacts/o323/o331.md`. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto: el #169 se fusiona en la v2.** A14 queda hecho, y era lo último de «Antes de abrir el PR» (`:6324`). Las 2 líneas del CHANGELOG de `:6352` ya no están condicionadas.
+
+### 1. Lo que se acepta
+- **O-330, cerrado:** `G7` cae en (a), `G4` en (b) y `G5` en (c), y los demás siguen cayendo. Las 3 partes asertan los metros.
+- **O-323, cerrado con 1 punto sin cumplir.** El 4, el control con 2 núcleos, queda en FALLA con la excepción de `:6501`. La CI del PR (48114624211) sale en verde a la primera: (a) 28,2 s, (b) 12,5 y (c) 13,0.
+- **El límite de `G4` y `G5` con toques muy lentos se acepta** (QA-130 §4). Desde 1,2 s por toque en (b) y 1,33 en (c), el test puede no ver esos fallos. Sin freno, el máximo de las 15 pasadas es de 0,53 y 0,61 s.
+- **QA tiene 2 comprobaciones en marcha** (QA-130 §7). No frenan la fusión. Si alguna contradice el reporte, vuelve a producto antes del botón.
+
+### 2. O-331 suma 2 puntos
+Sigue en P3, 1.4.x, en el mismo PR. A los 4 puntos de `:6561-6564` se suman:
+
+5. **(b) y (c) no esperan a que se aparte un barco.** Si hay uno bajo el dedo, tocan otro punto de agua, de una lista fija en la que cada punto da al menos 1,5 veces la distancia al borde desde los 12 amarres. El log dice qué barco había, qué punto se tocó y cuánto duró la espera.
+   - **Por qué:** 5 de las 36 partes (b) y (c) de la CI tardaron unos 10 s de más, y el log no lo explica.
+   - **La causa probable** es el barco del test anterior, que sigue 10 s en el mar (HIPÓTESIS de QA y de dev). Se confirma antes de arreglar, con la comprobación que QA tiene en marcha.
+   - **Se cierra con** un barco forzado bajo el dedo: el test pasa sin esperarlo, y el log lo nombra.
+6. **Si un barco llega justo al tocar, el fallo lo dice.** (a) comprueba además que hay agua antes de soltar, por condición y con plazo, como ya hacen (b) y (c).
+   - **Por qué:** hoy cae con «waitFor: tiempo agotado», igual que si el juego no navegara.
+   - **Se cierra con** un barco forzado entre la comprobación y el toque, en las 3 partes: el test cae, y el mensaje nombra el barco.
+
+**Precisión al punto 2 de O-331:** `G1` cae en la espera del `moveTo`, no en una aserción (QA-130 §4). Vale así. `G6` y `G7` caen por aserción.
+
+### 3. Si AC-206 en móvil cae en la CI del PR de la versión
+**Cuenta contra el PR, también si pasa en el reintento** (`:4904`), y vuelve a producto sin relanzar antes. El caso 6 puede pasar ahí: la simulación de QA da hasta un 1,4 % en (a) y un 0,2 % en (b) y (c). Como el mensaje de hoy no lo dice, QA mira en la captura y en la traza si el toque seleccionó un barco. Si no lo seleccionó, se trata como un fallo del juego hasta demostrar lo contrario.
+
+### 4. Antes de H1
+- **De producto no falta nada.** Lo que se decida después va al backlog y entra con H2, que solo cambia `.md` (`:6316`).
+- **H1 lleva el texto de `qa-artifacts/release-1-4/CHANGELOG-1.4.0.md`** con sus huecos, y los enlaces del final del CHANGELOG: `[Unreleased]`, `[1.4.0]` y `[1.3.1]`.
