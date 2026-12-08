@@ -6497,3 +6497,105 @@ Escribí, con el dato de QA-114, que un comando detrás del `esac` dejaba en ver
 - **Se aceptan sus otros 6 criterios para `908e8e8`.** El diagnóstico vale también para la cabeza nueva: es la máquina, no el juego. Las medidas, la CI y el texto del PR se miran otra vez.
 - **El texto del PR** corrige el «×2,33» de `xp-hud` o dice de dónde sale, y la tabla de aserciones, como pide QA-129 §6.
 - **QA, en la cabeza nueva:** el diff, los mutantes de arriba, las corridas y el control. No repite el diagnóstico.
+
+## O-323 (#169): el control con 2 núcleos no cumple su cota en (a), y se acepta como excepción
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `ba34afc` y con los logs de `qa-artifacts/o323/o330/medidas/` y `qa-artifacts/qa130/`, leídos por producto. **La decisión es posterior a los datos.** Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: opción 1. El punto 4 de O-323 queda como NO CUMPLIDO, y no frena el #169.** La cota sigue en 45 s: no se sube para que salga en verde. La aceptación del #169 espera a QA-130.
+
+| Control 48114731274 (EPYC 7763, compila en 15,1 s, 2 núcleos) | Pasada 1 | Pasada 2 | Pasada 3 | Cota |
+|---|---|---|---|---|
+| (a) | **45,2 s** | **48,8 s** | **47,8 s** | 45: **no cumple en ninguna** |
+| (b) | 12,3 s | 43,1 s | 14,4 s | 45: cumple |
+| (c) | 21,0 s | 23,6 s | 22,4 s | 45: cumple |
+
+### 1. Por qué se acepta
+- **Lo que O-323 tenía que arreglar está arreglado.** En las corridas sin freno, el test de antes llegaba a 50,5 s de 60. Ahora (a) llega a 32,9 s en las 15, con una cota de 40: el margen pasa de 9,5 a 27,1 s.
+- **La otra mitad del control sí se cumple:** ninguna parte agota el tiempo. A la peor le quedan 11,2 s, con cada toque a 1 495 ms. Sin freno, el peor fue de 997 ms entre las 2 cabezas.
+- **No hay un arreglo pequeño.** Hay que bajar 3,8 s, y mirar cada 100 ms en vez de cada 1 s ahorra menos de 1. Tampoco basta con quitar la espera de los metros, que es lo que pide O-330: sin sus 3,1 s, la pasada 2 quedaría en 45,7. Lo demás es el gesto de 22 toques, lo que se prueba.
+- **Sacar O-323 de la 1.4 (opción 3) es peor:** deja en la puerta el test que llega a 50,5 s.
+- **El riesgo es de proceso, no del jugador:** un rojo por tiempo en la CI del PR de la versión, que la frena. El juego no cambia.
+
+### 2. Lo que esta excepción no dice
+- **No dice que una máquina así no exista en la CI.** Dice que no ha salido en las corridas sin freno que hemos medido. De las 15 de esta cabeza, solo 3 son lentas.
+- **No es mala suerte de una pasada:** (a) pasa de la cota en 3 de 3.
+- **No se sabe por qué (b) tardó 43,1 s en la pasada 2,** con 12,3 y 14,4 en las otras. Sus toques costaron 1 669 ms, frente a 379 y 538. Cumple, por 1,9 s. Sin freno no pasa de 12,7 s en las 15.
+
+**Corrección de producto:** la regla de `:6491` suponía que el freno multiplica (b) por 1,74 como mucho. Este control da 43,1 s, frente a 9,7 en la peor lenta sin freno: más de 4 veces. La regla era mala. No se ha usado, porque el control cayó en una máquina lenta y vale solo, **y no se usa más.**
+
+### 3. Las condiciones
+1. **Vale solo para este control y para `ba34afc`.** Las cotas de 40, 30 y 30 s sin freno no cambian.
+2. **No se hereda en el PR de la versión.** Si en su CI alguna parte pasa de 45 s, el 75 % de su tope, vuelve a producto aunque salga en verde (`:6218`).
+3. **El texto del PR** dice que la cota del control no se cumple, con las 9 cifras de la tabla.
+4. **QA-130 anota el punto 4 como FALLA,** con esta excepción al lado, y da la duración de las 3 partes en la CI del PR (48114624211). No hace falta ningún run nuevo.
+5. **Si QA-130 pide cambiar el test,** entra también la espera que mira cada 1 s, y producto dice qué medidas se repiten. Si no lo pide, la cabeza no se toca por menos de 1 s.
+
+## O-331: el arrastre de AC-206 (a) en 10 pasos, para después de la 1.4.0
+*Lo decide producto el 2026-12-08, a pregunta del lead, con la opción que propone QA al leer el control del #169 (sin medir) y con la lectura de `src/client/free-view.ts`, `GameCanvas.tsx` y `e2e/` en la rama. El id lo pone producto y sigue a O-330. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión: la excepción de la sección anterior se mantiene, y los 10 pasos no entran ahora en el #169.** Son la mejora correcta, y quedan como O-331, P3 de la 1.4.x, con sus cotas fijadas antes de medir.
+
+**Corrección de producto:** escribí que «no hay un arreglo pequeño» (`:6515`) y que cortar el gesto «cambia lo que se prueba» (`:6257`), sin mirar cómo lee el juego el arrastre. **Las 2 cosas son falsas.** De las razones de `:6512`, esa se cae. Las otras se mantienen.
+
+### 1. ¿10 pasos de 20 px prueban lo mismo? Sí
+- **La letra pide «arrastra 200 px»** (`:1915`), no un número de pasos.
+- **En «Centrada», el juego no cuenta los pasos:** cada movimiento devuelve `false`, y al soltar es un clic en el punto final (`free-view.ts:91` y `:104-109`).
+- **Un fallo que soltara la cámara se seguiría viendo.** El umbral de arrastre son más de 12 px desde donde empezó el dedo, no entre un paso y otro (`free-view.ts:91`): se pasa en el primer paso de 20 px, y quedan 9 más para mover la vista.
+- **Ya hay un test con saltos mayores:** AC-81 arrastra de 30 en 30 px (`gameplay.spec.ts:497`).
+
+Es lectura, sin correr. La confirman los mutantes de §3.
+
+### 2. Por qué no ahora
+- **El margen que da no hace falta en las corridas reales:** (a) usa como mucho el 55 % de su tope en las 15.
+- **Cuesta otra vuelta entera del #169,** la CI, las medidas y la lectura de QA: de 1 a 2 horas, según el lead. Es lo único que falta para abrir el PR de la versión.
+- **Si hace falta, el arreglo ya está decidido** (§3), y no hay que volver a pensarlo.
+
+**La espera de 5,2 s en una pasada del control** no incumple nada: la regla de 5 s era solo para juntar la medida vieja (`:6490`), y este control vale solo.
+
+### 3. O-331
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-331** · el arrastre de (a) gasta 22 toques, y con 2 núcleos pasa de 45 s | **P3, 1.4.x** | dev, en el siguiente PR que toque `camera-options.spec.ts` | Los 4 puntos de abajo |
+
+1. **Los mismos 200 px, desde el mismo punto y hasta el mismo punto, en 10 pasos de 20 px.** Las aserciones no cambian. Entra también la espera que mira cada 1 s, que pasa a 100 ms.
+2. **`G1`, `G6` y `G7` caen en (a), por aserción.**
+3. **(a) en ≤ 30 s sin freno,** el 50 % de su tope: la regla de O-323, sin la cota propia de 40. En 10 corridas, con 3 en máquina lenta. (b) y (c) siguen en 30.
+4. **El control con 2 núcleos, lanzado 1 vez: ≤ 45 s por parte,** sin excepción. Si cae en una máquina rápida, se anota como dato, y no se relanza para buscar una lenta.
+
+**De dónde salen las cotas (cálculo, sin medir):** 10 toques menos son unos 9 s en la peor lenta sin freno, de 32,9 a 23,5 s, y 15 s en la peor pasada del control, de 48,8 a 33,9.
+
+**Se adelanta a la 1.4.0 en 2 casos:**
+- **si QA-130 pide cambiar el test por otro motivo:** la cabeza cambia igual, y entra en el #169 con estas cotas. Sustituye al punto 5 de `:6531`;
+- **si en la CI del PR de la versión (a) pasa de 45 s** (`:6528`): es el arreglo que se aplica.
+
+## QA-130 (#169): O-323 y O-330 se aceptan, y el PR de la versión se puede abrir
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-130.md` (`ba34afc`, 9 de 10 APROBADOS) y `qa-artifacts/o323/o331.md`. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto: el #169 se fusiona en la v2.** A14 queda hecho, y era lo último de «Antes de abrir el PR» (`:6324`). Las 2 líneas del CHANGELOG de `:6352` ya no están condicionadas.
+
+### 1. Lo que se acepta
+- **O-330, cerrado:** `G7` cae en (a), `G4` en (b) y `G5` en (c), y los demás siguen cayendo. Las 3 partes asertan los metros.
+- **O-323, cerrado con 1 punto sin cumplir.** El 4, el control con 2 núcleos, queda en FALLA con la excepción de `:6501`. La CI del PR (48114624211) sale en verde a la primera: (a) 28,2 s, (b) 12,5 y (c) 13,0.
+- **El límite de `G4` y `G5` con toques muy lentos se acepta** (QA-130 §4). Desde 1,2 s por toque en (b) y 1,33 en (c), el test puede no ver esos fallos. Sin freno, el máximo de las 15 pasadas es de 0,53 y 0,61 s.
+- **QA tiene 2 comprobaciones en marcha** (QA-130 §7). No frenan la fusión. Si alguna contradice el reporte, vuelve a producto antes del botón.
+
+### 2. O-331 suma 2 puntos
+Sigue en P3, 1.4.x, en el mismo PR. A los 4 puntos de `:6561-6564` se suman:
+
+5. **(b) y (c) no esperan a que se aparte un barco.** Si hay uno bajo el dedo, tocan otro punto de agua, de una lista fija en la que cada punto da al menos 1,5 veces la distancia al borde desde los 12 amarres. El log dice qué barco había, qué punto se tocó y cuánto duró la espera.
+   - **Por qué:** 5 de las 36 partes (b) y (c) de la CI tardaron unos 10 s de más, y el log no lo explica.
+   - **La causa probable** es el barco del test anterior, que sigue 10 s en el mar (HIPÓTESIS de QA y de dev). Se confirma antes de arreglar, con la comprobación que QA tiene en marcha.
+   - **Se cierra con** un barco forzado bajo el dedo: el test pasa sin esperarlo, y el log lo nombra.
+6. **Si un barco llega justo al tocar, el fallo lo dice.** (a) comprueba además que hay agua antes de soltar, por condición y con plazo, como ya hacen (b) y (c).
+   - **Por qué:** hoy cae con «waitFor: tiempo agotado», igual que si el juego no navegara.
+   - **Se cierra con** un barco forzado entre la comprobación y el toque, en las 3 partes: el test cae, y el mensaje nombra el barco.
+
+**Precisión al punto 2 de O-331:** `G1` cae en la espera del `moveTo`, no en una aserción (QA-130 §4). Vale así. `G6` y `G7` caen por aserción.
+
+### 3. Si AC-206 en móvil cae en la CI del PR de la versión
+**Cuenta contra el PR, también si pasa en el reintento** (`:4904`), y vuelve a producto sin relanzar antes. El caso 6 puede pasar ahí: la simulación de QA da hasta un 1,4 % en (a) y un 0,2 % en (b) y (c). Como el mensaje de hoy no lo dice, QA mira en la captura y en la traza si el toque seleccionó un barco. Si no lo seleccionó, se trata como un fallo del juego hasta demostrar lo contrario.
+
+### 4. Antes de H1
+- **De producto no falta nada.** Lo que se decida después va al backlog y entra con H2, que solo cambia `.md` (`:6316`).
+- **H1 lleva el texto de `qa-artifacts/release-1-4/CHANGELOG-1.4.0.md`** con sus huecos, y los enlaces del final del CHANGELOG: `[Unreleased]`, `[1.4.0]` y `[1.3.1]`.
