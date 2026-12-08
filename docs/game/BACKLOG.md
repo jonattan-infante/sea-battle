@@ -6011,3 +6011,73 @@ El job sale en rojo. QA mira en la traza y en el log en qué se fue el tiempo, y
 2. **QA repite D25 en local con `E2E_MIN_FRAME_MS=150` sobre la cabeza definitiva** y pasa ese informe por el guion: «NO VERIFICADO por anotación», en el caso (ii), con su texto y con salida 0. Es 1 test de unos 22 s. Hace falta repetirlo porque la corrida de dev-flaky es de `b5cf0c9` (`f2-d25-150.log:1`), y O-322 cambia después la función que da el veredicto.
 
 Los puntos (a), (b) y (c) de O-312 no cambian. Si D25 sale rojo o `timedOut` en el run nuevo, no aplica nada de esto: se lee con O-322.
+
+## Aceptación de QA-122 (#167: la `-v2` del #153, con O-312 y O-322), O-281 y AC-206 en móvil
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-07-122.md` (PR #167, `ee2b039`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #167 se acepta, y el lead puede fusionarlo ya en `feat/release-1-4-v2`** (B4). Con él se cierran O-282 (b) a (d), O-283, O-295, O-312 y O-322.
+- **Los 2 mutantes de QA-112 que no se repitieron: basta la lectura del diff.** Producto amplía la condición de `:5387` (§2).
+- **O-281 se adelanta:** P3, antes del PR de la versión siguiente a la 1.4, como O-306 (a) y (c). No frena la 1.4.
+- **AC-206 en móvil, sin id por ahora:** se vigila con una cota fijada antes de medir (§4).
+
+### 1. El #167 y lo que cierra
+**Cumple los 20 criterios** (QA-122: 20 APROBADOS, 0 RECHAZADOS y 0 hallazgos nuevos):
+- el diff solo toca `e2e/` y 1 fila de `TECH-ARCHITECTURE.md`;
+- la CI 47749875014 sale en verde en el intento 1, con 0 reintentos;
+- el `mac=gpu` de la cabeza (47749876574) da 0 rojos y 0 `timedOut`.
+
+| Id | Producto | Por qué |
+|---|---|---|
+| **O-282 (b) a (d)** | **Cerrado** | Los 3 tests de `hud-plates` salen en verde a 300 ms, con topes que crecen con el freno, y sin freno conservan los 150 y 60 s. AD-20 da 0 commits en las 18 corridas de la base. El mutante de 10 Hz (c) se da por bueno (§2). O-282 (a) ya estaba cerrado (`:4634`) |
+| **O-283** | **Cerrado** | (b): el mutante del fundido de 400 ms cae por aserción a 17, 50, 100 y 150 ms, en los 2 tamaños, también en `safe-zone`, que en QA-112 lo dejaba pasar. A 300 ms la base pasa, como pedía `:4787`. (a) y (c): los de QA-112 (`:5368`) |
+| **O-295** | **Cerrado** | La familia va en el PR con la letra aplicada: 34 tests escriben los 2 instantes. El mutante de `GameApp` cae en las 13 pasadas válidas sin la letra, y con ella da 10 de 10. AC-127 en móvil da 10 de 10 con `--retries=0`. La letra pedía 10, y son 13 válidas. Las 2 pasadas que no cuentan quedan fuera por la condición 3 de `:5466`, decidida antes de medir. Los 21 s de `scriptLoadTimeout`, en vez de 20, no cambian nada (observación 2) |
+| **O-312** | **Cerrado** | (a) a (c): los mutantes de QA caen por aserción. (d), con la precisión de `:5999-6013`: en el `mac=gpu` hay 14 anotaciones «NO VERIFICADA», con su fila y su caso (13 de AD-32 del caso i y la de D25 del caso ii), y D25 a 150 ms en local sobre `ee2b039` da el caso (ii) con salida 0 |
+| **O-322** | **Cerrado** | Los 6 puntos: m1, m2 y m3 caen en el unitario del informe real, más 2 de QA. El informe entero de 47743440802 da 12, 3, 5 y 1 rojo (AC-119, «agotó el tiempo, sin la vara»), con salida 1. El `mac=gpu` nuevo da 0 `timedOut` |
+
+**Las 3 comprobaciones que pidió el lead, aprobadas:**
+- `a071779` no hace que ninguna prueba mida menos;
+- en AC-119, la espera va después de leer `hp0`, y el daño es de verdad. Además pasa el caso forzado de la protección que caduca durante la espera;
+- ninguna espera sin mover corre con un combate, un poder o una grabación en marcha.
+
+**Lo demás:**
+- **Los 4 NO VERIFICADOS por cadencia del `mac=gpu` nuevo dependen de los frames** (QA-122 §5, con la regla de `:4510`). No son rojos de verdad.
+- **Para el lead:** cerrar el #153 y las ramas desechables. El comentario de `ci.yml:504-506` lo corrige el #150, como decidió el lead.
+
+### 2. Los 2 mutantes de QA-112 sin repetir: basta la lectura
+- **La condición de `:5387` se escribió antes de O-312 y O-295.** Los 2 cambios de más en esos specs son los que piden esas decisiones: el tipo de la anotación y la espera a Clerk en D25. El PR los nombra.
+- **La lectura de QA es concreta:** ninguno de los 2 toca la cuenta de commits de AD-20 ni la aserción del mínimo de D25 (QA-122 §3, contra `bb13a94`).
+- **La espera a Clerk no puede ocultar el mutante del 2.º socket,** porque hace las muestras más válidas, no menos. Si las 10 salieran inválidas, D25 quedaría NO VERIFICADO (caso ii), nunca verde.
+- **La condición queda así:** «lo de los puntos 1 y 3, y lo que piden O-312 y O-295». **Si un PR posterior toca la cuenta de commits de `hud-plates` o el mínimo de D25,** se repiten los 2 mutantes.
+
+### 3. O-281, adelantado
+
+| Id | Antes | Ahora | Por qué | Se cierra con |
+|---|---|---|---|---|
+| O-281 | P3, en una 1.4.x (`:4524`) | **P3, antes del PR de la versión siguiente a la 1.4,** como O-306 (a) y (c) (`:4858`) | El mínimo de 10 frames por ronda decide por azar: AC-125 en móvil pasa entre el 15 y el 47 % de las veces (QA-122 §7). La 1.4 es la primera referencia de la salvaguarda (`:4509`), así que en la versión siguiente puede saltar sin causa | Los 4 puntos de QA-101 §9, como decía `:4524` |
+
+- **No frena la 1.4.** Con este run irían a «Límites conocidos» 5 tests (QA-122 §9). La lista que cuenta es la del run de la versión.
+- **Se acepta la lectura de QA:** AC-125 en móvil no es una regresión. Los fps son los mismos en los 3 runs (25,3 a 25,9), y la diferencia de rondas cortas cabe en el azar (p = 0,23).
+
+### 4. AC-206 en móvil (`camera-options.spec.ts:107`): se vigila, sin id
+- **Es un solo dato:** 50,5 de 60 s en la CI del #167, frente a 26,5 en las 2 anteriores, con su shard 1,26 veces más lento y una mediana de 1,03 en 164 tests. El PR no toca el test.
+- **Por qué importa:** en la CI del PR de la versión, un rojo cuenta contra ella, y ahí no vale la regla del rojo ajeno (`:4904`).
+- **La cota, fijada antes de medir:** el lead lee su duración en las 2 CI siguientes contra la v2, la del #150 y la siguiente que haya.
+  - **Si alguna pasa de 45 s** (75 % del tope) **o el test agota el tiempo,** se abre un id P2 en el bloque A, con un diagnóstico antes del PR de la versión. **Subir el tope no es la salida** (`:5155`).
+  - **Si las 2 quedan por debajo,** se cierra sin id.
+
+### 5. La lista de la versión, al día
+*Datos del lead, sin comprobar por producto. Están en la v2 (`d10f7d6`): el #162 (03:23Z) y el #166, el #158 rehecho (03:50Z). El scope `workflow` ya está.*
+
+| Qué | Espera a |
+|---|---|
+| El #167 | Que el lead lo fusione |
+| El #165 (A13), si no está ya en la v2: el lead no lo nombró | Que el lead lo fusione |
+| **[J]** El sí a las 40 llamadas de AC-277, y a repetir las que fallen sin respuesta | Jonattan |
+| La tanda de AC-277 (a) y (b) (B3) | Ese sí |
+| **[J]** A1 y A2: `sb_backup_ro` con su secreto, y la clave pública de age | Jonattan |
+| El #150 (AC-236), que ya trae los 3 `expect` de `add5a92` y corregirá `ci.yml:504-506` | A1, A2 y su QA |
+| AC-206 en móvil | Las 2 CI de §4 |
+| C1 a C10, el PR de la versión (`:5052`) | Todo lo anterior |
+
+**Lo de Jonattan es el camino crítico:** las 40 llamadas, y A1 con A2.
