@@ -6599,3 +6599,154 @@ Sigue en P3, 1.4.x, en el mismo PR. A los 4 puntos de `:6561-6564` se suman:
 ### 4. Antes de H1
 - **De producto no falta nada.** Lo que se decida después va al backlog y entra con H2, que solo cambia `.md` (`:6316`).
 - **H1 lleva el texto de `qa-artifacts/release-1-4/CHANGELOG-1.4.0.md`** con sus huecos, y los enlaces del final del CHANGELOG: `[Unreleased]`, `[1.4.0]` y `[1.3.1]`.
+
+## H1 de la 1.4.0 (#174): los huecos de H2, AC-281 (e) y O-332
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre H1 (`518abbf`, árbol `c82253d`). Producto ha leído los logs de `qa-artifacts/release-1-4/c2/` (run 48125610514) y `c3/`; lo demás es dato del lead, y el QA-REPORT de la versión aún no está escrito. El id lo pone producto y sigue a O-331. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Los textos de H2 están en `qa-artifacts/release-1-4/CHANGELOG-H2.md`:** los 4 son definitivos, con C6 ya dentro (§9).
+- **El `.json` de C4 entra en H2,** como única excepción a «solo `.md`» (§1).
+- **(b) no frena,** y el CHANGELOG tiene que decir más que la cifra (§2).
+- **AC-281 (e), aceptado** (§4). De los P0 de E21 solo queda AC-285.
+
+### 1. H2 puede llevar `docs/game/qa/gpu-report-1.4.0.json`
+La regla de `:6316` pasa a ser: **H2 solo cambia archivos `.md` y ese `.json`.** Cualquier otro archivo obliga a repetirlo todo, como antes.
+- **Por qué no cambia lo medido en H1:** la CI cuenta todo `docs/` como documentación, y ningún test ni el build lo leen (`scripts/ci/docs_only.py:6-8`). `test_docs_only.py:15` prueba justo un `.json` en `docs/`. Lo leerá `gpu-verdict.ts` en la versión siguiente, si se le pasa a mano.
+- **El repo es público, y producto ha buscado datos sensibles en el archivo que entra:** 0 coincidencias de `sk_`, `__session`, `user_`, `token`, `@gmail` y rutas de esta máquina.
+- **La comprobación de QA no da 0, y está bien.** Su `grep` incluye `eyJ` y encuentra 21 líneas. Son los adjuntos de los 21 tests, en base64, y solo llevan números de cadencia (dato del lead).
+- **No es el artefacto del run 48125610514 tal cual.** QA le quitó el correo de Jonattan y el diff del commit, que Playwright mete en los metadatos. Los tests, los errores, las estadísticas y el veredicto son los mismos (dato del lead). El informe anota las 2 sha256 y qué se quitó:
+  - el que entra en H2: `0796764baf53c2a8404cb4734689474f1a00705aeccb6c6258621ed3c680f93c`;
+  - el original: `2f0c129d752c9a0fb2c81db9f4d5805cf7973cae0166da87dddbed92fb3835fe`.
+
+### 2. (b) da 1,101: qué dice y qué no
+- **No hay regla que lo lea** (`:4778`), y no se pone ahora una después de ver el dato. La cota antigua era 1,10, y este la pasaría por una milésima. Por eso se dice y no se esconde.
+- **No se puede llamar ruido:** el A/A sale en banda (1,016), y en 4 de los 6 pares la 1.4 es más lenta.
+- **Tampoco se puede llamar regresión:** los pares van de 0,97 a 1,67, y el p95 de la propia 1.3.1 sube un 47 % del primer tercio al último. El job avisa: «no estables».
+- **El texto que había no lo contaba bien.** «1,101 veces» a secas no dice de qué es ni que la máquina se frenó. El nuevo dice las 2 cosas, y que no se sabe de quién es la diferencia.
+- **C6 gana valor y sigue sin ser puerta:** el A/B con la GPU AMD de QA es lo único que puede aclararlo antes de H2. Se recomienda mientras dura el ensayo de AC-285, si hay RAM y sin coincidir con otro Playwright. Si llega, se añade 1 frase a la línea de (b), salga lo que salga. Si no llega, no se espera.
+
+### 3. (d): los 6 son de la máquina, y ninguno es un rojo de verdad
+Cotejado en el log con la regla de `:4510`, la de las aserciones que no dependen del ritmo de frames:
+
+| Test | Qué cae | Qué hizo el juego |
+|---|---|---|
+| AC-119 | 364 ms al hundirse, con cota de 300. El test para ahí y no llega a medir la reaparición | La cámara vuelve y se queda en el barco |
+| AC-14 | La marca del destino, 99 ms como mucho, con cota de 50 | El barco se mueve en ≤ 328 ms, dentro de los 350 |
+| AC-125 con Espacio y con Esc, y AC-128 (a) | 4 rondas con 4 u 8 frames, y el test pide 10 | Intenciones, servidor y HUD, correctos en todas las rondas |
+| AC-125 en móvil | 1 ronda: el segundo toque llega a los 343 ms, con 300 ±40 | Lo mismo, correcto en las 8 rondas |
+
+- **13 verdes y 2 verificados en frames** son la referencia de la versión siguiente (`:4509`).
+- **La última frase de la línea se queda** y cuenta 4 pruebas, no 3: AC-128 (a) es de la misma familia de O-281 (`:4524`).
+
+### 4. AC-281 (e), aceptado
+La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la carga que pide la letra:
+
+| Qué | Medido | Cota |
+|---|---|---|
+| Memoria, final menos base | +0,44 MB | ≤ 15 MB |
+| Pendiente del minuto 5 al 10 | 0,03 MB/min | ≤ 1 |
+| Nodos del DOM | de 3 514 a 3 504 | ≤ 3 689 |
+| Escuchas | 420, sin cambios | ≤ 441 |
+| Geometrías y texturas | 33 y 9, sin cambios | ≤ +2 |
+| Commits de React | 2,36/s como mucho | ≤ 10/s |
+| Activaciones de cada poder | 9 y 9 | ≥ 5 |
+| Andanadas especiales | 170 | ≥ 40 |
+
+### 5. O-332
+
+| Id | QA | Producto | Quién y cuándo | Se cierra con |
+|---|---|---|---|---|
+| **O-332** · en móvil, la tienda dice que los poderes «se activan con 1 y 2» y que la munición «se carga con 3 y 4» (`Shop.tsx:414` y `:416`), y ahí no hay teclas | P3 | **P3, 1.4.x** | `game-ux` da el texto táctil y actualiza la lámina D142; dev, en el siguiente PR que toque `Shop.tsx` | En 390×844 y 844×390, con puntero táctil, los 2 rótulos no nombran teclas y dicen con qué botón se usa cada cosa: **Viento**, **Pólvora** y el de la munición. En escritorio no cambian. Un e2e lo lee en los 3 tamaños, y QA compara con la lámina |
+
+- **Por qué no frena:** los 3 botones llevan su nombre en pantalla, y nada se usa mal por leer el rótulo.
+- **Por qué es un hallazgo aunque la lámina esté aprobada:** Opciones ya sigue la regla contraria, y en táctil no habla de teclas (ART-DIRECTION §20.3). La lámina se equivocó, y el código la sigue bien.
+- **No va a «Límites conocidos»:** no es algo que falle, es un texto que sobra.
+
+### 6. Para el QA-REPORT de la versión
+- **El número QA-119 ya está usado:** es `QA-REPORT-2026-12-06-119.md`. El de la versión lleva el siguiente libre, 131 si nadie lo ha tomado.
+- **El #174 sustituye al #173 con el mismo árbol** (dato del lead). Para producto no cambia nada de lo decidido. El informe anota los 2 números y el motivo.
+
+### 7. (e) sobre H1, y lo que falta hasta el botón
+**`entry-staging` sale en verde en el intento 1,** contra staging con `518abbf` (`c2/entry-staging-job.log:206-229`, leído por producto):
+
+| Parte | Casa | Hotspot | Lectura |
+|---|---|---|---|
+| (e1) los 10 modelos en caché, p95 | 3 919 ms (dato) | **7 417 ms, con cota de 10 000** | Verde: es la puerta |
+| (e2) el barco propio en ≤ 500 ms | **19 de 20,** con mínimo 19 | 0 de 20, mediana 591 ms (dato) | Cumple justo: la que falta tardó 1 001 ms |
+| (e3) el Δ del p95, con tope de 517 | 318 ms | 291 ms | **NO VERIFICADO por cadencia:** 10,6 y 2,6 % del tiempo en frames de ≤ 34 ms, y la vara pide 90 |
+
+- **(e3) no se relanza y no frena** (`:4452`). Las 2 cifras quedan por debajo del tope, pero sin cadencia no son un veredicto, y el CHANGELOG no las presenta como tal.
+- **La cota de descarga de 1 020 000 B cumple su condición** con (e1) en verde (`:4458`). Los modelos pesan 1 015 807 B.
+- **Se midió con el Bergantín español,** el barco del usuario QA, y no con el Navío, que pesa más. El log lo avisa. El informe de la versión lo dice.
+- **El paso 5 de AC-289, sobre H1, se cumple:** (e1), en verde; (b), como dato; y (c), (d) y (e3), NO VERIFICADOS y declarados.
+
+**Producto da por revisado el texto de H2,** y no hace falta otra vuelta, si se cumplen las 4 cosas:
+1. las 4 líneas son las de `CHANGELOG-H2.md`, sin cambios;
+2. C6 no llega, o da uno de sus 2 primeros casos y se añade su frase con la cifra. El tercero vuelve a producto;
+3. `grep -c '\[\[' CHANGELOG.md` da 0;
+4. `git diff --name-only H1 H2` solo da `.md` y el `.json` de §1.
+
+**Lo que sigue necesitando a producto:**
+- la aceptación de AC-285, con los 4 registros y `comparar.py`;
+- la del QA-REPORT de la versión (C7), con la CI de H2 en verde a la primera;
+- cualquier rojo de verdad en H2, o un test por encima del 75 % de su tope.
+
+**O-331, punto 5: la causa está verificada en local.** El barco bajo el dedo es el del test anterior: 3 de 3 casos en 16 partes (QA-130 §6.2, ya al día). En la CI sigue siendo una inferencia. Las 2 comprobaciones que QA tenía en marcha han acabado y no contradicen el reporte.
+
+### 8. AC-285 (a) en 2 sesiones: vale
+*Lo decide producto el 2026-12-08, a pregunta del lead y antes de la segunda sesión, con `qa-artifacts/release-1-4/ensayo/registros/a.log` y `a-lectura.log`.*
+
+**La letra (`:3164`) pide qué se hace y cómo queda la fila, no que sea en una sola sesión.** Lo que cuenta es la lectura tras ≥ 15 s fuera, con su commit.
+- **La primera sesión cumple su parte:** entra con todo lo del paso 0 y con la bienvenida, y compra el lote (de 993 a 693 de oro, de 20 a 40 calibradas).
+- **La lectura posterior cuadra:** 678 de oro, 2 230 de XP y `{ wind: 1, powder: 1, calibrated: 38, light: 20 }`, sin otra bienvenida. El hundimiento cuesta oro y no cargas, como dice la regla.
+- **El registro de la primera sesión se queda como está, en rojo.** El informe cuenta las 2 sesiones y por qué.
+
+**2 condiciones:**
+1. **La segunda sesión empieza donde acabó la primera.** `comparar.py` junta las 2 (línea 9) y no lo comprueba. Se le suma 1 línea: lo leído al entrar en `a2` es igual a `a-lectura`, en el oro, la XP, los barcos, las familias y el `stock`, con `starter` en `false`. Sin ella, una pérdida entre las 2 no se vería.
+2. **Si la segunda no acaba en `{ wind: 0, powder: 1, calibrated: 37, light: 20 }`,** por ejemplo por una andanada de más, vuelve a producto antes de desplegar el puente.
+
+### 9. C6: la 1.4 cuesta un 8 % más por frame en la GPU AMD. No frena, y se abre O-333
+*Lo decide producto el 2026-12-08, a pregunta del lead y antes de H2, con `qa-artifacts/release-1-4/c6/informe.md`, `c6.sh`, `scripts/ci/ac90-relative.ts` y la regla que QA escribió antes de medir (`c6/REGLA.md`). Es su tercer caso. Sustituye a la lectura de §2, donde no se podía decir de quién era la diferencia, y al punto 2 de la lista de §7.*
+
+**Decisión: no frena la 1.4.0.** Es una subida real del juego, se declara con su cifra en el CHANGELOG, y su causa se busca antes de la versión siguiente.
+
+| | La 1.3.1 | H1 | Cociente |
+|---|---|---|---|
+| p95 del trabajo por frame, mediana de los 6 pares A/B | 3,66 ms | 3,99 ms | **1,084,** de 1,058 a 1,205 |
+| p50, ídem | 2,29 ms | 2,39 ms | 1,04 |
+| fps | 60 | 60 | — |
+
+**Por qué es del juego y no de la máquina:** el A/A da 1,020, la estabilidad es de 1,007, y la 1.4 es más lenta en los 6 pares. El runner de macOS apuntaba a lo mismo (1,101), aunque sin estabilidad.
+
+**Por qué no frena, con la letra:**
+- **AC-281 (c)** pide un p95 ≤ 1,10 veces el de la 1.3 en la misma máquina (`:3158`). La única medida estable da 1,084. Sigue siendo informativo, por decisión de Jonattan (`:4892`): esto no lo pasa a APROBADO, pero tampoco incumple su cota.
+- **AC-90** pide ≥ 58 fps y un p95 ≤ 7 ms, en el M4 Pro (`:1193`). Los 7 ms no se trasladan a otro equipo, así que AC-90 sigue sin veredicto. Como orientación, aquí da 60 fps y 3,99 ms.
+- **Lo que nota el jugador a 60 fps:** nada. Son 0,33 ms de los 16,7 de cada frame. En un equipo que ya va justo podría notarse (HIPÓTESIS, sin medir), y el CHANGELOG lo dice.
+
+**Lo que C6 no mide:** la escena es la de AC-197, **sin poderes ni munición especial** (`ac90-relative.ts:84` no pasa `powers`). La subida está en el juego con los pertrechos sin usar, y el tiempo por frame con ellos activos no está medido en ningún sitio. Los draw calls y los triángulos con poderes sí (AC-281 a).
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-333** · la 1.4 gasta un 8 % más de p95 por frame que la 1.3.1, sin causa conocida | **P2, 1.4.x: antes del PR de la versión siguiente** | dev busca la causa; QA mide | Los 4 puntos de abajo |
+
+**Por qué P2 y con plazo:** la comparación siempre es con la versión anterior. Si la siguiente se mide solo contra la 1.4.0, este 8 % queda dentro de la base y nadie lo vuelve a ver.
+
+1. **La causa, con evidencia y sus 5 porqués.** De lo más barato a lo más caro:
+   - **las trazas de C6** (`c6/ac90/1/`, 30 bloques): en qué tarea de cada frame se van los 0,33 ms, entre el `requestAnimationFrame`, el estilo y el layout, la pintura y la recolección de memoria. **No se borran hasta cerrar O-333;**
+   - **una bisección** entre la 1.3.1 y H1, con el mismo guion y en la AMD. El #174 lleva 1 commit por PR, así que basta con los que tocan `src/client` y `src/components`;
+   - **un perfil de CPU** del commit que salga, porque las trazas no dan funciones.
+2. **El arreglo, o la aceptación de producto** con la causa y su coste delante. Con arreglo: A/B ≤ 1,05 frente a `v1.3.1` en la AMD, con el A/A en banda, estable y 1 sola medida.
+3. **La medida que falta:** H1 con los poderes y la munición especial de la escena frente a H1 sin ellos, en la AMD. Es un dato, y producto decide con él si hace falta una cota.
+4. **El PR de la versión siguiente compara también con `v1.3.1`,** no solo con la 1.4.0. El job ya admite otra base (`BASELINE`).
+
+**Hipótesis para empezar, sin comprobar ninguna:**
+- las 4 ranuras nuevas del HUD y su refresco;
+- la fila de poderes de las placas, en cada barco;
+- el cálculo del tinte y del halo de cada barco en cada frame, aunque nadie lleve un poder (`runtime.ts:1795-1796`).
+
+**Una pista:** el p95 sube un 8 % y el p50, un 4. Apunta más a un trabajo que cae en algunos frames que a uno repartido en todos (HIPÓTESIS).
+
+**Para H2 y el botón:**
+- **Cambian 2 líneas de `CHANGELOG-H2.md`, la `:41` y la `:42`.** La `:41` decía que no hay ninguna medida con una tarjeta real, y ahora la hay, en un solo equipo. Producto da por revisado el texto con los puntos 1, 3 y 4 de §7.
+- **El texto del PR** lleva los 2 A/B: 1,101 en el runner y 1,084 en la AMD.
+- **En C9, el lead se lo dice a Jonattan antes del botón,** junto al riesgo y la vuelta atrás: «La 1.4 le da al navegador un 8 % más de trabajo en las imágenes más costosas. A 60 fps no se nota, y todavía no sabemos la causa». Es un dato para decidir, no una pregunta.
