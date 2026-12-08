@@ -36,6 +36,9 @@ async function startWatch(page: Page): Promise<void> {
   });
 }
 
+// Los frames que lleva vigilados, sin parar la vigilancia
+const watchFrames = (page: Page) => page.evaluate(() => (window as unknown as { __e18Watch: { frames: unknown[] } }).__e18Watch.frames.length);
+
 const stopWatch = (page: Page) =>
   page.evaluate(() => {
     const w = (window as unknown as { __e18Watch: { on: boolean; frames: { inside: boolean; mode: string }[] } }).__e18Watch;
@@ -123,11 +126,15 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
     await startWatch(page);
     const v0 = await view(page);
     // El cierre de cada gesto: la cámara siguió al barco en todos los frames, los moveTo que dio el gesto, 0 viewAt y sin la
-    // interfaz de la vista libre. El log da lo que costó cada toque, para leer la máquina (O-323)
+    // interfaz de la vista libre. El log da lo que costó cada toque, para leer la máquina (O-323). El gesto más corto, el del
+    // minimapa (12 toques), acaba en la CI con 27-32 frames: antes de asertar, la vigilancia sigue, por condición y con su
+    // tope, hasta pasar de 30, y los frames de más pasan por las mismas aserciones
     const finish = async (label: string, moveTos: number) => {
+      const atGestureEnd = await watchFrames(page);
+      await expect.poll(() => watchFrames(page), { message: `AC-206 ${label}: la vigilancia de la cámara pasa de 30 frames`, timeout: 10_000, intervals: [100] }).toBeGreaterThan(30);
       const watch = await stopWatch(page);
       const sum = times.reduce((x, y) => x + y, 0);
-      console.log(`AC-206 ${label} móvil: ${watch.frames} frames · ${watch.outside} con el barco fuera del 10 % central · ${watch.notFollow} sin seguimiento · ${times.length} toques por CDP en ${sum} ms (${times.length ? Math.round(sum / times.length) : 0} ms por toque)`);
+      console.log(`AC-206 ${label} móvil: ${watch.frames} frames (${atGestureEnd} al acabar el gesto) · ${watch.outside} con el barco fuera del 10 % central · ${watch.notFollow} sin seguimiento · ${times.length} toques por CDP en ${sum} ms (${times.length ? Math.round(sum / times.length) : 0} ms por toque)`);
       expect(watch.frames).toBeGreaterThan(30);
       expect({ outside: watch.outside, notFollow: watch.notFollow }).toEqual({ outside: 0, notFollow: 0 });
       expect(sentOf(net, C2S.moveTo)).toHaveLength(moveTos);
