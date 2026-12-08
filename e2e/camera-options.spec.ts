@@ -15,13 +15,14 @@ const sentOf = (net: ReturnType<typeof trackSocket>, name: string) => intents(ne
 const view = (page: Page) =>
   page.evaluate(() => {
     const rt = window.__SEA_BATTLE__!.runtime();
-    return { mode: rt.freeView.mode, centered: rt.freeView.centered, x: rt.focusX, z: rt.focusZ, ppm: rt.ppm, w: rt.viewW, h: rt.viewH };
+    return { mode: rt.freeView.mode, centered: rt.freeView.centered, x: rt.focusX, z: rt.focusZ, ppm: rt.ppm, sinT: rt.sinT, w: rt.viewW, h: rt.viewH };
   });
 
-// Cada frame, desde ahora hasta stopWatch: si el barco propio está en el 10 % central (AC-23) y el modo de la vista
+// Cada frame, desde ahora hasta stopWatch: dónde está el barco propio, si está en el 10 % central (AC-23) y el modo de la vista
+type WatchFrame = { inside: boolean; mode: string; x: number; z: number };
 async function startWatch(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const w = { on: true, frames: [] as { inside: boolean; mode: string }[] };
+    const w = { on: true, frames: [] as WatchFrame[] };
     (window as unknown as { __e18Watch: typeof w }).__e18Watch = w;
     const tick = () => {
       if (!w.on) return;
@@ -29,19 +30,31 @@ async function startWatch(page: Page): Promise<void> {
       const s = dbg.me() as { x: number; z: number } | null;
       const p = s && dbg.runtime().project(s.x, s.z);
       const inside = !!p && Math.abs(p.sx - innerWidth / 2) <= 0.05 * innerWidth && Math.abs(p.sy - innerHeight / 2) <= 0.05 * innerHeight;
-      w.frames.push({ inside, mode: dbg.runtime().freeView.mode });
+      w.frames.push({ inside, mode: dbg.runtime().freeView.mode, x: s?.x ?? NaN, z: s?.z ?? NaN });
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
 }
 
-const stopWatch = (page: Page) =>
-  page.evaluate(() => {
-    const w = (window as unknown as { __e18Watch: { on: boolean; frames: { inside: boolean; mode: string }[] } }).__e18Watch;
-    w.on = false;
-    return { frames: w.frames.length, outside: w.frames.filter((f) => !f.inside).length, notFollow: w.frames.filter((f) => f.mode !== 'follow').length };
-  });
+// Lo vigilado hasta ahora, sin parar la vigilancia: los frames, en cuántos navegaba el barco y en cuántos falló la cámara, y
+// dónde estaba el barco en el último
+const readWatch = (page: Page, stop = false) =>
+  page.evaluate((off) => {
+    const w = (window as unknown as { __e18Watch: { on: boolean; frames: WatchFrame[] } }).__e18Watch;
+    if (off) w.on = false;
+    const last = w.frames[w.frames.length - 1];
+    return {
+      frames: w.frames.length,
+      sailing: w.frames.filter((f, i) => i > 0 && Math.hypot(f.x - w.frames[i - 1].x, f.z - w.frames[i - 1].z) > 0.01).length,
+      outside: w.frames.filter((f) => !f.inside).length,
+      notFollow: w.frames.filter((f) => f.mode !== 'follow').length,
+      x: last?.x ?? NaN,
+      z: last?.z ?? NaN
+    };
+  }, stop);
+
+const stopWatch = (page: Page) => readWatch(page, true);
 
 // El punto del mundo bajo un punto de la pantalla, con la cámara de este frame
 const worldAt = (page: Page, x: number, y: number) =>
@@ -104,20 +117,83 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
     await expectNoFreeViewUi(page);
   });
 
-  test('AC-206 @mobile en 390×844 con toques reales: un dedo que arrastra navega al soltar, dos dedos solo hacen zoom, el minimapa no mueve, 0 viewAt', async ({ page }) => {
+  // O-323 (producto, 2026-12-08; BACKLOG, «O-323»): era 1 test con los 3 gestos, y en las máquinas lentas de la CI tardaba
+  // 44-50 s de sus 60. Cada toque por CDP cuesta unos 3 frames de la página, y con el WebGL por CPU (llvmpipe) a la mitad de
+  // ritmo, los ~48 toques pasaban de ~0,4 a ~0,9 s (qa-artifacts/o323). Ahora es 1 test por gesto, como A12: cada uno entra con
+  // su página, vigila la cámara de principio a fin y cierra con las aserciones de siempre (0 viewAt, los moveTo del test y sin
+  // la interfaz de la vista libre).
+  // O-330 (producto, 2026-12-08; BACKLOG, «O-330»): una cámara clavada también deja en el centro a un barco parado, así que cada
+  // parte aserta que el barco recorre MIN_EDGES veces la distancia del centro al borde de la caja central, en la dirección en
+  // que navega. Se mide desde el gesto en (b) y (c), que empiezan con el barco ya navegando, y desde que se suelta en (a), que
+  // empieza parado para que el punto bajo el dedo no se mueva durante el arrastre
+  const MIN_EDGES = 1.5;
+  async function mobileCentered(page: Page) {
     const net = trackSocket(page);
     await enterGame(page);
     expect((await view(page)).centered).toBe(true);
     const cdp = await page.context().newCDPSession(page);
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
-      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const times: number[] = [];
+    const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) => {
+      const t = Date.now();
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+      times.push(Date.now() - t);
+    };
     await startWatch(page);
     const v0 = await view(page);
+    let start: Point = { x: NaN, z: NaN };
+    const markStart = async () => { start = await readWatch(page); };
+    // Cuánto ha navegado desde markStart: en metros y en veces la distancia del centro al borde de la caja, con el zoom de la
+    // entrada (el de (b) acerca la vista, y el borde queda a menos metros)
+    const sailed = (w: Point) => {
+      const [dx, dz] = [w.x - start.x, w.z - start.z];
+      return { m: Math.hypot(dx, dz), edges: Math.max((Math.abs(dx) * v0.ppm) / (0.05 * v0.w), (Math.abs(dz) * v0.sinT * v0.ppm) / (0.05 * v0.h)) };
+    };
+    // Zarpa con un toque en el agua, en el punto donde suelta (a), y espera a que el barco avance 1 m. Debajo no puede haber un
+    // barco: el toque lo seleccionaría (O-155)
+    const sail = async () => {
+      const [x, y] = [v0.w / 2 - 100, v0.h / 2 + 120];
+      await expect.poll(() => page.evaluate(([px, py]) => window.__SEA_BATTLE__!.runtime().pick(px, py, true), [x, y] as const), { message: 'AC-206 móvil: agua bajo el toque de zarpar', timeout: 15_000 }).toBeNull();
+      const from = (await me(page))!;
+      await touch('touchStart', [[x, y]]);
+      await touch('touchEnd', []);
+      await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - from.x, s.z - from.z) > 1, 10_000, 100);
+      expect(sentOf(net, C2S.moveTo)).toHaveLength(1);
+      await markStart();
+    };
+    // El cierre de cada gesto: la cámara siguió al barco en todos los frames, los moveTo del test, 0 viewAt y sin la
+    // interfaz de la vista libre. El log da lo que costó cada toque, para leer la máquina (O-323). El gesto más corto, el del
+    // minimapa (12 toques), acaba en la CI con 27-32 frames: antes de asertar, la vigilancia sigue, por condición y con su
+    // tope, hasta pasar de 30 y hasta que el barco recorra lo suyo, y los frames de más pasan por las mismas aserciones
+    const finish = async (label: string, moveTos: number) => {
+      const end = await readWatch(page);
+      const poll = { timeout: 10_000, intervals: [100] };
+      const t0 = Date.now();
+      await expect.poll(async () => (await readWatch(page)).frames, { message: `AC-206 ${label}: la vigilancia de la cámara pasa de 30 frames`, ...poll }).toBeGreaterThan(30);
+      const t1 = Date.now();
+      await expect.poll(async () => sailed(await readWatch(page)).edges, { message: `AC-206 ${label}: lo que navega el barco, en veces del centro al borde de la caja central`, ...poll }).toBeGreaterThanOrEqual(MIN_EDGES);
+      const t2 = Date.now();
+      const watch = await stopWatch(page);
+      const run = sailed(watch);
+      const sum = times.reduce((x, y) => x + y, 0);
+      console.log(`AC-206 ${label} móvil: ${watch.frames} frames (${end.frames} al acabar el gesto) · ${watch.outside} con el barco fuera del 10 % central · ${watch.notFollow} sin seguimiento · ${times.length} toques por CDP en ${sum} ms (${times.length ? Math.round(sum / times.length) : 0} ms por toque)`);
+      console.log(`AC-206 ${label} navegando: ${watch.sailing} frames · ${run.m.toFixed(1)} m, ${run.edges.toFixed(2)} veces del centro al borde (${sailed(end).edges.toFixed(2)} al acabar el gesto) · espera de los frames ${t1 - t0} ms · espera de los metros ${t2 - t1} ms`);
+      expect(watch.frames).toBeGreaterThan(30);
+      expect(run.edges).toBeGreaterThanOrEqual(MIN_EDGES);
+      expect({ outside: watch.outside, notFollow: watch.notFollow }).toEqual({ outside: 0, notFollow: 0 });
+      expect(sentOf(net, C2S.moveTo)).toHaveLength(moveTos);
+      expect(sentOf(net, C2S.viewAt)).toHaveLength(0);
+      await expectNoFreeViewUi(page);
+    };
+    // El punto de los gestos de un dedo y de dos, el de siempre
+    return { net, touch, markStart, sail, finish, at: [v0.w / 2 + 100, v0.h / 2 + 120] as [number, number] };
+  }
 
+  test('AC-206 @mobile en 390×844 con toques reales (a): un dedo que arrastra navega al soltar, 0 viewAt', async ({ page }) => {
+    const { net, touch, markStart, finish, at: [x, y] } = await mobileCentered(page);
     // (a) un dedo, 200 px
-    const [x, y] = [v0.w / 2 + 100, v0.h / 2 + 120];
     await touch('touchStart', [[x, y]]);
     for (let i = 1; i <= 20; i++) await touch('touchMove', [[x - i * 10, y]]);
+    await markStart();
     const aimed = (await worldAt(page, x - 200, y))!;
     await touch('touchEnd', []);
     await waitFor(async () => sentOf(net, C2S.moveTo).length, (n) => n >= 1, 3000, 50);
@@ -127,15 +203,25 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
     console.log(`AC-206 a móvil: ${moves.length} moveTo a ${dest?.x.toFixed(1)}, ${dest?.z.toFixed(1)} (bajo el dedo al soltar ${aimed.x.toFixed(1)}, ${aimed.z.toFixed(1)})`);
     expect(moves).toHaveLength(1);
     expect(Math.hypot(dest.x - aimed.x, dest.z - aimed.z)).toBeLessThanOrEqual(3);
+    await finish('(a)', 1);
+  });
 
-    // Dos dedos: zoom (AC-116), sin moveTo
+  test('AC-206 @mobile en 390×844 con toques reales (b): dos dedos solo hacen zoom, sin otro moveTo, 0 viewAt', async ({ page }) => {
+    const { touch, sail, finish, at: [x, y] } = await mobileCentered(page);
+    await sail();
+    // Dos dedos: zoom (AC-116), sin otro moveTo
     const zoom0 = (await view(page)).ppm;
     await touch('touchStart', [[x - 40, y], [x + 40, y]]);
     for (let i = 1; i <= 12; i++) await touch('touchMove', [[x - 40 - i * 8, y], [x + 40 + i * 8, y]]);
     await touch('touchEnd', []);
     await page.waitForTimeout(400);
     expect((await view(page)).ppm).not.toBeCloseTo(zoom0, 2);
+    await finish('(b)', 1);
+  });
 
+  test('AC-206 @mobile en 390×844 con toques reales (c): el minimapa no mueve, sin otro moveTo, 0 viewAt', async ({ page }) => {
+    const { touch, sail, finish } = await mobileCentered(page);
+    await sail();
     // (c) toque y arrastre en el minimapa
     const m1 = await minimapPoint(page, { x: 300, z: -300 });
     const m2 = await minimapPoint(page, { x: -300, z: 300 });
@@ -145,14 +231,7 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
     for (let i = 1; i <= 8; i++) await touch('touchMove', [[m1.x + ((m2.x - m1.x) * i) / 8, m1.y + ((m2.y - m1.y) * i) / 8]]);
     await touch('touchEnd', []);
     await page.waitForTimeout(500);
-
-    const watch = await stopWatch(page);
-    console.log(`AC-206 móvil: ${watch.frames} frames · ${watch.outside} con el barco fuera del 10 % central · ${watch.notFollow} sin seguimiento`);
-    expect(watch.frames).toBeGreaterThan(30);
-    expect({ outside: watch.outside, notFollow: watch.notFollow }).toEqual({ outside: 0, notFollow: 0 });
-    expect(sentOf(net, C2S.moveTo)).toHaveLength(1);
-    expect(sentOf(net, C2S.viewAt)).toHaveLength(0);
-    await expectNoFreeViewUi(page);
+    await finish('(c)', 1);
   });
 });
 
