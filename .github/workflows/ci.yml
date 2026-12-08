@@ -593,9 +593,12 @@ jobs:
   # los 3 flags de Metal de AC-204 (d) (GPU_ARGS de playwright.config.ts en darwin) y aunque la sonda dé paravirtual: no
   # depende de gpu-probe. Cada test escribe en el log su cadencia (e2e/gpu-cadence.ts, con el registro de rAF de
   # e2e/cadence.ts), y gpu-verdict.ts da el veredicto de cada uno con la vara única de O-280 (≥ 90 % del tiempo en frames
-  # de ≤ 34 ms): verde; rojo sin la vara, NO VERIFICADO por cadencia (no tumba el job); rojo con la vara, rojo de verdad (lo
-  # tumba). El resumen da la 1.ª línea de cada aserción que cae en cada uno, una por línea (O-305; la salvaguarda de §5 de
-  # «Decisiones de Jonattan del 2026-11-30»). No es puerta de la
+  # de ≤ 34 ms). Si pasa, verde; con una anotación «NO VERIFICADA» (O-312), verificado en frames si es una cota en ms con su
+  # regla en frames asertada, y si no, NO VERIFICADO por anotación (no tumba el job). Si no sale como se esperaba: sin
+  # cadencia medida, rojo sin cadencia; con la vara, rojo de verdad; sin la vara, NO VERIFICADO por cadencia (no tumba el
+  # job) solo si es un `failed`. Si agota su tiempo o se interrumpe, rojo también sin la vara (O-322; en qué se fue el
+  # tiempo lo lee QA). Los rojos tumban el job. El resumen da la 1.ª línea de cada aserción que cae en cada uno, una por
+  # línea (O-305; la salvaguarda de §5 de «Decisiones de Jonattan del 2026-11-30»). No es puerta de la
   # versión: sin medida, (d) sigue NO VERIFICADO (AC-289, paso 5). Sin reintentos, para que cada veredicto sea el de su
   # corrida. Sin secretos: los @gpu son de invitado y el build lleva la clave de Clerk ficticia. En el PR de la versión, y
   # a mano con mac=gpu (solo este job, su run de prueba) o mac=all. Si pasa de 30 min, vuelve a producto
