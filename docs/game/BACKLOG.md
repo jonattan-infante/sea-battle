@@ -6124,3 +6124,59 @@ Los puntos (a), (b) y (c) de O-312 no cambian. Si D25 sale rojo o `timedOut` en 
   - **[J]** el sí a las 40 llamadas de AC-277, y la tanda (B3);
   - **[J]** A1 y A2, y después el #168 con su QA;
   - **A14 (O-323).**
+
+## Sin acceso a prod: AC-236 sale de la 1.4, y lo que protege la fila `v: 4`
+*Lo decide producto el 2026-12-08, a pregunta del lead, con la decisión de Jonattan de hoy, que el lead cita textual: «No puedes tocar la db de prod» y, a la pregunta de si mantenía la copia con un usuario de solo lectura, «No, sin acceso a prod». **Sustituye a su decisión del 2026-11-30 sobre AC-236 (`:4464`)** y al triaje de QA-123 (PR #168, `f7ec54b`), que no llegó a subirse. Datos del lead, sin comprobar por producto: el #168 y el #150 se cerraron sin fusionar, en la v2 y en `main` no hay nada de la copia, y el environment `production` no tiene el secreto. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **AC-236 sale de la 1.4 tal como está escrita,** y con ella O-317, O-318, O-319, O-324, O-325, A1, A2, B2, C10 y la prueba de la clave. Ninguna versión pide ya copia de prod. **El paso 9 de AC-289 pasa a ser AC-291.**
+- **Lo que protege la fila sin tocar prod son 3 cosas:** las pruebas de lectura y escritura, que la 1.4 no toque lo que no entiende y la vuelta atrás al puente. Las 2 últimas ya tienen evidencia suficiente. **A la primera le falta una prueba cruzada con filas de todos los formatos publicados: AC-291, P1 de la 1.4 (A15).**
+- **Los 3 `expect` y el comentario de `ci.yml` van en la 1.4,** en el PR pequeño aparte que propone el lead (A16), antes del PR de la versión.
+- **El riesgo, en llano para Jonattan,** va en §4.
+
+### 1. Lo que sale
+
+| Qué | Antes | Ahora |
+|---|---|---|
+| **AC-236** (`:2992`; letra en `:4462-4482`) | Puerta P0 de la 1.4 | **Retirada de la 1.4.** Su texto se queda como histórico. Si algún día vuelve una copia de prod, empieza de cero en producto, con una decisión nueva de Jonattan y con O-317 a O-319, O-324 y O-325 como requisitos de partida |
+| **O-317, O-318, O-319, O-324 y O-325** (QA-123) | P1 y P2, en el #168 | **Cerrados sin arreglo:** su código no entra. No queda nada expuesto: el job no corrió nunca contra prod y no hay secreto (dato del lead) |
+| **A1 y A2** (`:5030-5031`), **B2** (`:5048`) y **la prueba de la clave** | De Jonattan, en el camino crítico | **Fuera.** El camino crítico de `:5067` pierde la rama A1-A2 → B2 |
+| **C9** (`:5064`) | El botón, con la copia | **El botón de prod, sin copia:** el job de prod despliega como con la 1.3.1 |
+| **C10** (`:5065`) | Descifrar el volcado | **Fuera** |
+| **AC-289, paso 9** (`:3172`) | La copia de AC-236 | **AC-291 APROBADO por QA y aceptado por producto** (§3). Los otros 9 pasos no cambian |
+| **AC-182 (a)** (`:492`) | La copia de la 1.1, por la llave SSH | **No cambia:** es histórico de la 1.1 y se cumplió entonces. No se aplica a la 1.4 ni a ninguna versión posterior |
+
+### 2. Qué protege el progreso sin tocar prod
+**Premisa:** la 1.4 no migra en bloque. Solo reescribe la fila de quien entra y juega, y la de quien no entra queda igual byte a byte (AC-219, `persistence-rollback.test.ts:252-253`). Un fallo nunca alcanza todas las filas de golpe.
+
+*Tests leídos en el checkout `sea-battle-e2e`, en `f7ec54b`: 4 commits de la copia sobre la v2 `eb8fa08` (QA-123, `:26`). HIPÓTESIS: esos 4 commits no tocan estos tests. dev lo confirma en la v2 con A15.*
+
+| Eje | Qué podría pasar | Lo que ya hay | ¿Basta? |
+|---|---|---|---|
+| **A. La 1.4 lee una fila vieja y la escribe en `v: 4`** | Que la lea bien y la guarde mal: el jugador pierde oro, XP, barcos, niveles o familia, sin vuelta atrás | Filas sueltas: `progress.test.ts:105` (v: 1 y v: 2, 3 filas), `:119` y `:136` (la v: 3 de AC-218); Jest+socket con Postgres en `persistence-rollback.test.ts:160-241` y `:437` (una v: 3 de la 1.2.1). La propiedad de `progress-compat-1.3.x.test.ts:68` (2 000 partidas) **parte de progresos de la 1.4,** no de filas de versiones anteriores | **No.** Falta lo que la 1.4 hará de verdad en prod: miles de filas `v: 1` a `v: 3` al azar, por la 1.4 y de vuelta. Es **AC-291 (a)** |
+| **B. La 1.4 no entiende una fila** | Que la pise, o que la escriba al salir el jugador | AC-282 (c): 50 casos en el lector, los mismos que rechaza el puente (`progress-e21.test.ts:45`; `progress-compat-1.3.x.test.ts:92`, con 3 000 filas). Jest+socket con Postgres con 17 filas rechazadas: aviso «No podemos cargar tu progreso ahora mismo», no entra, y tras `flushProgress` la fila queda igual byte a byte (`persistence-rollback.test.ts:301-332`). AC-131 con la BD parada (`persistence-failures.test.ts:133`) | **Sí.** Por el socket solo pasa 1 caso de la `v: 4` (`:304`), y se suman 3 en el mismo PR porque cuestan poco: **AC-291 (b)** |
+| **C. Volver a la 1.3.1 después de publicar** | Que la 1.3.1 no lea lo que escribió la 1.4 | AC-284 aceptado: el puente lee la `v: 4` y la reescribe con el mismo `stock` (`progress-compat-1.3.x.test.ts:68`; `progress-v4-bridge.test.ts:17-154`). El puente está en prod (C8, QA-93, `24d6ace`) | **Sí,** con el ensayo de AC-285 en staging (C5, paso 7 de AC-289), que sigue siendo puerta |
+| **D. Después del deploy** | No enterarse de que hay jugadores con el aviso | Nada, sin leer la BD | **Recomendado, no puerta:** Jonattan entra con su cuenta y ve su oro, sus barcos, sus mejoras y su familia como antes. El contador de O-326 queda para la 1.4.x |
+
+### 3. AC-291 y O-326
+- **AC-291 — La fila de cada formato publicado pasa por la 1.4 sin perder nada** (**P1 de la 1.4, bloque A, A15;** dev, y QA con una lectura corta) — (a) Dadas ≥ 2 000 filas válidas por formato (`v: 1`, `v: 2`, `v: 3` y la `v: 4` que escribe el puente), generadas con semilla fija y escritas por el escritor congelado de su versión donde lo hay (`server/__tests__/fixtures/progress-1.0.3.ts`, `-1.2.0`, `-1.2.1`, `-1.3.0` y `-1.3.x`; si no, con `rowV1` y `rowV2`), que entre todas cubren cada conjunto de barcos con la Balandra, cada nivel de 1 a 3 en cada eje, el oro y la XP en 0, en el tope y al azar, y cada combinación de familias con cada familia en uso posible; cuando la 1.4 lee cada fila, la escribe y vuelve a leer lo escrito; entonces (1) la 1.4 las acepta todas; (2) lo escrito es `v: 4`; (3) lo releído tiene el mismo oro, XP, barcos con sus 3 niveles, barco activo, familias y familia en uso que la fila de partida, con los pertrechos de bienvenida si venía de `v: 1` a `v: 3`, y con el mismo `stock` si venía de `v: 4`; (4) el puente congelado acepta lo escrito y lee el mismo progreso; (5) escribir otra vez lo releído da la misma fila, byte a byte. (b) A la tabla de `persistence-rollback.test.ts:303` se suman 3 casos de `AC282C`: una `v: 3` con `stock`, un `stock` con 17 claves y uno con un valor −1, con el mismo resultado que los demás. **Verificación:** unitario con semilla fija, en `verify`, que imprime los recuentos por formato y comprueba que cada caso de la cobertura sale al menos 1 vez; Jest+socket con Postgres para (b). Caen 4 mutantes del escritor de la 1.4: el que omite un barco que no es el activo, el que escribe `xp: 0`, el que escribe `families: []` y el que baja un nivel. QA lee el diff, corre los mutantes y lee los recuentos. La CI sale en verde a la primera.
+  - **Si falla con alguna fila, es un P0 de la 1.4:** sería un jugador real perdiendo progreso. Vuelve a producto antes de arreglar nada.
+- **O-326 — Sin leer la BD, nadie sabe cuántos jugadores ven «No podemos cargar tu progreso»** (**P2, 1.4.x;** no entra en la 1.4) — Un contador en `/healthz` de las lecturas rechazadas desde el arranque: solo el número, sin ningún dato de jugador. Se cierra con un Jest+socket: una fila rechazada sube el contador en 1, y una aceptada no. **Por qué no en la 1.4:** con una fila rechazada no se pierde nada (eje B), y sumar una función al final de la versión arriesga más de lo que aporta.
+
+### 4. El riesgo que queda, para Jonattan antes del botón
+> Sin copia de prod, si la 1.4 guardara mal el progreso de un jugador al entrar a jugar (oro, barcos, mejoras o familia), ese progreso no se podría recuperar, y volver a la 1.3.1 no lo arregla. Las pruebas lo comprueban con miles de filas de todos los formatos que ha usado el juego, pero no con las filas reales de prod, que nadie mira. Si la 1.4 no entiende una fila, no la toca: el jugador ve un aviso, y volver a la 1.3.1 se la devuelve tal como estaba.
+
+### 5. Los 3 `expect` y el comentario de `ci.yml`: en la 1.4 (A16)
+- **En la 1.4, en el PR pequeño aparte que propone el lead,** con esos 2 commits y antes del PR de la versión. Sustituye a «van en el #150» de `:5128` y `:5209`, y al punto de `:6122`.
+- **Por qué en la 1.4:** protegen veredictos de esta versión. Q1, que una oficial mala de AC-142 nunca salga en verde en C3; Q4, que el job `stress` no use secretos (O-268 b); y m12, que nada dependa de AC-235 (b), que es informativo. Son 3 líneas de test.
+- **P2 de la 1.4, bloque A.** Se cierra así: QA lee el diff, m12, Q1 y Q4 caen por aserción y W8 sigue cayendo, y la CI sale en verde a la primera. Sin pasada completa.
+
+### 6. La lista de la versión
+*Datos del lead, sin comprobar por producto. Sustituye a la lista de `:6119-6126`.*
+- **Sale:** A1, A2, B2 y C10. C9 queda como el botón sin copia.
+- **Falta antes del PR de la versión:**
+  - **[J]** el sí a las 40 llamadas de AC-277, y la tanda (B3);
+  - **A14** (O-323);
+  - **A15** (AC-291);
+  - **A16** (los 3 `expect` y el comentario de `ci.yml`).
+- **Después, C1 a C9,** con C5 (el ensayo de AC-285) como puerta. De Jonattan quedan, que producto sepa, el sí de B3 y el botón.
