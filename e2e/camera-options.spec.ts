@@ -104,18 +104,43 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
     await expectNoFreeViewUi(page);
   });
 
-  test('AC-206 @mobile en 390×844 con toques reales: un dedo que arrastra navega al soltar, dos dedos solo hacen zoom, el minimapa no mueve, 0 viewAt', async ({ page }) => {
+  // O-323 (producto, 2026-12-08; BACKLOG, «O-323»): era 1 test con los 3 gestos, y en las máquinas lentas de la CI tardaba
+  // 44-50 s de sus 60. Cada toque por CDP cuesta unos 3 frames de la página, y con el WebGL por CPU (llvmpipe) a la mitad de
+  // ritmo, los ~48 toques pasaban de ~0,4 a ~0,9 s (qa-artifacts/o323). Ahora es 1 test por gesto, como A12: cada uno entra con
+  // su página, vigila la cámara de principio a fin y cierra con las aserciones de siempre (0 viewAt, los moveTo de su gesto y
+  // sin la interfaz de la vista libre)
+  async function mobileCentered(page: Page) {
     const net = trackSocket(page);
     await enterGame(page);
     expect((await view(page)).centered).toBe(true);
     const cdp = await page.context().newCDPSession(page);
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
-      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const times: number[] = [];
+    const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) => {
+      const t = Date.now();
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+      times.push(Date.now() - t);
+    };
     await startWatch(page);
     const v0 = await view(page);
+    // El cierre de cada gesto: la cámara siguió al barco en todos los frames, los moveTo que dio el gesto, 0 viewAt y sin la
+    // interfaz de la vista libre. El log da lo que costó cada toque, para leer la máquina (O-323)
+    const finish = async (label: string, moveTos: number) => {
+      const watch = await stopWatch(page);
+      const sum = times.reduce((x, y) => x + y, 0);
+      console.log(`AC-206 ${label} móvil: ${watch.frames} frames · ${watch.outside} con el barco fuera del 10 % central · ${watch.notFollow} sin seguimiento · ${times.length} toques por CDP en ${sum} ms (${times.length ? Math.round(sum / times.length) : 0} ms por toque)`);
+      expect(watch.frames).toBeGreaterThan(30);
+      expect({ outside: watch.outside, notFollow: watch.notFollow }).toEqual({ outside: 0, notFollow: 0 });
+      expect(sentOf(net, C2S.moveTo)).toHaveLength(moveTos);
+      expect(sentOf(net, C2S.viewAt)).toHaveLength(0);
+      await expectNoFreeViewUi(page);
+    };
+    // El punto de los gestos de un dedo y de dos, el de siempre
+    return { net, touch, finish, at: [v0.w / 2 + 100, v0.h / 2 + 120] as [number, number] };
+  }
 
+  test('AC-206 @mobile en 390×844 con toques reales (a): un dedo que arrastra navega al soltar, 0 viewAt', async ({ page }) => {
+    const { net, touch, finish, at: [x, y] } = await mobileCentered(page);
     // (a) un dedo, 200 px
-    const [x, y] = [v0.w / 2 + 100, v0.h / 2 + 120];
     await touch('touchStart', [[x, y]]);
     for (let i = 1; i <= 20; i++) await touch('touchMove', [[x - i * 10, y]]);
     const aimed = (await worldAt(page, x - 200, y))!;
@@ -127,7 +152,11 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
     console.log(`AC-206 a móvil: ${moves.length} moveTo a ${dest?.x.toFixed(1)}, ${dest?.z.toFixed(1)} (bajo el dedo al soltar ${aimed.x.toFixed(1)}, ${aimed.z.toFixed(1)})`);
     expect(moves).toHaveLength(1);
     expect(Math.hypot(dest.x - aimed.x, dest.z - aimed.z)).toBeLessThanOrEqual(3);
+    await finish('(a)', 1);
+  });
 
+  test('AC-206 @mobile en 390×844 con toques reales (b): dos dedos solo hacen zoom, sin moveTo, 0 viewAt', async ({ page }) => {
+    const { touch, finish, at: [x, y] } = await mobileCentered(page);
     // Dos dedos: zoom (AC-116), sin moveTo
     const zoom0 = (await view(page)).ppm;
     await touch('touchStart', [[x - 40, y], [x + 40, y]]);
@@ -135,7 +164,11 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
     await touch('touchEnd', []);
     await page.waitForTimeout(400);
     expect((await view(page)).ppm).not.toBeCloseTo(zoom0, 2);
+    await finish('(b)', 0);
+  });
 
+  test('AC-206 @mobile en 390×844 con toques reales (c): el minimapa no mueve, sin moveTo, 0 viewAt', async ({ page }) => {
+    const { touch, finish } = await mobileCentered(page);
     // (c) toque y arrastre en el minimapa
     const m1 = await minimapPoint(page, { x: 300, z: -300 });
     const m2 = await minimapPoint(page, { x: -300, z: 300 });
@@ -145,14 +178,7 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
     for (let i = 1; i <= 8; i++) await touch('touchMove', [[m1.x + ((m2.x - m1.x) * i) / 8, m1.y + ((m2.y - m1.y) * i) / 8]]);
     await touch('touchEnd', []);
     await page.waitForTimeout(500);
-
-    const watch = await stopWatch(page);
-    console.log(`AC-206 móvil: ${watch.frames} frames · ${watch.outside} con el barco fuera del 10 % central · ${watch.notFollow} sin seguimiento`);
-    expect(watch.frames).toBeGreaterThan(30);
-    expect({ outside: watch.outside, notFollow: watch.notFollow }).toEqual({ outside: 0, notFollow: 0 });
-    expect(sentOf(net, C2S.moveTo)).toHaveLength(1);
-    expect(sentOf(net, C2S.viewAt)).toHaveLength(0);
-    await expectNoFreeViewUi(page);
+    await finish('(c)', 0);
   });
 });
 
