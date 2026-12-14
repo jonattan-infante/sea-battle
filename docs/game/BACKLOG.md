@@ -7765,3 +7765,43 @@ En un solo mensaje del lead, sin preguntas:
 - **Si repite NO VERIFICADO, o no consigue runner de macOS tampoco en el intento 2:** va al QA-REPORT con los 2 runs y el verde de H1, y no frena ni cambia el CHANGELOG. No se relanza más.
 - **Si sale verde:** va al QA-REPORT, y nada más.
 - **Si sale rojo de verdad** (una condición marcada, `FRAME_FREE_FAIL`, o un `timedOut` que `:5967-5976` da por rojo): vuelve a producto antes del botón, salga en H1 o en H2 (`:6319`).
+
+## La 1.4.1, ACEPTADA por producto (QA-145, C6), y O-344
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-145.md` (H1 `920df67`, H2 `fab52c4`) y `-144.md` (C3), en esta rama, y en los datos del lead sobre los runs, el ruleset de `main` y el estado del #189, que producto no ha comprobado. El id sigue a O-343. Va al final del archivo, sin notas en otras líneas.*
+
+**La 1.4.1 se acepta para publicarla con H2 (`fab52c4`).** QA-145 la da APROBADO CON OBSERVACIONES, sin nada que vuelva a producto. Cada paso de la lista C tiene su evidencia:
+
+| Paso | Estado | Dónde |
+|---|---|---|
+| C1 | Hecho: los interruptores, la lista de lo que no se ve sin excepciones nuevas, sin cambio de formato ni migración, y los 2 A/B | Datos del lead; QA-145 §2 |
+| C2 en H1 | `verify` y el e2e en verde a la primera, ningún test por encima del 75 % de su tope, (b4) = 0, (d) con 0 rojos y sin salvaguarda | QA-145 §3 |
+| C2 en H2 | `verify` y el e2e en verde a la primera, (b4) = 0, (d) con 0 rojos, 0 `FRAME_FREE_FAIL` y 0 `timedOut` | QA-145 §12 |
+| C3 | `test:perf`, la soak, `qa:capture`, la regla de P1 (0 frames sin panel), `ci.yml` sin `continue-on-error`, AC-142 sin correr (`:7749`) y `plate-drift.test.ts` en rojo con el código de la release y con el de la 1.4.0 | QA-144; QA-145 §5 |
+| C4 | `gpu-report-1.4.1.json`, sin correo ni diff | QA-145 §4 |
+| C5 | Staging en `fab52c4`, `schemaVersion: 1`, `migrationsApplied: []`, y `entry-staging` acabado con (e1) en verde | QA-145 §12 |
+| C6 (1) y (2) | Una fila por id, cada una con su informe y su aceptación, y las 6 láminas con su sha256 | QA-145 §6 y §7 |
+
+**Los 2 jobs de H2 sin runner no impiden el «en verde a la primera»** (`:6317`):
+- `gpu-probe` y `gpu-tests-relaunch` no llegaron a ejecutar ningún paso en ninguno de los 2 intentos («The job was not acquired by Runner…»). Por el precedente de `:6786-6787`, un job sin pasos no cuenta como ejecución.
+- Lo de H1 vale para H2 por contenido (`:6316`): (c) fue NO VERIFICADO en H1, y el relanzamiento se lee con la regla fijada antes (`:7764-7767`). AC-128 (d) con 100 ms queda verificado por el verde de H1.
+- Que el run acabe en `failure` solo se debe a esos 2 jobs. Según el lead, el ruleset de `main` solo exige `verify`.
+
+**Lo que se publica sabiéndolo:**
+- **O-333 (P2):** un 6,5 % más de trabajo por frame que la 1.3.1, en 1 equipo, sin causa conocida y con la mejora parcial del #182. Está en el CHANGELOG. Es lo primero de la versión siguiente.
+- **O-343 (P2):** 2 placas pueden montarse unos píxeles mientras se acercan, entre 2 pasadas del declutter. Ya pasaba en la 1.4.0. Por la regla fijada antes de medir, no va en el CHANGELOG (`:7745`). Lo rehace `game-ux` en la versión siguiente.
+- **Sin verificar:** 3 de los 21 `@gpu` en H1, que ya lo estaban en la 1.4.0; (c) y (e3). Están en el CHANGELOG. En H2, AC-119 y AC-128 (d) quedan sin comprobar: van al informe y no al CHANGELOG (`:6318`).
+- **(b), sin veredicto:** el A/A cae fuera de banda en los 2 intentos de H2. Es un dato, y O-333 se lee con las medidas de QA-137.
+- **Pasan a la versión siguiente:** O-340, O-342 y O-344, los 3 P3 y de pruebas.
+
+**La aceptación vale para ese contenido:**
+1. **Si H2 cambia, o si `main` deja de estar en `v1.4.0` (`2c24139`) antes de fusionar,** vuelve a producto.
+2. **«Rebase and merge» da SHA nuevos en `main`.** El lead comprueba que el árbol de la punta de `main` es el de H2 (`git rev-parse <punta>^{tree} fab52c4^{tree}`) antes de pedir el botón, y después del deploy, que `/healthz` de prod da ese commit (C9).
+3. **C7 y C8 van antes del botón:** `/healthz` de prod en `v1.4.0`, y el mensaje a Jonattan con §6 de la lista C.
+
+**O-344 (QA145-1): el motivo de una ronda NO VERIFICADA.** Se acepta como P3 para la versión siguiente, sin frenar, con un ajuste sobre el criterio de QA. **QA proponía «corta» si algún intento lo fue, y si no, «Δ fuera»,** pero eso deja sin decir el motivo de los intentos mixtos. Por eso, el encabezado da las 2 cuentas.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-344** | **P3, versión siguiente, sin frenar** | dev, en el primer PR de la versión siguiente que toque `e2e/frame-rule.ts`. QA, con una lectura corta | (1) La anotación de una ronda NO VERIFICADA da su motivo con las cuentas de sus intentos: «k cortos de frames y m con el Δ fuera de ±40 ms», en vez del «menos de 10 frames» fijo de `frame-rule.ts:142`. (2) En `round-verdict.test.ts`, la ronda de QA-145 (3 intentos con el Δ fuera, de 12, 11 y 13 frames) da «0 cortos y 3 con el Δ fuera», y una ronda mixta da sus 2 cuentas. (3) La CI sale en verde a la primera |
+
+**Después del botón:** esta sección, QA-144 y QA-145 van con la primera rama de la versión siguiente, no en un PR suelto a `main`. La versión siguiente empieza por O-333 (`:7479`) y por el diseño de AC-76 de `game-ux` (O-343).
