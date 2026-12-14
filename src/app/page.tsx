@@ -17,7 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const full = params.full === "1";
 
   return (
-    <main className="landing">
+    <main className={guest ? "landing landing--guest" : "landing"}>
       <section className="landing__hero">
         <LandingBackdrop />
         <div className="landing__content">
