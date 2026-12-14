@@ -26,9 +26,13 @@ IMAGE_MAGIC = (b'\x89PNG', b'\xff\xd8\xff', b'\x1a\x45\xdf\xa3', b'RIFF', b'GIF8
 EMBEDDED_ZIP = re.compile(rb'(data:application/zip;base64,)([A-Za-z0-9+/=]+)')
 # O-334: un correo es local@dominio.tld. No cuentan los dominios reservados por las RFC 2606 y 6761 (example.com, .net y .org,
 # .example, .invalid, .test y .localhost), que no son de nadie: los marcadores de los formularios y los de los tests. Solo en
-# texto: en un binario (PNG, GLB, KTX2…) unos bytes al azar pueden tener esa forma. El diff, por su clave en los metadatos
+# texto: en un binario (PNG, GLB, KTX2…) unos bytes al azar pueden tener esa forma. Tampoco cuenta el nombre que Playwright da
+# a cada fotograma del screencast en una traza con capturas, «page@<guid>-<timestamp>.jpeg»: el guid son 32 hexadecimales
+# (playwright-core/lib/server/instrumentation.js:31 y utils/crypto.js:38) y el nombre, el de tracing.js:490. El diff, por su
+# clave en los metadatos
 EMAIL = re.compile(rb'[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})')
 RESERVED = re.compile(rb'(?:^|\.)(?:example\.(?:com|net|org)|example|invalid|test|localhost)$', re.IGNORECASE)
+SCREENCAST_FRAME = re.compile(rb'^[0-9a-f]{32}-[0-9.]+\.jpeg$')
 GIT_DIFF = re.compile(rb'"gitDiff"\s*:')
 
 
@@ -43,7 +47,9 @@ def is_text(data: bytes) -> bool:
 
 
 def emails(data: bytes) -> int:
-    return sum(1 for m in EMAIL.finditer(data) if not RESERVED.search(m.group(1))) if is_text(data) else 0
+    if not is_text(data):
+        return 0
+    return sum(1 for m in EMAIL.finditer(data) if not RESERVED.search(m.group(1)) and not SCREENCAST_FRAME.match(m.group(1)))
 
 
 # [(qué, cuántos)]: lo que no puede subirse
