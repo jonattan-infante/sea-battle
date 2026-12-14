@@ -7745,3 +7745,15 @@ En un solo mensaje del lead, sin preguntas:
 - **Se aplica la regla tal como se fijó antes de medir** («O-343: el caso mixto…»: la línea solo va si la release da más corridas con solape que el control). **La release da 0 de 5 y la 1.4.0, 1 de 5** (A-2: ship-5 y ship-6, 14 px² en 1 lectura). **Así que no hay línea.** No se reabre la regla con el dato de QA-142 ni con el matiz de QA-143. Lo que D147 hace con este defecto (el encuentro pasa en todas las corridas, y cuando solapa mide más: 216-380 px² frente a 14) es un dato para el diseño de AC-76 en la versión siguiente, no para el CHANGELOG de esta.
 - **A-2 confirma en el e2e lo que ya decían la identidad del código y el unitario:** el solape ya estaba en la 1.4.0. O-343 sigue en P2 para la versión siguiente, y en la 1.4.1 queda pendiente su unitario en C3.
 - **Para el diseño de AC-76:** `game-ux` y dev parten de las 2 cifras. Hay más ocasiones con D147 (17-21 lecturas a 0-4 px en cada corrida), y el solape es mayor cuando se da (QA-142 y QA-143). El cierre medido en cada frame (§4 de «O-343 baja a P2…») tiene que cubrir ese encuentro.
+
+## C3 (6) de la 1.4.1 (QA144-1): AC-142 no se corre, y se corrige la letra
+*Lo decide producto el 2026-12-14, a pregunta del lead, con QA-144 (QA144-1) y con el diff que da el lead: 11 archivos de 3 orígenes, que producto no ha corrido. Producto ha leído `server/game-server.ts:280-293` en esta rama. Corrige C3 (6) de «El PR de la versión 1.4.1: la lista C». Va al final del archivo, sin notas en otras líneas.*
+
+- **AC-142 no se corre. QA144-1 queda cerrado con esta corrección,** sin que haga falta nada más antes del botón.
+- **La letra estaba mal escrita, y es error de producto.** Ponía a O-326 en `server/persistence.ts`, pero su contador vive en `game-server.ts`, `bootstrap.ts` y `health.ts`. Y no contaba con los tests de `server/__tests__/`. Lo que la letra quería decidir era otra cosa: si la 1.4.1 cambia la simulación, el bucle del servidor o la carga, que es lo que mide AC-142.
+- **La regla corregida:** AC-142 se corre si el diff de `src/game` y `server/` cambia algo que corre en el tick o bajo la carga de jugadores. Los tests y los escenarios del modo invitado no cuentan. **Con los 3 orígenes, no se corre:**
+  - **O-326** es un contador que solo sube cuando falla la carga del progreso al entrar, en la rama de error de `persistence.load` (`game-server.ts:289`). Esa rama está fuera del tick y no se recorre si la carga sale bien.
+  - **Los escenarios del #184** solo se aplican en modo invitado (C3 (6), con su porqué).
+  - **`server/__tests__/ci-workflow.test.ts`** es un test de Jest que lee `ci.yml`, y el servidor no lo carga.
+  - **`src/game` no cambia.**
+- **El rojo de (b4) en local sobre H1** (66 px², 1 lectura, deshecho en la pasada siguiente) tiene la forma de O-343. Si sale en la CI de H2, se lee con §2 de «O-343 baja a P2…».
