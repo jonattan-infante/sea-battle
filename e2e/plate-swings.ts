@@ -15,6 +15,8 @@
 // D147: no cuentan como estado y no se juzgan. Un vaivén es legítimo si están justificados el cambio con el que deja el estado y
 // el cambio con el que vuelve a él; si no, es un defecto de O-321.
 
+import { cadence, Cadence, msAsserted } from './frame-rule';
+
 export type Box = [number, number, number, number]; // x, y, w, h
 
 // Lo que hace falta para colocar los 4 sitios de una placa, leído en la página
@@ -250,4 +252,36 @@ export function exitTimings(steps: ExitStep[]): ExitMeasure[] {
     below = -1;
   }
   return out;
+}
+
+// ---- AD-32: la vara de un retraso medido en frames (la vuelta y el punto 3) ----
+// O-157 b sin el margen de O-158 y O-280 (decisiones de producto sobre AD-32 y sobre QA-112): con p[] los instantes de los frames,
+// `from` el primero que empieza tras el inicio y `back` el primero que ve el resultado, el retraso cumple en frames si `back` no
+// pasa del primer frame que empieza más de `bound` ms después de `from`; esa regla se aserta siempre. Los ms solo se asertan si
+// la ventana de frames pasa la vara única de O-280 con ≥ minFrames frames; si no, quedan NO VERIFICADOS (por anotación)
+export function dueFrame(p: number[], i: number, bound: number): number {
+  const j = p.findIndex((t, k) => k > i && t - p[i] > bound);
+  return j < 0 ? p.length : j;
+}
+export interface Timed {
+  ms: number | null;
+  frames: number | null; // back − from
+  dueFrames: number | null; // dueFrame − from
+  window: Cadence;
+}
+export function timed(p: number[], from: number, back: number, ms: number | null, bound: number): Timed {
+  if (from < 0) return { ms, frames: null, dueFrames: null, window: cadence([]) };
+  const end = back >= 0 ? back : p.length - 1;
+  const window = cadence(p.slice(Math.max(0, from - 1), Math.min(p.length, end + 2)).map((t) => ({ p: t })));
+  return { ms, frames: back >= 0 ? back - from : null, dueFrames: dueFrame(p, from, bound) - from, window };
+}
+export interface TimedVerdict {
+  framesOk: boolean; // la regla en frames: siempre
+  msChecked: boolean; // ¿pasa la ventana la vara de O-280?
+  msOk: boolean | null; // null: NO VERIFICADO
+}
+export function timedVerdict(t: Timed, bound: number, minFrames: number): TimedVerdict {
+  const framesOk = (t.frames ?? Infinity) <= (t.dueFrames ?? -1);
+  const msChecked = msAsserted(t.window, minFrames);
+  return { framesOk, msChecked, msOk: msChecked ? (t.ms ?? Infinity) <= bound : null };
 }
