@@ -221,6 +221,27 @@ describe('O-337: los intentos de una ronda', () => {
       expect(await run([{ failed: ['servidor'], frames: 30 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 1, failed: ['servidor'] });
     });
 
+    // QA140-2 (QA-REPORT-2026-12-14-140): el caso del §4 (a) de producto que cc06eb0 había perdido al quitar «los 4 casos de la
+    // regla A». Cae el mutante MD de QA (con el Δ bien, un intento corto en el que solo cae una condición sin marcar se repite)
+    test('Δ bien, < 10 frames y la latencia caída: FALLA, sin repetir', async () => {
+      const r = await run([{ failed: ['latencia'], frames: 4 }, ok]);
+      expect([r.verdict, r.used, r.failed]).toEqual([ROUND_FAILED, 1, ['latencia']]);
+      expect(r.tries).toEqual(['4 frames → FALLA (latencia)']);
+    });
+
+    // Los otros casos de «los 4 casos de la regla A» y de los tests de 2cfc6fd que cc06eb0 quitó sin sustituto
+    test('corto, corto y una condición caída en el 3.º: FALLA en el 3.º', async () => {
+      expect(await run([short, short, { failed: ['intenciones'], frames: 6 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 3, failed: ['intenciones'] });
+    });
+
+    test('Δ, Δ y corto: NO VERIFICADA', async () => {
+      expect(await run([gap, gap, short, ok])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3, failed: [], tries: ['30 frames → Δ fuera', '30 frames → Δ fuera', '7 frames → corto'] });
+    });
+
+    test('Δ, corto y Δ: NO VERIFICADA', async () => {
+      expect(await run([gap, short, gap, ok])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3, failed: [] });
+    });
+
     test('el Δ caído y después 1 corto con una condición caída: FALLA, sin repetir (E2 e I2 con 700 ms siguen en rojo)', async () => {
       expect(await run([gap, { failed: ['selección', 'panel'], frames: 1 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 2, failed: ['selección', 'panel'] });
     });
