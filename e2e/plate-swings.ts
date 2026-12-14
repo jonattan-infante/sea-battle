@@ -133,6 +133,9 @@ export interface Swing {
 export interface Alarm {
   timelines: Map<string, Entry[]>;
   swings: Swing[];
+  // O-342 (QA141-1): todos los cambios sin justificar de la línea de tiempo, formen o no un vaivén. No incluye lo que llega desde
+  // «sin dibujar» ni los cambios sin distancias, que no se juzgan
+  unjustified: { id: string; entry: Entry }[];
   shortHides: number;
   changes: number;
   maxIn10s: { id: string; n: number };
@@ -144,7 +147,7 @@ export const HIDDEN_MIN_MS = 200; // is-hud en 2 lecturas seguidas
 export const SHORT_VISIBLE_MS = 500;
 
 export function alarm(changes: Change[]): Alarm {
-  const out: Alarm = { timelines: new Map(), swings: [], shortHides: 0, changes: 0, maxIn10s: { id: '', n: 0 }, visible: { n: 0, short: 0, shortList: [] } };
+  const out: Alarm = { timelines: new Map(), swings: [], unjustified: [], shortHides: 0, changes: 0, maxIn10s: { id: '', n: 0 }, visible: { n: 0, short: 0, shortList: [] } };
   const byId = new Map<string, Change[]>();
   for (const c of changes) byId.set(c.id, [...(byId.get(c.id) ?? []), c]);
   for (const [id, list] of byId) {
@@ -184,6 +187,7 @@ export function alarm(changes: Change[]): Alarm {
       off = false;
     }
     out.timelines.set(id, tl);
+    for (const e of tl) if (e.why) out.unjustified.push({ id, entry: e });
     out.changes += Math.max(0, tl.length - 1); // una placa que solo pasó por «sin dibujar» no tiene ninguno
     // Los vaivenes: vuelve a un estado que dejó hace < 2 s
     const leftAt = new Map<State, Entry>(); // el cambio con el que dejó cada estado

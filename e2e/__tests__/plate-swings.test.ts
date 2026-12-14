@@ -86,6 +86,25 @@ describe('AC-290: el vaivén legítimo', () => {
     expect(a.swings[0].leave.why).toMatch(/^deja derecha con su caja a 20.0 px/);
   });
 
+  test('O-342: un cambio sin justificar cuenta aunque no forme vaivén (el salto de lado de M6, suelto)', () => {
+    // QA141-1: con M6, la placa salta de la izquierda a la derecha al cruzar el casco el centro, con su caja aún a 58,5 px, y no
+    // vuelve en < 2 s: no hay vaivén, pero el cambio no está justificado (regla 1)
+    const a = alarm([
+      ch(0, 'abajo', dist({})),
+      ch(1000, 'izquierda', dist({ abajo: 4, izquierda: 30 }, 'izquierda')),
+      ch(11_320, 'derecha', dist({ abajo: 4, izquierda: 58.5, derecha: 30 })),
+      ch(20_000, 'abajo', dist({ abajo: 20 }))
+    ]);
+    expect(a.swings).toEqual([]);
+    expect(a.unjustified.map((u) => [u.id, u.entry.state, u.entry.t])).toEqual([['ship-1', 'derecha', 11_320]]);
+    expect(a.unjustified[0].entry.why).toMatch(/^deja izquierda con su caja a 58.5 px/);
+  });
+
+  test('O-342: lo que llega desde «sin dibujar» y los cambios sin distancias no son cambios sin justificar', () => {
+    const a = alarm([ch(0, 'abajo', dist({})), ch(1000, 'fuera'), ch(1500, 'derecha', dist({ abajo: 40, derecha: 40 })), ch(5000, 'arriba', null)]);
+    expect(a.unjustified).toEqual([]);
+  });
+
   test('cae el vaivén del control (la 1.4.0): se oculta con un costado libre', () => {
     const a = alarm([ch(0, 'abajo', dist({})), ch(1000, 'oculta', dist({ abajo: 3, izquierda: 30 })), ch(1500, 'abajo', dist({ abajo: 16 }))]);
     expect(a.swings.map((s) => [s.state, s.legit])).toEqual([['abajo', false]]);
