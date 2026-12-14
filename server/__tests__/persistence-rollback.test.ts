@@ -10,6 +10,8 @@
 // *Cambiado a propósito con la 1.4 (AC-282 a y AC-284):* la 1.4 escribe siempre v: 4, con `stock`, así que la ida y vuelta
 // es con el puente 1.3.x (fixtures/progress-1.3.x.ts), la base del ensayo de AC-285; la 1.2.1 solo queda para las filas v: 3
 // que escribió ella
+// O-326 (1.4.1): el servidor del test sirve el mismo /healthz que server/index.ts (healthOf y requestHandler), y cada fila
+// rechazada comprueba por HTTP que progressReadsRejected sube en 1
 import { createServer, Server as HttpServer } from 'http';
 import { AddressInfo } from 'net';
 import { Pool } from 'pg';
@@ -20,10 +22,13 @@ import { C2S, S2C } from '../../src/game/protocol';
 import { Notice, PlayerView, ShipSnapshot, Welcome } from '../../src/game/types';
 import { shipOfPlayer } from '../../src/game/world';
 import { AMMO_PRICE, FAMILY_PRICE, upgradePrice } from '../../src/game/constants';
+import { healthOf } from '../bootstrap';
 import { createPool } from '../db/pool';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
+import type { Health } from '../health';
 import { createPgStore } from '../persistence';
 import { SavedProgress } from '../progress';
+import { requestHandler } from '../request-handler';
 import { connectGame, joinGame, Joined, sleep, waitFor } from './fixtures/game-socket';
 import { parseRow as parseBridge, SavedProgress as BridgeProgress, serializeProgress as serializeBridge } from './fixtures/progress-1.3.x';
 import { carryAfterWrite, parseProgress as parse121, progressKey as key121, RowCarry, SavedProgress as Saved121, serializeProgress as serialize121 } from './fixtures/progress-1.2.1';
@@ -42,6 +47,7 @@ let pool: Pool;
 let httpServer: HttpServer;
 let io: Server;
 let game: GameServer | null = null;
+let health: (() => Health) | null = null;
 let url: string;
 const sockets: ClientSocket[] = [];
 
@@ -65,9 +71,12 @@ afterEach(async () => {
 }, 15_000);
 
 async function startServer(opts: Partial<GameServerOptions> = {}): Promise<void> {
-  httpServer = createServer();
+  // O-326: el /healthz de server/index.ts; el resto de rutas que no son de Socket.IO da 404
+  httpServer = createServer(requestHandler({ health: () => health!(), redirect: () => null, next: (_req, res) => void res.writeHead(404).end() }));
   io = new Server(httpServer);
-  game = createGameServer(io, { authenticate: testAuth, seed: 11, spawnNpcs: false, store: createPgStore(pool), ...opts });
+  const started = createGameServer(io, { authenticate: testAuth, seed: 11, spawnNpcs: false, store: createPgStore(pool), ...opts });
+  game = started;
+  health = healthOf({ game: started, pool, migrationsApplied: [], schemaVersion: null }, Date.now(), {}); // lo del arranque no es de estos tests
   await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
 }
@@ -97,6 +106,12 @@ const fields = (v: PlayerView): SavedProgress => ({ gold: v.gold, xp: v.xp, ship
 // La fila que escribe la 1.4: siempre v: 4, con las cargas del progreso (AC-282 a)
 const written = (p: SavedProgress) => rowV4(p, p.stock);
 const texts = (j: Joined) => j.notices().map((n) => n.text);
+// O-326: GET /healthz como el curl del job (200 y JSON, en ≤ 2 s) y su recuento de lecturas rechazadas
+async function rejectedReads(): Promise<number> {
+  const res = await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(2000) });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as Health).progressReadsRejected;
+}
 
 // Una fila de la 1.1 con todo: XP, los dos barcos nuevos y el Navío como barco activo
 const V2 = {
@@ -328,17 +343,52 @@ describe('AC-156 y AC-219: se rechazan las demás filas, sin tocarlas', () => {
     ac282c('una v: 3 con stock'),
     ac282c('un stock con 17 claves'),
     ac282c('un stock con un valor −1')
-  ])('%s: «No podemos cargar tu progreso ahora mismo», no entra y la fila queda igual byte a byte', async (_label, corrupt) => {
+  ])('%s: «No podemos cargar tu progreso ahora mismo», no entra, la fila queda igual byte a byte y /healthz cuenta 1 lectura rechazada (O-326)', async (_label, corrupt) => {
     await seed('u-lia', corrupt);
     const before = await rawRow('u-lia');
     await startServer();
+    expect(await rejectedReads()).toBe(0);
     const c = connectGame(url, { token: 'u-lia' });
     sockets.push(c);
     await new Promise<void>((resolve) => c.once('connect', () => resolve()));
     expect((await tryJoin(c)).error?.text).toBe('No podemos cargar tu progreso ahora mismo');
+    expect(await rejectedReads()).toBe(1);
     await game!.flushProgress();
     expect(world().players.has('u-lia')).toBe(false);
     expect(await rawRow('u-lia')).toBe(before);
+  });
+});
+
+describe('O-326: /healthz cuenta las lecturas de progreso rechazadas desde el arranque, solo el número', () => {
+  test('una fila aceptada de cada formato, sin fila o de invitado no lo sube; una rechazada lo sube en 1, y cada Reintentar con ella, en 1 más', async () => {
+    const accepted: [string, unknown][] = [
+      ['u-v1', rowV1(FRIGATE)],
+      ['u-v2', V2],
+      ['u-v3', rowV3({ ...PLAYED, families: ['gb'], family: 'gb' })],
+      ['u-v4', written(PLAYED)]
+    ];
+    for (const [userId, row] of accepted) await seed(userId, row);
+    const rejected = AC282C.find(([label]) => label === 'un stock con un valor −1')![1]; // uno de los casos de la tabla de arriba
+    await seed('u-lia', rejected);
+    await startServer();
+    expect(await rejectedReads()).toBe(0);
+    for (const userId of [...accepted.map(([id]) => id), 'u-nueva', 'guest-ola']) {
+      await join(userId);
+      expect({ userId, rejected: await rejectedReads() }).toEqual({ userId, rejected: 0 });
+    }
+
+    const c = connectGame(url, { token: 'u-lia' });
+    sockets.push(c);
+    await new Promise<void>((resolve) => c.once('connect', () => resolve()));
+    expect((await tryJoin(c)).error?.text).toBe('No podemos cargar tu progreso ahora mismo');
+    expect(await rejectedReads()).toBe(1);
+    expect((await tryJoin(c)).error?.text).toBe('No podemos cargar tu progreso ahora mismo');
+    expect(await rejectedReads()).toBe(2);
+
+    // Después, una aceptada sigue sin sumar
+    await seed('u-tarde', V2);
+    await join('u-tarde');
+    expect(await rejectedReads()).toBe(2);
   });
 });
 

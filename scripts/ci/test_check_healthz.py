@@ -23,7 +23,7 @@ MIGRATE_3 = MIGRATE_1.replace('\n];', ',\n  {\n    version: 3,\n    sql: `ALTER 
 
 def health(**over):
     body = {'ok': True, 'players': 0, 'uptimeSeconds': 12, 'commit': SHA, 'i2': True, 'map': '1.1',
-            'startedAt': '2026-11-16T15:22:02.000Z', 'migrationsApplied': [], 'schemaVersion': 1}
+            'startedAt': '2026-11-16T15:22:02.000Z', 'migrationsApplied': [], 'schemaVersion': 1, 'progressReadsRejected': 0}
     body.update(over)
     return json.dumps(body)
 

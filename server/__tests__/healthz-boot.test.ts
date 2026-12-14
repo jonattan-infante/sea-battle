@@ -7,7 +7,7 @@ import { createTestDb, TestDb } from './pg/test-db';
 
 jest.setTimeout(60_000);
 
-const KEYS = ['commit', 'i2', 'map', 'migrationsApplied', 'ok', 'players', 'schemaVersion', 'startedAt', 'uptimeSeconds'];
+const KEYS = ['commit', 'i2', 'map', 'migrationsApplied', 'ok', 'players', 'progressReadsRejected', 'schemaVersion', 'startedAt', 'uptimeSeconds'];
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 let db: TestDb | null = null;
