@@ -445,7 +445,9 @@ test.describe('Puerto', () => {
     await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x, s.z) > 125, 45_000, 250);
     await expect(port).toBeDisabled(); // aria-disabled (DT-02): se ve desactivado, pero el clic llega al manejador
     await expect(port).toHaveAttribute('title', 'Solo en la zona segura');
-    await expect(page.getByTestId('m-port')).toHaveAttribute('title', 'Solo en la zona segura');
+    // O-333: en escritorio los botones táctiles no se montan (MobileButtons solo con TOUCH_BUTTONS_QUERY). El title de m-port
+    // se comprueba donde existe, en «AC-66 @mobile»
+    await expect(page.getByTestId('m-port')).toHaveCount(0);
     // El clic por sí solo explica por qué no abre (DT-02: el title no basta) y P da el mismo aviso. Dos avisos iguales
     // no se apilan (AC-127), así que P se prueba cuando el del clic ya ha caducado
     const notice = page.getByTestId('toasts').locator('.toast:visible', { hasText: PORT_NOTICE });
@@ -474,6 +476,9 @@ test.describe('Puerto', () => {
     await sailTo(page, 0, 170);
     await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x, s.z) > 125, 45_000, 250);
     await expect(port).toBeDisabled();
+    // El botón lleva la misma explicación en su title que el de escritorio (se comprobaba en «AC-66», con m-port montado y
+    // oculto, hasta O-333)
+    await expect(port).toHaveAttribute('title', 'Solo en la zona segura');
     // En táctil no hay title visible: el toque es lo único que puede explicarlo (DT-02)
     await port.tap({ force: true });
     await expect(page.getByTestId('toasts').locator('.toast:visible', { hasText: PORT_NOTICE })).toHaveCount(1);
