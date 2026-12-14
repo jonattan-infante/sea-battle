@@ -140,6 +140,7 @@ describe('AC-131: si no se puede cargar el progreso, no se entra con un estado p
     expect(first.error).toEqual({ text: 'No podemos cargar tu progreso ahora mismo' });
     expect(first.welcome).toBeUndefined();
     expect(world().players.has('u-ana')).toBe(false);
+    expect(game!.progressReadsRejected()).toBe(0); // O-326: la BD parada no es una fila rechazada
     await sleep(300);
     expect(await rawRow('u-ana')).toBe(before);
 
@@ -163,6 +164,7 @@ describe('AC-131: si no se puede cargar el progreso, no se entra con un estado p
     expect(first.ms).toBeGreaterThanOrEqual(2900);
     expect(first.ms).toBeLessThanOrEqual(4500);
     expect(world().players.has('u-bea')).toBe(false);
+    expect(game!.progressReadsRejected()).toBe(0); // O-326: la BD colgada tampoco
     expect(await rawRow('u-bea')).toBe(before);
 
     proxy.restore();
@@ -183,6 +185,7 @@ describe('AC-131: si no se puede cargar el progreso, no se entra con un estado p
     const c = await connected('u-cai');
     expect((await tryJoin(c)).error?.text).toBe('No podemos cargar tu progreso ahora mismo');
     expect((await tryJoin(c)).error?.text).toBe('No podemos cargar tu progreso ahora mismo');
+    expect(game!.progressReadsRejected()).toBe(2); // O-326: lecturas, no jugadores
     await game!.flushProgress();
     expect(await rawRow('u-cai')).toBe(before);
     expect(world().players.has('u-cai')).toBe(false);
@@ -192,6 +195,7 @@ describe('AC-131: si no se puede cargar el progreso, no se entra con un estado p
     expect((await tryJoin(c)).welcome).toBeDefined();
     await waitFor(() => view() !== null, 3000, 'la vista privada');
     expect(fields(view()!)).toEqual(migrated(FRIGATE));
+    expect(game!.progressReadsRejected()).toBe(2); // reparada, la lectura aceptada no suma
   });
 
   test('los reintentos gastan fichas: un cliente que martillea «Reintentar» no pasa del límite de intenciones (ráfaga de 20 y 10/s)', async () => {
