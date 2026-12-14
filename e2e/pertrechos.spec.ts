@@ -9,7 +9,7 @@ import { PORTS } from '../playwright.config';
 import { PERTRECHOS } from '../server/scenarios';
 import { pwCards } from '../src/client/pertrechos';
 import { POWER_COOLDOWN, POWER_DURATION } from '../src/game/constants';
-import { noChargesText, powerActiveText, stockFullText } from '../src/game/pertrechos-texts';
+import { noChargesText, powerActiveText, PW_SHORT, stockFullText } from '../src/game/pertrechos-texts';
 import type { PlayerView } from '../src/game/types';
 import { cadence, msBound } from './frame-rule';
 import { clerkSettled, closePwWelcome, DebugShip, enterGame, glbBeforeEntry, installCommitCounter, commits, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
@@ -678,6 +678,7 @@ async function checkShopTab(page: Page, label: string): Promise<void> {
     }
   }
   await expect(page.locator('.pw-intro')).toContainText('Opcionales:');
+  await checkPwHints(page, label);
   // Ningún texto recortado y, en escritorio, el panel dentro de 880 × 672 (D85)
   const clipped = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('[data-testid="pw-tab"] .card__stats, [data-testid="pw-tab"] .card__title, [data-testid="pw-tab"] .card__foot, .pw-intro, .pw-section')]
@@ -691,6 +692,41 @@ async function checkShopTab(page: Page, label: string): Promise<void> {
     expect(panel.width).toBeLessThanOrEqual(880);
     expect(panel.height).toBeLessThanOrEqual(672);
   }
+}
+
+// PT-14 (D148, O-332): el rótulo de las 2 secciones. En escritorio, las teclas; con el HUD táctil (la media query de los 3
+// botones, que en 390×844 y 844×390 siempre se cumple), los botones que hay en pantalla, sin ninguna tecla. Los literales van
+// copiados de la tabla de D148 a propósito: el test lee lo que ve el jugador, no la constante que pinta la tienda
+const PW_HINTS = {
+  keys: ['· se activan con 1 y 2', '· se carga con 3 y 4; la bala rasa es infinita'],
+  touch: ['· se activan con los botones Viento y Pólvora', '· se carga con el botón de la munición: cada toque cambia de bala. La bala rasa es infinita']
+} as const;
+// Topes del alto de .pw-section: [Poderes, Munición especial]. Munición especial ocupa 2 líneas en 390×844 y 1 en los otros 2
+// tamaños; Poderes, 1 en los 3. Cada línea mide 21 px y no 20: el <small> de 13 px, alineado por la línea base dentro del
+// bloque de 15/20, estira 1 px la caja de la línea (con el texto de la 1.4.0 también: 21 y 42 en 390×844). PT-14 dice ≤ 41
+// («2 líneas de 20»); se asierta lo que pide, el número de líneas: ≤ 42 (2 × 21), y 3 líneas darían 63
+const PW_SECTION_MAX: Record<string, [number, number]> = { '1440×900': [21, 21], '390×844': [21, 42], '844×390': [21, 21] };
+
+// Con expect.soft, para que un fallo de un tamaño no esconda el del otro (el control de la 1.4.0 cae en los 2 táctiles)
+async function checkPwHints(page: Page, label: string): Promise<void> {
+  const touch = !label.startsWith('1440');
+  const seen = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-testid="pw-tab"] .pw-section')].map((s) => ({
+      text: s.querySelector<HTMLElement>('small')!.innerText.replace(/\s+/g, ' ').trim(),
+      bold: [...s.querySelectorAll<HTMLElement>('small b')].filter((b) => b.getClientRects().length > 0).map((b) => b.innerText),
+      height: s.getBoundingClientRect().height
+    }))
+  );
+  console.log(`PT-14 (${label}): ${seen.map((s) => `«${s.text}» ${s.height.toFixed(1)} px`).join(' · ')}`);
+  expect(seen, `${label}: las 2 secciones`).toHaveLength(2);
+  expect.soft(seen.map((s) => s.text), `${label}: rótulos de las secciones`).toEqual([...PW_HINTS[touch ? 'touch' : 'keys']]);
+  if (touch) {
+    for (const s of seen) expect.soft(s.text, `${label}: ninguna tecla en táctil`).not.toMatch(/\b[1-4]\b/);
+    expect.soft(seen[0].bold, `${label}: los 2 <b> de Poderes`).toEqual([PW_SHORT.wind, PW_SHORT.powder]);
+  } else expect.soft(seen.flatMap((s) => s.bold), `${label}: sin <b> visibles en escritorio`).toEqual([]);
+  const [powers, ammo] = PW_SECTION_MAX[label];
+  expect.soft(seen[0].height, `${label}: alto de Poderes`).toBeLessThanOrEqual(powers);
+  expect.soft(seen[1].height, `${label}: alto de Munición especial`).toBeLessThanOrEqual(ammo);
 }
 
 test.describe('AC-262: la pestaña Pertrechos', () => {

@@ -97,6 +97,9 @@
 /* En bloque, para que la nota corra tras el título y parta línea como texto (en 390 no cabe en una) */
 .pw-section { margin: 16px 0 8px; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--ink-title); }
 .pw-section small { margin-left: 6px; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+/* D148 (O-332, PT-14): el texto táctil nombra los botones; sale con la media query de los 3 botones, más abajo */
+.pw-hint--touch { display: none; }
+.pw-section small b { font-weight: 600; color: var(--ink); }
 .card__icon--pw { background: #0b1a24; color: var(--pw); }
 .pw-stock { flex: none; font-size: 13px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .pw-stock small { font-size: 12px; font-weight: 500; color: var(--ink-soft); }
@@ -112,6 +115,8 @@
   .hud-mobile-btn--pw[aria-disabled="true"] > svg, .hud-mobile-btn--pw[aria-disabled="true"] .hud-mobile-btn__label { opacity: 0.45; }
   .pw-welcome { width: 298px; padding-right: 48px; }
   .pw-welcome__close { right: 0; top: 0; width: 48px; height: 48px; } /* AC-80: ≥ 48 × 48 */
+  .pw-hint--keys { display: none; } /* D148 */
+  .pw-hint--touch { display: inline; }
 }
 @media (max-width: 699.98px) {
   /* En la fila de Opciones (y 704), a su derecha: 80, 140 y 200 en 390 × 844 */
