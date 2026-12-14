@@ -7636,3 +7636,53 @@ En un solo mensaje del lead, sin preguntas:
 - **El paso 1 se sostiene:** según `dev-e2e`, el único umbral de tiempo del código es el doble clic sobre un barco del lienzo, a 350 ms, y no actúa en estas rondas. Con eso, la lectura del AC de producto (las condiciones marcadas no dependen del Δ) queda respaldada por el código.
 - **El orden de fusión, como propone el lead:** el #184 y el #186 no comparten ningún archivo, así que se fusiona primero el que esté listo, sin relanzar la CI del otro. Una fusión limpia basta (`:4760`), y la CI completa del PR de la versión corre todo junto (C2).
 - **Corrección de producto a C3 (6) de la lista C, en esa misma sección, que aún no tiene commit:** el #184 toca `server/scenarios.ts`, que no cambia la simulación de prod. El diff que decide si se corre AC-142 lo admite ahora, con su porqué.
+
+## QA142-2: 2 placas visibles se solapan (AC-76) en el código de la 1.4.1. O-343, P1 provisional
+*Lo decide producto el 2026-12-14, a pregunta del lead, antes de conocer la causa. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-142.md` §5 (QA142-2) y §4 (QA142-1), en esta rama; en la letra de AC-76 (`:1137`), en ART-DIRECTION §11.2 (`:947`) y AD-11 (`:1844`), y en la regla del #185 (`:6918`). La causa la busca `dev-hud`, sin tocar código. El id sigue a O-342. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **QA142-2 es O-343, P1 provisional: frena el PR de la versión** hasta que llegue el control con la 1.4.0. Con el control, la severidad se decide sola, por la tabla de §2.
+- **AC-76 no tiene umbral de duración:** el solape es 0 en cualquier captura y en cualquier lectura (§1).
+- **O-343 se cierra con N = 5:** 5 corridas locales seguidas sin solapes, con un control en la misma sesión que reproduzca el defecto, y un unitario con la geometría de QA-142 (§3).
+- **O-342 no frena la versión:** sigue en paralelo, y si no está aceptado cuando lo esté O-343, sale de la 1.4.1 (§4).
+
+### 1. La letra: ningún umbral de duración
+- **AC-76** (`:1137`): «Dados dos barcos separados por al menos el umbral que defina `game-ux`, cuando se captura, entonces sus etiquetas de nombre y vida no se solapan. Verificación: captura».
+- **El umbral que define `game-ux` es de distancia, no de tiempo** (ART-DIRECTION §11.2, `:947`): «con los centros de dos barcos separados ≥ 26 m (escritorio, 1,0×) […] ambas placas se ven completas y sin solape. **Por debajo, el área de solape sigue siendo 0,** aunque una se desplace o se compacte». La distancia entre los barcos no excusa nada: por debajo de 26 m tampoco puede haber solape.
+- **AD-11** (`:1844`) pide un área de solape de 0 px² en cada captura, y **AC-290 (b4)** (`:7105`) pide 0 solapes entre placas visibles en cada lectura.
+- **Ninguna de las 4 da una tolerancia en ms ni en px².** Que el solape de QA-142 dure 2 lecturas (≥ 200 ms) no cambia nada. Bastaría con 1 lectura, porque una captura cae en cualquier frame.
+
+### 2. La severidad: P1 hasta el control, y después la tabla
+**Hoy, P1:** AC-76 está en prod, y `:6918` dice que, si el PR de D147 rompía AD-32 o AC-76, no se fusionaba: «Sería una regresión, no un matiz de un P2». El #185 ya está fusionado, así que la regla se aplica ahora al PR de la versión. El mecanismo que describe QA-142 pasa por una placa en un costado, y en la 1.4.0 no hay placas en los costados (HIPÓTESIS de producto: es de D147). Lo confirma o lo descarta el control.
+
+**El control de `dev-hud`:** el código de placas de la 1.4.0 (el control de (b) de AC-290, `ctl185.sh`, QA-141 §3) con el spec de hoy, 5 corridas de 1440×900 en local, en la misma sesión que 5 del código de la release.
+
+| Código de la release (5 corridas) | Control de la 1.4.0 (5 corridas) | Qué es | Severidad y qué pasa |
+|---|---|---|---|
+| ≥ 1 con solape | ≥ 1 con solape | Ya estaba en prod. (b4) lo ve ahora porque es una medida nueva | **P2, versión siguiente, sin frenar la 1.4.1.** No va al CHANGELOG, porque el jugador ya lo tenía. Si sale en la CI del PR de la versión, es un rojo de la versión y vuelve a producto (C2: allí no vale el rojo ajeno) |
+| ≥ 1 con solape | 0 | Una regresión de D147 | **Se queda en P1: la 1.4.1 espera el arreglo,** con el cierre de §3. **Si `dev-hud` estima que el arreglo es más que un cambio en el declutter** (más de medio día, o si toca la elección del sitio de §11.6), vuelve a producto con la causa y el coste **antes de empezarlo**. Producto decide entonces entre esperar o publicar con el límite en el CHANGELOG, y Jonattan lo lee antes del botón |
+| 0 | — | No se reproduce ese día | Las 5 corridas no dicen nada. Se repiten otro día, y si siguen en 0, vuelve a producto con las 2 tandas |
+
+- **Por qué no se publica ya con el límite:** con lo que se sabe hoy, sería publicar a sabiendas una regresión de un AC que está en prod, y `:6918` lo descarta. **Por qué no se quita D147:** sin D147, la placa vuelve a ocultarse en el 32-88 % de las lecturas junto al HUD (QA-141 §4), y eso es mucho peor para el jugador que 2 placas montadas 3-5 px durante 0,2-0,4 s. Por eso, si el arreglo sale caro, la alternativa que se pondera es el límite, no quitar D147.
+
+### 3. O-343 y su cierre
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-343** · 2 placas visibles se solapan cuando una placa de costado baja con su casco hacia la placa de abajo de otro barco (QA142-2) | **P1 provisional, 1.4.1** (§2) | `dev-hud`: la causa con sus 5 porqués, el control de §2 y el arreglo con su coste. QA, en local | (1) **Un unitario del declutter con la geometría de QA-142** (ship-5 y ship-6, de `lecturas.json`: la placa de costado entrando y el casco bajando en y 713, 727, 743 y 760) da 0 px² de solape en cada pasada y en cada frame entre 2 pasadas, y **cae con el código de hoy**, que es su control. (2) **N = 5:** 5 corridas locales seguidas de `plate-sides.spec.ts` en 1440×900 dan (b4) = 0, con el resto de AC-290 (b) en verde. **En la misma sesión**, el código de hoy da ≥ 1 solape en ≤ 5 corridas. Si da 0, las condiciones no reproducen el defecto, la tanda no vale y se repite otro día. (3) 390×844 y 844×390, 1 corrida cada uno, con (b4) = 0. (4) AD-32 y AC-277 no cambian, y `test:perf` sale con los mismos presupuestos. (5) La CI sale en verde a la primera |
+
+- **Por qué N = 5:** hoy, sin arreglo, el solape sale en las 3 corridas de QA de 1440×900. Si la probabilidad por corrida es de al menos 0,5, que 5 corridas den 0 sin que el defecto esté arreglado tiene una probabilidad ≤ 0,5⁵ ≈ 3 % (HIPÓTESIS calculada: QA-141 y las CI dieron 0, así que la probabilidad depende del día). Por eso el control en la misma sesión es obligatorio: sin él, 5 ceros podrían ser solo un día en el que el defecto no sale.
+- **El unitario es lo que da la causa por cerrada, y las 5 corridas lo que confirma el arreglo en la partida.** Un arreglo que solo baja la frecuencia no cierra O-343.
+
+### 4. O-342, QA142-1 y QA142-3
+- **O-342 sigue en paralelo, sin frenar.** El #188 no se fusiona con QA142-1 abierto: ese falso positivo pondría un rojo intermitente en la CI de la versión. Se aplica el criterio que propone QA (QA-142 §4): cuando `alarm()` descarta una ocultación de < 200 ms entre 2 sitios, la regla 1 de la salida se juzga con las distancias de la ocultación y la regla 2 de la entrada, con las del cambio siguiente. Va con un unitario con los números de ship-4, y M6 sigue cayendo. **QA142-3** (la línea «N capturas válidas de 2») va en el mismo commit.
+- **Si O-342 no está aceptado cuando lo estén O-343 y lo demás de la lista C, sale de la 1.4.1** y pasa a la versión siguiente. No se espera por él.
+- **Si el arreglo de O-343 y el #188 tocan el mismo spec,** se fusiona primero el que esté listo, y el otro se rebasa con la CI completa (`:4760`).
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-343** | 2 placas visibles se solapan en 1440×900 (QA142-2) | P1 provisional (§2) | 1.4.1: frena el PR de la versión hasta el control |
+| **O-342** | El arnés de AC-290 (b) y (c), con QA142-1 y QA142-3 | P3 | 1.4.1 si llega, sin frenar; si no, la versión siguiente |
