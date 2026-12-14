@@ -17,7 +17,7 @@ import { CADENCE_MAX_MS, CADENCE_OK_SHARE, NOT_VERIFIED_MS } from './cadence';
 import { Cadence, cadence, describeCadence, msAsserted } from './frame-rule';
 import { clerkSettled, commits, enterGame, installCommitCounter, MIN_FRAME_MS, slowFrames } from './helpers';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
-import { distances, exitTimings, freeElsewhere, Screen, SiteGeometry } from './plate-swings';
+import { distances, dueFrame, exitTimings, freeElsewhere, Screen, SiteGeometry, timedVerdict } from './plate-swings';
 
 const EMPTY = `http://localhost:${PORTS.empty}`;
 
@@ -54,8 +54,7 @@ interface Exit {
 // pinta la placa libre, el índice del frame en que, como mucho, tiene que verse con opacidad 1: el primero que empieza más de
 // `bound` ms después de i (o el final de la muestra, si no llega)
 function returnDue(p: number[], i: number, bound: number): number {
-  const j = p.findIndex((t, k) => k > i && t - p[i] > bound);
-  return j < 0 ? p.length : j;
+  return dueFrame(p, i, bound); // e2e/plate-swings.ts, con su unitario
 }
 
 // La vuelta es un solo retraso con una sola ventana (decisión de producto sobre QA-112, observaciones 2 y 3): los ms y los
@@ -143,8 +142,10 @@ function expectExits(label: string, exits: Exit[]): void {
     const r = e.measure;
     const cad = describeCadence(r.window);
     const what = `${label}: sale de abajo a ${e.to} (punto 3; ${e.detail})`;
-    expect.soft(r.returnFrames ?? Infinity, `${what}: a la vista en el otro sitio como mucho en el primer frame que empieza > ${EXIT_MS} ms después de que hay sitio (debido ≤ ${r.returnDueFrames ?? '—'} frames; ${cad})`).toBeLessThanOrEqual(r.returnDueFrames ?? -1);
-    if (msAsserted(r.window, RETURN_MIN_FRAMES)) {
+    // La decisión es timedVerdict (e2e/plate-swings.ts), con su unitario: la regla en frames siempre; los ms, con la vara de O-280
+    const v = timedVerdict({ ms: e.ms, frames: r.returnFrames, dueFrames: r.returnDueFrames, window: r.window }, EXIT_MS, RETURN_MIN_FRAMES);
+    expect.soft(v.framesOk, `${what}: a la vista en el otro sitio como mucho en el primer frame que empieza > ${EXIT_MS} ms después de que hay sitio (en ${r.returnFrames ?? '—'} frames, debido ≤ ${r.returnDueFrames ?? '—'}; ${cad})`).toBe(true);
+    if (v.msChecked) {
       console.log(`${what}: ${e.ms.toFixed(0)} ms (cota ${EXIT_MS} ms, asertada) · ${cad}`);
       expect.soft(e.ms, `${what}: en ≤ ${EXIT_MS} ms desde que hay sitio (${cad})`).toBeLessThanOrEqual(EXIT_MS);
       continue;
