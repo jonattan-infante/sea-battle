@@ -6942,7 +6942,7 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 
 | Id | Severidad | Quién y cuándo | Se cierra con |
 |---|---|---|---|
-| **O-332** | **P3, 1.4.1** | dev, en el PR de textos (§4); QA, con una lectura corta | (1) **PT-14 entera** (ART-DIRECTION, «Pertrechos (1.4)», «Reglas verificables»). En 1440×900, los 2 rótulos de escritorio, literales. En 390×844 y 844×390, los táctiles, literales, sin ninguna tecla (`/\b[1-4]\b/` no casa) y con los 2 `<b>` de Poderes iguales a `PW_SHORT.wind` y `PW_SHORT.powder`. Los altos de `.pw-section`: Munición especial ≤ 41 px en 390×844 y ≤ 21 en 844×390, y Poderes ≤ 21 en los 3 tamaños. (2) El e2e lo lee en los 3 tamaños y cae con el texto de la 1.4.0 en táctil, que es su control. (3) QA compara 390×844 y 844×390 con la lámina H (D148), y 1440×900 con la E (D142), que no cambia. (4) La CI sale en verde a la primera |
+| **O-332** | **P3, 1.4.1** | dev, en el PR de textos (§4); QA, con una lectura corta | (1) **PT-14 entera** (ART-DIRECTION, «Pertrechos (1.4)», «Reglas verificables»). En 1440×900, los 2 rótulos de escritorio, literales. En 390×844 y 844×390, los táctiles, literales, sin ninguna tecla (`/\b[1-4]\b/` no casa) y con los 2 `<b>` de Poderes iguales a `PW_SHORT.wind` y `PW_SHORT.powder`. Los altos de `.pw-section`: Munición especial ≤ 42 px en 390×844 y ≤ 21 en 844×390, y Poderes ≤ 21 en los 3 tamaños. (2) El e2e lo lee en los 3 tamaños y cae con el texto de la 1.4.0 en táctil, que es su control. (3) QA compara 390×844 y 844×390 con la lámina H (D148), y 1440×900 con la E (D142), que no cambia. (4) La CI sale en verde a la primera |
 
 **Sustituye a «en el siguiente PR que toque `Shop.tsx`»:** la 1.4.1 recoge la lista de la 1.4.x, y ese PR podría no llegar.
 
@@ -7137,3 +7137,75 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 | **O-321** | AC-290 con el texto del 2026-12-14 (§2) | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
 | **O-326** | Hecho: QA-133, aceptado (§4) | P2 | El #177 se fusiona en `feat/release-1-4-1` |
 | **O-336** | `reconcile` en `TECH-ARCHITECTURE.md` §2.1 (§5) | P3 | 1.4.1 |
+
+## QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329): se aceptan, y O-337 a O-339
+*Lo decide producto el 2026-12-14, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-14-135.md` (#179, `0e45d8a`) y `QA-REPORT-2026-12-14-136.md` (#180, `e4d99ea`), en la rama de QA, y las descripciones de los 2 PR. Producto ha leído además `e2e/input-toggle.spec.ts:354-366` y `:446`, `src/components/GameApp.tsx:628-632`, `src/game/world.ts:644` y `src/client/game-client.ts:432`, en esta rama. Los ids siguen a O-336. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #179 se acepta:** O-331 y O-281 quedan hechos, y se ratifican las 5 decisiones de la letra, con la corrección del lead sobre «los cambios» (§1).
+- **El #180 se acepta:** O-332 y O-329 quedan hechos, y se ratifica la cota de 42 px de PT-14 (§2).
+- **3 hallazgos, los 3 P3 y en la 1.4.1, sin frenar el PR de la versión (§3):** O-337 (las rondas cortas se repiten) y O-338 («selección», «panel» y «aviso» se marcan) van juntos en un PR solo de tests. O-339 (el CTA de móvil tapa la última tarjeta) va en un PR pequeño propio. Los 2 PR van fuera del camino crítico, que son O-321 y O-333.
+
+### 1. QA-135: el #179 se acepta
+**Se acepta para fusionarlo en `feat/release-1-4-1`.** QA-135 da 16 de 16 sobre `0e45d8a`, con los 7 mutantes caídos o pasando donde dice la letra, ninguna cota pasada y la CI 49213737238 en verde en el intento 1 (QA-135 §2 y §3). **O-331 y O-281 quedan hechos.**
+
+| Decisión de la letra (descripción del #179) | Producto | Por qué |
+|---|---|---|
+| 1. O-331 se cierra con 6 puntos, con B5 y B6, y G1 en la espera del `moveTo` | **Ratificada** | Es `:6561-6564` más `:6583-6594` |
+| 2. Las medidas, los mutantes y el control, en la desechable de QA-99 §2; «lenta» = compila en > 12,5 s; el control, 1 vez; las cotas en ms, NO VERIFICADAS en la CI | **Ratificada** | Es la regla de `:4265-4270`, con sus 5 condiciones, que QA comprueba una a una (QA-135 §3.3). Las cotas en ms las verifica QA en local con GPU (QA-135 §5), como pide la condición 5 |
+| 3. El mutante de O-281 (d), `GameClient.attack` emitiendo `attack` 2 veces (I2) | **Ratificada** | QA-101 §9 (d) pide «un mutante que mande la intención 2 veces», y I2 la duplica en el paso del cliente al servidor, que es lo que protege AC-125. Solo lo ve la aserción de las intenciones, que es la que no puede quedar tapada por la falta de frames: cae con 0 y con 700 ms (QA-135 §4.3) |
+| 4. Marcadas: intenciones, servidor («reparando» y «sin reparar») y secuencia. Sin marcar: la latencia, los cambios, el «fuera» y el resto | **Ratificada, con la corrección del lead y con O-338** | **«Los cambios» no van marcados:** se muestrean en frames desde los 50 ms, como la latencia (QA-135 §6), y marcarlos devolvería el rojo del runner lento. **La lista se queda corta en 3:** «selección», «panel» y «aviso» no dependen del ritmo de frames (O-338, §3) |
+| 5. `verify` en local, por pasos | **Ratificada** | `verify` de la CI del PR, en verde |
+
+- **Los 2 comentarios que quedan cortos** (`gpu-verdict.ts:166-167` y `ci.yml:502-510`, QA-135 §6): van en el PR de O-306 (a) y (c), que los lleva `dev-ci`, y se suman a su cierre.
+- **La base avanzó a `2b5b91f` (O-326) mientras QA evaluaba.** Para producto no hace falta otra CI antes de fusionar: no hay ningún archivo en común y la fusión sale sin conflictos (QA-135 §1). La CI del PR de la versión corre todo junto. Lo decide el lead.
+
+### 2. QA-136: el #180 se acepta
+**Se acepta para fusionarlo en `feat/release-1-4-1`.** QA-136 da 13 de 13 sobre `e4d99ea`, el control con la tienda de la 1.4.0 cae en táctil y la CI 49214217170 sale en verde en el intento 1 (QA-136 §2 y §3). **O-332 y O-329 quedan hechos.** El hallazgo de QA-136 es anterior al PR (O-339).
+
+- **La cota de PT-14 en 390×844, ≤ 42 px (`d8d3b94`, `ART-DIRECTION.md:2586`): ratificada.** La regla pide 2 líneas, y cada línea de `.pw-section` mide 21 px, la cifra que la propia PT-14 pone para 1 línea y que dan los 5 altos de (1c). El texto de la 1.4.0 también mide 42,0 px (QA-136 §3.1), así que D148 no cambia ese alto. 3 líneas darían 63. **La fila de O-332 de `:6945` se corrige en su sitio,** de 41 a 42 px, a pregunta del lead, para que no contradiga a PT-14. El archivo es de `game-ux`: si no está de acuerdo con la cifra, vuelve a producto.
+- **`expect.soft` en PT-14: ratificado.** El test cae igual, y el control enseña los fallos de los 2 tamaños (QA-136 §3.2).
+- **El e2e de O-329: se acepta.** Deja el texto y las 2 líneas en la CI, y no sustituye a la lectura de QA, que se hizo.
+- **La base:** lo mismo que en §1 (QA-136 §1).
+
+### 3. Hallazgos
+
+**O-337 (QA135-1): las rondas cortas se repiten.**
+- **Por qué:** O-281 se adelantó para que la salvaguarda de (d) no saltara por azar en la versión siguiente a la 1.4 (`:6057`), y no lo consigue. Con O-281, una ronda corta ya no da rojo, pero da «NO VERIFICADO por anotación», y en el run `mac=gpu` de prueba 2 tests verdes en la 1.4.0 lo dan por 1 ronda de 8 o 9 frames (QA-135 §7).
+- **Se elige (i), repetir la ronda, y no (ii), cambiar la regla.**
+  - (ii) dejaría de separar el azar de una regresión: un cambio que alarga los frames tras una pulsación daría también rondas cortas, y la salvaguarda ya no lo diría.
+  - (i) los separa: una ronda corta por azar casi nunca lo es 3 veces seguidas, y una regresión sí.
+- **En la 1.4.1, sin frenar el PR de la versión.** Si no está aceptado cuando lo estén O-321 y O-333, el run de (d) de la 1.4.1 se lee como hoy: con la salvaguarda y su relanzamiento de O-306 (a). Lo que repita «NO VERIFICADO por anotación» vuelve a producto con su log.
+
+**O-338 (QA135-2): «selección», «panel» y «aviso» se marcan.**
+- **No dependen del ritmo de frames.** La 2.ª Esc deselecciona en el manejador de la tecla (`GameApp.tsx:632`). «Selección» y «panel» se leen al acabar la ronda, del store y del DOM, sin muestrear frames (`input-toggle.spec.ts:363`). El aviso de AC-128 (c) es un rechazo del servidor (`world.ts:644`) que el cliente entrega al recibirlo de la red (`game-client.ts:432`), y el test lo lee al acabar la espera (`input-toggle.spec.ts:446`). Son lecturas del estado final, como las intenciones y el servidor.
+- **La lista de `:4510` pone ejemplos, no cierra la lista** (QA-135 §7).
+- **Los demás siguen sin marcar:** la latencia, los cambios y el «fuera» se muestrean en frames. Δ, casco y objetivo son condiciones de que la ronda vale, no del juego. «Sin destino» no lo ha leído producto, y se queda como está.
+- **Hasta que se fusione,** en el run de (d) de la 1.4.1 QA aplica `:4510` a esas 3 leyendo `failedChecks` en el log (`:4511`).
+
+**O-339 (QA136-1): en 390×844, la barra fija de CTA tapa el final de la última tarjeta.**
+- **P3:** es cosmético, solo pasa con la página al fondo, y en prod la línea se sigue entendiendo (7 de sus 17 px tapados). No es del #180: pasa desde que el CTA es fijo.
+- **Entra en la 1.4.1 si llega:** la línea tapada es justo la que añade O-329, y el arreglo es pequeño y va fuera del camino crítico. Si no está aceptado cuando lo estén O-321 y O-333, pasa a la versión siguiente sin frenar nada, y la 1.4.1 sale como está.
+- **Antes de dev:** `game-ux` añade a §16.1 la reserva de sitio bajo la franja de tarjetas, con su cifra, y dice si hace falta lámina. Hoy §16.1 pide el CTA «fijo abajo», pero no reserva su sitio (QA-136 §6).
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-337** | **P3, 1.4.1, sin frenar** | dev, en un PR solo de tests junto con O-338. QA, con la desechable de QA-99 §2 y 1 run `mac=gpu` | (1) En `input-toggle.spec.ts`, una ronda NO VERIFICADA (< 10 frames) se repite hasta 3 intentos en total, como el Δ (`GAP_ATTEMPTS`), y solo queda NO VERIFICADA si los 3 son cortos. En cada intento se asertan todas sus condiciones, y una FALLA nunca se repite: el test cae. (2) El log da los intentos de cada ronda. (3) En `round-verdict.test.ts`: 2 cortos y 1 bueno dan OK; 3 cortos dan NO VERIFICADA; 1 corto con una condición caída da FALLA sin repetir. Cae por aserción el mutante que repite también una FALLA. (4) Con `E2E_MIN_FRAME_MS=700`, la familia da «NO VERIFICADO por anotación», sin rojo y sin agotar su tiempo, y I2 sigue cayendo. (5) El run `mac=gpu`, frente a `gpu-report-1.4.0.json`: si un test verde en la 1.4.0 sale «por anotación», QA da los intentos de cada ronda corta y vuelve a producto antes de aceptar. (6) La CI sale en verde a la primera |
+| **O-338** | **P3, 1.4.1, sin frenar** | dev, en el PR de O-337 | (1) `FRAME_FREE_CHECKS` suma «selección», «panel» y «aviso» a los 5 de hoy, y nada más. (2) En `round-verdict.test.ts`, por cada una, una ronda con < 10 frames que solo falla en ella da FALLA con `FRAME_FREE_FAIL`. (3) El mutante de la 2.ª Esc que no deselecciona (sin el `st.select(null)` de `GameApp.tsx:632`), con `E2E_MIN_FRAME_MS=700`: Esc ×2 cae por aserción, y `gpuVerdict` da rojo, no NO VERIFICADO. (4) La CI sale en verde a la primera |
+| **O-339** | **P3, 1.4.1 si llega; si no, la versión siguiente** | `game-ux`, la regla de §16.1; después, dev en un PR pequeño propio y QA con una lectura corta | (1) En los tamaños en los que `.landing__ctas` va fijo (al menos 390×844), con la página al fondo y con y sin el botón de invitado, el `.feature__text` de la última tarjeta acaba ≥ 8 px por encima de `.landing__ctas` (`getBoundingClientRect`). (2) Un e2e lo mide en los 2 casos y cae con el CSS de hoy, que es su control. (3) En 1440×900, la portada no cambia: las 3 tarjetas y el CTA, en el mismo sitio a ±1 px. (4) QA adjunta la captura al fondo en 390×844, con y sin invitado, y la compara con la regla de §16.1. (5) La CI sale en verde a la primera |
+
+**Si O-339 entra, va al CHANGELOG de la 1.4.1:** «En el móvil, el botón Zarpar ya no tapa el final de la última tarjeta de la portada».
+
+### 4. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-331** | Hecho: QA-135 (§1) | P3 | El #179 se fusiona en `feat/release-1-4-1` |
+| **O-281** | Hecho: QA-135 (§1) | P3 | El #179 |
+| **O-332** | Hecho: QA-136, con ≤ 42 px (§2) | P3 | El #180 se fusiona en `feat/release-1-4-1` |
+| **O-329** | Hecho: QA-136 (§2) | P3 | El #180 |
+| **O-306 (a) y (c)** | Suma los 2 comentarios de QA-135 §6 (§1) | P3 | 1.4.1 |
+| **O-337** | Las rondas cortas se repiten (§3) | P3 | 1.4.1, con O-338, sin frenar el PR de la versión |
+| **O-338** | «Selección», «panel» y «aviso», marcadas (§3) | P3 | 1.4.1, con O-337, sin frenar |
+| **O-339** | El CTA de móvil tapa la última tarjeta (§3) | P3 | 1.4.1 si llega; si no, la siguiente |
