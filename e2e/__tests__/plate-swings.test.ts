@@ -1,7 +1,7 @@
 // AC-290 (b), la alarma de vaivenes (BACKLOG, «AC-290: la alarma con el log de dev, y A con una regla medible (O-321)», §2): los
 // 4 sitios, el cambio justificado y el vaivén legítimo de e2e/plate-swings.ts, con casos escritos a mano. Las distancias de ship-1
 // son las del log de dev del 2026-12-13 en 390×844 (BACKLOG, misma sección, §1)
-import { alarm, Change, Distances, distances, exitTimings, freeElsewhere, sites, Site, State, unjustified } from '../plate-swings';
+import { alarm, Change, Distances, distances, dueFrame, exitTimings, freeElsewhere, sites, Site, State, timed, timedVerdict, unjustified } from '../plate-swings';
 
 // Unas distancias de los 4 sitios (px; 'fuera' si la caja no cabe en la pantalla), con el costado del centro
 function dist(d: Partial<Record<Site, number | 'fuera'>>, centre: 'izquierda' | 'derecha' = 'derecha'): Distances {
@@ -151,5 +151,34 @@ describe('AD-32 con D147, punto 3: desde cuándo se mide la salida', () => {
   test('qué sitios cuentan: los 2 costados y arriba, a ≥ 17 px y dentro de la pantalla; abajo no', () => {
     expect(freeElsewhere(dist({ abajo: 40, izquierda: 16.9, derecha: 'fuera', arriba: 5 }))).toBe(false);
     expect(freeElsewhere(dist({ abajo: 3, izquierda: 17, derecha: 'fuera', arriba: 5 }))).toBe(true);
+  });
+});
+
+describe('AD-32: la vara de un retraso en frames y en ms (la vuelta y el punto 3, O-157 b y O-280)', () => {
+  const every = (ms: number, n: number) => Array.from({ length: n }, (_, k) => k * ms);
+
+  test('con la cadencia mala (frames de 100 ms), la placa que llega un frame tarde cae por frames', () => {
+    const p = every(100, 12);
+    // Debido: el primer frame que empieza > 250 ms después del inicio, el de 300 ms (3 frames); llega en el de 400
+    const v = timedVerdict(timed(p, 0, 4, 400, 250), 250, 3);
+    expect(v).toEqual({ framesOk: false, msChecked: false, msOk: null });
+  });
+
+  test('con la cadencia mala, la placa que llega a tiempo en frames queda NO VERIFICADA en ms, aunque pase de 250', () => {
+    const v = timedVerdict(timed(every(100, 12), 0, 3, 300, 250), 250, 3);
+    expect(v).toEqual({ framesOk: true, msChecked: false, msOk: null });
+  });
+
+  test('con buena cadencia (frames de 17 ms), los ms se asertan: 266 ms caen, y también en frames', () => {
+    const p = every(17, 40); // debido: el frame de 255 ms (15)
+    const late = timed(p, 0, 16, 266, 250);
+    expect(timedVerdict(late, 250, 3)).toEqual({ framesOk: false, msChecked: true, msOk: false });
+    expect(timedVerdict(timed(p, 0, 8, 133, 250), 250, 3)).toEqual({ framesOk: true, msChecked: true, msOk: true });
+  });
+
+  test('dueFrame: el primer frame que empieza más de la cota después del inicio, o el final de la muestra', () => {
+    expect(dueFrame(every(100, 12), 2, 250)).toBe(5);
+    expect(dueFrame(every(100, 4), 0, 250)).toBe(3);
+    expect(dueFrame(every(100, 3), 0, 250)).toBe(3);
   });
 });
