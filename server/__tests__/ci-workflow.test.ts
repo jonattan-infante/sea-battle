@@ -443,10 +443,22 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(r.split('\n').filter((l) => !/^ {2}#/.test(l)).join('\n')).not.toMatch(/llvmpipe|ubuntu|EGL_PLATFORM|secrets\./);
     expect(r).toContain('for flag in --use-angle=metal --enable-gpu-rasterization --ignore-gpu-blocklist; do grep -q -- "$flag" "$RUNNER_TEMP/webgl.txt"; done');
     expect(r).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk');
+    // O-335: el informe del 1.er intento va en su artefacto, tras su propia comprobación, sin depender de las trazas
+    const report = steps.find((s) => s.includes('actions/upload-artifact') && s.includes('name: gpu-tests-macos-15'))!;
+    expect(report).toMatch(/^ {10}path: gpu-report\.json$/m);
+    expect(report).toContain("if: ${{ !cancelled() && steps.clean-report.outcome == 'success' }}");
+    expect(steps.find((s) => s.includes('id: clean-report'))).toMatch(/^ {8}run: python3 scripts\/ci\/redact_clerk\.py check gpu-report\.json$/m);
     const rs = stepsOf('gpu-tests-relaunch');
     const first = rs.findIndex((s) => s.includes('actions/download-artifact'));
+    expect(rs[first]).toContain('id: first');
     expect(rs[first]).toContain('name: gpu-tests-macos-15');
     expect(rs[first]).toContain('path: first');
+    // O-335: si no está, lo dice en el resumen, manda a producto los que saltaron sin relanzar, y el job cae
+    expect(rs[first + 1]).toMatch(/^name: Sin el informe del 1\.er intento \(O-335\)\n/);
+    expect(rs[first + 1]).toContain("if: ${{ failure() && steps.first.outcome == 'failure' }}");
+    expect(rs[first + 1]).toContain('RELAUNCH: ${{ needs.gpu-tests.outputs.relaunch }}');
+    expect(rs[first + 1]).toContain('Vuelven a producto, sin relanzar, los que hicieron saltar la salvaguarda:** ${RELAUNCH}"; } | tee -a "$GITHUB_STEP_SUMMARY"');
+    expect(rs[first + 1]).toMatch(/^ {10}exit 1$/m);
     const run = rs.findIndex((s) => s.startsWith('name: Los @gpu que hacen saltar la salvaguarda, otra vez (O-306 a)'));
     expect(run).toBeGreaterThan(first);
     expect(rs[run]).toContain('RELAUNCH: ${{ needs.gpu-tests.outputs.relaunch }}');
@@ -467,7 +479,7 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
   // La lista de RELAUNCH llega a la línea de comandos sin comillas (son varios argumentos): antes, su forma se comprueba en bash
   test('O-306 (a): la lista que se relanza solo pasa si es archivo:línea de e2e/', () => {
     const { spawnSync } = jest.requireActual('child_process') as typeof import('child_process');
-    const step = stepsOf('gpu-tests-relaunch').find((s) => s.includes('RELAUNCH: ${{'))!;
+    const step = stepsOf('gpu-tests-relaunch').find((s) => s.includes('[[ "$RELAUNCH" =~'))!;
     const guard = step.match(/^ {10}(\[\[ "\$RELAUNCH" =~ .+ \]\])$/m)![1];
     const ok = (v: string) => spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', guard], { env: { PATH: process.env.PATH ?? '', RELAUNCH: v } as unknown as NodeJS.ProcessEnv }).status === 0;
     expect(['e2e/hud-plates.spec.ts:446', 'e2e/hud-plates.spec.ts:446 e2e/input-toggle.spec.ts:300'].map(ok)).toEqual([true, true]);
@@ -762,20 +774,24 @@ describe('O-334: sin correos ni el diff del commit en los artefactos de Playwrig
       expect([f, fs.readFileSync(path.join(ROOT, f), 'utf8').includes('captureGitInfo: { commit: false, diff: false }')]).toEqual([f, true]);
   });
 
+  // O-335: un job puede comprobar por separado lo que sube en artefactos distintos (gpu-tests: el informe y las trazas). Cada
+  // subida va detrás de las comprobaciones que cubren lo que sube y solo si salen bien: o sin if: (solo si todo lo anterior
+  // salió bien), o con steps.<id>.outcome == 'success' de cada una; nunca solo !cancelled()
   test('cada job que sube un artefacto de Playwright comprueba antes todo lo que sube, y sube solo si sale bien', () => {
     for (const name of JOBS) {
       const steps = job(name).split(/\n {6}- /);
-      const check = steps.findIndex((s) => /python3 scripts\/ci\/redact_clerk\.py check /.test(s));
-      expect([name, check > -1]).toEqual([name, true]);
-      const checked = steps[check].match(/redact_clerk\.py check (.+)$/m)![1].split(' ');
+      const checks = steps
+        .map((s, i) => ({ i, id: s.match(/^ {8}id: (\S+)$/m)?.[1], args: s.match(/python3 scripts\/ci\/redact_clerk\.py check (.+)$/m)?.[1].split(' ') }))
+        .filter((c): c is { i: number; id: string | undefined; args: string[] } => c.args !== undefined);
+      expect([name, checks.length > 0]).toEqual([name, true]);
       const uploads = steps.map((s, i) => [s, i] as const).filter(([s]) => s.includes('actions/upload-artifact'));
       expect([name, uploads.length > 0]).toEqual([name, true]);
       for (const [s, i] of uploads) {
-        expect([name, i > check]).toEqual([name, true]);
-        // Sin if: (solo si todo lo anterior salió bien) o con la comprobación en verde; nunca solo !cancelled()
         const cond = s.match(/^ {8}if: (.+)$/m)?.[1];
-        if (cond !== undefined) expect([name, cond]).toEqual([name, expect.stringContaining("steps.clean.outcome == 'success'")]);
-        // Lo que sube (path: x, o la lista de path: |), por su primera carpeta, está entre lo comprobado
+        const gated = cond === undefined ? checks.filter((c) => c.i < i) : checks.filter((c) => c.i < i && c.id && cond.includes(`steps.${c.id}.outcome == 'success'`));
+        expect([name, i, gated.length > 0]).toEqual([name, i, true]);
+        const checked = gated.flatMap((c) => c.args);
+        // Lo que sube (path: x, o la lista de path: |), por su primera carpeta, está entre lo comprobado por esas
         const block = s.match(/^ {10}path: \|\n((?: {12}.+\n?)+)/m)?.[1].split('\n').map((l) => l.trim()).filter(Boolean);
         const paths = block ?? [s.match(/^ {10}path: (.+)$/m)![1]];
         for (const p of paths) expect([name, p, checked.includes(p.split('/')[0])]).toEqual([name, p, true]);
