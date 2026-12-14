@@ -182,8 +182,10 @@ export function noteFrameFreeFails(label: string, rounds: readonly { failed: rea
 // - el Δ entre pulsaciones se va de su tolerancia (GAP_CHECK): se repite como antes, sin juzgar sus otras condiciones, porque la
 //   ronda no probó lo que pide la letra (Δ es una condición de que la ronda vale, no del juego);
 // - no cae ninguna condición y tiene menos de minFrames frames.
-// Una FALLA (cualquier otra condición caída) no se repite: el test cae. Cuenta el último intento. `tries` da cada uno, para el log:
-// su motivo (`describe` lo puede detallar), «N frames» si fue corto, «FALLA (…)» u «OK»
+// Una FALLA (cualquier otra condición caída) no se repite: el test cae. Cuenta el último intento válido (con el Δ bien): si el
+// último tuvo el Δ caído, no es una ronda válida y no puede ser FALLA, así que cuenta el anterior válido; solo si ninguno lo fue,
+// FALLA por el Δ, como antes. `tries` da cada uno, para el log: su motivo (`describe` lo puede detallar), «N frames» si fue
+// corto, «FALLA (…)» u «OK»
 export const GAP_CHECK = 'Δ';
 export interface Attempt {
   failed: string[];
@@ -196,12 +198,14 @@ export async function withAttempts<T extends Attempt>(
   describe: (a: T) => string | undefined = () => undefined
 ): Promise<{ last: T; verdict: RoundVerdict; tries: string[] }> {
   const tries: string[] = [];
+  let valid: { last: T; verdict: RoundVerdict } | null = null;
   for (let attempt = 1; ; attempt++) {
     const last = await run(attempt);
     const gapOff = last.failed.includes(GAP_CHECK);
     const verdict = roundVerdict(last.failed, last.frames, minFrames);
     tries.push(describe(last) ?? (gapOff ? GAP_CHECK : verdict === ROUND_FAILED ? `${ROUND_FAILED} (${last.failed.join(', ')})` : verdict === ROUND_NOT_VERIFIED ? `${last.frames} frames` : ROUND_OK));
+    if (!gapOff) valid = { last, verdict };
     const retry = gapOff || verdict === ROUND_NOT_VERIFIED;
-    if (!retry || attempt >= maxAttempts) return { last, verdict, tries };
+    if (!retry || attempt >= maxAttempts) return gapOff && valid ? { ...valid, tries } : { last, verdict, tries };
   }
 }

@@ -165,6 +165,19 @@ describe('O-337: los intentos de una ronda', () => {
     expect(await run([gap, gap, short, ok])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3 });
   });
 
+  // Corrección de la regla A (O-337, run 49225195789 en móvil a 700 ms): un intento con el Δ caído no es válido y no puede
+  // ser FALLA, tampoco el 3.º. Si el último tiene el Δ caído, cuenta el último válido
+  test('corto, corto y el Δ caído en el 3.º: NO VERIFICADA con el 2.º, no FALLA por el Δ', async () => {
+    const second: A = { failed: [], frames: 3 };
+    const r = await run([short, second, gap, ok]);
+    expect([r.verdict, r.used, r.last]).toEqual([ROUND_NOT_VERIFIED, 3, second]);
+    expect(r.tries).toEqual(['7 frames', '3 frames', 'Δ']);
+  });
+
+  test('Δ, corto y Δ: NO VERIFICADA con el corto, el único válido', async () => {
+    expect(await run([gap, short, gap])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3, last: short });
+  });
+
   test('3 veces el Δ fuera: FALLA por el Δ, como antes', async () => {
     const r = await run([gap, gap, gap, ok]);
     expect([r.verdict, r.used, r.last.failed]).toEqual([ROUND_FAILED, 3, [GAP_CHECK]]);
@@ -179,7 +192,7 @@ describe('O-337: los intentos de una ronda', () => {
     expect(await run([{ failed: ['latencia'], frames: 4 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 1 });
     // 3. Todo bien y < 10 frames: se repite
     expect(await run([short, ok])).toMatchObject({ verdict: ROUND_OK, used: 2, tries: ['7 frames', 'OK'] });
-    // 4. Tras el 3.º, el veredicto del último: corto, corto y una FALLA da FALLA; Δ, Δ y corto, NO VERIFICADA
+    // 4. Tras el 3.º, el veredicto del último válido: corto, corto y una FALLA da FALLA; Δ, Δ y corto, NO VERIFICADA
     expect(await run([short, short, { failed: ['intenciones'], frames: 6 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 3 });
     expect(await run([gap, gap, short, ok])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3, tries: ['Δ', 'Δ', '7 frames'] });
   });
