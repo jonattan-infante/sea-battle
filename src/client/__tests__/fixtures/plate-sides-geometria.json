@@ -1,0 +1,58 @@
+{
+ "fuente": "Copia de las entradas de scripts/ux/placas/geometria.py (D147, en 9475d94): las cajas del HUD de los 3 tamaños, sin objetivo ni avisos, los barcos, las placas, los rumbos, la rejilla y los puntos de la partida dirigida. plate-sides.test.ts comprueba que los barcos son los del juego (SHIP_RECIPES)",
+ "step": 4,
+ "headingsDeg": [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165],
+ "ships": {
+  "pirata": { "classId": "pirate", "L": 20, "B": 5.0, "mast": 17.5, "pick": [4.1, 17.5, 10.0] },
+  "mercante": { "classId": "merchant", "L": 22, "B": 7.6, "mast": 17.5, "pick": [4.9, 17.5, 11.0] },
+  "canonera": { "classId": "gunboat", "L": 28, "B": 10.0, "mast": 16.0, "pick": [5.5, 16.0, 13.0] },
+  "fragata": { "classId": "frigate", "L": 34, "B": 8.6, "mast": 27.0, "pick": [7.0, 27.0, 17.0] },
+  "navio": { "classId": "line", "L": 42, "B": 11.2, "mast": 34.0, "pick": [8.0, 34.0, 21.0] }
+ },
+ "sizes": {
+  "1440x900": {
+   "W": 1440, "H": 900,
+   "ppm": { "N1": 6.20, "N3": 5.04 },
+   "dirigida": [990, 765],
+   "blocks": {
+    "player": [16, 16, 296, 88], "gold": [1240, 16, 184, 40], "options": [1192, 16, 40, 40], "minimap": [1240, 64, 184, 208],
+    "action-bar": [418, 808, 604, 76]
+   },
+   "plates": [
+    { "name": "NPC", "w": 80, "h": 35, "ships": ["pirata", "mercante", "canonera"] },
+    { "name": "jugador", "w": 95, "h": 35, "ships": ["fragata", "navio"] },
+    { "name": "jugador con poder", "w": 124, "h": 49, "ships": ["fragata", "navio"] }
+   ]
+  },
+  "390x844": {
+   "W": 390, "H": 844,
+   "ppm": { "N1": 2.82, "N3": 2.29 },
+   "dirigida": [166, 671],
+   "blocks": {
+    "topbar": [0, 0, 390, 52], "options": [16, 704, 52, 52], "minimap": [286, 60, 88, 88], "attack": [302, 756, 72, 72],
+    "target-btn": [234, 776, 52, 52], "repair": [322, 684, 52, 52], "port": [16, 776, 52, 52],
+    "m-wind": [80, 704, 52, 52], "m-powder": [140, 704, 52, 52], "m-ammo": [200, 704, 52, 52]
+   },
+   "plates": [
+    { "name": "NPC", "w": 73, "h": 35, "ships": ["pirata", "mercante", "canonera"] },
+    { "name": "jugador", "w": 95, "h": 35, "ships": ["fragata", "navio"] },
+    { "name": "jugador con poder", "w": 109, "h": 49, "ships": ["fragata", "navio"] }
+   ]
+  },
+  "844x390": {
+   "W": 844, "H": 390,
+   "ppm": { "N1": 3.44, "N3": 2.79 },
+   "dirigida": [200, 296],
+   "blocks": {
+    "player": [12, 12, 252, 44], "gold": [692, 12, 60, 40], "minimap": [760, 12, 72, 72], "attack": [748, 306, 72, 72],
+    "target-btn": [684, 326, 52, 52], "repair": [768, 238, 52, 52], "port": [12, 326, 52, 52], "options": [12, 266, 52, 52],
+    "m-wind": [76, 326, 52, 52], "m-powder": [136, 326, 52, 52], "m-ammo": [196, 326, 52, 52]
+   },
+   "plates": [
+    { "name": "NPC", "w": 73, "h": 35, "ships": ["pirata", "mercante", "canonera"] },
+    { "name": "jugador", "w": 95, "h": 35, "ships": ["fragata", "navio"] },
+    { "name": "jugador con poder", "w": 109, "h": 49, "ships": ["fragata", "navio"] }
+   ]
+  }
+ }
+}
