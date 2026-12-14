@@ -51,6 +51,23 @@
      "lecturas": 21600,
      "ocultas_hoy": 21270,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 50616,
+     "ocultas_hoy": 13647,
+     "ocultas_D147": 13647,
+     "ocultas_D147_pct": 26.96,
+     "casco_a_la_vista": {
+      "lecturas": 6227,
+      "ocultas_D147": 137,
+      "ocultas_D147_pct": 2.2
+     }
     }
    },
    "N1 · jugador": {
@@ -77,6 +94,23 @@
      "lecturas": 13890,
      "ocultas_hoy": 12600,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 33744,
+     "ocultas_hoy": 7647,
+     "ocultas_D147": 7647,
+     "ocultas_D147_pct": 22.66,
+     "casco_a_la_vista": {
+      "lecturas": 1551,
+      "ocultas_D147": 18,
+      "ocultas_D147_pct": 1.16
+     }
     }
    },
    "N1 · jugador con poder": {
@@ -103,6 +137,23 @@
      "lecturas": 13890,
      "ocultas_hoy": 12690,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 33744,
+     "ocultas_hoy": 8427,
+     "ocultas_D147": 8427,
+     "ocultas_D147_pct": 24.97,
+     "casco_a_la_vista": {
+      "lecturas": 1551,
+      "ocultas_D147": 34,
+      "ocultas_D147_pct": 2.19
+     }
     }
    },
    "N3 · NPC": {
@@ -129,6 +180,23 @@
      "lecturas": 21600,
      "ocultas_hoy": 20910,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 50616,
+     "ocultas_hoy": 14190,
+     "ocultas_D147": 14190,
+     "ocultas_D147_pct": 28.03,
+     "casco_a_la_vista": {
+      "lecturas": 12142,
+      "ocultas_D147": 451,
+      "ocultas_D147_pct": 3.71
+     }
     }
    },
    "N3 · jugador": {
@@ -155,6 +223,23 @@
      "lecturas": 14400,
      "ocultas_hoy": 13920,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 33744,
+     "ocultas_hoy": 9238,
+     "ocultas_D147": 9238,
+     "ocultas_D147_pct": 27.38,
+     "casco_a_la_vista": {
+      "lecturas": 2575,
+      "ocultas_D147": 69,
+      "ocultas_D147_pct": 2.68
+     }
     }
    },
    "N3 · jugador con poder": {
@@ -181,6 +266,23 @@
      "lecturas": 14400,
      "ocultas_hoy": 14100,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 33744,
+     "ocultas_hoy": 10158,
+     "ocultas_D147": 10158,
+     "ocultas_D147_pct": 30.1,
+     "casco_a_la_vista": {
+      "lecturas": 2575,
+      "ocultas_D147": 109,
+      "ocultas_D147_pct": 4.23
+     }
     }
    }
   },
@@ -209,6 +311,23 @@
      "lecturas": 19584,
      "ocultas_hoy": 17964,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 38916,
+     "ocultas_hoy": 30157,
+     "ocultas_D147": 30069,
+     "ocultas_D147_pct": 77.27,
+     "casco_a_la_vista": {
+      "lecturas": 17500,
+      "ocultas_D147": 10656,
+      "ocultas_D147_pct": 60.89
+     }
     }
    },
    "N1 · jugador": {
@@ -235,6 +354,23 @@
      "lecturas": 13056,
      "ocultas_hoy": 12636,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 25573,
+     "ocultas_hoy": 19466,
+     "ocultas_D147": 18506,
+     "ocultas_D147_pct": 72.37,
+     "casco_a_la_vista": {
+      "lecturas": 7018,
+      "ocultas_D147": 3258,
+      "ocultas_D147_pct": 46.42
+     }
     }
    },
    "N1 · jugador con poder": {
@@ -261,6 +397,23 @@
      "lecturas": 13056,
      "ocultas_hoy": 13026,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 25573,
+     "ocultas_hoy": 20386,
+     "ocultas_D147": 19534,
+     "ocultas_D147_pct": 76.39,
+     "casco_a_la_vista": {
+      "lecturas": 7018,
+      "ocultas_D147": 3810,
+      "ocultas_D147_pct": 54.29
+     }
     }
    },
    "N3 · NPC": {
@@ -287,6 +440,23 @@
      "lecturas": 19584,
      "ocultas_hoy": 16884,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 38916,
+     "ocultas_hoy": 30569,
+     "ocultas_D147": 30569,
+     "ocultas_D147_pct": 78.55,
+     "casco_a_la_vista": {
+      "lecturas": 20022,
+      "ocultas_D147": 13036,
+      "ocultas_D147_pct": 65.11
+     }
     }
    },
    "N3 · jugador": {
@@ -313,6 +483,23 @@
      "lecturas": 13056,
      "ocultas_hoy": 12426,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 25944,
+     "ocultas_hoy": 20829,
+     "ocultas_D147": 20488,
+     "ocultas_D147_pct": 78.97,
+     "casco_a_la_vista": {
+      "lecturas": 9397,
+      "ocultas_D147": 5773,
+      "ocultas_D147_pct": 61.43
+     }
     }
    },
    "N3 · jugador con poder": {
@@ -339,6 +526,23 @@
      "lecturas": 13056,
      "ocultas_hoy": 12966,
      "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 25944,
+     "ocultas_hoy": 21885,
+     "ocultas_D147": 21616,
+     "ocultas_D147_pct": 83.32,
+     "casco_a_la_vista": {
+      "lecturas": 9397,
+      "ocultas_D147": 6557,
+      "ocultas_D147_pct": 69.78
+     }
     }
    }
   },
@@ -500,5 +704,22 @@
     }
    }
   }
- }
+ },
+ "alternativas_descartadas_2026_12_14": [
+  {
+   "tamano": "390x844",
+   "nivel": "N1",
+   "placa": "NPC",
+   "franja": [
+    0,
+    390,
+    719,
+    807
+   ],
+   "lecturas": 38916,
+   "oculta_D147_pct": 77.27,
+   "con_pasos_-18_-36_pct": 64.67,
+   "deslizando_hasta_w/2-12_pct": 68.19
+  }
+ ]
 }
