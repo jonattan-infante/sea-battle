@@ -7,7 +7,7 @@ import { AmmoId, CANNON_LEVELS, INTERPOLATION_DELAY_MS, NORMAL_AMMO, MAX_CANNON_
 import { Navigator } from '../game/nav';
 import { activeLevels, effectiveRange } from '../game/stats';
 import { GameEvent, PlayerView, Welcome, WreckView } from '../game/types';
-import { CAMERA, computePpm0, DAMAGE_TEXT, DamageTextKind, frameRangeM, LABEL, LIGHTING, MOBILE_MAX_WIDTH, RING_COLORS, ZOOM } from './art';
+import { CAMERA, computePpm0, DAMAGE_TEXT, DamageTextKind, frameRangeM, LABEL, LIGHTING, MOBILE_MAX_WIDTH, projectOrtho, RING_COLORS, ZOOM } from './art';
 import { markerDestination } from './click-marker';
 import { ChipHost, EdgeChipLayer } from './edge-chip-layer';
 import { Attack, AttackerTracker } from './edge-chips';
@@ -106,6 +106,10 @@ const plainUniform = (v: unknown): unknown =>
         : v && typeof (v as THREE.Vector4).toArray === 'function'
           ? (v as THREE.Vector4).toArray()
           : v;
+
+// D147 (§11.6): lo que la placa necesita de la caja de selección sb_pick (semiejes X y Z) y de socket_label. Con un GLB salen
+// del GLB (AS-V13); se rellena al crear la vista y al cambiar de modelo
+const plateGeometry = (model: ShipModel) => ({ pickX: model.extras.sb_pick[0], pickZ: model.extras.sb_pick[2], labelY: model.sockets.label.y });
 
 // Estado de render de un barco (malla propia, material propio, temporizadores de efectos)
 interface ShipView extends LabelTarget {
@@ -1100,11 +1104,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
   }
 
   projectInto(x: number, y: number, z: number, out: ScreenPoint): void {
-    const dx = x - this.lookX;
-    const dy = y - this.lookY;
-    const dz = z - this.lookZ;
-    out.sx = this.viewW / 2 + dx * this.ppm;
-    out.sy = this.viewH / 2 - (dy * this.cosT - dz * this.sinT) * this.ppm;
+    projectOrtho(x, y, z, this.lookX, this.lookY, this.lookZ, this.viewW, this.viewH, this.ppm, this.sinT, this.cosT, out);
   }
 
   // Un desplazamiento de pantalla (px CSS) en metros del agua: para arrastrar la vista libre
@@ -1718,7 +1718,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
     mesh.name = ship.id;
     this.scene.add(mesh);
     return {
-      id: ship.id, ship, model, mesh, lod, length: model.recipe.L, beam: model.recipe.B, phase: Math.random() * Math.PI * 2,
+      id: ship.id, ship, model, mesh, lod, length: model.recipe.L, beam: model.recipe.B, ...plateGeometry(model), phase: Math.random() * Math.PI * 2,
       smoke: false, fire: false, smokeAcc: 0, fireAcc: 0, coreAcc: 0, emberAcc: 0, repairAcc: 0, chipAcc: 0, wakeDist: 0, wakeCount: 0,
       lastX: ship.x, lastZ: ship.z, hitAt: -Infinity, lastDamagedAt: -Infinity, heel: 1, emergeAt: -Infinity, sinkFx: false,
       sinkRingAcc: 0, sprayAcc: 0, debris: false, fireUnder: [false, false, false], shieldEnd: -Infinity, wasProtected: false,
@@ -1741,6 +1741,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
         view.model = model;
         view.length = model.recipe.L;
         view.beam = model.recipe.B;
+        Object.assign(view, plateGeometry(model));
         view.mesh.geometry = model.lods[view.lod];
         setShipMap(view.mesh.material, model.map ?? null);
         this.shipGlb.request(key, view.id === this.src.myShipId);
