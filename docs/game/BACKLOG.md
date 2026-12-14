@@ -7405,7 +7405,7 @@ La lista de `:6977` suma O-335 y O-340, porque son pruebas y CI. **Suma también
 **En corto:**
 - **(1) D25 no frena el #184,** que no toca D25. Se lee en el run de (d) de la versión, con el relanzamiento de O-306 (a). Ahora no se relanza nada.
 - **(2) Si el Δ cae en los 3 intentos, la ronda queda NO VERIFICADA, no FALLA (Δ).** Esto cambia el código, y dev lo hace en el mismo PR.
-- **(3) Los 3 intentos se reparten entre el Δ y los frames.** Se corrige la letra de O-337: la ronda queda NO VERIFICADA si ninguno de sus 3 intentos es válido.
+- **(3) Los 3 intentos se reparten entre el Δ y los frames.** Se corrige la letra de O-337: la ronda queda NO VERIFICADA si ninguno de sus 3 intentos acaba en OK ni en FALLA. Cada intento se juzga con los 5 pasos de §3 (*corregido el 2026-12-14*).
 
 ### 1. D25 en el run `mac=gpu` del #184
 - **El #184 no lo causa.** Es un PR de tests que no toca D25 (QA-140, borrador). La anotación de D25 sale de su propia regla: una muestra vale si no tiene ningún frame de más de 100 ms (`:6004`). En el run del PR, las 10 muestras tienen alguno, y el peor dura 150 ms. En la 1.4.0, las 10 valían, con un peor frame de 67 ms (`gpu-report-1.4.0.json:327`). Lo que cambió es el ritmo del runner, no el juego.
@@ -7419,13 +7419,23 @@ La lista de `:6977` suma O-335 y O-340, porque son pruebas y CI. **Suma también
 - **El log separa los 2 motivos.** Por cada ronda NO VERIFICADA da sus intentos, y por cada intento, el Δ real y los frames. Así, QA distingue una ronda corta de frames de una con el Δ estirado.
 
 ### 3. Los 3 intentos, repartidos
-- **Se reparten, con un tope de 3 intentos por ronda.** Un intento es **válido** si su Δ real queda a ±40 ms del pedido (`GAP_TOLERANCE_MS`) y tiene ≥ 10 frames (`MIN_FRAMES`). Decide el primer intento válido: pasa, o da FALLA por sus condiciones, sin repetir. **Si ninguno de los 3 es válido, la ronda queda NO VERIFICADA.**
+- **Se reparten, con un tope de 3 intentos por ronda.** *Corregido el 2026-12-14, a pregunta del lead.* La versión anterior de este punto exigía ≥ 10 frames para juzgar un intento. Leída al pie de la letra, con 700 ms por frame, las rondas de I2 y E2 quedaban NO VERIFICADAS y esos 2 mutantes pasaban. Eso contradice O-281 (d), O-337 (4), O-338 (3) y el (c) de §4. Por eso se sustituye. **Cada intento se juzga en este orden:**
+  1. **Cae una condición marcada** (`FRAME_FREE_CHECKS`: las intenciones, el servidor, la secuencia, la selección, el panel y el aviso): da **FALLA**, sin repetir, con cualquier Δ y cualquier número de frames.
+  2. **Si no, con el Δ caído** (fuera de ±40 ms del pedido, `GAP_TOLERANCE_MS`): el intento no se juzga y se repite.
+  3. **Si no, cae otra condición:** da **FALLA**, sin repetir, tenga los frames que tenga. Es `roundVerdict` (`e2e/frame-rule.ts:131-134`). Después, (d) decide si esa FALLA es un rojo o un NO VERIFICADO por cadencia.
+  4. **Si no, con < 10 frames** (`MIN_FRAMES`): se repite.
+  5. **Si no, da OK.**
+
+  **Si ninguno de los 3 intentos acaba en OK ni en FALLA, la ronda queda NO VERIFICADA,** también si el Δ cae en los 3.
+- **Solo el paso 1 se aparta de la lectura que el lead pasó a dev:** una condición marcada que cae da FALLA aunque el Δ haya caído.
+  - **Por qué:** lo que esperan las condiciones marcadas no depende del Δ. AC-125 y AC-128 piden el mismo resultado para todo Δ de 80 a 300 ms, y un Δ estirado solo aleja las 2 pulsaciones de la carrera. Por ejemplo, Espacio ×2 tiene que dar `attack` → `cancelAttack` y el servidor sin ataque, con 80 ms o con 700. Es la lectura del AC que hace producto: si QA encuentra una condición marcada cuyo resultado esperado cambia con el Δ estirado, vuelve a producto.
+  - **Qué protege:** I2 duplica `attack`, y solo lo ve la aserción de las intenciones, que «no puede quedar tapada por la falta de frames» (`:7156`). Tampoco puede quedar tapada por el Δ. Si el Δ cayera en los 3 intentos de cada ronda, el mutante I2 pasaría. A 700 ms en móvil, el Δ cayó en 7 de 8 rondas.
 - **Esto corrige la letra de O-337,** que decía «solo queda NO VERIFICADA si los 3 son cortos». Producto la escribió pensando solo en los frames, y daba por hecho que el Δ seguía con sus propios intentos («como el Δ», `:7193`).
 - **Por qué no dar intentos aparte al Δ:** la pregunta de O-337 es si la ronda llegó a medirse, y un intento con el Δ estirado tampoco mide. Con intentos aparte, una ronda podría correr hasta 6 veces y acercar el test a su tope. Agotarlo es un rojo (O-322), y sería un rojo de la prueba, no del juego.
-- **Las 7 de 8 rondas de móvil a 700 ms** son lo esperado: con todos los frames a 700 ms, ningún intento mide. Es el punto (4) de O-337, «NO VERIFICADO por anotación» sin rojos.
+- **Las 7 de 8 rondas de móvil a 700 ms** son lo esperado sin mutantes: con todos los frames a 700 ms, ningún intento mide. Es el punto (4) de O-337, «NO VERIFICADO por anotación» sin rojos. Con I2 o E2, el paso 1 hace caer la ronda.
 
 ### 4. Lo que hace dev en el #184, y lo que mira QA
 | Punto | Se cierra con |
 |---|---|
-| **(2) y (3)** | (a) En `round-verdict.test.ts`: 3 intentos con el Δ caído dan NO VERIFICADA, y no FALLA. 1 intento con el Δ caído y 2 cortos dan NO VERIFICADA. 1 con el Δ caído y después 1 válido que pasa dan OK. 1 válido con una condición caída da FALLA, sin repetir. (b) Cae por aserción el mutante que vuelve a FALLA (Δ) con el Δ caído en los 3. (c) Siguen cayendo los mutantes de O-337 y O-338: el que repite una FALLA, E2 e I2. (d) El log da, por ronda, sus intentos con el Δ real y los frames de cada uno. (e) La CI sale en verde a la primera. No hace falta otro run `mac=gpu`: el cambio solo convierte una FALLA (Δ) en NO VERIFICADA, y lo prueban los unitarios |
+| **(2) y (3)** | (a) En `round-verdict.test.ts`, con los 5 pasos de §3: 3 intentos con el Δ caído y sin ninguna condición marcada caída dan NO VERIFICADA, y no FALLA. 1 intento con el Δ caído y 2 cortos dan NO VERIFICADA. 1 con el Δ caído y después 1 que pasa con ≥ 10 frames dan OK. **1 con el Δ caído y las intenciones caídas da FALLA, sin repetir.** 1 con el Δ bien, < 10 frames y la latencia caída da FALLA, sin repetir. (b) Caen por aserción 2 mutantes: el que vuelve a FALLA (Δ) con el Δ caído en los 3, y el que pasa el Δ caído antes que las condiciones marcadas. (c) Siguen cayendo los mutantes de O-337 y O-338: el que repite una FALLA, E2 e I2, con `E2E_MIN_FRAME_MS=700` y por aserción, y `gpuVerdict` los da en rojo. (d) El log da, por ronda, sus intentos, con el Δ real y los frames de cada uno. (e) La CI sale en verde a la primera. No hace falta otro run `mac=gpu`: el cambio solo convierte una FALLA (Δ) en NO VERIFICADA, y lo prueban los unitarios |
 | **(1)** | QA-140 lo da así, sin otro run. El run de (d) del PR de la versión lee D25 con la salvaguarda y O-306 (a) |
