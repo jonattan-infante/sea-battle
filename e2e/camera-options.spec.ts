@@ -7,8 +7,9 @@ import { DEFAULT_BINDINGS } from '../src/client/key-bindings';
 import { OPTIONS_KEY, parseOptions } from '../src/client/options';
 import { MAP_HALF_SIZE } from '../src/game/constants';
 import { C2S } from '../src/game/protocol';
-import { clerkSettled, enterGame, hud, me, presetOptions, trackSocket, waitFor } from './helpers';
+import { clerkSettled, enterGame, hud, me, presetOptions, ships, trackSocket, waitFor } from './helpers';
 import { intents } from './net';
+import { boxEdges, MIN_EDGES, SAIL_POINTS } from './sail-points';
 
 type Point = { x: number; z: number };
 const sentOf = (net: ReturnType<typeof trackSocket>, name: string) => intents(net).filter((i) => i.name === name);
@@ -125,8 +126,7 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
   // O-330 (producto, 2026-12-08; BACKLOG, «O-330»): una cámara clavada también deja en el centro a un barco parado, así que cada
   // parte aserta que el barco recorre MIN_EDGES veces la distancia del centro al borde de la caja central, en la dirección en
   // que navega. Se mide desde el gesto en (b) y (c), que empiezan con el barco ya navegando, y desde que se suelta en (a), que
-  // empieza parado para que el punto bajo el dedo no se mueva durante el arrastre
-  const MIN_EDGES = 1.5;
+  // empieza parado para que el punto bajo el dedo no se mueva durante el arrastre (MIN_EDGES y la cuenta, en e2e/sail-points.ts)
   async function mobileCentered(page: Page) {
     const net = trackSocket(page);
     await enterGame(page);
@@ -146,31 +146,67 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
     // entrada (el de (b) acerca la vista, y el borde queda a menos metros)
     const sailed = (w: Point) => {
       const [dx, dz] = [w.x - start.x, w.z - start.z];
-      return { m: Math.hypot(dx, dz), edges: Math.max((Math.abs(dx) * v0.ppm) / (0.05 * v0.w), (Math.abs(dz) * v0.sinT * v0.ppm) / (0.05 * v0.h)) };
+      return { m: Math.hypot(dx, dz), edges: boxEdges(dx, dz, v0) };
     };
-    // Zarpa con un toque en el agua, en el punto donde suelta (a), y espera a que el barco avance 1 m. Debajo no puede haber un
-    // barco: el toque lo seleccionaría (O-155)
-    const sail = async () => {
-      const [x, y] = [v0.w / 2 - 100, v0.h / 2 + 120];
-      await expect.poll(() => page.evaluate(([px, py]) => window.__SEA_BATTLE__!.runtime().pick(px, py, true), [x, y] as const), { message: 'AC-206 móvil: agua bajo el toque de zarpar', timeout: 15_000 }).toBeNull();
+    // Un barco ajeno, con su clase y su nombre, para el log y los fallos
+    const shipOf = async (id: string) => {
+      const s = (await ships(page)).find((o) => o.id === id);
+      return s ? `${id} (${s.kind} ${s.classId} «${s.name}»)` : id;
+    };
+    // Lo que hay bajo un punto: null si es agua del lienzo del juego donde runtime.pick no coge ningún barco (la misma prueba que
+    // hace el toque, GameCanvas.tsx, act, con touch), y si no, qué lo tapa. Un toque sobre un barco lo selecciona (O-155)
+    const under = async (points: [number, number][]) => {
+      const seen = await page.evaluate(
+        (pts) => pts.map(([x, y]) => (document.elementFromPoint(x, y)?.closest('[data-testid="game-canvas"]') ? window.__SEA_BATTLE__!.runtime().pick(x, y, true) : 'fuera del lienzo')),
+        points
+      );
+      return Promise.all(seen.map(async (s) => (s === null || s === 'fuera del lienzo' ? s : `barco ${await shipOf(s)}`)));
+    };
+    // O-331, punto 6: después de un toque en el agua, por condición, o llega el moveTo (navega) o el toque seleccionó un barco,
+    // que llegó bajo el dedo después de comprobar que había agua. Así el fallo nombra el barco, en vez de agotar una espera
+    const afterTap = async (moveTos: number) => {
+      if (sentOf(net, C2S.moveTo).length >= moveTos) return 'navega';
+      const id = (await hud(page)).selectedId as string | null;
+      return id ? `seleccionó el barco ${await shipOf(id)}` : 'nada';
+    };
+    const tapped = async (label: string, moveTos: number) => {
+      await expect.poll(() => afterTap(moveTos), { message: `AC-206 ${label}: el toque en el agua navega o selecciona un barco`, timeout: 3000, intervals: [50] }).not.toBe('nada');
+      expect(await afterTap(moveTos), `AC-206 ${label}: el toque en el agua navega (si seleccionó un barco, llegó bajo el dedo después de comprobar que había agua)`).toBe('navega');
+    };
+    // Zarpa con un toque en el agua y espera a que el barco avance 1 m. O-331, punto 5: no espera a que se aparte un barco bajo
+    // el dedo, sino que toca el primer punto libre de SAIL_POINTS (e2e/sail-points.ts), y el log dice qué barco había, qué punto
+    // tocó y cuánto tardó en elegirlo
+    const sail = async (label: string) => {
+      const t0 = Date.now();
+      const points = SAIL_POINTS.map(([dx, dy]) => [v0.w / 2 + dx, v0.h / 2 + dy] as [number, number]);
+      const seen = await under(points);
+      const i = seen.findIndex((s) => s === null);
+      const busy = seen.slice(0, i < 0 ? seen.length : i).map((s, k) => `punto ${k + 1} (${points[k].join(', ')}): ${s}`);
+      console.log(`AC-206 ${label} zarpar: ${i < 0 ? 'ningún punto libre' : `punto ${i + 1} (${points[i].join(', ')})`}${busy.length ? ` · ocupados antes: ${busy.join(' · ')}` : ' · el de siempre, libre'} · elegido en ${Date.now() - t0} ms`);
+      expect(i, `AC-206 ${label}: algún punto de agua libre para zarpar (${busy.join(' · ')})`).toBeGreaterThanOrEqual(0);
+      const [x, y] = points[i];
       const from = (await me(page))!;
       await touch('touchStart', [[x, y]]);
       await touch('touchEnd', []);
+      await tapped(`${label} al zarpar`, 1);
       await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - from.x, s.z - from.z) > 1, 10_000, 100);
       expect(sentOf(net, C2S.moveTo)).toHaveLength(1);
       await markStart();
     };
     // El cierre de cada gesto: la cámara siguió al barco en todos los frames, los moveTo del test, 0 viewAt y sin la
-    // interfaz de la vista libre. El log da lo que costó cada toque, para leer la máquina (O-323). El gesto más corto, el del
-    // minimapa (12 toques), acaba en la CI con 27-32 frames: antes de asertar, la vigilancia sigue, por condición y con su
-    // tope, hasta pasar de 30 y hasta que el barco recorra lo suyo, y los frames de más pasan por las mismas aserciones
+    // interfaz de la vista libre. El log da lo que costó cada toque, para leer la máquina (O-323). Los gestos más cortos, el del
+    // minimapa y, desde O-331, el arrastre de (a) (12 toques cada uno), pueden acabar por debajo de 30 frames (el del minimapa,
+    // con 27-32 en la CI): antes de asertar, la vigilancia sigue, por condición y con su tope, hasta pasar de 30 y hasta que el
+    // barco recorra lo suyo, y los frames de más pasan por las mismas aserciones
     const finish = async (label: string, moveTos: number) => {
       const end = await readWatch(page);
-      const poll = { timeout: 10_000, intervals: [100] };
+      // Una lista de intervalos nueva en cada espera (O-331; QA-130 §6.1): Playwright la vacía al esperar (pollIntervals.pop(),
+      // timeoutRunner.js), y la 2.ª espera, con la misma lista, miraba cada 1 s
+      const poll = () => ({ timeout: 10_000, intervals: [100] });
       const t0 = Date.now();
-      await expect.poll(async () => (await readWatch(page)).frames, { message: `AC-206 ${label}: la vigilancia de la cámara pasa de 30 frames`, ...poll }).toBeGreaterThan(30);
+      await expect.poll(async () => (await readWatch(page)).frames, { message: `AC-206 ${label}: la vigilancia de la cámara pasa de 30 frames`, ...poll() }).toBeGreaterThan(30);
       const t1 = Date.now();
-      await expect.poll(async () => sailed(await readWatch(page)).edges, { message: `AC-206 ${label}: lo que navega el barco, en veces del centro al borde de la caja central`, ...poll }).toBeGreaterThanOrEqual(MIN_EDGES);
+      await expect.poll(async () => sailed(await readWatch(page)).edges, { message: `AC-206 ${label}: lo que navega el barco, en veces del centro al borde de la caja central`, ...poll() }).toBeGreaterThanOrEqual(MIN_EDGES);
       const t2 = Date.now();
       const watch = await stopWatch(page);
       const run = sailed(watch);
@@ -185,18 +221,24 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
       await expectNoFreeViewUi(page);
     };
     // El punto de los gestos de un dedo y de dos, el de siempre
-    return { net, touch, markStart, sail, finish, at: [v0.w / 2 + 100, v0.h / 2 + 120] as [number, number] };
+    return { net, touch, markStart, under, tapped, sail, finish, at: [v0.w / 2 + 100, v0.h / 2 + 120] as [number, number] };
   }
 
   test('AC-206 @mobile en 390×844 con toques reales (a): un dedo que arrastra navega al soltar, 0 viewAt', async ({ page }) => {
-    const { net, touch, markStart, finish, at: [x, y] } = await mobileCentered(page);
-    // (a) un dedo, 200 px
+    const { net, touch, markStart, under, tapped, finish, at: [x, y] } = await mobileCentered(page);
+    // (a) un dedo, 200 px, desde y hasta los puntos de siempre, en 10 pasos de 20 px (O-331: eran 20 de 10, y cada toque por
+    // CDP cuesta en la CI lenta más de 1 s). En «Centrada» el juego no cuenta los pasos: cada movimiento devuelve false y al
+    // soltar es un clic en el punto final, y el umbral de arrastre son más de 12 px desde donde empezó el dedo, que se pasa en
+    // el primer paso (free-view.ts, pointerMove y pointerUp)
     await touch('touchStart', [[x, y]]);
-    for (let i = 1; i <= 20; i++) await touch('touchMove', [[x - i * 10, y]]);
+    for (let i = 1; i <= 10; i++) await touch('touchMove', [[x - i * 20, y]]);
+    // O-331, punto 6: agua bajo el dedo antes de soltar, por condición y con plazo (el punto no se puede cambiar: es el final
+    // del gesto), y al soltar, el moveTo o el barco que llegó entretanto
+    await expect.poll(async () => (await under([[x - 200, y]]))[0], { message: 'AC-206 (a): agua bajo el dedo antes de soltar', timeout: 15_000, intervals: [100] }).toBeNull();
     await markStart();
     const aimed = (await worldAt(page, x - 200, y))!;
     await touch('touchEnd', []);
-    await waitFor(async () => sentOf(net, C2S.moveTo).length, (n) => n >= 1, 3000, 50);
+    await tapped('(a) al soltar', 1);
     await page.waitForTimeout(300);
     const moves = sentOf(net, C2S.moveTo);
     const dest = moves[0]?.data as Point;
@@ -208,7 +250,7 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
 
   test('AC-206 @mobile en 390×844 con toques reales (b): dos dedos solo hacen zoom, sin otro moveTo, 0 viewAt', async ({ page }) => {
     const { touch, sail, finish, at: [x, y] } = await mobileCentered(page);
-    await sail();
+    await sail('(b)');
     // Dos dedos: zoom (AC-116), sin otro moveTo
     const zoom0 = (await view(page)).ppm;
     await touch('touchStart', [[x - 40, y], [x + 40, y]]);
@@ -221,7 +263,7 @@ test.describe('Cámara «Centrada» (E18, AC-206)', () => {
 
   test('AC-206 @mobile en 390×844 con toques reales (c): el minimapa no mueve, sin otro moveTo, 0 viewAt', async ({ page }) => {
     const { touch, sail, finish } = await mobileCentered(page);
-    await sail();
+    await sail('(c)');
     // (c) toque y arrastre en el minimapa
     const m1 = await minimapPoint(page, { x: 300, z: -300 });
     const m2 = await minimapPoint(page, { x: -300, z: 300 });
