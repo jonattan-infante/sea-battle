@@ -1,7 +1,7 @@
 // AC-290 (b), la alarma de vaivenes (BACKLOG, «AC-290: la alarma con el log de dev, y A con una regla medible (O-321)», §2): los
 // 4 sitios, el cambio justificado y el vaivén legítimo de e2e/plate-swings.ts, con casos escritos a mano. Las distancias de ship-1
 // son las del log de dev del 2026-12-13 en 390×844 (BACKLOG, misma sección, §1)
-import { alarm, Change, Distances, distances, sites, Site, State, unjustified } from '../plate-swings';
+import { alarm, Change, Distances, distances, exitTimings, freeElsewhere, sites, Site, State, unjustified } from '../plate-swings';
 
 // Unas distancias de los 4 sitios (px; 'fuera' si la caja no cabe en la pantalla), con el costado del centro
 function dist(d: Partial<Record<Site, number | 'fuera'>>, centre: 'izquierda' | 'derecha' = 'derecha'): Distances {
@@ -119,5 +119,37 @@ describe('AC-290: el vaivén legítimo', () => {
     ]);
     // Dato (ii): derecha 0,2 s (hasta «sin dibujar») y abajo 0,2 s son visibles de < 0,5 s
     expect([a.visible.n, a.visible.short]).toEqual([2, 2]);
+  });
+});
+
+describe('AD-32 con D147, punto 3: desde cuándo se mide la salida', () => {
+  const step = (t: number, seen: 'below' | 'elsewhere' | null, free: boolean) => ({ t, seen, free });
+
+  test('sin sitio para el test, los pasos ocultos no cuentan: la placa aparece arriba 50 ms después de que cabe', () => {
+    const steps = [step(0, 'below', false), ...Array.from({ length: 12 }, (_, i) => step(33 * (i + 1), null, false)), step(400, null, true), step(450, 'elsewhere', true)];
+    const [m] = exitTimings(steps);
+    expect([m.ms, m.gapMs, m.hiddenSteps, m.noRoomSteps]).toEqual([50, 450, 13, 12]);
+    expect(m.ms).toBeLessThanOrEqual(250);
+  });
+
+  test('con un costado libre y la placa oculta, el tiempo cuenta desde que cabe el costado, y pasa de 250 ms', () => {
+    // La placa espera oculta con un costado libre desde el paso 1 y sale arriba a los 450 ms: el defecto que el punto 3 busca
+    const steps = [step(0, 'below', false), ...Array.from({ length: 12 }, (_, i) => step(33 * (i + 1), null, true)), step(450, 'elsewhere', true)];
+    const [m] = exitTimings(steps);
+    expect([m.ms, m.noRoomSteps]).toEqual([417, 0]);
+    expect(m.ms).toBeGreaterThan(250);
+  });
+
+  test('si ya había sitio al dejar abajo, el tiempo empieza en el último paso visto abajo; y cada salida se mide aparte', () => {
+    const steps = [step(0, 'below', true), step(33, null, true), step(66, 'elsewhere', true), step(99, 'elsewhere', true), step(132, 'below', true), step(165, 'elsewhere', true)];
+    expect(exitTimings(steps).map((m) => [m.ms, m.hiddenSteps])).toEqual([
+      [66, 1],
+      [33, 0]
+    ]);
+  });
+
+  test('qué sitios cuentan: los 2 costados y arriba, a ≥ 17 px y dentro de la pantalla; abajo no', () => {
+    expect(freeElsewhere(dist({ abajo: 40, izquierda: 16.9, derecha: 'fuera', arriba: 5 }))).toBe(false);
+    expect(freeElsewhere(dist({ abajo: 3, izquierda: 17, derecha: 'fuera', arriba: 5 }))).toBe(true);
   });
 });
