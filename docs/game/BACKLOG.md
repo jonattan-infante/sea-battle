@@ -7757,3 +7757,11 @@ En un solo mensaje del lead, sin preguntas:
   - **`server/__tests__/ci-workflow.test.ts`** es un test de Jest que lee `ci.yml`, y el servidor no lo carga.
   - **`src/game` no cambia.**
 - **El rojo de (b4) en local sobre H1** (66 px², 1 lectura, deshecho en la pasada siguiente) tiene la forma de O-343. Si sale en la CI de H2, se lee con §2 de «O-343 baja a P2…».
+
+## (d) de H2: AC-128 (d) con 100 ms hace saltar la salvaguarda. Qué pasa en cada caso (fijado antes del relanzamiento)
+*Lo decide producto el 2026-12-14, a pregunta del lead, con QA-145 §12 en borrador y el run 49294273722, cuyo intento 2 está en cola. Aplica `:6318-6319` (las 2 cabezas) a la salvaguarda de C2 (5). Va al final del archivo, sin notas en otras líneas.*
+
+**La regla:** H2 solo cambia texto y `gpu-report-1.4.1.json` frente a H1, así que el verde de AC-128 (d) en H1 ya verificó este mismo código (`:6318`). Lo que la salvaguarda pide, que un test verde en la versión anterior no se quede sin verificar en esta, está cumplido con H1. **En cada caso del relanzamiento:**
+- **Si repite NO VERIFICADO, o no consigue runner de macOS tampoco en el intento 2:** va al QA-REPORT con los 2 runs y el verde de H1, y no frena ni cambia el CHANGELOG. No se relanza más.
+- **Si sale verde:** va al QA-REPORT, y nada más.
+- **Si sale rojo de verdad** (una condición marcada, `FRAME_FREE_FAIL`, o un `timedOut` que `:5967-5976` da por rojo): vuelve a producto antes del botón, salga en H1 o en H2 (`:6319`).
