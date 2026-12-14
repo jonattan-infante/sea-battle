@@ -1,15 +1,15 @@
 # Hoja de ruta
 
-Última actualización: 8 de diciembre de 2026.
+Última actualización: 14 de diciembre de 2026.
 
-La versión que se juega hoy es la **1.4.0**. Trae los pertrechos: 2 poderes de 15 s, el Viento a favor y la Pólvora fina, y 2 municiones especiales, la Bala calibrada y la Bala ligera. Antes, la 1.3 trajo la Goleta, el Navío de línea, las familias británica y española, y las mejoras propias de cada barco. El detalle está en el [CHANGELOG](CHANGELOG.md).
+La versión que se juega hoy es la **1.4.1**, que arregla la 1.4.0: la etiqueta de un barco ya no se esconde cuando los botones tapan su sitio, y en el móvil el botón Zarpar ya no tapa el final de la portada. La 1.4.0 trajo los pertrechos: 2 poderes de 15 s, el Viento a favor y la Pólvora fina, y 2 municiones especiales, la Bala calibrada y la Bala ligera. Antes, la 1.3 trajo la Goleta, el Navío de línea, las familias británica y española, y las mejoras propias de cada barco. El detalle está en el [CHANGELOG](CHANGELOG.md).
 
 Esta hoja dice en qué se trabaja y en qué orden. No lleva fechas: cada mejora sale cuando está probada.
 
 ## Ahora
 
 - **Una pantalla de niveles** para ver los 20 niveles, las 5 insignias y lo que te falta para el siguiente.
-- **Que la etiqueta de un barco no desaparezca junto a los botones.** Hoy, si el nombre y la vida de otro barco chocan con un botón o un panel, el juego los esconde hasta que el barco se aparta o el panel se cierra.
+- **Encontrar por qué la 1.4 le da más trabajo al navegador.** En el equipo con tarjeta AMD en el que lo medimos, las imágenes más costosas le cuestan un 6,5 % más que en la 1.3.1. A 60 imágenes por segundo no se nota, pero queremos saber de dónde sale.
 - **Quitar un pequeño tirón de la imagen** al entrar al juego y al cambiar de barco. Dura menos de una décima de segundo, pero se nota.
 - **Poner al día la portada.** La página de entrada todavía enseña las islas de antes, y pasará a enseñar las de ahora.
 - **Confirmar con una revisión independiente que los escollos y el puerto se reconocen de un vistazo.**
