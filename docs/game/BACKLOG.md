@@ -7057,3 +7057,83 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 | No sube | No sube | Nada que buscar | Falla el control del punto 4 | Se cierra |
 
 *«Sube» es > 1,02 en el p50 y > 1,05 en el p95, siempre frente a `v1.3.1`.*
+
+## AC-290 con la partida de dev, y QA-133 (#177, O-326) aceptado
+*Lo decide producto el 2026-12-14, a pregunta del lead, sobre ART-DIRECTION §11.6, «Revisión del 2026-12-14» (`4b53464`, dato del lead, rama `docs/O-321-O-332-O-329-designs`), con las cifras de la partida de dev que da el lead, sin comprobar por producto (el log no va a git); y sobre `docs/game/qa/QA-REPORT-2026-12-14-133.md` (PR #177, `ecdb95d`, en la rama de QA) y la descripción del #177. **Sustituye al texto de AC-290 de `:6930-6933`, a la alarma de `:6920` y a la línea del CHANGELOG de `:6935`.** Lo demás de `:6894-6935` no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **O-321 sigue en la 1.4.1.** En la partida de dev, un barco que se ve se queda sin placa en el 1,02 % de las lecturas en 1440×900, el 3,16 % en 390×844 y el 0 % en 844×390. La 1.4.0 daba el 37 y el 48 % en esa misma partida, y contando solo los bloques nuevos.
+- **AC-290 cambia en 5 puntos (§1):** la premisa pasa a «con el centro del casco dentro de la pantalla»; (b2), a ≤ 3, 8 y 7 %, que salen del residuo del modelo y no de la corrida; la alarma cuenta vaivenes, no cambios; y (a)(4) y (b3) fijan el lado del costado. El texto entero, en §2.
+- **La tanda de AC-277 vale para la 1.4.1,** con 1 aserción más (§3).
+- **El #177 se acepta** con las 3 decisiones ratificadas, y O-326 queda hecho (§4). **Se abre O-336** (P3): la documentación no nombra `reconcile` (§5).
+
+### 1. AC-290: lo que cambia
+
+| Punto | Antes (`:6920-6932`) | Ahora | Por qué |
+|---|---|---|---|
+| **Premisa** (el «Dado», y con él (b1) y (b2)) | El centro del casco fuera de todo bloque | **Y dentro de la pantalla** (0 ≤ sx ≤ ancho y 0 ≤ sy ≤ alto): «un barco que se ve» de §11.6 | Un casco con el centro fuera de la pantalla se ve a medias o nada. Por encima del borde de arriba no cabe ningún sitio, por geometría, y abajo se oculta como en la 1.4.0: D147 no lo empeora. Contarlo medía el encuadre de la partida, no el diseño: 28 de las 39 ocultas de 1440×900 y 67 de las 90 de 390×844 (§11.6, «La regla») |
+| **(b2)** | ≤ 2 % en cada tamaño | **≤ 3 % en 1440×900, ≤ 8 % en 390×844 y ≤ 7 % en 844×390** | Abajo, «La cota de (b2)» |
+| **Alarma** | Más de 4 cambios de sitio en 10 s | **Un vaivén:** la placa vuelve a un estado que dejó hace < 2 s | Abajo, «La alarma» |
+| **(a)(4)** | La histéresis de 8 y 16 px | **Más el lado fijo:** cruzar el centro de la pantalla no cambia de lado. Y un 6.º mutante: el lado recalculado en cada pasada | Es la regla nueva de §11.6, «El lado del costado». Sin su mutante, el test no demuestra que ve el defecto (H-09, `:17`) |
+| **(b3)** | El costado, por `data-plate-side` | **El lado, por `data-plate-right`,** y la elección del lado, comprobada al entrar | Con el lado fijo, `side-in` dice qué lado daba al centro al entrar, no cuál da ahora (§11.6, «Lo que lee el e2e») |
+
+**La propuesta 2 de `game-ux` se acepta:** la zona de los botones de 390×844 es residuo, y el diseño no cambia ahí. Las 2 alternativas probadas siguen dejando sin sitio más del 64 % de esa franja y meten placas entre los botones (§11.6, «Revisión del 2026-12-14»). Ahí manda la lectura de los botones, como ya decía §11.6.
+
+**La cota de (b2):**
+- **Sale del residuo del modelo, no de la corrida.** Lo que D147 promete es su residuo: la parte de la pantalla en la que un barco que se ve no tiene sitio para la placa. Con la placa de NPC, que es la de la partida, el modelo da en toda la pantalla, al entrar, del 1,4 al 1,5 % en 1440×900, del 7,5 al 7,7 % en 390×844 y del 6,4 al 6,8 % en 844×390 (N1 y N3; §11.6, «Medidas»). La cota es la mayor de cada tamaño, redondeada al punto de arriba, con un suelo de 3 puntos.
+- **Por qué esa vara:** la partida dirigida lleva el casco junto a la barra, donde la 1.4.0 ocultaba la placa y D147 no deja residuo, y solo pasa por las zonas del residuo (la franja de arriba y los huecos de los botones). Si en ella un barco que se ve pasa sin placa más lecturas que la parte de la pantalla que D147 deja sin sitio, o el juego deja más residuo que el modelo, o la partida se queda en el residuo. Las 2 cosas vuelven a `game-ux` y a producto, y AC-290 no se aprueba.
+- **El suelo de 3 puntos:** en la partida de dev, 1 punto son de 7 a 11 lecturas, de 1,5 a 2,2 s de una sola placa (calculado por producto con las cifras de §11.6, sin el log). Por debajo de 3 puntos, una sola pasada lenta por la franja de arriba junto a un aviso rompería la cota sin que nada falle (HIPÓTESIS: nadie ha medido cuánto dura).
+- **Lo que dio dev** queda por debajo de la mitad de cada cota: 1,02 de 3, 3,16 de 8 y 0 de 7. Dice que la cota se puede cumplir; no es su base.
+- **Frente a la 1.4.0,** las cotas quedan 12 y 6 veces por debajo de lo que medía en esta partida (37 y 48 %, contando solo los bloques nuevos). La comparación exacta, con los mismos bloques y la misma premisa, la da el control de (b), y va al informe de QA.
+- **Las cotas quedan en estos números.** Si `game-ux` corrige las cifras de «Medidas», no se mueven solas, y la regla de `:6914` (más de 1 punto vuelve a producto) sigue valiendo.
+
+**La alarma:**
+- **Lo que buscaba es un vaivén:** una placa que se va de un sitio y vuelve enseguida. Contar cambios no lo separa de un barco que cruza un grupo de botones, que pasa por varios sitios seguidos por diseño (§11.6, «Casos límite»). ship-1 hizo 5 cambios en 9,8 s, 1 cada 2 s de media.
+- **No pierde lo que veía la cuenta:** con 5 estados, una placa que cambia 5 veces en 2 s vuelve por fuerza a uno que dejó hace < 2 s.
+- **Los 2 s:** una placa que vuelve antes apenas se ha asentado en el sitio nuevo (el fundido dura 150 ms), y se lee como un salto, no como un cambio de sitio (HIPÓTESIS de producto, no medida). Un fallo de la histéresis o del lado se repite en cada pasada o en pocas, de 100 a 500 ms: muy dentro.
+- **Si salta,** vuelve a producto con el log antes del APROBADO. Producto mira si el casco invirtió su movimiento en pantalla (el barco o la cámara dieron la vuelta), que es un vaivén legítimo, o no, y entonces es un defecto de O-321.
+- **Los cambios de sitio se registran cuando cambia el atributo, con su hora, no en las lecturas.** Corrige `:6920`, que no lo decía: leyendo cada 200 ms, una placa que cambia de lado en cada pasada de 100 ms se vería quieta.
+- **Se fija después de ver la corrida de dev, así que esa corrida no la valida.** dev relee su log con esta regla y pone en el PR los tiempos de los 5 cambios de ship-1. Producto no los ha visto: si alguno es un vaivén, vuelve a producto antes de pasar a QA. La corrida que cuenta es la de QA.
+
+**Lo que no cambia:** (b1) en 0; (b4) en todas las placas, también la propia y las de cascos fuera de la pantalla; el control; la regla de P1 de `:5825`; la de AD-32 y AC-76 (`:6918`); y la P2, la 1.4.1 y las 2 pasadas de QA de `:6926`.
+
+### 2. El texto final de AC-290
+*Sustituye al de `:6930-6933`.*
+
+- **AC-290 — Junto al HUD, la placa de un barco cambia de sitio en vez de esconderse** (**P2, 1.4.1;** O-321, D147; texto del 2026-12-14) — Dado un barco ajeno vivo con el centro del casco dentro de la pantalla y fuera de todo bloque del HUD, sin ningún modal abierto, en 1440×900, 390×844 y 844×390 y en los 3 niveles de zoom, cuando su placa en el sitio de siempre (debajo del casco, ART-DIRECTION §11.1) queda a < 8 px de un bloque (§11.4), entonces la placa se ve entera, con su relación, su nombre, su vida y, si lo tiene, su poder activo, pegada al barco, en el primer sitio de D147 que quede a ≥ 16 px de todo bloque y dentro de la pantalla: el costado hacia el centro de la pantalla, el otro costado o encima del aparejo (§11.6). En un costado, se queda en ese lado mientras quepa, aunque el casco cruce el centro de la pantalla. Solo se oculta si no cabe en ninguno. En ningún frame una placa visible queda a < 8 px de un bloque (AD-32) ni se solapa con otra (AC-76). **Verificación:**
+  - **(a) Jest, sin navegador.** La elección del sitio es una función pura exportada de `overlays.ts`, y las 4 cajas salen de las funciones del juego que usa `position()`, no de una copia en el test. Las entradas son las cajas del HUD de los 3 tamaños, los barcos y los rumbos de `scripts/ux/placas/geometria.py`, copiados a un fixture: el centro del casco en su rejilla de 4 px, 12 rumbos, y la placa de NPC (35 px), la de jugador (35) y la de jugador con un poder (49). (1) En N1, N2 y N3, en toda posición en la que alguno de los 4 sitios cabe a ≥ 16 px, devuelve el primero según el orden. (2) En N1, N2 y N3, donde no cabe ninguno, devuelve «oculta». (3) En N1 y N3, las 2 cifras de cada combinación, al entrar (16 px) y al quedarse (8 px), cuadran con `placas-medidas.json` a ±0,5 puntos. (4) En N1, N2 y N3, la histéresis: una placa en un costado a 10 px se queda, a 6 px se mueve, y vuelve abajo cuando abajo queda a ≥ 16 px, aunque el costado siga libre. Y el lado: con la placa en un costado, a ≥ 8 px de todo bloque, y el centro del casco a 3 px del centro de la pantalla, el casco cruza hasta 100 px del otro lado, en los 2 sentidos, y la placa no cambia de lado mientras su caja quede a ≥ 8 px de todo bloque y dentro de la pantalla. En la pasada en que deja de cumplirlo, se elige de nuevo, con el costado del centro de esa pasada. **Caen 6 mutantes, cada uno por aserción:** arriba antes que los costados; el costado de fuera antes que el del centro; sin la condición de que quepa en la pantalla; 8 px para entrar en vez de 16; sin la vuelta abajo; y el lado recalculado en cada pasada.
+  - **(b) e2e con la partida dirigida de dev-flaky** (`zz-dirigida.spec.ts`, que pasa a `e2e/` con los 3 tamaños; en 844×390, el punto es (200, 296)). Dura 110 s por tamaño, con una lectura cada 200 ms. Una placa está «oculta por el HUD» si lleva `is-hud` en esa lectura y en la anterior. Un casco está «dentro de la pantalla» si su centro proyectado cumple 0 ≤ sx ≤ ancho y 0 ≤ sy ≤ alto. El test calcula los 4 sitios con la caja medida de la placa, `sb_pick`, `socket_label` y `projectInto`, y cuenta todos los bloques, no solo los de la 1.4. (b1) **0 lecturas** de una placa ajena viva, con el centro del casco dentro de la pantalla y fuera de todo bloque, oculta por el HUD cuando, en esa lectura y en la anterior, alguno de los 4 sitios cabe a ≥ 17 px (16 + 1 de redondeo) de todo bloque y dentro de la pantalla. (b2) De las lecturas de esas mismas placas (ajenas, vivas, con el centro del casco dentro de la pantalla y fuera de todo bloque), las ocultas por el HUD, sin más condición, son **≤ 3 % en 1440×900, ≤ 8 % en 390×844 y ≤ 7 % en 844×390.** (b3) Cada placa visible y no compacta (`is-compact`) con `data-plate-side` distinto de `below` está en la caja de ese sitio que calcula el test, y en los costados, en la del lado que dice `data-plate-right`: a ±4 px en x, y en y a ±4 px de uno de sus pasos (0, −18 o −36). En la lectura en la que una placa entra en un costado o cambia de lado, `side-in` está en el lado que da al centro de la pantalla y `side-out` en el otro, salvo si el centro del casco cruzó el centro de la pantalla desde la lectura anterior. (b4) En las mismas lecturas, y en todas las placas, también la propia y las de cascos fuera de la pantalla: 0 visibles a < 7 px de un bloque y 0 solapes entre visibles. **Control:** con la elección del sitio siempre abajo, como en la 1.4.0, (b1) y (b2) caen en los 3 tamaños. **Alarma:** si una placa vuelve a un estado que dejó hace < 2 s, vuelve a producto con el log antes del APROBADO. Los estados son 5: abajo, costado izquierdo, costado derecho y arriba (por `data-plate-side` y `data-plate-right`, registrados cuando cambian, con su hora, y no en las lecturas), y oculta (por el HUD, como arriba). Al log, como dato: (b2) sin la premisa; (b1) contado también con el centro del casco fuera de la pantalla; las placas ocultas en una sola lectura; y cada cambio de estado, con su hora y el centro del casco en pantalla, con el máximo de cambios por placa en 10 s. **El informe de QA da, por tamaño, (b2) y (b2) sin la premisa, y las mismas 2 cifras del control:** el control es la 1.4.0 en la misma partida y con los mismos bloques, y es la comparación que ve el jugador.
+  - **(c) Capturas frente a las láminas D147,** en los 3 tamaños y de la misma partida, cada una con un barco que tenga la placa en un costado. QA mira que esté pegada al barco, en el costado que manda §11.6 para esa posición, con el borde de abajo a la altura del centro del casco (±4 px) y a ≥ 16 px del HUD.
+
+**Para el CHANGELOG de la 1.4.1** (cuando se acepte, sustituye a la línea de O-321 de «Límites conocidos»; corrige la de `:6935`, que decía «casi debajo de los botones», como corrigió §11.6 el 2026-12-14): «La etiqueta de un barco ya no se esconde cuando los botones tapan su sitio: se pasa a un costado del barco o encima de él. Solo se esconde mientras el barco pasa entre los botones o queda pegado al borde de la pantalla junto a un panel».
+
+### 3. La tanda de AC-277 vale para la 1.4.1
+`game-ux` lo deja a producto (§11.6, «Para producto»). **Vale, sin llamadas nuevas:** D147 solo mueve placas que la 1.4.0 ocultaba, y en la escena de la mezcla se ven las 6, con la de Lucía a unos 20 px de los botones (`:5831` y `:5887`), por encima de los 8 que la harían moverse. **Para que no sea solo un argumento:** la escena de la mezcla de `capture.spec.ts`, donde ya afirma «placa visible», afirma también `data-plate-side="below"` en las 6, en los 2 tamaños. Va en el PR de O-321, y QA lo corre en las capturas de la 1.4.1. Si alguna no está abajo, la escena cambió y vuelve a producto.
+
+### 4. QA-133: el #177 se acepta
+**Se acepta, y se puede fusionar en `feat/release-1-4-1`.** QA-133 lo aprueba con 8 de 8 sobre `ecdb95d`, con los 7 mutantes caídos por aserción y la CI 49212919972 en verde en el intento 1 sobre esa cabeza (QA-133 §2 y §3). **O-326 queda hecho.**
+
+| Decisión de la letra (descripción del #177) | Producto | Por qué |
+|---|---|---|
+| 1. Solo cuenta la fila rechazada (`InvalidProgressError`), no la BD caída ni la relectura de `adoptOwnWrite` | **Ratificada** | O-326 nace del eje D (`:6159`): saber, sin leer la BD, si la versión publicada no entiende filas reales. La BD caída es AC-131 y sale en el log. Con las 2 juntas, un número > 0 no diría cuál de las 2 pasa. Es lo que dice la frase de `:6976` para el PR de la versión |
+| 2. Cuenta lecturas, no jugadores | **Ratificada** | La letra dice «lecturas» (`:6164`), y contar jugadores obliga a guardar `userId` en memoria. Para su uso basta: 0 dice que, desde el arranque, ningún jugador vio el aviso por una fila no válida, y > 0 manda al log, que da el `userId` de cada rechazo (`Registro de progreso no válido (<id>)`, QA-133 §4) |
+| 3. `progressReadsRejected`, entero, del proceso | **Ratificada** | «Desde el arranque» es «del proceso», y `startedAt` dice desde cuándo |
+
+**Las 2 observaciones de QA-133 §6:**
+1. **El título de O-326 habla de jugadores:** se resuelve con la decisión 2, sin tocar código. El título se lee como «cuántas veces se rechaza al entrar la fila de un jugador». Los jugadores que vieron el aviso por una fila no válida son ≤ el contador.
+2. **`reconcile` tampoco cuenta, y la documentación solo nombra `adoptOwnWrite`:** excluirla es correcto, por el criterio de la decisión 1, porque no es una entrada (QA-133 §6). El hueco es de la documentación: O-336.
+
+### 5. O-336
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-336** | **P3, 1.4.1** | dev, en el primer PR de la 1.4.1 que toque `TECH-ARCHITECTURE.md`, y como tarde en el PR de la versión. Sin PR ni CI propios | `TECH-ARCHITECTURE.md` §2.1 nombra las 2 relecturas internas que no suben el contador, `adoptOwnWrite` y `reconcile` (`server/persistence.ts:144` y `:217` en `ecdb95d`, QA-133 §2), con su porqué: no son una entrada. QA lo lee en el diff |
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambian estas filas de `:6983-6988`.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | AC-290 con el texto del 2026-12-14 (§2) | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
+| **O-326** | Hecho: QA-133, aceptado (§4) | P2 | El #177 se fusiona en `feat/release-1-4-1` |
+| **O-336** | `reconcile` en `TECH-ARCHITECTURE.md` §2.1 (§5) | P3 | 1.4.1 |
