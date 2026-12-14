@@ -6,7 +6,7 @@
 // acciones en escritorio; Atacar en móvil, en diagonal entre Reparar y Objetivo). En cada paso, tras 2 frames, ninguna
 // placa visible se cruza con un bloque [data-hud-block] visible y queda a ≥ 8 px (±1 px por redondeo). Al alejarse, desde el
 // primer paso con la caja de abajo a ≥ 17 px, vuelve abajo con opacidad 1 en ≤ 250 ms si estaba oculta y en ≤ 350 ms si estaba a
-// la vista en otro sitio (D147); al salir de abajo hacia otro sitio, ≤ 250 ms sin la placa a la vista. Servidor sin NPC: 0
+// la vista en otro sitio (D147); al salir de abajo hacia otro sitio, aparece ≤ 250 ms después de que haya sitio. Servidor sin NPC: 0
 // commits de React durante el recorrido (AD-20), contados desde que Clerk sale de `loading` (O-282 b).
 // D41: los avisos también son bloques. El recorrido pasa por la columna de avisos con «Zona segura» visible, y un aviso
 // que entra sobre una placa quieta la oculta (o, con D147, la lleva a otro sitio) desde el primer frame en que se pinta, y vuelve
@@ -17,6 +17,7 @@ import { CADENCE_MAX_MS, CADENCE_OK_SHARE, NOT_VERIFIED_MS } from './cadence';
 import { Cadence, cadence, describeCadence, msAsserted } from './frame-rule';
 import { clerkSettled, commits, enterGame, installCommitCounter, MIN_FRAME_MS, slowFrames } from './helpers';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
+import { distances, exitTimings, freeElsewhere, Screen, SiteGeometry } from './plate-swings';
 
 const EMPTY = `http://localhost:${PORTS.empty}`;
 
@@ -26,8 +27,9 @@ const EMPTY = `http://localhost:${PORTS.empty}`;
 // Con D147 (BACKLOG, «AD-32 con D147: la vuelta abajo desde otro sitio (O-321)», §1; ART-DIRECTION `:1822`), la vuelta se mide
 // desde el primer paso con la caja de abajo a ≥ 17 px (o el primer frame sin el aviso), y su cota depende de dónde estaba la
 // placa: (1) oculta, ≤ 250 ms; (2) a la vista en otro sitio, vuelve a `below` en ≤ 350 ms (la pasada de 10 Hz de la regla b, el
-// fundido y los frames, con el mismo margen de 100 ms). (3) Al salir de abajo hacia otro sitio, entre el último paso que la ve
-// abajo y el primero que la ve en el otro pasan ≤ 250 ms. Con movimiento reducido, sin fundido: (1) ≤ 100 ms, como antes, y (2)
+// fundido y los frames, con el mismo margen de 100 ms). (3) Al salir de abajo hacia otro sitio, ≤ 250 ms desde el más tardío de
+// el último paso que la ve abajo y el primero, desde ese, en que un costado o arriba cabe a ≥ 17 px y entero en la pantalla (lo
+// calcula plate-swings.ts con la geometría) hasta el primero que la ve en el otro sitio. Con movimiento reducido, sin fundido: (1) ≤ 100 ms, como antes, y (2)
 // ≤ 200 ms (la pasada y el mismo margen de 100 ms; la letra de AD-32 no da esta cifra: decisión de dev, en el PR)
 const RETURN_MS = 250;
 const RETURN_MS_REDUCED = 100;
@@ -40,7 +42,7 @@ const returnBound = (origin: string, reduced: boolean) => (origin === 'oculta' |
 interface Exit {
   to: string;
   ms: number;
-  detail?: string; // los pasos sin la placa a la vista, y en cuántos estaba oculta por el HUD
+  detail?: string; // el hueco desde el último paso abajo, los pasos sin verse y los que no tenían sitio para el test
 }
 
 // O-283 (b): la vuelta en frames, con la regla (b) de O-157 y sin el margen de O-158 (decisión de producto «AC-235 (b): V2 no
@@ -98,11 +100,26 @@ function expectReturn(label: string, r: ReturnMeasure): void {
   test.info().annotations.push({ type: NOT_VERIFIED_MS, description: why }); // O-312 (i): la regla en frames ya está asertada, arriba
 }
 
-const describeExits = (exits: Exit[]) => (exits.length ? exits.map((e) => `a ${e.to} con ${e.ms.toFixed(0)} ms sin la placa a la vista${e.detail ? ` (${e.detail})` : ''}`).join(', ') : 'ninguna a otro sitio');
+// Punto 3 (BACKLOG, «AD-32 con D147, punto 3: desde cuándo se mide (O-321)»): de los pasos (o frames) leídos en la página, las
+// salidas con exitTimings de e2e/plate-swings.ts. Dónde se ve la placa sale de su opacidad y de data-plate-side; si hay sitio, solo
+// de la geometría
+interface RawStep {
+  t: number;
+  op: number;
+  side: string;
+  geo: SiteGeometry;
+  screen: Screen;
+}
+function exitsOf(raw: RawStep[]): Exit[] {
+  const steps = raw.map((s) => ({ t: s.t, seen: s.op > 0 ? (s.side === 'below' ? ('below' as const) : ('elsewhere' as const)) : null, free: freeElsewhere(distances(s.geo, s.screen)) }));
+  return exitTimings(steps).map((m) => ({ to: raw[m.at].side, ms: m.ms, detail: `${m.gapMs.toFixed(0)} ms desde el último paso abajo, ${m.hiddenSteps} pasos sin verse, ${m.noRoomSteps} sin sitio para el test; ${m.note}` }));
+}
 
-// Punto 3 de AD-32 con D147: al salir de abajo hacia otro sitio, ≤ 250 ms sin la placa a la vista
+const describeExits = (exits: Exit[]) => (exits.length ? exits.map((e) => `a ${e.to} en ${e.ms.toFixed(0)} ms (punto 3)${e.detail ? ` (${e.detail})` : ''}`).join(', ') : 'ninguna a otro sitio');
+
+// Punto 3 de AD-32 con D147: al salir de abajo hacia otro sitio, aparece ≤ 250 ms después de que haya sitio para el test
 function expectExits(label: string, exits: Exit[]): void {
-  for (const e of exits) expect.soft(e.ms, `${label}: sale de abajo a ${e.to} con ≤ ${EXIT_MS} ms sin la placa a la vista`).toBeLessThanOrEqual(EXIT_MS);
+  for (const e of exits) expect.soft(e.ms, `${label}: sale de abajo a ${e.to} en ≤ ${EXIT_MS} ms desde que hay sitio (punto 3; ${e.detail})`).toBeLessThanOrEqual(EXIT_MS);
 }
 
 // O-283 (b), punto 1 de la -v2 (QA-112 §4.12): el presupuesto de tiempo de los 3 tests crece con el freno. Lo que se acababa
@@ -221,7 +238,24 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
     const nearest = (p: Box) => Math.min(...blocks().map((b) => sep(p, b)));
     // D147 (§11.6): la caja de la placa en su sitio de siempre (abajo, §11.1), calculada desde el barco y no medida: con D147 la
     // placa puede estar en otro sitio, y el recorrido lleva su sitio de siempre por la recta (antes de D147 eran la misma caja)
-    const views = (rt as unknown as { views: Map<string, { ship: { heading: number }; model: { recipe: { L: number; B: number } } }> }).views;
+    const views = (rt as unknown as { views: Map<string, { ship: { heading: number }; model: { recipe: { L: number; B: number }; extras: { sb_pick: number[] }; sockets: { label: { y: number } } } }> }).views;
+    // Punto 3: la geometría de los 4 sitios de la placa del pirata (SiteGeometry de e2e/plate-swings.ts) y los bloques. Se deja en
+    // window para que la use también el aviso que entra
+    const geoNow = () => {
+      const s = scene.getShip(ID)!;
+      const v = views.get(ID)!;
+      const P = (x: number, y: number, z: number) => { const o = { sx: 0, sy: 0 }; rt.projectInto(x, y, z, o); return o; };
+      const c = Math.cos(v.ship.heading), sn = Math.sin(v.ship.heading);
+      const ez = Math.abs((v.model.recipe.L / 2) * c) + Math.abs((v.model.recipe.B / 2) * sn);
+      const ex = Math.abs(v.model.extras.sb_pick[2] * sn) + Math.abs(v.model.extras.sb_pick[0] * c);
+      const hull = P(s.x, 0, s.z);
+      const b = pirate().querySelector('.wo-plate__body')!.getBoundingClientRect();
+      return {
+        geo: { body: [b.left, b.top, b.width, b.height], hull: [hull.sx, hull.sy], belowTop: P(s.x, 0, s.z + ez + 1.5).sy, aboveBottom: Math.min(P(s.x, v.model.sockets.label.y, s.z).sy, P(s.x, 0, s.z - ez - 1.5).sy), off: P(s.x + ex + 1.5, 0, s.z).sx - hull.sx },
+        screen: { W: innerWidth, H: innerHeight, blocks: blocks().map((k) => [k.x, k.y, k.w, k.h]) }
+      };
+    };
+    (window as unknown as { __ad32geo: typeof geoNow }).__ad32geo = geoNow;
     const naturalBox = (): Box => {
       const s = scene.getShip(ID)!;
       const v = views.get(ID)!;
@@ -285,28 +319,12 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
       const visibleAtStart = opacity(pirate()) > 0.99;
       let maxArea = 0, minSep = Infinity, worst = '', steps = 0, hiddenInside = false;
       let returned = false, clearAt = -1, freeAt = -1, sepClear = NaN, sepFree = NaN;
-      // Punto 3: el último paso que la ve abajo y, al verla después en otro sitio, los ms entre los 2 (las salidas de este recorrido)
-      let lastBelow = -1, hudSteps = 0, gapSteps = 0;
-      const exits: { to: string; ms: number; detail: string }[] = [];
+      // Punto 3: en cada paso, dónde se ve la placa y la geometría de sus 4 sitios con los bloques de ese momento; las salidas las
+      // calcula Node con e2e/plate-swings.ts (exitTimings), sin el estado de la placa
+      const exitSteps: { t: number; op: number; side: string; geo: unknown; screen: unknown }[] = [];
       const exitCheck = (now: number) => {
         const root = pirate();
-        if (opacity(root) <= 0) {
-          // Entre la salida y la aparición: cuántos pasos sin verse y en cuántos el juego la tenía oculta por el HUD (is-hud:
-          // ningún sitio cabía en la última pasada) en vez de en camino al sitio nuevo
-          if (lastBelow >= 0) {
-            gapSteps++;
-            if (root.classList.contains('is-hud')) hudSteps++;
-          }
-          return;
-        }
-        const side = root.dataset.plateSide ?? '';
-        if (side === 'below') {
-          lastBelow = now;
-          hudSteps = gapSteps = 0;
-        } else if (lastBelow >= 0) {
-          exits.push({ to: side, ms: now - lastBelow, detail: `${gapSteps} pasos sin verse, ${hudSteps} con is-hud` });
-          lastBelow = -1;
-        }
+        exitSteps.push({ t: now, op: opacity(root), side: root.dataset.plateSide ?? '', ...geoNow() });
       };
       const check = () => {
         const bs = blocks();
@@ -382,12 +400,12 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
       const unhid = from < 0 ? -1 : fh.findIndex((h, k) => k >= from && !h);
       const rel = (k: number) => (k < 0 ? '—' : `${k - from}`);
       const note = `a ${sepClear.toFixed(1)} px en el paso de ≥ 16 (frame ${rel(clearFrom)}) y a ${sepFree.toFixed(1)} px en el de ≥ 17; el juego quita is-hud en el frame ${rel(unhid)}; frames ${around}`;
-      results.push({ block: path.block, steps, startSep, visibleAtStart, hiddenInside, maxArea, minSep, worst, returnMs, from, back, origin, note, minimap, exits });
+      results.push({ block: path.block, steps, startSep, visibleAtStart, hiddenInside, maxArea, minSep, worst, returnMs, from, back, origin, note, minimap, exitSteps });
     }
     recording = false;
     return { results, ft };
   }, paths);
-  return raw.results.map(({ returnMs, from, back, origin, note, ...r }) => ({ ...r, ret: measureReturn(raw.ft, from, back, returnMs, origin, reduced, note) }));
+  return raw.results.map(({ returnMs, from, back, origin, note, exitSteps, ...r }) => ({ ...r, exits: exitsOf(exitSteps as RawStep[]), ret: measureReturn(raw.ft, from, back, returnMs, origin, reduced, note) }));
 }
 
 interface EnteringResult {
@@ -456,7 +474,8 @@ async function enteringToast(page: Page, label: string, trials: number): Promise
         const root = document.querySelector<HTMLElement>(`[data-plate][data-ship-id="${ID}"]`)!;
         const cs = getComputedStyle(root);
         const op = cs.display === 'none' || cs.visibility === 'hidden' ? 0 : Number(cs.opacity) * Number(getComputedStyle(root.querySelector('.wo-plate__body')!).opacity);
-        w.__ad32log.push({ t: performance.now(), toast: toast ? box(toast) : null, marked: !!toast?.hasAttribute('data-hud-block'), op, side: root.dataset.plateSide ?? '', hud: root.classList.contains('is-hud'), plate: box(root.querySelector('.wo-plate__body')!) });
+        const g = (window as unknown as { __ad32geo: () => { geo: unknown; screen: unknown } }).__ad32geo();
+        w.__ad32log.push({ t: performance.now(), toast: toast ? box(toast) : null, marked: !!toast?.hasAttribute('data-hud-block'), op, side: root.dataset.plateSide ?? '', hud: root.classList.contains('is-hud'), plate: box(root.querySelector('.wo-plate__body')!), ...g });
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
@@ -466,7 +485,7 @@ async function enteringToast(page: Page, label: string, trials: number): Promise
     await page.waitForTimeout(3500 + 1200); // TOAST_MS, la vuelta y margen
     results.push(await page.evaluate(() => {
       type Box = { x: number; y: number; w: number; h: number };
-      const w = window as unknown as { __ad32log: { t: number; toast: Box | null; marked: boolean; op: number; side: string; hud: boolean; plate: Box }[]; __ad32run: boolean };
+      const w = window as unknown as { __ad32log: { t: number; toast: Box | null; marked: boolean; op: number; side: string; hud: boolean; plate: Box; geo: unknown; screen: unknown }[]; __ad32run: boolean };
       w.__ad32run = false;
       const log = w.__ad32log;
       const sep = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
@@ -508,20 +527,10 @@ async function enteringToast(page: Page, label: string, trials: number): Promise
           }
         }
       }
-      // Punto 3: si el aviso la saca de abajo y se ve en otro sitio, los ms entre el último frame que la ve abajo y el primero que
-      // la ve en el otro
-      const exits: { to: string; ms: number }[] = [];
-      let lastBelow = -1;
-      for (const f of log) {
-        if (f.op <= 0) continue;
-        if (f.side === 'below') lastBelow = f.t;
-        else if (lastBelow >= 0) {
-          exits.push({ to: f.side, ms: f.t - lastBelow });
-          lastBelow = -1;
-        }
-      }
-      return { toastFrames, unmarked, violations, maxArea, minSep, returnMs, gone, back, origin, exits, t: log.map((f) => f.t), worst };
-    }).then(({ returnMs, gone, back, origin, t, ...r }) => ({ ...r, ret: measureReturn(t, gone, back, returnMs, origin, false) })));
+      // Punto 3: cada frame, con su geometría (las salidas, en Node)
+      const exitSteps = log.map((f) => ({ t: f.t, op: f.op, side: f.side, geo: f.geo, screen: f.screen }));
+      return { toastFrames, unmarked, violations, maxArea, minSep, returnMs, gone, back, origin, exitSteps, t: log.map((f) => f.t), worst };
+    }).then(({ returnMs, gone, back, origin, t, exitSteps, ...r }) => ({ ...r, exits: exitsOf(exitSteps as RawStep[]), ret: measureReturn(t, gone, back, returnMs, origin, false) })));
   }
   for (const [i, r] of results.entries()) {
     console.log(`AD-32 ${label} · aviso que entra ${i + 1}/${results.length}: ${r.toastFrames} frames con el aviso (${r.unmarked} sin data-hud-block) · ${r.violations} frames con la placa visible encima o a < 7 px (${r.worst || '—'}) · cruce máx. ${r.maxArea.toFixed(0)} px² · separación mín. visible ${Number.isFinite(r.minSep) ? `${r.minSep.toFixed(1)} px` : '— (oculta)'} · vuelta desde ${r.ret.origin} ${r.ret.returnMs === null ? '—' : `${r.ret.returnMs.toFixed(0)} ms`} (cota ${r.ret.bound}) · salidas ${describeExits(r.exits)}`);
