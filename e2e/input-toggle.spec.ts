@@ -49,8 +49,10 @@ const STANDS = TARGET_FAN.map((t) => {
 // pasa al puesto del siguiente. Los mercantes del escenario no regeneran ni disparan
 const MAX_VOLLEY = SHIP_CLASSES.sloop.cannonsPerSide * CANNON_LEVELS[0].damage;
 
-// Un servidor por test: cada uno empieza con los cuatro mercantes a plena vida. "targets" con el casco entero y
-// "repair" (AC-128) con el jugador al 10 % de vida
+// Un servidor por test: cada uno empieza con los cuatro mercantes a plena vida. "targets-toggle" con el casco entero y
+// "repair" (AC-128) con el jugador al 10 % de vida. Los dos dan a los mercantes 100 000 de vida (O-337, TOUGH_FAN_HP en
+// server/scenarios.ts): con 700 ms por frame, cada ronda gasta sus 3 intentos y la de un mercante (300) agotaba el abanico.
+// Con ella, cada test se queda con el mercante del 1.er puesto, y la comprobación de que quedan mercantes es una red
 let own: OwnServer;
 const serve = (scenario: ScenarioName) => async () => {
   own = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: scenario });
@@ -322,7 +324,7 @@ function report(label: string, results: Result[], targets: string) {
 }
 
 test.describe('Doble pulsación con el estado del servidor en camino', () => {
-  test.beforeEach(serve('targets'));
+  test.beforeEach(serve('targets-toggle'));
 
   test('AC-125: Espacio ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → exactamente attack → cancelAttack, el servidor sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu', async ({ page }) => {
     test.setTimeout(300_000);
@@ -530,7 +532,7 @@ test.describe('Doble pulsación con el estado del servidor en camino', () => {
 });
 
 test.describe('Doble toque en Atacar @mobile', () => {
-  test.beforeEach(serve('targets'));
+  test.beforeEach(serve('targets-toggle'));
 
   test('AC-125: en 390×844, el botón Atacar ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → exactamente attack → cancelAttack, el servidor sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu', async ({ page }) => {
     test.setTimeout(360_000);

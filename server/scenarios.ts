@@ -31,6 +31,11 @@ export const TARGET_FAN = [
   { d: 140, x: 0, z: 290 },
   { d: 170, x: 120.21, z: 270.21 }
 ] as const;
+// O-337 (#184): "targets-toggle" es el mismo abanico con esta vida, para la doble pulsación de e2e/input-toggle.spec.ts, y
+// "repair" (que solo usa ese spec) también. Con 700 ms por frame, cada ronda gasta sus 3 intentos y la vida de un mercante no
+// llegaba. Como los mercantes de "under-fire" y "pertrechos" (UNDER_FIRE.hp, PERTRECHOS.hp). "targets" sigue con la vida de
+// un mercante: AC-58 (e2e/loop.spec.ts) hunde el de 140 m y cobra la recompensa entera
+export const TOUGH_FAN_HP = 100_000;
 
 // Corrida larga de AC-91 (e2e/endurance.spec.ts): mercantes quietos y sin IA en corro alrededor de ENDURANCE_POINT, que
 // reaparecen en su sitio al hundirse (ciclos de hundimiento y reaparición en pantalla), y un pirata de puntería baja que
@@ -260,7 +265,7 @@ export const PERTRECHOS = {
   stockStarter: STARTER_STOCK
 } as const;
 
-export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-13', 'xp-12', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire', 'pertrechos', 'pertrechos-out', 'pertrechos-starter'] as const;
+export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'targets-toggle', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-13', 'xp-12', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire', 'pertrechos', 'pertrechos-out', 'pertrechos-starter'] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 // Escenarios con NPC del I2: con el I2 apagado no existen (AC-187), así que no arrancan con SEA_BATTLE_I2=0
 export const I2_SCENARIOS: readonly ScenarioName[] = ['captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'combat-i2'];
@@ -492,7 +497,7 @@ function placeScenario(world: World, name: ScenarioName): void {
     captain.hp = 1;
     return;
   }
-  if (name === 'targets' || name === 'repair') {
+  if (name === 'targets' || name === 'targets-toggle' || name === 'repair') {
     if (name === 'repair') world.startingHull = REPAIR_START_HULL;
     for (const p of TARGET_FAN) {
       const m = spawnMerchant(world);
@@ -501,6 +506,7 @@ function placeScenario(world: World, name: ScenarioName): void {
       m.destination = null;
       m.path = [];
       m.ai = null;
+      if (name !== 'targets') m.hp = m.maxHp = TOUGH_FAN_HP;
     }
     return;
   }
