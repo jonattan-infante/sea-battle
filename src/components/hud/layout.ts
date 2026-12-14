@@ -21,3 +21,21 @@ function subscribeLayout(onChange: () => void): () => void {
 export function useHudLayout(): HudLayout {
   return useSyncExternalStore(subscribeLayout, readLayout, () => 'desktop');
 }
+
+// Los botones táctiles (D141, AC-274) se ven con esta media query, la de globals.css que da `display: flex` a
+// .hud-mobile-btn. Sin ella no se montan (O-333): en escritorio sus pintores corrían en cada frame del ticker para 3 botones
+// ocultos. El HUD se monta en el cliente, después de crear el runtime (GameApp), así que no hay hidratación: el primer render
+// ya lee la media query del navegador y no parpadea. El valor del servidor (false) solo serviría si el HUD se renderizara allí
+export const TOUCH_BUTTONS_QUERY = '(max-width: 699.98px), (max-height: 499.98px)';
+let touchList: MediaQueryList | null = null;
+const touchQuery = () => (touchList ??= window.matchMedia(TOUCH_BUTTONS_QUERY));
+
+function subscribeTouch(onChange: () => void): () => void {
+  const list = touchQuery();
+  list.addEventListener('change', onChange);
+  return () => list.removeEventListener('change', onChange);
+}
+
+export function useTouchButtons(): boolean {
+  return useSyncExternalStore(subscribeTouch, () => touchQuery().matches, () => false);
+}
