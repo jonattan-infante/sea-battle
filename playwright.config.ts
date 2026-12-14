@@ -63,6 +63,11 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
+  // O-334: el repo es público, y los informes que sube la CI también. En la CI, Playwright 1.56 mete por defecto en los
+  // metadatos del informe (JSON, blob y HTML) el autor y el committer del commit, con su correo, y el diff contra la base del
+  // PR (playwright/lib/plugins/gitCommitInfoPlugin.js). Sin ellos queda metadata.ci: el SHA y los enlaces del commit, del PR y
+  // del run. redact_clerk.py check lo comprueba antes de subir nada
+  captureGitInfo: { commit: false, diff: false },
   outputDir: 'test-results',
   use: {
     baseURL: `http://localhost:${PORTS.game}`,

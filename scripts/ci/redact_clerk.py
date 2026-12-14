@@ -5,7 +5,9 @@
 #   python3 scripts/ci/redact_clerk.py stream < log        tapa una salida línea a línea (la de playwright test)
 #   python3 scripts/ci/redact_clerk.py redact <ruta>...    tapa en el sitio archivos y carpetas, también dentro de zips
 #   python3 scripts/ci/redact_clerk.py check <ruta>...     sale con 1 si queda alguno; dice dónde, nunca el valor
-# Entra en los zips anidados (la traza dentro del blob) y en el zip en base64 que el HTML de Playwright lleva dentro
+# Entra en los zips anidados (la traza dentro del blob) y en el zip en base64 que el HTML de Playwright lleva dentro.
+# O-334: check cae también con un correo o con el diff del commit, que Playwright metía en la CI en los metadatos de sus
+# informes (captureGitInfo, que playwright.config.ts apaga). Esos no se tapan: se arreglan en su origen
 import base64, io, os, re, sys, zipfile
 
 NAMES = rb'(?:__session|__clerk_db_jwt|__clerk_handshake|__clerk_ticket|__clerk_testing_token|__client|__refresh)[A-Za-z0-9_-]*'
@@ -22,6 +24,12 @@ PATTERNS = [
 ]
 IMAGE_MAGIC = (b'\x89PNG', b'\xff\xd8\xff', b'\x1a\x45\xdf\xa3', b'RIFF', b'GIF8')
 EMBEDDED_ZIP = re.compile(rb'(data:application/zip;base64,)([A-Za-z0-9+/=]+)')
+# O-334: un correo es local@dominio.tld. No cuentan los dominios reservados por las RFC 2606 y 6761 (example.com, .net y .org,
+# .example, .invalid, .test y .localhost), que no son de nadie: los marcadores de los formularios y los de los tests. Solo en
+# texto: en un binario (PNG, GLB, KTX2…) unos bytes al azar pueden tener esa forma. El diff, por su clave en los metadatos
+EMAIL = re.compile(rb'[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})')
+RESERVED = re.compile(rb'(?:^|\.)(?:example\.(?:com|net|org)|example|invalid|test|localhost)$', re.IGNORECASE)
+GIT_DIFF = re.compile(rb'"gitDiff"\s*:')
 
 
 def redact_text(data: bytes) -> bytes:
@@ -30,8 +38,22 @@ def redact_text(data: bytes) -> bytes:
     return data
 
 
-def findings_in_text(data: bytes) -> int:
-    return sum(len(pattern.findall(data)) for pattern, _ in PATTERNS)
+def is_text(data: bytes) -> bool:
+    return b'\0' not in data[:8000]  # la regla de git para los binarios
+
+
+def emails(data: bytes) -> int:
+    return sum(1 for m in EMAIL.finditer(data) if not RESERVED.search(m.group(1))) if is_text(data) else 0
+
+
+# [(qué, cuántos)]: lo que no puede subirse
+def findings_in_text(data: bytes) -> list:
+    found = [
+        ('valor(es) de sesión o clave', sum(len(pattern.findall(data)) for pattern, _ in PATTERNS)),
+        ('correo(s)', emails(data)),
+        ('diff del commit (gitDiff)', len(GIT_DIFF.findall(data)) if is_text(data) else 0),
+    ]
+    return [(what, n) for what, n in found if n]
 
 
 def is_zip(data: bytes) -> bool:
@@ -55,7 +77,7 @@ def redact_zip(data: bytes) -> bytes:
     return out.getvalue()
 
 
-# [(dónde, cuántos)]: el nombre del miembro dentro de los zips, nunca el valor encontrado
+# [(dónde, qué, cuántos)]: el nombre del miembro dentro de los zips, nunca el valor encontrado
 def findings(data: bytes, where: str) -> list:
     if is_zip(data):
         found = []
@@ -66,8 +88,7 @@ def findings(data: bytes, where: str) -> list:
     found = []
     for i, m in enumerate(EMBEDDED_ZIP.finditer(data)):
         found += findings(base64.b64decode(m.group(2)), f'{where}!base64[{i}]')
-    n = findings_in_text(data)
-    return found + ([(where, n)] if n else [])
+    return found + [(where, what, n) for what, n in findings_in_text(data)]
 
 
 def files(paths):
@@ -106,9 +127,9 @@ def main(argv) -> int:
     if argv[1] == 'redact':
         print(f'redact: {checked} archivos revisados, {changed} tapados')
         return 0
-    for where, n in found:
-        print(f'check: {n} valor(es) de sesión o clave en {where}')
-    print(f'check: {checked} archivos revisados, {len(found)} con valores sin tapar')
+    for where, what, n in found:
+        print(f'check: {n} {what} en {where}')
+    print(f'check: {checked} archivos revisados, {len(found)} hallazgos (valores de sesión o claves sin tapar, correos o el diff del commit)')
     return 1 if found else 0
 
 
