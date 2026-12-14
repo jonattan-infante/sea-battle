@@ -51,6 +51,12 @@ HEADINGS = [math.radians(a) for a in range(0, 180, 15)]
 STEP = 4
 # Puntos de la partida dirigida (zz-dirigida.spec.ts): el casco del NPC más cercano se lleva ahí. 844×390 es la propuesta de D147
 DIRIGIDA = {'1440x900': (990, 765), '390x844': (166, 671), '844x390': (200, 296)}
+# Revisión del 2026-12-14: por dónde pasa de verdad el casco. La partida dirigida de dev sobre la rama de O-321 (110 s por tamaño,
+# una lectura cada 200 ms; el log no va a git) dejó cascos a la vista con la placa oculta en estas franjas (x0, x1, y0, y1):
+# en 1440×900, la de arriba (y 7-27), junto al panel o a un aviso; en 390×844, la de los botones de abajo (y 719-807). En
+# 844×390 no dejó ninguno. DIRIGIDA es adonde apunta la partida, no por donde pasa el casco: por eso su ventana daba 0
+FRANJA = {'1440x900': (0, 1440, 7, 27), '390x844': (0, 390, 719, 807)}
+TAPADO = 0.25               # «casco a la vista»: menos del 25 % de la caja del casco en pantalla bajo un bloque o fuera
 
 
 def boxes(side, sx, sy, w, h, ship, psi, ppm, W):
@@ -95,6 +101,65 @@ def sep_point(sx, sy, blocks):
     return d
 
 
+def hull_covered(sx, sy, ship, psi, ppm, blocks, W, H):
+    """Fracción de la caja del casco en pantalla (sin el aparejo) que queda bajo un bloque o fuera de la pantalla, en 9 × 9 puntos."""
+    L, B = ship['L'], ship['B']
+    hx = (abs(L / 2 * math.sin(psi)) + abs(B / 2 * math.cos(psi))) * ppm
+    hy = (abs(L / 2 * math.cos(psi)) + abs(B / 2 * math.sin(psi))) * ppm * SIN
+    hit = np.zeros(np.shape(sx))
+    for u in np.linspace(-1, 1, 9):
+        for v in np.linspace(-1, 1, 9):
+            px, py = sx + u * hx, sy + v * hy
+            h = (px < 0) | (px > W) | (py < 0) | (py > H)
+            for (bx, by, bw, bh) in blocks:
+                h |= (px >= bx) & (px <= bx + bw) & (py >= by) & (py <= by + bh)
+            hit += h
+    return hit / 81
+
+
+def slide_fits(b, w, blocks, W, margin, inset=12):
+    """¿Cabe la caja centrada corrida en x hasta w/2 − inset px (el centro del casco sigue dentro de la placa)? Pasos de 1 px."""
+    x0, y0, x1, y1 = b
+    ok = np.zeros(np.shape(x0), bool)
+    for d in range(-int(w / 2 - inset), int(w / 2 - inset) + 1):
+        bb = (x0 + d, y0, x1 + d, y1)
+        ok |= ~near(bb, blocks, margin) & (bb[0] >= 0) & (bb[2] <= W)
+    return ok
+
+
+def alternativas(vp='390x844', lvl='N1', plate=0):
+    """Las 2 alternativas que se probaron para la franja de los botones de 390×844 (revisión del 2026-12-14), con la placa de NPC:
+    (1) elegir el sitio mirando también los pasos −18 y −36 de los costados y de arriba; (2) correr en x la placa de abajo y la
+    de arriba hasta w/2 − 12 px. Devuelve el % oculto en la franja con D147 y con cada una."""
+    cfg = HUD[vp]
+    W, H, blocks, ppm = cfg['W'], cfg['H'], list(cfg['blocks'].values()), cfg['ppm'][lvl]
+    fx0, fx1, fy0, fy1 = FRANJA[vp]
+    pname, w, h, ships = PLATES[vp][plate]
+    xs, ys = np.meshgrid(np.arange(0, W + 1, STEP, dtype=float), np.arange(0, H + 1, STEP, dtype=float))
+    m = (sep_point(xs, ys, blocks) > 0) & (xs >= fx0) & (xs <= fx1) & (ys >= fy0) & (ys <= fy1)
+    xs, ys = xs[m], ys[m]
+    tot = base = steps = slide = 0
+    for sname in ships:
+        for psi in HEADINGS:
+            bx = {s: boxes(s, xs, ys, w, h, SHIPS[sname], psi, ppm, W) for s in ORDER}
+            t8 = near(bx['abajo'], blocks, HIDE)
+            any16 = np.zeros(xs.shape, bool)
+            any_steps = np.zeros(xs.shape, bool)
+            for s in ORDER:
+                any16 |= ~near(bx[s], blocks, SHOW) & (inside(bx[s], W, H) if s != 'abajo' else True)
+                for dy in ((0,) if s == 'abajo' else (0, -18, -36)):
+                    b = (bx[s][0], bx[s][1] + dy, bx[s][2], bx[s][3] + dy)
+                    any_steps |= ~near(b, blocks, SHOW) & (inside(b, W, H) if s != 'abajo' else True)
+            any_slide = any16 | slide_fits(bx['abajo'], w, blocks, W, SHOW) | (slide_fits(bx['arriba'], w, blocks, W, SHOW) & (bx['arriba'][1] >= 0))
+            tot += xs.size
+            base += int((t8 & ~any16).sum())
+            steps += int((t8 & ~any_steps).sum())
+            slide += int((t8 & ~any_slide).sum())
+    pct = lambda n: round(100 * n / tot, 2)
+    return {'tamano': vp, 'nivel': lvl, 'placa': pname, 'franja': FRANJA[vp], 'lecturas': tot, 'oculta_D147_pct': pct(base),
+            'con_pasos_-18_-36_pct': pct(steps), 'deslizando_hasta_w/2-12_pct': pct(slide)}
+
+
 def run():
     out = {'fuente': 'scripts/ux/placas/geometria.py', 'reglas': {'oculta_px': HIDE, 'vuelve_px': SHOW, 'orden': ORDER, 'paso_px': STEP,
            'rumbos_grados': list(range(0, 180, 15))}, 'tamanos': {}}
@@ -112,6 +177,9 @@ def run():
                 dir_tot = dir_today = dir_new = 0
                 tx, ty = DIRIGIDA[vp]
                 dir_mask = free & (np.abs(xs - tx) <= 60) & (np.abs(ys - ty) <= 40)
+                fr = FRANJA.get(vp)
+                fr_mask = free & (xs >= fr[0]) & (xs <= fr[1]) & (ys >= fr[2]) & (ys <= fr[3]) if fr else np.zeros_like(free)
+                fr_tot = fr_today = fr_new = fr_vis = fr_vis_new = 0
                 for sname in ships:
                     ship = SHIPS[sname]
                     for psi in HEADINGS:
@@ -144,6 +212,14 @@ def run():
                         dir_tot += int(dm.sum())
                         dir_today += int((dm & today8).sum())
                         dir_new += int((dm & today8 & ~any16).sum())
+                        fm = fr_mask & onscreen
+                        if fm.any():
+                            fr_tot += int(fm.sum())
+                            fr_today += int((fm & today8).sum())
+                            fr_new += int((fm & today8 & ~any16).sum())
+                            vis = hull_covered(xs[fm], ys[fm], ship, psi, ppm, blocks, W, H) < TAPADO
+                            fr_vis += int(vis.sum())
+                            fr_vis_new += int((vis & (today8 & ~any16)[fm]).sum())
                 key = f'{lvl} · {pname}'
                 res_vp[key] = {
                     'lecturas': tot,
@@ -154,7 +230,14 @@ def run():
                     'residuo_centro_casco_a_bloque_max_px': round(max(resid_d), 1) if resid_d else None,
                     'dirigida': {'punto': DIRIGIDA[vp], 'ventana_px': [120, 80], 'lecturas': dir_tot, 'ocultas_hoy': dir_today, 'ocultas_D147': dir_new},
                 }
+                if fr:
+                    res_vp[key]['franja_partida'] = {
+                        'x0_x1_y0_y1': list(fr), 'lecturas': fr_tot, 'ocultas_hoy': fr_today, 'ocultas_D147': fr_new,
+                        'ocultas_D147_pct': round(100 * fr_new / fr_tot, 2) if fr_tot else None,
+                        'casco_a_la_vista': {'lecturas': fr_vis, 'ocultas_D147': fr_vis_new,
+                                             'ocultas_D147_pct': round(100 * fr_vis_new / fr_vis, 2) if fr_vis else None}}
         out['tamanos'][vp] = res_vp
+    out['alternativas_descartadas_2026_12_14'] = [alternativas('390x844', 'N1', 0)]
     return out
 
 
@@ -164,5 +247,10 @@ if __name__ == '__main__':
     dst.write_text(json.dumps(data, ensure_ascii=False, indent=1) + '\n')
     for vp, r in data['tamanos'].items():
         for k, v in r.items():
+            if 'franja_partida' in v:
+                f = v['franja_partida']
+                print(f"{vp} {k}: franja de la partida {f['x0_x1_y0_y1']}: oculta {f['ocultas_D147_pct']} % ({f['ocultas_D147']} de {f['lecturas']}); "
+                      f"con el casco a la vista, {f['casco_a_la_vista']['ocultas_D147_pct']} %")
             print(f"{vp} {k}: hoy {v['ocultas_hoy_pct']} % · D147 {v['ocultas_D147_pct_entrando_16px']} % (16) / {v['ocultas_D147_pct_quedandose_8px']} % (8) · "
                   f"elegido {v['sitio_elegido_al_moverse']} · residuo ≤ {v['residuo_centro_casco_a_bloque_max_px']} px · dirigida {v['dirigida']['ocultas_hoy']} → {v['dirigida']['ocultas_D147']} de {v['dirigida']['lecturas']}")
+    print('alternativas descartadas:', data['alternativas_descartadas_2026_12_14'])
