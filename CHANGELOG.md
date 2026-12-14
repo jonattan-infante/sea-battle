@@ -6,6 +6,31 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.4.1] - [[FECHA]]
+
+### Cambiado
+
+- **La etiqueta de un barco ya no se esconde cuando los botones tapan su sitio:** se pasa a un costado del barco o encima de él. Solo se esconde mientras el barco pasa entre los botones o queda pegado al borde de la pantalla junto a un panel.
+- **En el móvil, la pestaña Pertrechos del Astillero nombra los botones de la pantalla.** Dice que los poderes «se activan con los botones Viento y Pólvora» y que la munición especial «se carga con el botón de la munición: cada toque cambia de bala», en lugar de nombrar las teclas `1` a `4`, que solo existen en el ordenador.
+- **La tarjeta «Mejora» de la portada dice que pasas de la Balandra al Navío de línea,** en lugar de nombrar solo el Bergantín y la Fragata.
+- **En el móvil, el botón Zarpar ya no tapa el final de la última tarjeta de la portada.**
+- **Interno: el HUD repinta las ranuras de la barra solo cuando cambia lo que enseñan, y los efectos de los pertrechos solo actualizan sus estilos cuando hay alguno en pantalla.** No cambia nada de lo que se ve. La medida de esta versión no distingue el trabajo por frame del de la 1.4.0 (ver «Límites conocidos»).
+- **Interno: las pruebas que piden tarjeta gráfica, más fiables.** En las de pulsaciones seguidas, si la máquina va demasiado lenta para medir una ronda, la ronda se repite hasta 3 veces, y solo queda sin comprobar si no se puede medir en ninguna. Un fallo que no depende de la velocidad de la máquina cuenta siempre como fallo. Y si una prueba que la versión anterior comprobó queda sin comprobar en el runner de macOS, se relanza una vez en otro antes de darla por no comprobada.
+- **Interno: los informes de las pruebas ya no llevan el correo del autor ni los cambios del commit,** y la integración continua falla si alguno los lleva. La prueba de arrastrar en el móvil lo hace en 10 pasos, como un dedo.
+
+### Operación
+
+- **`/healthz` cuenta cuántas veces el servidor no pudo cargar el progreso de un jugador porque la fila guardada no era válida** (`progressReadsRejected`, desde el arranque). Es solo un número, sin datos de ningún jugador, y es público, como el resto de `/healthz`.
+- **Sin variables nuevas, sin interruptores y sin migración de la base de datos.** La partida guardada tiene el mismo formato que en la 1.4.0.
+- **La vuelta atrás es a la 1.4.0,** que lee todo lo que guarda la 1.4.1.
+
+### Límites conocidos
+
+- **En el equipo con tarjeta AMD en el que lo medimos, la 1.4.1 sigue dando al navegador más trabajo que la 1.3.1 en las imágenes más costosas:** un 6,5 % con las 2 medidas de esta versión juntas, y un 3,1 % y un 10,7 % por separado. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse. La causa se sigue buscando. Detalle técnico: es el p95 del trabajo por frame del hilo principal, 1,065 veces el de la 1.3.1 (mediana de 12 pares en 2 medidas separadas, de 6 pares cada una). Con este método, la cifra no se distingue de la de la 1.4.0 (1,084 y 1,072, en 2 medidas de otros días). Se mide sin poderes ni munición especial en pantalla; con ellos no está medido.
+- **Las pruebas automáticas no miden cuántas imágenes por segundo da el juego con una tarjeta gráfica real.** Solo se ha medido en un equipo con tarjeta AMD, con la 1.4.0: iba a 60 con 41 barcos en combate. Detalle técnico: los runners de GitHub, donde corren las pruebas, no tienen una GPU real. El de esta versión da «[[GPU-RUNNER]]».
+- [[GPU-NO-VERIFICADAS: las pruebas `@gpu` que quedan sin comprobar en el run de H1, después de la salvaguarda y del relanzamiento de O-306 (a). Como en la 1.4.0: primero, en llano, que no quiere decir que el juego falle; después de «Detalle técnico», cuántas de cuántas y cada una con lo que comprueba, en llano, y su AC entre paréntesis. Si no queda ninguna, se borra la línea]]
+- [[H2-e3: el log de `entry-staging`, con el Δ del p95 y la cadencia de casa y del hotspot; si sale verificado, se borra la línea]]
+
 ## [1.4.0] - 2026-12-08
 
 ### Añadido
