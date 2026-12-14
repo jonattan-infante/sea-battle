@@ -6750,3 +6750,133 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 - **Cambian 2 líneas de `CHANGELOG-H2.md`, la `:41` y la `:42`.** La `:41` decía que no hay ninguna medida con una tarjeta real, y ahora la hay, en un solo equipo. Producto da por revisado el texto con los puntos 1, 3 y 4 de §7.
 - **El texto del PR** lleva los 2 A/B: 1,101 en el runner y 1,084 en la AMD.
 - **En C9, el lead se lo dice a Jonattan antes del botón,** junto al riesgo y la vuelta atrás: «La 1.4 le da al navegador un 8 % más de trabajo en las imágenes más costosas. A 60 fps no se nota, y todavía no sabemos la causa». Es un dato para decidir, no una pregunta.
+
+## AC-285, aceptado: la vuelta atrás a la 1.3.1 no pierde nada
+*Lo decide producto el 2026-12-08, a pregunta del lead, con los registros de `qa-artifacts/release-1-4/ensayo/registros/` (`veredicto.txt`, `a.log`, `a-lectura.log`, `a2.log`, `b.log` y `c.log`), leídos por producto. QA lo da por APROBADO (dato del lead; va en el QA-REPORT 131). Va al final del archivo, sin notas en otras líneas.*
+
+**Se acepta AC-285, y con él el paso 7 de AC-289 y C5.** `comparar.py` da 18 de 18 líneas en «bien». **De los P0 de E21 no queda ninguno abierto;** AC-281 (c) es informativo (`:4892`).
+
+| Paso | Staging | Oro | XP | Velas de la Goleta | `stock` al volver, tras 16 s fuera |
+|---|---|---|---|---|---|
+| (a), en 2 sesiones | H1, `518abbf` | De 993 a 753 | De 2 220 a 2 240 | 1 | `{ wind: 0, powder: 1, calibrated: 37, light: 20 }` |
+| (b) | La 1.3.1, `fbd1ce3` | De 753 a 603, por la mejora | 2 240 | **De 1 a 2** | El cliente no lo enseña |
+| (c) | H1 otra vez | 603 | 2 240 | **2** | **El mismo de (a), clave a clave** |
+
+- **Las 2 condiciones de (a) se cumplen:** la segunda sesión entra con lo que leyó `a-lectura`, sin otra bienvenida, y acaba en el `stock` de la letra.
+- **Cada paso va en un proceso nuevo,** con 3 arranques distintos en `/healthz`, y sin migraciones.
+- **Qué demuestra:** si hay que volver de la 1.4.0 a la 1.3.1, el jugador conserva su progreso, puede gastar oro, y al volver a la 1.4 recupera sus cargas.
+- **Qué no demuestra:** es 1 usuario de prueba en staging. El resto lo cubren AC-282, AC-284 y AC-291, y el riesgo que se le dice a Jonattan no cambia (`:6167`).
+- **Para el QA-REPORT 131:** las 2 sesiones de (a), con la primera en rojo y su motivo; que el árbol de `fbd1ce3` es el de `v1.3.1`, con el comando; y que el paso 0 se hizo antes de poner la etiqueta.
+
+### H2 (`cacd347`)
+**El texto queda revisado** con las condiciones de §7 y §9 de «H1 de la 1.4.0», que el lead da por cumplidas. QA las coteja en el informe. Si H2 no cambia, producto no vuelve a mirar el CHANGELOG.
+
+### Lo que falta hasta el botón
+1. **La CI de H2 (48145069312),** en verde a la primera, con las duraciones por debajo del 75 % de su tope y sin ningún rojo de verdad en los jobs de macOS (`:6317-6319`).
+2. **El QA-REPORT 131,** con los 10 pasos de AC-289, y la aceptación de producto (C7).
+3. **C8,** el lead lee `/healthz` de prod justo antes de pedir el botón.
+4. **C9, el botón, que es solo de Jonattan.** Antes, el lead le dice qué cambia, el riesgo, la vuelta atrás y el 8 % de O-333.
+
+**Esta sección no va a `main` en un PR suelto.** Cada push a `main` pide el botón de prod, también uno de documentación (`:6359`). Va con la primera rama de la 1.4.x.
+
+## `entry-staging` de H2 se quedó sin máquina: el intento 2 vale, y se espera con un límite
+*Lo decide producto el 2026-12-08, a pregunta del lead y antes de que haya resultado del intento 2, con `qa-artifacts/release-1-4/c2-h2/` (los jobs y las anotaciones del intento 1 del run 48145069312, sobre `cacd347`). Va al final del archivo, sin notas en otras líneas.*
+
+### 1. El intento 2 cumple «en verde a la primera»
+**Sí: cuenta como la primera ejecución de ese job.** La regla existe para que un reintento no tape un rojo, y en el intento 1 no corrió nada: el job tiene 0 pasos. La anotación dice «The job was not acquired by Runner of type hosted even after multiple attempts», y otra avisa de falta de capacidad en los runners macOS arm64.
+- **Vale solo para un job sin ningún paso ejecutado,** relanzado él solo y sobre el mismo SHA. Si llegó a empezar, aunque solo fuera el checkout, la regla es la de siempre.
+- **Un rojo de (e1) se lee con `:4861-4867`,** la regla fijada antes de medir. El lead propone no relanzarlo nunca, y eso es más duro que la regla: un rojo fuera de la vara de cadencia se relanza 1 vez. No se cambia ahora, ni para ablandar ni para endurecer.
+
+### 2. Se espera, con un límite fijado ahora
+**El `entry-staging` de H1 ya vale para H2 por contenido** (`:6316`): H2 solo cambia 3 `.md` y el `.json`, y (e1) salió en verde en los 3 perfiles. El de H2 es una segunda lectura del mismo juego. Merece la pena mientras no cueste tiempo, y hoy no lo cuesta: QA está leyendo (d) y escribiendo el informe.
+
+| Qué pasa con el intento 2 | Qué se hace |
+|---|---|
+| **Empieza antes de que el resto del QA-REPORT 131 esté listo** | Se espera a que acabe, tarde lo que tarde, y **cuenta su resultado. Desde que empieza, ya no se puede cambiar por el de H1** |
+| GitHub lo vuelve a cancelar sin máquina | Se relanza 1 vez más, con la misma regla |
+| **El informe está listo en todo lo demás y el job sigue sin empezar** | Vale el de H1. El lead cancela el job en cola antes de usarlo, para que no salga después un resultado que nadie lea |
+
+**Si se usa el de H1,** el QA-REPORT y el texto del PR lo dicen: que el job de H2 no llegó a correr, por qué, y que (e) es la del run 48125610514. QA comprueba además 2 cosas:
+1. `git diff --name-only 518abbf cacd347` solo da los 4 archivos;
+2. `/healthz` de staging sirve `cacd347`, así que el despliegue de H2 funcionó.
+
+**Si el check en rojo o cancelado no deja fusionar el #174,** se espera a que haya máquina. Nadie toca el ruleset de `main` (`CLAUDE.md`).
+
+### 3. (b) de H2 da 1,014, y qué cambia en O-333
+- **El CHANGELOG no cambia:** sus cifras son las del primer run completo de H1 (`:6315`), y lo que dice del runner sigue siendo cierto.
+- **Corrección a §9 de «H1 de la 1.4.0»:** usé el 1,101 del runner como segundo indicio. Con el mismo juego, el runner da ahora 1,014, así que **no confirma nada, ni a favor ni en contra.** La subida se apoya solo en C6: 1 medida, en 1 equipo, estable y con los 6 pares por encima de 1.
+- **O-333 sigue en P2, con un paso previo:** antes de bisecar, se repite el A/B 1 vez en la AMD, con la regla de `c6/REGLA.md`. Si da ≤ 1,05, estable y con el A/A en banda, vuelve a producto con las 2 medidas antes de gastar horas en la causa.
+- **A Jonattan se le dice «en el equipo en el que lo medimos».** La frase de C9 queda así: «En el equipo con tarjeta AMD en el que lo medimos, la 1.4 le da al navegador un 8 % más de trabajo en las imágenes más costosas. A 60 fps no se nota, y todavía no sabemos la causa».
+
+### 4. (d) de H2, con 8 caídos frente a 6
+**La regla ya está escrita** (`:6318-6319`): un NO VERIFICADO distinto del de H1 va al informe y no cambia el CHANGELOG, y un rojo de verdad vuelve a producto. QA lee la aserción que cae en cada uno de los 8 con `:4510`, como se hizo con los 6 de H1. La referencia de la versión siguiente sigue siendo el informe de H1 (C4).
+
+## O-334: los informes de Playwright que sube la CI llevan el correo del autor
+*Lo decide producto el 2026-12-08, sobre la observación sin id de `docs/game/qa/QA-REPORT-2026-12-08-131.md` §8, leído antes de que QA lo cierre. El id lo pone producto y sigue a O-333. Va al final del archivo, sin notas en otras líneas.*
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-334** · el informe JSON de (d) lleva en sus metadatos el correo del autor del commit y el diff, y el repo es público | **P3, antes del PR de la versión siguiente** | dev, en un PR pequeño; QA, con una lectura de los artefactos | (1) En un run con (d), ningún artefacto de Playwright lleva un correo ni el diff del commit: el JSON de (d), y también el informe del e2e, que QA no ha mirado. (2) Una comprobación en la CI falla si alguno lleva un correo, y un control con uno puesto a propósito la hace caer. (3) `gpu-verdict.ts` da la misma salida que antes |
+
+- **Por qué P3 y no más:** ese correo ya está en 135 commits antiguos de `main` (QA-131 §8), y los artefactos caducan a los 7 días. No se expone nada nuevo.
+- **Por qué con id y con plazo:** el informe de (d) se guarda en el repo en cada versión (C4), y esta vez se limpió a mano. Un paso a mano se olvida.
+- **No frena la 1.4.0:** el `.json` que entra en H2 ya va limpio (QA-131 §3).
+
+## La 1.4.0, ACEPTADA por producto (QA-131, C7)
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-131.md`, ya cerrado, y `qa-artifacts/release-1-4/c2-h2/entry-staging-intento-2.log`. Va al final del archivo, sin notas en otras líneas.*
+
+**Se acepta la 1.4.0 en `cacd347539b65c925d6460516d7a14370dce95d3` (H2, #174), con las observaciones de QA-131.** Por producto se puede pedir el botón. **Publicar lo decide Jonattan:** esta aceptación no lo sustituye.
+
+| Paso de AC-289 | Estado |
+|---|---|
+| 1. El puente en prod | Cumplido en QA-93. El lead lo vuelve a leer justo antes del botón (C8) |
+| 2 a 8 | APROBADOS por QA y aceptados |
+| 9. AC-291, en lugar de la copia de prod | APROBADO y aceptado (`:6406`) |
+| 10. El botón | **[J]** |
+
+**Lo que producto ha mirado para aceptar:**
+- **La fila de (e) de H2, contra su log:** staging sirve `cacd347`. (e1) sale en verde en los 3 perfiles, con 5 041 ms de 10 000 en el hotspot; (e2) en casa da 20 de 20; y (e3) sigue NO VERIFICADO por cadencia, con −107 y 248 ms. Es el intento 2, que cuenta como la primera ejecución (`:6782`).
+- **El veredicto:** APROBADO CON OBSERVACIONES, 0 pasos en FALLA.
+- **El resto del informe:** la regresión, el ensayo y la tabla de los P0 son los que producto ya había leído.
+- **El texto del #174:** da los 3 A/B y dice que el runner no confirma la subida.
+
+**Lo que se publica sabiéndolo:**
+- **O-333 (P2):** un 8 % más de trabajo por frame, medido 1 vez y en 1 equipo, sin causa conocida. Está en el CHANGELOG.
+- **O-321 (P2):** la etiqueta de un barco se esconde junto a los botones. Está en el CHANGELOG.
+- **Sin verificar:** los fps en los runners, 6 de los 21 `@gpu` en H1 y (e3). Están en el CHANGELOG.
+- **O-332 y O-334 (P3),** y los 3 matices de QA-131 §9.1, que no obligan a cambiar H2.
+- **Sin copia de la BD de prod,** por decisión de Jonattan. El riesgo, con el texto de `:6167`.
+
+**La aceptación vale para ese contenido:**
+1. **Si H2 cambia, o si `main` deja de estar en `24d6ace` antes de fusionar,** vuelve a producto.
+2. **«Rebase and merge» da SHA nuevos en `main`.** El lead comprueba que el árbol de la punta de `main` es el de `cacd347` (`git rev-parse <punta>^{tree} cacd347^{tree}`) antes de pedir el botón, y después del deploy, que `/healthz` de prod da ese commit de `main`.
+
+**Después del botón:**
+- E21 se cierra cuando `/healthz` de prod sirva la 1.4.0.
+- Esta sección, las de antes que no entraron en H2 y QA-131 van con la primera rama de la 1.4.x, no en un PR suelto a `main`.
+- Lo primero de la 1.4.x es O-333, que empieza por repetir el A/B en la AMD.
+
+## E21, CERRADA: la 1.4.0 está en prod
+*Lo decide producto el 2026-12-09, con la evidencia que da el lead (2026-12-09T01:31Z), sin comprobar por producto. Va al final del archivo, sin notas en otras líneas.*
+
+**E21 (poderes y munición especial) queda cerrada.** Jonattan aprobó el deploy, y con él se cumple el paso 10 de AC-289.
+- **El deploy:** run 48165838024, `deploy-production` en verde, de 01:28:40Z a 01:30:38Z.
+- **`/healthz` de prod:** `ok: true`, commit `2c24139224a633f3d13bc023afe183d89fa7b341`, arranque a las 01:30:15Z, `migrationsApplied: []` y `schemaVersion: 1`.
+- **El tag `v1.4.0`** apunta a ese commit, y la release está publicada.
+
+**Lo que no está comprobado:** el progreso de los jugadores en prod. Nadie ha entrado todavía con una cuenta real. Lo que lo respalda son las pruebas de antes (AC-282, AC-285 y AC-291), no una lectura en prod. Sigue recomendado, y no es puerta, que Jonattan entre con su cuenta y vea su progreso (`:6336`).
+
+### La lista de la 1.4.x
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 8 % más de p95 por frame en la GPU AMD, sin causa conocida | P2 | **Lo primero,** y antes del PR de la versión siguiente. Empieza por repetir el A/B 1 vez |
+| **O-321** | La etiqueta de un barco se esconde junto al HUD (AC-290, en borrador) | P2 | 1.4.x, con el diseño de `game-ux` antes |
+| **O-326** | El contador de lecturas rechazadas en `/healthz` | P2 | 1.4.x |
+| **O-281** | Las rondas de `input-toggle` con menos de 10 frames | P3 | Antes del PR de la versión siguiente |
+| **O-306 (a) y (c)** | La salvaguarda de (d) se relanza 1 vez, y su clave no lleva la línea | P3 | Antes del PR de la versión siguiente (`:4858`) |
+| **O-334** | El correo del autor en los informes de Playwright | P3 | Antes del PR de la versión siguiente |
+| **O-328** | El hallazgo de QA-124 sobre la CI (`:6273`) | P3 | 1.4.x |
+| **O-329** | La portada da la Fragata por el último barco | P3 | 1.4.x, en el siguiente PR que toque `page.tsx` |
+| **O-331** | AC-206 en móvil: el arrastre en 10 pasos y el barco bajo el dedo | P3 | 1.4.x, en el siguiente PR que toque `camera-options.spec.ts` |
+| **O-332** | La tienda en móvil habla de teclas | P3 | 1.4.x, con el texto y la lámina de `game-ux` antes |
