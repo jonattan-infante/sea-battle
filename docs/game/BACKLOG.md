@@ -7686,3 +7686,15 @@ En un solo mensaje del lead, sin preguntas:
 |---|---|---|---|
 | **O-343** | 2 placas visibles se solapan en 1440×900 (QA142-2) | P1 provisional (§2) | 1.4.1: frena el PR de la versión hasta el control |
 | **O-342** | El arnés de AC-290 (b) y (c), con QA142-1 y QA142-3 | P3 | 1.4.1 si llega, sin frenar; si no, la versión siguiente |
+
+## O-343: el caso mixto y cómo se confirma la hipótesis de `dev-hud` (fijado antes de medir)
+*Lo decide producto el 2026-12-14, con el dato parcial de `dev-hud` que da el lead: una HIPÓTESIS sacada del código, sin medir, que producto no ha leído (`overlays.ts:429`, `:723-730` y `:774-800`). Precisa §2 y §3 de «QA142-2…» (la sección anterior). Va al final del archivo, sin notas en otras líneas.*
+
+**La hipótesis de `dev-hud`:** el declutter separa las placas a ≥ 2 px en cada pasada de 10 Hz, y entre 2 pasadas `position()` mueve cada placa con su casco sin compararla con las demás. Con una velocidad relativa de v px/s, el solape empieza 2/v s después de la pasada y crece hasta unos v · 0,1 − 2 px. **Explica también que dure ≥ 2 lecturas** (HIPÓTESIS de producto, de la misma cuenta): cada pasada deshace el solape, pero a 80 px/s vuelve a solaparse unos 25 ms después. Mientras los 2 barcos se acercan, casi todos los frames entre 2 pasadas salen solapados, así que 2 lecturas seguidas caen en ellos.
+
+**Cómo se confirma, en el mismo trabajo de `dev-hud`:** en las corridas del control de §2, el log da por cada solape la hora desde la última pasada en que empieza, su tamaño en px y la velocidad relativa de las 2 placas. **Queda confirmada si cada solape empieza a ≤ 2/v + 1 frame de una pasada y desaparece en la siguiente.** Si algún solape sobrevive a una pasada entera sin deshacerse, la hipótesis no basta, y vuelve a producto con ese caso.
+
+**El caso mixto,** cuando el solape sale con el código de la release y también con el de la 1.4.0. Se fija ahora para no decidirlo viendo las cifras:
+- **Es la fila 1 de la tabla de §2: P2, versión siguiente, sin frenar la 1.4.1.** Vale aunque D147 lo haga más frecuente, siempre que el control dé ≥ 1 corrida con un solape de ≥ 2 lecturas seguidas, como el que vio QA. El mecanismo ya está en prod, D147 no lo crea, y el arreglo será el mismo para los 2 códigos.
+- **El CHANGELOG lleva una línea solo si la release da más corridas con solape que el control** en las 5 + 5. La línea: «A veces, cuando un barco pasa junto a otro, sus 2 etiquetas se montan unos píxeles durante menos de medio segundo. Se arreglará en una próxima versión». Con las mismas corridas o menos, no hay línea, porque el jugador ya lo tenía.
+- **AC-76 vuelve a `game-ux` en la versión siguiente.** Si el mecanismo está en la 1.4.0, el 0 de §11.2 nunca se cumplió con placas que se acercan, y la regla necesita un diseño. Puede ser un margen que la pasada calcule con lo que se moverán las placas hasta la siguiente, o un tope de px y ms aceptado por producto. Lo elige `game-ux` con su coste, y producto cierra la cota. No entra en la 1.4.1: un cambio en el declutter toca todas las placas (AD-11, AD-32, AC-76 y AC-290), y no se mete al final de la versión.
