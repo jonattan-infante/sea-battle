@@ -10,9 +10,11 @@
 // frames en su ventana, el muestreo por frame no dice nada y la ronda es NO VERIFICADA (anotada, O-312 ii), pero sus condiciones
 // funcionales se siguen asertando: el test cae solo si alguna cae. Las que no dependen del ritmo de frames (FRAME_FREE_CHECKS:
 // las intenciones, el servidor, la secuencia de estados y, desde O-338, la selección, el panel y el aviso) se anotan al caer, y
-// el veredicto de (d) las da como rojo aunque la cadencia no pase la vara. O-337: una ronda corta sin ninguna condición caída se
-// repite, hasta GAP_ATTEMPTS intentos en total, como la del Δ, y solo queda NO VERIFICADA si el último también es corto; una
-// FALLA no se repite (attempts). E2E_MIN_FRAME_MS frena los frames de la página para comprobarlo (e2e/helpers.ts, slowFrames)
+// el veredicto de (d) las da como rojo aunque la cadencia no pase la vara. O-337, con la precisión de producto sobre el #184
+// (QA-140): una ronda tiene hasta GAP_ATTEMPTS intentos, repartidos entre el Δ y los frames. Una condición marcada que cae es
+// FALLA aunque el Δ haya caído; un Δ caído o una ronda corta sin nada caído se repiten; si ningún intento acaba en OK ni en
+// FALLA, la ronda queda NO VERIFICADA. Una FALLA no se repite (attempts). E2E_MIN_FRAME_MS frena los frames de la página para
+// comprobarlo (e2e/helpers.ts, slowFrames)
 import { expect, Page } from '@playwright/test';
 import { CANNON_LEVELS, SHIP_CLASSES } from '../src/game/constants';
 import { ScenarioName, TARGET_FAN, TARGETS_POINT } from '../server/scenarios';
@@ -31,8 +33,8 @@ const HUD_MS = 50;
 const SAMPLE_MS = 500;
 const MIN_FRAMES = 10; // en 500 ms: por debajo, el muestreo por frame no diría nada y la ronda es NO VERIFICADA (O-281)
 // El Δ real entre las dos pulsaciones, medido en la página, es el pedido ± 40 ms. Si la máquina lo estira, la ronda se
-// repite (hasta 3 intentos): es una condición de la prueba, no del juego. O-337: los mismos 3 intentos repiten también una
-// ronda corta (< MIN_FRAMES) sin ninguna condición caída (attempts)
+// repite: es una condición de la prueba, no del juego. O-337: los mismos 3 intentos repiten también una ronda corta
+// (< MIN_FRAMES) sin ninguna condición caída, y si ninguno vale, la ronda queda NO VERIFICADA (attempts)
 const GAP_TOLERANCE_MS = 40;
 const GAP_ATTEMPTS = 3;
 
@@ -277,10 +279,12 @@ async function doublePress(
 
 type Run = Awaited<ReturnType<typeof doublePress>>;
 
-// O-337 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3): una ronda con sus intentos
-// (e2e/frame-rule.ts, withAttempts). Cada intento corre la ronda (round) y juzga todas sus condiciones (checks). Se repite, hasta
-// GAP_ATTEMPTS en total, si el Δ se va de su tolerancia (como antes, sin juzgar el resto: la ronda no valía) o si es corta
-// (< MIN_FRAMES) sin ninguna condición caída. Una FALLA no se repite. Cuenta el último intento, y `tries` da cada uno
+// O-337 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3), con la precisión de producto sobre el
+// #184 (QA-140): una ronda con sus intentos (e2e/frame-rule.ts, withAttempts). Cada intento corre la ronda (round) y juzga todas
+// sus condiciones (checks). Una condición marcada (FRAME_FREE_CHECKS) que cae es FALLA aunque el Δ haya caído. Se repite, hasta
+// GAP_ATTEMPTS en total, si el Δ se va de su tolerancia (sin juzgar las condiciones sin marcar: no mide) o si es corta
+// (< MIN_FRAMES) sin ninguna condición caída. Una FALLA no se repite, y si ningún intento acaba en OK ni en FALLA, la ronda queda
+// NO VERIFICADA. `tries` da cada intento con el Δ real (gapOf) y los frames, y su estado
 async function attempts<T extends object>(round: () => Promise<T>, checks: (out: T) => Record<string, boolean>, framesOf: (out: T) => number, gapOf?: (out: T) => string) {
   const r = await withAttempts(
     async () => {
@@ -289,13 +293,13 @@ async function attempts<T extends object>(round: () => Promise<T>, checks: (out:
     },
     MIN_FRAMES,
     GAP_ATTEMPTS,
-    (a) => (a.failed.includes(GAP_CHECK) && gapOf ? `Δ real ${gapOf(a.out)}` : undefined)
+    (a) => (gapOf ? `Δ real ${gapOf(a.out)}, ${a.frames} frames` : undefined)
   );
-  return { ...r.last.out, frames: r.last.frames, failed: r.last.failed, verdict: r.verdict, tries: r.tries };
+  return { ...r.last.out, frames: r.last.frames, failed: r.failed, verdict: r.verdict, tries: r.tries };
 }
 
 const gapOk = (r: Run, gap: number) => Math.abs(r.realGap - gap) <= GAP_TOLERANCE_MS;
-const fmtTries = (tries: string[]) => (tries.length > 1 ? ` · ${tries.length} intentos: ${tries.join(', ')}` : '');
+const fmtTries = (tries: string[]) => (tries.length > 1 ? ` · ${tries.length} intentos: ${tries.join('; ')}` : '');
 
 // Lo común a los tres casos: latencia ≤ 50 ms, la secuencia exacta de estados y el muestreo por frame (ningún cambio tras los
 // primeros 50 ms y siempre el estado final). Los frames de la ventana no son una condición: con menos de MIN_FRAMES, la ronda
@@ -315,7 +319,7 @@ const fmtHud = (r: Run, latencies = r.latencies) =>
 const fmtVerdict = (r: { verdict: RoundVerdict; failed: string[] }) => (r.failed.length ? `${r.verdict} (${r.failed.join(', ')})` : r.verdict);
 // Lo que va a la anotación de una ronda NO VERIFICADA, con sus intentos (O-337)
 const fmtRound = (r: { delay: number; gap?: number; frames: number; tries: string[] }) =>
-  `retardo ${r.delay} ms${r.gap === undefined ? '' : `, Δ ${r.gap} ms`}: ${r.frames} frames${r.tries.length > 1 ? ` (intentos: ${r.tries.join(', ')})` : ''}`;
+  `retardo ${r.delay} ms${r.gap === undefined ? '' : `, Δ ${r.gap} ms`}: ${r.frames} frames${r.tries.length > 1 ? ` (intentos: ${r.tries.join('; ')})` : ''}`;
 
 function report(label: string, results: Result[], targets: string) {
   console.log(`${label} · ${targets}\n${results.map((r) => `  retardo ${r.delay} ms · Δ ${r.gap} (real ${r.realGap.toFixed(0)}) ms → ${r.intents} · servidor: ${r.server ?? 'sin ataque'} · HUD ${r.hud} · ${fmtVerdict(r)}`).join('\n')}`);

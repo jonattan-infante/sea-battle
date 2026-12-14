@@ -116,9 +116,13 @@ describe('O-281 (b): las aserciones que no dependen de los frames, marcadas para
   });
 });
 
-// O-337 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3): una ronda corta (< 10 frames) sin ninguna
-// condición caída se repite, hasta 3 intentos en total, compartidos con el reintento del Δ, que sigue como antes. Una FALLA no se
-// repite. Cuenta el último intento, y el registro da cada uno
+// O-337 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3), con la precisión sobre el #184 (QA-140,
+// §2 y §3 de su sección en BACKLOG, con el paso 1 que añadió producto): los 3 intentos de una ronda se reparten entre el Δ y los
+// frames, y cada intento se juzga en este orden. (1) Si cae una condición marcada (FRAME_FREE_CHECKS), FALLA aunque el Δ haya
+// caído. (2) Si cae el Δ, no se juzga más y se repite. (3) Si cae otra condición, FALLA, tenga los frames que tenga (O-281 a: así
+// I2 y E2 siguen en rojo a 700 ms). (4) Con < 10 frames, se repite. (5) Si no, OK. Una FALLA no se repite, y si ningún intento
+// acaba en OK ni en FALLA, la ronda queda NO VERIFICADA, también con el Δ caído en los 3. El registro da cada intento con su
+// medida (el Δ real y los frames) y su estado
 describe('O-337: los intentos de una ronda', () => {
   type A = { failed: string[]; frames: number };
   // Corre una secuencia fija de intentos y cuenta cuántos se usaron
@@ -133,74 +137,100 @@ describe('O-337: los intentos de una ronda', () => {
 
   test('2 cortos y 1 bueno: OK, en 3 intentos', async () => {
     const r = await run([short, short, ok]);
-    expect([r.verdict, r.used]).toEqual([ROUND_OK, 3]);
-    expect(r.tries).toEqual(['7 frames', '7 frames', 'OK']);
+    expect([r.verdict, r.used, r.failed]).toEqual([ROUND_OK, 3, []]);
+    expect(r.tries).toEqual(['7 frames → corto', '7 frames → corto', '30 frames → OK']);
   });
 
   test('3 cortos: NO VERIFICADA, y no hay un 4.º intento', async () => {
     const r = await run([short, short, short, ok]);
-    expect([r.verdict, r.used, r.last.frames]).toEqual([ROUND_NOT_VERIFIED, 3, 7]);
+    expect([r.verdict, r.used, r.last.frames, r.failed]).toEqual([ROUND_NOT_VERIFIED, 3, 7, []]);
   });
 
   test('1 corto con una condición caída: FALLA, sin repetir (cae el mutante que repite también una FALLA)', async () => {
     const r = await run([{ failed: ['intenciones'], frames: 5 }, ok]);
-    expect([r.verdict, r.used, r.last.failed]).toEqual([ROUND_FAILED, 1, ['intenciones']]);
-    expect(r.tries).toEqual(['FALLA (intenciones)']);
+    expect([r.verdict, r.used, r.failed]).toEqual([ROUND_FAILED, 1, ['intenciones']]);
+    expect(r.tries).toEqual(['5 frames → FALLA (intenciones)']);
   });
 
   test('una FALLA con frames de sobra tampoco se repite', async () => {
     const r = await run([{ failed: ['selección'], frames: 30 }, ok]);
-    expect([r.verdict, r.used]).toEqual([ROUND_FAILED, 1]);
+    expect([r.verdict, r.used, r.failed]).toEqual([ROUND_FAILED, 1, ['selección']]);
   });
 
   test('el primero bueno: OK, sin repetir', async () => {
     const r = await run([ok, short]);
     expect([r.verdict, r.used]).toEqual([ROUND_OK, 1]);
-    expect(r.tries).toEqual(['OK']);
+    expect(r.tries).toEqual(['30 frames → OK']);
   });
 
-  test('el Δ fuera de tolerancia se repite como antes, sin juzgar sus otras condiciones, y comparte los 3 intentos', async () => {
-    expect(await run([{ failed: [GAP_CHECK, 'latencia'], frames: 30 }, ok])).toMatchObject({ verdict: ROUND_OK, used: 2 });
-    expect(await run([gap, short, ok])).toMatchObject({ verdict: ROUND_OK, used: 3, tries: ['Δ', '7 frames', 'OK'] });
-    expect(await run([gap, gap, short, ok])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3 });
+  test('el Δ fuera de tolerancia se repite, sin juzgar sus condiciones sin marcar, y comparte los 3 intentos', async () => {
+    expect(await run([{ failed: [GAP_CHECK, 'latencia'], frames: 30 }, ok])).toMatchObject({ verdict: ROUND_OK, used: 2, failed: [] });
+    expect(await run([gap, short, ok])).toMatchObject({ verdict: ROUND_OK, used: 3, tries: ['30 frames → Δ fuera', '7 frames → corto', '30 frames → OK'] });
   });
 
-  // Corrección de la regla A (O-337, run 49225195789 en móvil a 700 ms): un intento con el Δ caído no es válido y no puede
-  // ser FALLA, tampoco el 3.º. Si el último tiene el Δ caído, cuenta el último válido
-  test('corto, corto y el Δ caído en el 3.º: NO VERIFICADA con el 2.º, no FALLA por el Δ', async () => {
-    const second: A = { failed: [], frames: 3 };
-    const r = await run([short, second, gap, ok]);
-    expect([r.verdict, r.used, r.last]).toEqual([ROUND_NOT_VERIFIED, 3, second]);
-    expect(r.tries).toEqual(['7 frames', '3 frames', 'Δ']);
+  test('corto, corto y el Δ caído en el 3.º: NO VERIFICADA, no FALLA por el Δ', async () => {
+    const r = await run([short, { failed: [], frames: 3 }, gap, ok]);
+    expect([r.verdict, r.used, r.failed]).toEqual([ROUND_NOT_VERIFIED, 3, []]);
+    expect(r.tries).toEqual(['7 frames → corto', '3 frames → corto', '30 frames → Δ fuera']);
   });
 
-  test('Δ, corto y Δ: NO VERIFICADA con el corto, el único válido', async () => {
-    expect(await run([gap, short, gap])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3, last: short });
+  // La precisión sobre el #184 (QA-140, punto (a) de su §4, con la corrección del lead): el único cambio frente a O-337 es que
+  // el Δ caído en los 3 intentos da NO VERIFICADA, no FALLA (Δ)
+  describe('precisión sobre el #184 (QA-140)', () => {
+    test('Δ caído con las intenciones caídas → FALLA (cae el mutante que evalúa el Δ antes que las condiciones marcadas)', async () => {
+      const r = await run([{ failed: [GAP_CHECK, 'intenciones', 'latencia'], frames: 1 }, ok]);
+      expect([r.verdict, r.used, r.failed]).toEqual([ROUND_FAILED, 1, ['intenciones']]);
+      expect(r.tries).toEqual(['1 frames → FALLA (intenciones), con el Δ fuera']);
+    });
+
+    test.each([...FRAME_FREE_CHECKS])('Δ caído con «%s» caída, una condición marcada → FALLA en ese intento', async (check) => {
+      expect(await run([{ failed: [GAP_CHECK, check], frames: 30 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 1, failed: [check] });
+    });
+
+    test('Δ caído con solo condiciones sin marcar caídas → se repite', async () => {
+      expect(await run([{ failed: [GAP_CHECK, 'latencia', 'cambios tras 50 ms', 'objetivo'], frames: 30 }, ok])).toMatchObject({ verdict: ROUND_OK, used: 2, failed: [] });
+    });
+
+    test('Δ, Δ, Δ → NO VERIFICADA', async () => {
+      expect(await run([gap, gap, gap, ok])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3, failed: [] });
+    });
+
+    test('corto, corto, corto con una condición caída en el 1.º → FALLA en el 1.º', async () => {
+      expect(await run([{ failed: ['intenciones'], frames: 1 }, short, short])).toMatchObject({ verdict: ROUND_FAILED, used: 1, failed: ['intenciones'] });
+    });
+
+    test('corto, corto, corto sin condiciones caídas → NO VERIFICADA', async () => {
+      expect(await run([short, short, short, ok])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3, failed: [] });
+    });
+
+    test('el Δ caído en los 3 intentos: NO VERIFICADA, no FALLA (Δ), sin condiciones caídas (cae el mutante que vuelve a FALLA (Δ))', async () => {
+      const r = await run([gap, gap, { failed: [GAP_CHECK, 'latencia'], frames: 4 }, ok]);
+      expect([r.verdict, r.used, r.failed]).toEqual([ROUND_NOT_VERIFIED, 3, []]);
+      expect(r.tries).toEqual(['30 frames → Δ fuera', '30 frames → Δ fuera', '4 frames → Δ fuera']);
+    });
+
+    test('1 intento con el Δ caído y 2 cortos: NO VERIFICADA', async () => {
+      expect(await run([gap, short, short, ok])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3, failed: [] });
+    });
+
+    test('1 con el Δ caído y después 1 válido que pasa: OK', async () => {
+      expect(await run([gap, ok])).toMatchObject({ verdict: ROUND_OK, used: 2, failed: [] });
+    });
+
+    test('1 válido con una condición caída: FALLA, sin repetir', async () => {
+      expect(await run([{ failed: ['servidor'], frames: 30 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 1, failed: ['servidor'] });
+    });
+
+    test('el Δ caído y después 1 corto con una condición caída: FALLA, sin repetir (E2 e I2 con 700 ms siguen en rojo)', async () => {
+      expect(await run([gap, { failed: ['selección', 'panel'], frames: 1 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 2, failed: ['selección', 'panel'] });
+    });
   });
 
-  test('3 veces el Δ fuera: FALLA por el Δ, como antes', async () => {
-    const r = await run([gap, gap, gap, ok]);
-    expect([r.verdict, r.used, r.last.failed]).toEqual([ROUND_FAILED, 3, [GAP_CHECK]]);
-  });
-
-  // La regla A, aceptada por el lead (2026-12-14): un intento con el Δ caído no es una ronda válida y no puede ser FALLA; «una FALLA
-  // nunca se repite» vale para las rondas válidas
-  test('los 4 casos de la regla A', async () => {
-    // 1. Δ caído: se repite
-    expect(await run([gap, ok])).toMatchObject({ verdict: ROUND_OK, used: 2, tries: ['Δ', 'OK'] });
-    // 2. Δ bien y otra condición caída: FALLA sin repetir, aunque sea corto
-    expect(await run([{ failed: ['latencia'], frames: 4 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 1 });
-    // 3. Todo bien y < 10 frames: se repite
-    expect(await run([short, ok])).toMatchObject({ verdict: ROUND_OK, used: 2, tries: ['7 frames', 'OK'] });
-    // 4. Tras el 3.º, el veredicto del último válido: corto, corto y una FALLA da FALLA; Δ, Δ y corto, NO VERIFICADA
-    expect(await run([short, short, { failed: ['intenciones'], frames: 6 }, ok])).toMatchObject({ verdict: ROUND_FAILED, used: 3 });
-    expect(await run([gap, gap, short, ok])).toMatchObject({ verdict: ROUND_NOT_VERIFIED, used: 3, tries: ['Δ', 'Δ', '7 frames'] });
-  });
-
-  test('el registro usa la descripción del intento, si se da', async () => {
+  test('el registro da la medida de cada intento (el Δ real y los frames) y su estado, si el spec la da', async () => {
     let used = 0;
-    const seq: (A & { realGap: number })[] = [{ ...gap, realGap: 131 }, { ...ok, realGap: 82 }];
-    const r = await withAttempts(async () => seq[used++], MIN, 3, (a) => (a.failed.includes(GAP_CHECK) ? `Δ real ${a.realGap} ms` : undefined));
-    expect(r.tries).toEqual(['Δ real 131 ms', 'OK']);
+    const seq: (A & { realGap: number })[] = [{ ...gap, realGap: 131 }, { ...short, realGap: 84 }, { ...ok, realGap: 82 }];
+    const r = await withAttempts(async () => seq[used++], MIN, 3, (a) => `Δ real ${a.realGap} ms, ${a.frames} frames`);
+    expect(r.tries).toEqual(['Δ real 131 ms, 30 frames → Δ fuera', 'Δ real 84 ms, 7 frames → corto', 'Δ real 82 ms, 30 frames → OK']);
   });
 });
+
