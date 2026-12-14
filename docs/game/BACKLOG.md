@@ -6986,3 +6986,74 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 | **O-332** | PT-14 con D148 (§2) | P3 | 1.4.1, en el PR de textos |
 | **O-329** | El texto de D149 (§3) | P3 | 1.4.1, en el PR de textos |
 | **O-326** | El contador de `/healthz`, sin excepción (§5) | P2 | 1.4.1 |
+
+## O-333: cómo se miden la bisección y el A/B del arreglo (fijado antes de medir)
+*Lo decide producto el 2026-12-13, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-13-132.md` (`9475d94`), antes de que nadie mida un punto. Las desviaciones las calcula producto con las tablas de QA-132 §2: la desviación típica del logaritmo de los cocientes por par, con n = 6. **Sustituye a lo que decían de la bisección el punto 1 de `:6736` y de la medida el punto 2 de `:6738`.** Lo demás de O-333 no cambia: sigue en P2, y es lo primero de la 1.4.1, antes del PR de la versión. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La bisección lee el p50,** con 3 builds y 12 rondas por punto, y confirma el commit final con una 2.ª medida.
+- **El arreglo se acepta por el p95,** con la mediana de 12 pares en 2 medidas: ≤ 1,05 frente a `v1.3.1`.
+- **Si el p95 y el p50 discrepan,** decide la tabla del final, y ninguna discrepancia lleva a bisecar por el p95.
+
+**QA-132 es el caso 3 de la regla (A/B 1,072, A/A 1,002 y estabilidad 0,980), y se busca la causa (`:6808`).** La subida se repite, pero más débil: 4 de 6 pares del p95 por encima de 1. La frase de `:6719`, «la 1.4 es más lenta en los 6 pares», vale solo para C6. Con las 2 medidas, la subida se apoya en la mediana del p95 (1,084 y 1,072) y en el p50, que sale por encima de 1 en 11 de los 12 pares.
+
+**Por qué la bisección lee el p50 y el arreglo se acepta por el p95:**
+
+| | p50 | p95 |
+|---|---|---|
+| Subida, en C6 / en QA-132 | 1,046 / 1,030 | 1,084 / 1,072 |
+| Pares por encima de 1 | 5 de 6 / 6 de 6 | 6 de 6 / 4 de 6 |
+| Desviación por par | 1,7 % (A/B de QA-132) | 5,0 % (A/A de QA-132 y A/B de C6) a 11,5 % (A/B de QA-132) |
+| Subida frente a la desviación de un par | ≈ 2 veces | de 0,6 a 1,4 veces |
+
+- **Para buscar, en cada punto hay que decidir si el commit tiene la subida o no.** El p50 lo decide con 12 rondas. El p95 necesitaría decenas por punto.
+- **Para aceptar el arreglo manda el p95,** porque es la cifra de O-333 y la que miden AC-281 (c) y AC-90.
+- **El riesgo:** que el p50 y el p95 suban por causas distintas. Es la pista de `:6747`, y sigue siendo una HIPÓTESIS. Lo cubren la tabla de discrepancias del final y la cota del arreglo, que lee el p95.
+
+**La bisección:**
+1. **La lista:** los commits de primer padre entre `v1.3.1` y `518abbf` que cambian algo de lo que corre la medida: `src/`, `server/`, `public/`, `package.json`, `package-lock.json` o `next.config.ts`. **Corrige `:6736`,** que dejaba solo los de `src/client` y `src/components`: una dependencia, un modelo o la simulación compartida también cambian el trabajo por frame. QA da la lista, con el comando y el orden, antes del primer punto.
+2. **Cada punto mide 3 builds en la misma sesión:** A (`v1.3.1`), B (`518abbf`) y X (el commit que se prueba). Son 12 rondas de 3 bloques de 30 s, con cada uno de los 6 órdenes posibles 2 veces, tras el calentamiento de 300 s, en la misma escena de C6. Son unos 36 min.
+   - **B frente a A es el control positivo del día.** El nivel absoluto se movió un 8 % entre C6 y QA-132 (QA-132 §4), así que no se compara X con lo medido otro día.
+   - **Los 6 órdenes reparten el efecto de orden** que sospecha QA (QA-132 §4, HIPÓTESIS).
+3. **Dónde cae X, en el p50:** f = mediana por ronda de ln(X/A), dividida por la mediana por ronda de ln(B/A). Con f = 0, X es como la 1.3.1, y con f = 1, como la 1.4.0.
+   - **f ≤ 0,33:** X es como la 1.3.1, y la causa va después.
+   - **f ≥ 0,67:** X es como la 1.4.0, y la causa es X o va antes.
+   - **En medio:** se repite el punto con 12 rondas más, y se decide con las 24. Si sigue en medio, la subida está repartida en más de un commit. Se para, y vuelve a producto con las f medidas.
+4. **El control positivo,** en cada punto: B/A en el p50 da ≥ 1,02 de mediana y sale por encima de 1 en ≥ 10 de las 12 rondas, y A es estable (< 10 %, como hoy). Si no se cumple, el punto queda NO VERIFICADO y se repite 1 vez. Si vuelve a fallar, vuelve a producto: la subida no se reproduce ese día.
+5. **La confirmación:** el commit C en el que acaba la búsqueda se mide 1 vez más. **C es la causa si sus 2 puntos dan f ≥ 0,67 y el de su padre da f ≤ 0,33.** Si no cuadra, la búsqueda sigue desde el punto que no cuadra. Producto calcula, sin medirlo, un error de clasificación de un 2 a un 7 % por punto con 12 rondas (HIPÓTESIS). La confirmación existe para que un solo punto mal clasificado no señale el commit equivocado.
+6. **El p95 de cada punto va al informe como dato,** con su f y su B/A. No decide nada.
+7. **Si las trazas que analiza dev señalan un commit antes del primer punto,** se mide primero ese commit, y después su padre, con la misma regla. Si cuadra, la búsqueda acaba con la confirmación.
+8. **El tope es de 8 puntos,** contando las repeticiones y la confirmación. Si hacen falta más, vuelve a producto.
+- **No se relanza ningún punto por su resultado.** Solo se repite lo que piden los puntos 3 y 4.
+- **Los puntos no tienen que ir seguidos** (*precisado el 2026-12-13 por producto, a pregunta del lead, por el uso del equipo*).
+  - **Cada punto vale solo,** porque lleva su A, su B y su control. La bisección se puede repartir en ventanas de unos 40 min con la máquina en silencio, entre los tests de otras sesiones y en días distintos.
+  - **Los builds de cada X se hacen fuera de esas ventanas.**
+  - **Lo que no se puede es cortar un punto.** Si otro Playwright o la falta de RAM lo interrumpen, queda NO VERIFICADO y se repite entero. Esa repetición no cuenta para el tope de 8, pero el informe la dice.
+  - **La confirmación de C va en otra ventana** que su 1.ª medida, con builds y perfil nuevos (las condiciones 2 y 3 del A/B del arreglo).
+  - **Lo esperable,** con 16 a 32 commits en la lista, son 5 o 6 puntos con la confirmación: de 3 a 3,6 h de máquina en silencio. El tope de 8 son unas 5 h.
+
+**El A/B del arreglo** (sustituye a «1 sola medida» de `:6738`):
+- **Van 2 medidas** con el método de C6, 6 pares A/A y 6 A/B intercalados, **independientes entre sí y sin reiniciar la máquina,** que no lo puede hacer ningún agente. *Corregido el 2026-12-13 por producto, a pregunta del lead: antes pedía un reinicio.* Cada medida cumple 5 condiciones:
+  1. **Tiempo:** ≥ 2 h entre el final de la 1.ª y el principio de la 2.ª.
+  2. **Builds y servidores nuevos:** los 2 builds se rehacen desde una carpeta limpia, y los servidores son procesos nuevos.
+  3. **Sin herencia de shaders:** un perfil de Chromium nuevo, que se borra al acabar, y la caché de shaders de Mesa en una carpeta nueva (`MESA_SHADER_CACHE_DIR`). Así ninguna medida usa los shaders que compiló la otra.
+  4. **La máquina en silencio al empezar:** sin otro Chromium de Playwright, con el turno de `cola.sh` y una carga a 1 min ≤ 1,5.
+  5. **Un registro al empezar:** `free -m`, la carga, `uname -r`, la GPU y la versión de Mesa que da Chrome, el gobernador de la CPU y el perfil de energía.
+  - **Si el kernel, Mesa, el gobernador o el perfil de energía cambian entre las 2 medidas,** el informe lo dice. QA-132 §4 no pudo explicar el 8 % de diferencia en el nivel absoluto entre C6 y QA-132 porque nada de eso estaba registrado.
+  - **El estado del kernel y del driver no lo renueva ningún agente.** Por eso se registra.
+  - **Cada medida lleva el A/A en banda y es estable.** Una que salga NO VERIFICADA se repite, y no cuenta. No se mide una tercera para mejorar el resultado.
+- **Decide la mediana de los 12 pares A/B juntos:**
+  - **p95 ≤ 1,05.** Es la cota de `:6738`, con el doble de pares.
+  - **p50 ≤ 1,02,** como dato de cierre (ver la tabla de abajo). El 1,02 queda unas 3 veces por encima del error de esa mediana y por debajo de las 2 subidas medidas.
+- **Por qué 2 medidas y no 1:** con 6 pares y un 8 % de desviación por par, la mediana del p95 se mueve unos 4 puntos de una medida a otra (1,25 × 8 % / √6, una HIPÓTESIS calculada y no medida). Una sola medida podría dar ≤ 1,05 por suerte, que es el riesgo que señala QA-132 §6.
+
+**Si el p95 y el p50 no dicen lo mismo:**
+
+| p50 | p95 | Qué indica | En la bisección | En el arreglo |
+|---|---|---|---|---|
+| Sube | Sube | La misma subida | Sigue con la regla | No se cierra |
+| Sube | No sube | Un coste pequeño, repartido en todos los frames | Sigue: decide el p50 | El p95 cumple. Si el p50 da > 1,02, vuelve a producto con la causa y su coste (punto 2 de O-333): ningún AC le pone cota al p50 |
+| No sube | Sube | Trabajo en algunos frames | Falla el control del punto 4. Si se repite, vuelve a producto, que manda a las trazas de los frames largos y al perfil de CPU, no a una bisección por el p95 | No se cierra: el arreglo no quitó el trabajo de los frames caros |
+| No sube | No sube | Nada que buscar | Falla el control del punto 4 | Se cierra |
+
+*«Sube» es > 1,02 en el p50 y > 1,05 en el p95, siempre frente a `v1.3.1`.*
