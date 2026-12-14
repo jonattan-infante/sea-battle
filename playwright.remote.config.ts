@@ -20,6 +20,7 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 10_000 },
   reporter: [['list']],
+  captureGitInfo: { commit: false, diff: false }, // O-334, como en playwright.config.ts
   outputDir: 'test-results/remote',
   use: {
     baseURL: url?.origin,

@@ -51,6 +51,7 @@ export interface JsonReport {
 
 export interface GpuRow {
   project: string;
+  file: string; // relativo a testDir (e2e/)
   where: string; // archivo:línea
   title: string;
   status: string;
@@ -95,6 +96,7 @@ export function gpuRows(report: JsonReport): GpuRow[] {
         const notes = last?.annotations ?? [];
         rows.push({
           project: t.projectName,
+          file: spec.file,
           where: `${spec.file}:${spec.line}`,
           title: spec.title,
           status,
@@ -112,24 +114,72 @@ export function gpuRows(report: JsonReport): GpuRow[] {
   return rows;
 }
 
-const key = (r: GpuRow) => `${r.project}|${r.where}|${r.title}`;
+// O-306 (c): la clave es proyecto, archivo y título, sin la línea. Un test que cambia de línea entre versiones (porque otro
+// entra encima, por ejemplo) se sigue comparando
+const key = (r: GpuRow) => `${r.project}|${r.file}|${r.title}`;
 
 // Lo que cuenta como verificado en la versión: verde, o verificado en frames (O-312, caso i). NO VERIFICADO, por cadencia o por
 // una anotación del caso (ii)
 const isVerified = (v: GpuVerdict | undefined) => v === 'verde' || v === FRAMES_VERIFIED;
 const isNotVerified = (v: GpuVerdict) => v === CADENCE_NOT_VERIFIED || v === NOTE_NOT_VERIFIED;
 
-// La salvaguarda de §5: un @gpu verificado en el run de (d) de la versión anterior que ahora da NO VERIFICADO vuelve a producto
-// con el run, antes del botón. Sin run de referencia (la 1.4 es la primera), el resumen lo dice
+// La salvaguarda de §5: salta con un @gpu verificado en el run de (d) de la versión anterior que ahora da NO VERIFICADO. Sin run
+// de referencia (la 1.4 es la primera), el resumen lo dice
 export function regressions(rows: GpuRow[], previous: JsonReport): GpuRow[] {
   const before = new Map(gpuRows(previous).map((r) => [key(r), r.verdict]));
   return rows.filter((r) => isNotVerified(r.verdict) && isVerified(before.get(key(r))));
 }
 
+// O-306 (a): si la salvaguarda salta, se relanza una vez el job de (d), y vuelve a producto solo el test que repite NO
+// VERIFICADO. De los que saltaron, los que no salen verificados al relanzar, con su veredicto en el relanzamiento. Uno que no
+// llegó a correr en él tampoco se descarta
+export function repeated(tripped: GpuRow[], relaunch: GpuRow[]): { row: GpuRow; again: GpuVerdict | undefined }[] {
+  const again = new Map(relaunch.map((r) => [key(r), r.verdict]));
+  return tripped.map((row) => ({ row, again: again.get(key(row)) })).filter((x) => !isVerified(x.again));
+}
+
+// Qué relanzar: archivo:línea desde la raíz del repo, una vez cada uno. Es el mismo commit, así que la línea vale. Cada proyecto
+// solo toma los suyos (el grep de @mobile de playwright.config.ts): con los 2, se relanzan los mismos tests
+export const relaunchLocations = (rows: GpuRow[]): string[] => [...new Set(rows.map((r) => `e2e/${r.where}`))];
+
+// O-306 (b): la referencia de la salvaguarda, del 2.º argumento de scripts/ci/gpu-verdict.ts: la ruta del informe de (d) de la
+// versión anterior. Sin ruta, o si no se puede leer o no tiene ningún @gpu, da el motivo (un texto) y la salvaguarda no
+// inventa ninguna. Con «control:<ruta>», el control de O-306 (a): ese informe con todos los @gpu en verde, así que cada NO
+// VERIFICADO de ahora la hace saltar y se relanza
+export const CONTROL_PREFIX = 'control:';
+export function readReference(arg: string, readFile: (file: string) => string): JsonReport | string {
+  const control = arg.startsWith(CONTROL_PREFIX);
+  const file = control ? arg.slice(CONTROL_PREFIX.length) : arg;
+  if (!file) return 'no hay ningún informe de (d) de otra versión en docs/game/qa/';
+  let report: JsonReport;
+  try {
+    report = JSON.parse(readFile(file)) as JsonReport;
+  } catch (e) {
+    return `no se puede leer ${file}: ${firstLine((e as Error).message) ?? 'sin mensaje'}`;
+  }
+  if (!Array.isArray(report?.suites) || !gpuRows(report).length) return `${file} no es un informe de (d): no tiene ningún @gpu`;
+  return control ? allGreen(report) : report;
+}
+const allGreen = (report: JsonReport): JsonReport => {
+  const walk = (suite: JsonSuite): JsonSuite => ({
+    ...suite,
+    specs: suite.specs?.map((spec) => ({ ...spec, tests: spec.tests.map((t) => ({ ...t, expectedStatus: 'passed', results: [{ status: 'passed', duration: 0 }] })) })),
+    suites: suite.suites?.map(walk)
+  });
+  return { ...report, suites: report.suites?.map(walk) };
+};
+
 // El resumen para el log y el del paso: la tabla de cada test y si el job cae. Cae con un rojo de verdad (también sin
 // cadencia, o si un test agota su tiempo), con un error del informe o sin ningún @gpu; un NO VERIFICADO, por cadencia o por anotación, no lo tumba. Con `previous` (el
-// informe del run de (d) de la versión anterior), da la salvaguarda
-export function gpuSummary(report: JsonReport, minutes?: number, previous?: JsonReport): { text: string; fail: boolean } {
+// informe del run de (d) de la versión anterior), da la salvaguarda y, si salta, qué relanzar (`relaunch`); si es un texto, es
+// el motivo de que no haya referencia (readReference). Con `firstRun` también, `report` es el relanzamiento (O-306 a): la
+// salvaguarda salta con el 1.er intento, y vuelve a producto solo el que repite en `report`
+export function gpuSummary(
+  report: JsonReport,
+  minutes?: number,
+  previous?: JsonReport | string,
+  firstRun?: JsonReport
+): { text: string; fail: boolean; relaunch: string[] } {
   const rows = gpuRows(report);
   const count = (v: GpuVerdict) => rows.filter((r) => r.verdict === v).length;
   const reds = rows.filter((r) => isRed(r.verdict)).length;
@@ -139,9 +189,9 @@ export function gpuSummary(report: JsonReport, minutes?: number, previous?: Json
   const cell = (s: string) => s.replace(/\|/g, '\\|');
   const n = (x: number | null | undefined) => (x === null || x === undefined ? '—' : String(Math.round(x * 10) / 10));
   const lines = [
-    '### AC-235 (d): los @gpu en macos-15',
+    `### AC-235 (d): los @gpu en macos-15${firstRun ? ', relanzados por la salvaguarda (O-306 a)' : ''}`,
     '',
-    `${rows.length} tests (la lista de la decisión 4 son 21) · verdes ${count('verde')} · ${noted}${CADENCE_NOT_VERIFIED} ${count(CADENCE_NOT_VERIFIED)} · rojos ${reds} · saltados ${count('saltado')}` +
+    `${rows.length} tests${firstRun ? ' relanzados' : ' (la lista de la decisión 4 son 21)'} · verdes ${count('verde')} · ${noted}${CADENCE_NOT_VERIFIED} ${count(CADENCE_NOT_VERIFIED)} · rojos ${reds} · saltados ${count('saltado')}` +
       (minutes === undefined ? '' : ` · ${minutes} min desde el checkout${minutes > 30 ? ': pasa de 30 min, vuelve a producto (decisión 4)' : ' (la vara: 30)'}`),
     '',
     'La vara única (O-280): un rojo es de verdad si ≥ 90 % del tiempo del test va en frames de ≤ 34 ms; si no, NO VERIFICADO por cadencia. Uno que no acaba, porque agota su tiempo o se interrumpe, es rojo también sin la vara (O-322).',
@@ -164,7 +214,8 @@ export function gpuSummary(report: JsonReport, minutes?: number, previous?: Json
         lines.push(`| ${cell(`${r.where} ${r.title}`)} | ${r.project} | ${n.inFrames ? '(i) cota en ms, con su regla en frames asertada' : '(ii) sin nada equivalente: a «Límites conocidos»'} | ${cell(n.text)} | ${r.verdict} |`);
   }
   // La salvaguarda de §5: las aserciones que caen en cada uno que cae (un rojo en una aserción que no depende del ritmo
-  // de frames es un rojo de verdad aunque la cadencia no pase la vara: lo aplica QA mientras O-281 y O-283 no las marquen)
+  // de frames es un rojo de verdad aunque la cadencia no pase la vara). Las que O-281 marca con FRAME_FREE_FAIL ya salen
+  // rojas; las demás las lee QA mientras O-283 no las marque
   const failed = rows.filter((r) => isRed(r.verdict) || r.verdict === CADENCE_NOT_VERIFIED);
   if (failed.length) {
     lines.push('', '**Las aserciones que caen** (salvaguarda de §5: QA aplica la regla de las aserciones que no dependen del ritmo de frames):', '');
@@ -181,14 +232,27 @@ export function gpuSummary(report: JsonReport, minutes?: number, previous?: Json
       '',
       `**Agotan su tiempo: ${timedOut.map((r) => cell(`${r.where} ${r.title} [${r.project}]`)).join('; ')}.** Antes de relanzar, QA mira en la traza y en el log en qué se fue el tiempo, y decide la causa con §2 de «O-322» en BACKLOG.md: una sola espera con ≥ 50 % del tope del test es un rojo de verdad`
     );
-  if (previous) {
-    const back = regressions(rows, previous);
-    lines.push(
-      '',
-      back.length
-        ? `**Salvaguarda: ${back.length} verdes en la versión anterior dan ahora ${[...new Set(back.map((r) => r.verdict))].join(' o ')}; vuelven a producto con el run:** ${back.map((r) => cell(`${r.where} ${r.title} [${r.project}]`)).join('; ')}`
-        : `Salvaguarda: ningún verde de la versión anterior da ahora ${CADENCE_NOT_VERIFIED} ni ${NOTE_NOT_VERIFIED}`
-    );
+  let relaunch: string[] = [];
+  if (typeof previous === 'string') lines.push('', `Salvaguarda: sin run de referencia de la versión anterior, porque ${previous}. No se inventa ninguna: no salta`);
+  else if (previous) {
+    const name = (r: GpuRow) => cell(`${r.where} ${r.title} [${r.project}]`);
+    const tripped = regressions(firstRun ? gpuRows(firstRun) : rows, previous);
+    const verdicts = [...new Set(tripped.map((r) => r.verdict))].join(' o ');
+    if (!tripped.length) lines.push('', `Salvaguarda: ningún verde de la versión anterior da ahora ${CADENCE_NOT_VERIFIED} ni ${NOTE_NOT_VERIFIED}`);
+    else if (!firstRun) {
+      relaunch = relaunchLocations(tripped);
+      lines.push('', `**Salvaguarda: ${tripped.length} verdes en la versión anterior dan ahora ${verdicts}. Se relanzan una vez (O-306 a), y vuelve a producto solo el que lo repita:** ${tripped.map(name).join('; ')}`);
+    } else {
+      const back = repeated(tripped, rows);
+      const cleared = tripped.filter((r) => !back.some((b) => b.row === r));
+      lines.push(
+        '',
+        back.length
+          ? `**Salvaguarda, tras relanzar (O-306 a): no salen verificados ${back.length} de ${tripped.length}; vuelven a producto con los 2 runs:** ${back.map((b) => `${name(b.row)}, ${b.again ?? 'no llegó a correr'}`).join('; ')}`
+          : `Salvaguarda, tras relanzar (O-306 a): ninguno lo repite (saltaron ${tripped.length}); no vuelve ninguno a producto`
+      );
+      if (back.length && cleared.length) lines.push('', `Salen verificados al relanzar, y no vuelven: ${cleared.map(name).join('; ')}`);
+    }
   } else lines.push('', 'Salvaguarda: sin run de referencia de la versión anterior (la primera referencia es el run de la 1.4)');
-  return { text: lines.join('\n'), fail: reds > 0 || errors.length > 0 || rows.length === 0 };
+  return { text: lines.join('\n'), fail: reds > 0 || errors.length > 0 || rows.length === 0, relaunch };
 }

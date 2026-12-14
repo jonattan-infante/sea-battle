@@ -3,7 +3,7 @@
 import fs from 'fs';
 import path from 'path';
 import { CADENCE_NOT_VERIFIED, cadenceStats, describeStats, FRAMES_VERIFIED, gpuVerdict, NOT_VERIFIED, NOT_VERIFIED_MS, NOTE_NOT_VERIFIED, TIMEOUT_RED } from '../cadence';
-import { gpuRows, gpuSummary, JsonReport } from '../gpu-verdict';
+import { GpuRow, gpuRows, gpuSummary, JsonReport, readReference, regressions, relaunchLocations, repeated } from '../gpu-verdict';
 
 const SMOOTH = cadenceStats(Array(600).fill(16.7)); // pasa la vara
 const BIMODAL = cadenceStats(Array.from({ length: 600 }, (_, i) => (i % 3 === 0 ? 100 : 16.7))); // no la pasa (25 %)
@@ -76,12 +76,14 @@ test('el job cae con un rojo de verdad, con un error del informe o sin ningún @
   expect(gpuSummary(report([spec('A @gpu', 1, 'desktop', [result('passed', SMOOTH)])]), 31).text).toContain('31 min desde el checkout: pasa de 30 min, vuelve a producto (decisión 4)');
 });
 
-test('la salvaguarda: un verde de la versión anterior que ahora da NO VERIFICADO vuelve a producto; uno que ya lo era, no', () => {
+// *Cambiado a propósito con O-306 (a):* la salvaguarda que salta ya no manda el test a producto con el run; lo relanza una vez
+test('la salvaguarda: un verde de la versión anterior que ahora da NO VERIFICADO salta y se relanza; uno que ya lo era, no', () => {
   const previous = report([spec('A @gpu', 1, 'desktop', [result('passed', SMOOTH)]), spec('B @gpu', 2, 'desktop', [result('failed', BIMODAL)])]);
   const now = report([spec('A @gpu', 1, 'desktop', [result('failed', BIMODAL)]), spec('B @gpu', 2, 'desktop', [result('failed', BIMODAL)])]);
   const s = gpuSummary(now, undefined, previous);
   expect(s.fail).toBe(false);
-  expect(s.text).toContain(`**Salvaguarda: 1 verdes en la versión anterior dan ahora ${CADENCE_NOT_VERIFIED}; vuelven a producto con el run:** camera.spec.ts:1 A @gpu [desktop]`);
+  expect(s.text).toContain(`**Salvaguarda: 1 verdes en la versión anterior dan ahora ${CADENCE_NOT_VERIFIED}. Se relanzan una vez (O-306 a), y vuelve a producto solo el que lo repita:** camera.spec.ts:1 A @gpu [desktop]`);
+  expect(s.relaunch).toEqual(['e2e/camera.spec.ts:1']);
   expect(gpuSummary(previous, undefined, previous).text).toContain(`Salvaguarda: ningún verde de la versión anterior da ahora ${CADENCE_NOT_VERIFIED}`);
 });
 
@@ -180,10 +182,11 @@ describe('O-312: las anotaciones de un @gpu que pasa', () => {
     expect(gpuVerdict('skipped', 'skipped', null, [puffs])).toBe('saltado');
   });
 
-  test('la salvaguarda de §5: un verde o un verificado en frames de la versión anterior que ahora es NO VERIFICADO por anotación vuelve a producto', () => {
+  // *Cambiado a propósito con O-306 (a):* salta y se relanza, en vez de volver a producto con el run
+  test('la salvaguarda de §5: un verde o un verificado en frames de la versión anterior que ahora es NO VERIFICADO por anotación la hace saltar', () => {
     const one = (notes: { type: string; description?: string }[]) => report([spec('A @gpu', 1, 'desktop', [noted('passed', notes)])]);
     for (const before of [one([]), one([ms])])
-      expect(gpuSummary(one([puffs]), undefined, before).text).toContain(`**Salvaguarda: 1 verdes en la versión anterior dan ahora ${NOTE_NOT_VERIFIED}; vuelven a producto con el run:** camera.spec.ts:1 A @gpu [desktop]`);
+      expect(gpuSummary(one([puffs]), undefined, before).text).toContain(`**Salvaguarda: 1 verdes en la versión anterior dan ahora ${NOTE_NOT_VERIFIED}. Se relanzan una vez (O-306 a), y vuelve a producto solo el que lo repita:** camera.spec.ts:1 A @gpu [desktop]`);
     expect(gpuSummary(one([ms]), undefined, one([])).text).toContain('Salvaguarda: ningún verde de la versión anterior da ahora');
     expect(gpuSummary(one([puffs]), undefined, one([puffs])).text).toContain('Salvaguarda: ningún verde de la versión anterior da ahora');
   });
@@ -228,5 +231,132 @@ describe('O-322: un @gpu que agota su tiempo es rojo', () => {
     expect(s).toContain('§2 de «O-322» en BACKLOG.md');
     expect(gpuSummary(report([spec('A @gpu', 1, 'desktop', [result('timedOut', SMOOTH)])])).text).toContain(`**${READ}camera.spec.ts:1 A @gpu [desktop]`);
     expect(gpuSummary(report([spec('A @gpu', 1, 'desktop', [result('failed', BIMODAL)])])).text).not.toContain(READ);
+  });
+});
+
+// O-306 (QA-106 §7; producto, «Aceptación de QA-106», §2): (c) la clave de la salvaguarda es proyecto, archivo y título, sin la
+// línea; (a) si salta, se relanza una vez el job de (d), y vuelve a producto solo el test que repite NO VERIFICADO
+describe('O-306: la salvaguarda frente a la versión anterior', () => {
+  const green = (title: string, line: number, project = 'desktop') => spec(title, line, project, [result('passed', SMOOTH)]);
+  const nv = (title: string, line: number, project = 'desktop') => spec(title, line, project, [result('failed', BIMODAL, { error: 'Error: vuelta en ≤ 250 ms' })]);
+  const red = (title: string, line: number) => spec(title, line, 'desktop', [result('failed', SMOOTH, { error: 'Error: cruce de 12 px²' })]);
+  const names = (rows: GpuRow[]) => rows.map((r) => `${r.where} ${r.title} [${r.project}]`);
+  const TRIPPED = `dan ahora ${CADENCE_NOT_VERIFIED}. Se relanzan una vez (O-306 a), y vuelve a producto solo el que lo repita:**`;
+
+  test('(c) un test que cambia de línea entre versiones se sigue comparando, y se relanza en su línea de ahora', () => {
+    const previous = report([green('AD-32 @gpu', 322)]);
+    const now = report([nv('AD-32 @gpu', 439)]);
+    expect(names(regressions(gpuRows(now), previous))).toEqual(['camera.spec.ts:439 AD-32 @gpu [desktop]']);
+    const s = gpuSummary(now, undefined, previous);
+    expect(s.text).toContain(`**Salvaguarda: 1 verdes en la versión anterior ${TRIPPED} camera.spec.ts:439 AD-32 @gpu [desktop]`);
+    expect(s.relaunch).toEqual(['e2e/camera.spec.ts:439']);
+  });
+
+  test('(c) la clave sigue separando el proyecto, el archivo y el título', () => {
+    const previous = report([green('A @gpu', 1), green('B @gpu', 2), { ...green('C @gpu', 3), file: 'free-view.spec.ts' }]);
+    const now = report([nv('A @gpu', 1, 'mobile'), nv('B2 @gpu', 2), nv('C @gpu', 3)]);
+    expect(regressions(gpuRows(now), previous)).toEqual([]);
+    expect(gpuSummary(now, undefined, previous).relaunch).toEqual([]);
+  });
+
+  // La referencia real de la versión siguiente (O-306 b, C4 de la 1.4.0): con todas las líneas movidas, los 21 se comparan, y el
+  // verde de AD-32 en 1440×900 que pasa a NO VERIFICADO hace saltar la salvaguarda
+  test('(c) con el informe de la 1.4.0 y las líneas movidas, se comparan los 21 y salta solo el que pasa a NO VERIFICADO', () => {
+    const v140 = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'game', 'qa', 'gpu-report-1.4.0.json'), 'utf8')) as JsonReport;
+    type Suite = { specs?: { title: string; line: number; tests: { results: unknown[] }[] }[]; suites?: Suite[] };
+    const moved = JSON.parse(JSON.stringify(v140)) as { suites: Suite[] };
+    const AD32 = 'AD-32 (1440×900): ninguna placa se cruza';
+    const walk = (suite: Suite) => {
+      for (const s of suite.specs ?? []) {
+        s.line += 7;
+        if (s.title.startsWith(AD32)) s.tests[0].results = [result('failed', BIMODAL, { error: 'Error: action-bar: vuelta en ≤ 250 ms' })];
+      }
+      (suite.suites ?? []).forEach(walk);
+    };
+    moved.suites.forEach(walk);
+    const rows = gpuRows(moved as unknown as JsonReport);
+    expect(rows).toHaveLength(21);
+    const back = regressions(rows, v140);
+    expect(back.map((r) => [r.where, r.project, r.verdict])).toEqual([['hud-plates.spec.ts:446', 'desktop', CADENCE_NOT_VERIFIED]]);
+    expect(back[0].title.startsWith(AD32)).toBe(true);
+    expect(gpuSummary(moved as unknown as JsonReport, undefined, v140).relaunch).toEqual(['e2e/hud-plates.spec.ts:446']);
+  });
+
+  test('(a) al relanzar, vuelve a producto solo el que no sale verificado: el que repite, el que cae y el que no corrió', () => {
+    const previous = report([green('A @gpu', 1), green('B @gpu', 2), green('C @gpu', 3), green('D @gpu', 4), green('E @gpu', 5)]);
+    const first = report([nv('A @gpu', 1), nv('B @gpu', 2), nv('C @gpu', 3), nv('D @gpu', 4), green('E @gpu', 5)]);
+    const s1 = gpuSummary(first, undefined, previous);
+    expect(s1.fail).toBe(false);
+    expect(s1.text).toContain(`**Salvaguarda: 4 verdes en la versión anterior ${TRIPPED} camera.spec.ts:1 A @gpu [desktop]; camera.spec.ts:2 B @gpu [desktop]; `);
+    expect(s1.relaunch).toEqual(['e2e/camera.spec.ts:1', 'e2e/camera.spec.ts:2', 'e2e/camera.spec.ts:3', 'e2e/camera.spec.ts:4']);
+    // El relanzamiento: A repite, B sale verde, C cae con la vara cumplida (un rojo de verdad) y D no llegó a correr
+    const again = report([nv('A @gpu', 1), green('B @gpu', 2), red('C @gpu', 3)]);
+    expect(repeated(regressions(gpuRows(first), previous), gpuRows(again)).map((b) => [b.row.title, b.again])).toEqual([
+      ['A @gpu', CADENCE_NOT_VERIFIED],
+      ['C @gpu', 'rojo'],
+      ['D @gpu', undefined]
+    ]);
+    const s2 = gpuSummary(again, undefined, previous, first);
+    expect(s2.text).toContain('### AC-235 (d): los @gpu en macos-15, relanzados por la salvaguarda (O-306 a)');
+    expect(s2.text).toContain(`3 tests relanzados · verdes 1 · ${CADENCE_NOT_VERIFIED} 1 · rojos 1 · saltados 0`);
+    expect(s2.text).toContain(
+      `**Salvaguarda, tras relanzar (O-306 a): no salen verificados 3 de 4; vuelven a producto con los 2 runs:** camera.spec.ts:1 A @gpu [desktop], ${CADENCE_NOT_VERIFIED}; camera.spec.ts:3 C @gpu [desktop], rojo; camera.spec.ts:4 D @gpu [desktop], no llegó a correr`
+    );
+    expect(s2.text).toContain('Salen verificados al relanzar, y no vuelven: camera.spec.ts:2 B @gpu [desktop]');
+    expect(s2.relaunch).toEqual([]); // una sola vez
+    expect(s2.fail).toBe(true); // el rojo de verdad de C tumba el relanzamiento, como en cualquier run
+  });
+
+  test('(a) si al relanzar todos salen verificados, no vuelve ninguno; sin una salvaguarda que salte, no se relanza nada', () => {
+    const previous = report([green('A @gpu', 1)]);
+    const first = report([nv('A @gpu', 1)]);
+    const s = gpuSummary(report([green('A @gpu', 1)]), undefined, previous, first);
+    expect(s.text).toContain('Salvaguarda, tras relanzar (O-306 a): ninguno lo repite (saltaron 1); no vuelve ninguno a producto');
+    expect(s.text).not.toContain('Salen verificados al relanzar');
+    expect(s.fail).toBe(false);
+    expect(gpuSummary(report([green('A @gpu', 1)]), undefined, previous).relaunch).toEqual([]);
+    expect(gpuSummary(first).relaunch).toEqual([]);
+  });
+
+  // (i) del lead: sin referencia, o si la que hay no se puede leer, el log lo dice y la salvaguarda no inventa ninguna
+  test('(b) sin referencia, o con una que no se lee o que no tiene ningún @gpu, el resumen da el motivo y no salta', () => {
+    const now = report([nv('A @gpu', 1)]);
+    const enoent = (f: string) => {
+      throw new Error(`ENOENT: no such file or directory, open '${f}'`);
+    };
+    const cases: [string, (f: string) => string, RegExp][] = [
+      ['', enoent, /^no hay ningún informe de \(d\) de otra versión en docs\/game\/qa\/$/],
+      ['docs/game/qa/gpu-report-1.3.9.json', enoent, /^no se puede leer docs\/game\/qa\/gpu-report-1\.3\.9\.json: ENOENT: no such file or directory/],
+      ['x.json', () => '{"suites": [', /^no se puede leer x\.json: \S/],
+      ['x.json', () => JSON.stringify(report([])), /^x\.json no es un informe de \(d\): no tiene ningún @gpu$/],
+      ['x.json', () => 'null', /^x\.json no es un informe de \(d\): no tiene ningún @gpu$/]
+    ];
+    for (const [arg, readFile, why] of cases) {
+      const ref = readReference(arg, readFile);
+      expect([arg, ref]).toEqual([arg, expect.stringMatching(why)]);
+      const s = gpuSummary(now, undefined, ref);
+      expect(s.text).toContain(`Salvaguarda: sin run de referencia de la versión anterior, porque ${ref as string}. No se inventa ninguna: no salta`);
+      expect(s.relaunch).toEqual([]);
+      expect(s.fail).toBe(false);
+    }
+    // La de verdad sí se lee: la de la 1.4.0, con sus 21
+    const real = readReference('docs/game/qa/gpu-report-1.4.0.json', (f) => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8'));
+    expect(gpuRows(real as JsonReport)).toHaveLength(21);
+  });
+
+  // El control del relanzamiento (forzarlo en un run, ii del lead): la referencia con todos los @gpu en verde
+  test('(a) el control: con «control:», la referencia lleva todos los @gpu en verde, y cada NO VERIFICADO de ahora la hace saltar', () => {
+    const before = report([nv('A @gpu', 1), red('B @gpu', 2), green('C @gpu', 3)]);
+    const read = () => JSON.stringify(before);
+    expect(gpuRows(readReference('x.json', read) as JsonReport).map((r) => r.verdict)).toEqual([CADENCE_NOT_VERIFIED, 'rojo', 'verde']); // sin el prefijo, tal cual
+    const control = readReference('control:x.json', read) as JsonReport;
+    expect(gpuRows(control).map((r) => r.verdict)).toEqual(['verde', 'verde', 'verde']);
+    const now = report([nv('A @gpu', 1), nv('B @gpu', 2), green('C @gpu', 3)]);
+    expect(gpuSummary(now, undefined, control).relaunch).toEqual(['e2e/camera.spec.ts:1', 'e2e/camera.spec.ts:2']);
+    expect(readReference('control:', read)).toBe('no hay ningún informe de (d) de otra versión en docs/game/qa/'); // sin referencia, tampoco hay control
+  });
+
+  test('(a) cada sitio se relanza una vez: 2 tests de la misma línea (los de un bucle) dan una sola', () => {
+    expect(relaunchLocations(gpuRows(report([nv('A 0 ms @gpu', 562), nv('A 100 ms @gpu', 562), nv('B @gpu', 647)])))).toEqual(['e2e/camera.spec.ts:562', 'e2e/camera.spec.ts:647']);
   });
 });
