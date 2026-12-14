@@ -61,7 +61,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, pa
   return e;
 }
 
+// Pasos del declutter (§11.2) dentro del sitio (D147): abajo, hacia abajo; en los costados y arriba, hacia arriba, lejos de la
+// barra y de los botones
 const DY_STEPS = [0, ...LABEL.steps];
+const DY_STEPS_UP = DY_STEPS.map((dy) => -dy);
 
 function truncateName(name: string): string {
   return name.length > LABEL.nameMax ? `${name.slice(0, LABEL.nameMax - 1)}…` : name;
@@ -73,10 +76,145 @@ export interface ScreenPoint {
   sy: number;
 }
 
-export interface LabelTarget {
-  ship: RenderShip;
+// Lo que la colocación de la placa necesita de un barco (D147): su caja de casco (§11.1), los semiejes X y Z de su caja de
+// selección sb_pick (ASSET-SPEC §3, que ya incluye las vergas) y la altura de socket_label (el palo más alto + 1,5 m). Con un
+// GLB salen del GLB (AS-V13)
+export interface PlateGeometry {
+  ship: { x: number; z: number; heading: number };
   length: number;
   beam: number;
+  pickX: number;
+  pickZ: number;
+  labelY: number;
+}
+
+export interface LabelTarget extends PlateGeometry {
+  ship: RenderShip;
+}
+
+// ---- D147 (§11.6; O-321, AC-290): la placa cambia de sitio junto al HUD ----
+// Los 4 sitios, en el orden en que se prueban: abajo (el de siempre), el costado hacia el centro de la pantalla, el otro
+// costado y encima del aparejo. Es también el valor de data-plate-side
+export const PLATE_SIDES = ['below', 'side-in', 'side-out', 'above'] as const;
+export type PlateSide = (typeof PLATE_SIDES)[number];
+export type PlateSideChoice = PlateSide | 'hidden';
+
+export type Project = (x: number, y: number, z: number, out: ScreenPoint) => void;
+
+// La caja de la placa: el cuerpo (w × h) y, en la propia, la recarga a la izquierda (lead) y la pastilla de la munición a la
+// derecha (trail), como en el declutter (AC-107, D138)
+export interface PlateBox {
+  w: number;
+  h: number;
+  lead: number;
+  trail: number;
+}
+
+// Los extremos del barco con su rumbo: ez, el +Z de la caja del casco (§11.1: con cualquier rumbo, la placa abraza el casco), y
+// ex, el ±X de la caja de selección. Se guardan los del último barco y rumbo, porque la pasada a 10 Hz pide 5 anclas seguidas
+// del mismo barco (los 4 sitios y el elegido)
+const ext = { t: null as PlateGeometry | null, heading: NaN, length: NaN, beam: NaN, pickX: NaN, pickZ: NaN, ez: 0, ex: 0 };
+function extents(t: PlateGeometry): void {
+  const h = t.ship.heading;
+  if (ext.t === t && ext.heading === h && ext.length === t.length && ext.beam === t.beam && ext.pickX === t.pickX && ext.pickZ === t.pickZ) return;
+  const c = Math.cos(h);
+  const s = Math.sin(h);
+  ext.t = t;
+  ext.heading = h;
+  ext.length = t.length;
+  ext.beam = t.beam;
+  ext.pickX = t.pickX;
+  ext.pickZ = t.pickZ;
+  ext.ez = Math.abs((t.length / 2) * c) + Math.abs((t.beam / 2) * s);
+  ext.ex = Math.abs(t.pickZ * s) + Math.abs(t.pickX * c);
+}
+
+// ¿Queda el costado a la derecha del casco? El de dentro mira al centro de la pantalla: a la derecha si el centro del casco
+// proyectado está en la mitad izquierda
+export function sideIsRight(side: PlateSide, hullSx: number, viewW: number): boolean {
+  return (hullSx < viewW / 2) === (side === 'side-in');
+}
+
+const hull: ScreenPoint = { sx: 0, sy: 0 };
+const corner: ScreenPoint = { sx: 0, sy: 0 };
+
+// El ancla de la placa en un sitio, con dy 0: el centro del borde de arriba del cuerpo, que es lo que coloca el transform (con
+// translateX(-50%)). La caja colocada es (sx − w/2 − lead, sy, w + lead + trail, h). `right` fija el lado de los costados (si
+// no se da, lo decide sideIsRight con el centro del casco de este frame)
+export function plateAnchor(t: PlateGeometry, side: PlateSide, box: PlateBox, project: Project, viewW: number, out: ScreenPoint, right?: boolean): void {
+  const s = t.ship;
+  extents(t);
+  const ez = ext.ez;
+  if (side === 'below') {
+    // §11.1: el borde de arriba en el extremo +Z de la caja del casco + 1,5 m
+    project(s.x, 0, s.z + ez + LABEL.anchorM, out);
+    return;
+  }
+  if (side === 'above') {
+    // Centrada en x, con el borde de abajo en lo más alto de socket_label y del extremo −Z del casco − 1,5 m
+    project(s.x, t.labelY, s.z, corner);
+    project(s.x, 0, s.z - ez - LABEL.anchorM, out);
+    out.sy = (corner.sy < out.sy ? corner.sy : out.sy) - box.h;
+    return;
+  }
+  // Costados: el borde de abajo a la altura del centro del casco, y el borde cercano a (e_x + 1,5 m) de él en horizontal, con
+  // e_x el extremo ±X de la caja de selección
+  project(s.x, 0, s.z, hull);
+  const r = right ?? sideIsRight(side, hull.sx, viewW);
+  project(s.x + (r ? 1 : -1) * (ext.ex + LABEL.anchorM), 0, s.z, corner);
+  out.sx = r ? corner.sx + box.lead + box.w / 2 : corner.sx - box.trail - box.w / 2;
+  out.sy = hull.sy - box.h;
+}
+
+// ¿La caja (x, y, w, h), ampliada `margin` px por cada lado, se cruza con alguno de los bloques (x, y, w, h seguidos)?
+export function nearBlock(x: number, y: number, w: number, h: number, margin: number, blocks: ArrayLike<number>): boolean {
+  for (let i = 0; i < blocks.length; i += 4) {
+    if (x - margin < blocks[i] + blocks[i + 2] && x + w + margin > blocks[i] && y - margin < blocks[i + 1] + blocks[i + 3] && y + h + margin > blocks[i + 1]) return true;
+  }
+  return false;
+}
+
+// ¿Vale la caja del sitio `i` a `margin` px de todo bloque? Los sitios que no son abajo, además, solo si caben enteros en la
+// ventana (§11.6, «Lo que no cambia»)
+function sideFits(boxes: ArrayLike<number>, i: number, margin: number, blocks: ArrayLike<number>, viewW: number, viewH: number): boolean {
+  const x = boxes[i * 4], y = boxes[i * 4 + 1], w = boxes[i * 4 + 2], h = boxes[i * 4 + 3];
+  if (nearBlock(x, y, w, h, margin, blocks)) return false;
+  return i === 0 || (x >= 0 && y >= 0 && x + w <= viewW && y + h <= viewH);
+}
+
+// El sitio de una placa (D147): el sitio y, en los costados, el lado. Desde la revisión del 2026-12-14, el lado es parte del sitio:
+// se fija al entrar en el costado y se queda mientras quepa, aunque el casco cruce el centro de la pantalla (§11.6, «El lado del
+// costado»)
+export interface PlatePlace {
+  side: PlateSide;
+  right: boolean; // en los costados: la placa a la derecha del casco
+}
+
+// La elección del sitio (§11.6, «Elegir el sitio»), a 10 Hz y sin DOM. `boxes` son las cajas de los 4 sitios con dy 0 (x, y, w,
+// h, en el orden de PLATE_SIDES), con side-in en el lado que da al centro de la pantalla en esta pasada (`inIsRight`, si ese lado
+// es el derecho) y side-out en el otro. `cur` es el sitio de ahora, con su lado, y `hidden`, si el HUD la tiene oculta. Escribe
+// en `out` el sitio elegido y su lado, y devuelve el sitio o 'hidden', que deja la placa abajo y oculta, como antes de D147
+export function choosePlateSide(boxes: ArrayLike<number>, cur: PlatePlace, hidden: boolean, inIsRight: boolean, blocks: ArrayLike<number>, viewW: number, viewH: number, out: PlatePlace): PlateSideChoice {
+  out.right = cur.right;
+  // (b) Vuelve abajo en cuanto abajo queda a ≥ 16 px, aunque su sitio siga libre
+  if (cur.side !== 'below' && sideFits(boxes, 0, LABEL.hudShowPx, blocks, viewW, viewH)) return (out.side = 'below');
+  // (a) Se queda en su sitio mientras su caja esté a ≥ 8 px de todo bloque. En un costado, la caja del lado que tiene, no la del
+  // lado que da al centro en esta pasada
+  if (!hidden) {
+    let i = PLATE_SIDES.indexOf(cur.side);
+    if (i === 1 || i === 2) i = cur.right === inIsRight ? 1 : 2;
+    if (sideFits(boxes, i, LABEL.hudHidePx, blocks, viewW, viewH)) return (out.side = cur.side);
+  }
+  // (c) Si tiene que moverse, el primero de los 4 que quede a ≥ 16 px, y en un costado, el lado de esta pasada; (d) si no cabe en
+  // ninguno, abajo y oculta
+  for (let i = 0; i < PLATE_SIDES.length; i++) {
+    if (!sideFits(boxes, i, LABEL.hudShowPx, blocks, viewW, viewH)) continue;
+    if (i === 1) out.right = inIsRight;
+    else if (i === 2) out.right = !inIsRight;
+    return (out.side = PLATE_SIDES[i]);
+  }
+  out.side = 'below';
+  return 'hidden';
 }
 
 export interface ReloadState {
@@ -158,6 +296,10 @@ interface Plate {
   bw: number;
   bh: number;
   slot: number; // índice en placed, o −1 si no ocupa sitio
+  // D147: el sitio (elegido a 10 Hz), el lado de los costados (fijo desde que entró en el costado) y la caja con la que se colocó
+  side: PlateSide;
+  right: boolean;
+  box: PlateBox;
   // bajo un bloque del HUD (§11.4)
   hud: boolean;
   entering: boolean;
@@ -182,6 +324,10 @@ export class LabelLayer {
   // Bloques del HUD (§11.4, D39): cajas de los [data-hud-block] visibles, relativas al contenedor, leídas a 10 Hz en la
   // fase de lectura del declutter y al cambiar el tamaño de la ventana. Por frame solo se usan estas cajas guardadas
   private readonly blocks: number[] = []; // x, y, w, h
+  private readonly sideBoxes: number[] = new Array<number>(PLATE_SIDES.length * 4).fill(0); // D147: x, y, w, h de los 4 sitios
+  private readonly project: Project = (x, y, z, out) => this.host.projectInto(x, y, z, out);
+  private readonly placeNow: PlatePlace = { side: 'below', right: true }; // D147: la entrada y la salida de choosePlateSide
+  private readonly placeNext: PlatePlace = { side: 'below', right: true };
   private readonly onResize = () => this.readBlocks();
   private readonly onBlocksChanged = () => this.refreshBlocks();
   private lastTick = 0;
@@ -198,6 +344,7 @@ export class LabelLayer {
     const barH = mobile ? LABEL.barHMobile : LABEL.barH;
     const root = el('div', 'wo-plate', this.container);
     root.dataset.plate = '';
+    root.dataset.plateSide = 'below'; // D147: lo lee el e2e de AC-290
     // Medidas que también usa la lógica (ancho de la barra y declutter): una sola fuente en LABEL
     root.style.setProperty('--bar-w', `${barW}px`);
     root.style.setProperty('--bar-h', `${barH}px`);
@@ -227,7 +374,7 @@ export class LabelLayer {
       id: '', target: null, root, body, row, icon, name, status, badge, bar, trail, fill, reload: null, powers, ammo: null, powersKey: '', ammoKey: '', ammoW: 0,
       relation: null, rank: -1, iconKey: '', nameText: '', statusKey: '', fillPx: -1, low: false, attacker: false,
       mode: 'full', display: false, dy: 0, sx: NaN, sy: NaN, opacity: 1, w, h: 35, sizeDirty: true,
-      bx: -w / 2, bw: w, bh: 35, slot: -1, hud: false, entering: false, enterUntil: 0,
+      bx: -w / 2, bw: w, bh: 35, slot: -1, side: 'below', right: true, box: { w, h: 35, lead: 0, trail: 0 }, hud: false, entering: false, enterUntil: 0,
       priority: 4, dist: 0, onScreen: false, reloadP: -1, reloadVisible: false, reloadReady: false, reloadFlash: false
     };
   }
@@ -257,6 +404,7 @@ export class LabelLayer {
       free.ammoKey = '';
       free.sx = NaN;
       free.sizeDirty = true;
+      this.setSide(free, 'below', true);
       this.byId.set(t.ship.id, free);
     }
     for (const [id, plate] of this.byId) {
@@ -281,7 +429,7 @@ export class LabelLayer {
     if (now - this.lastTick >= 1000 / LABEL.declutterHz) {
       this.lastTick = now;
       this.refreshContent();
-      this.declutter();
+      this.declutter(now);
     }
     this.position(now);
   }
@@ -454,16 +602,51 @@ export class LabelLayer {
     if (entering) plate.enterUntil = now + LABEL.hudFadeMs + 50; // margen de 3 frames para que la animación acabe
   }
 
-  private anchor(plate: Plate): void {
-    const t = plate.target!;
-    const s = t.ship;
-    // Extremo +Z de la caja del casco (abajo en pantalla) + 1,5 m: la placa abraza el casco con cualquier rumbo
-    const ez = Math.abs((t.length / 2) * Math.cos(s.heading)) + Math.abs((t.beam / 2) * Math.sin(s.heading));
-    this.host.projectInto(s.x, 0, s.z + ez + LABEL.anchorM, pt);
+  // El ancla en su sitio (D147), con el lado de los costados que tiene la placa
+  private anchor(plate: Plate, side: PlateSide = plate.side): void {
+    plateAnchor(plate.target!, side, plate.box, this.project, this.host.viewW, pt, plate.right);
+  }
+
+  // D147: escribe el sitio solo si cambia (data-plate-side, a ≤ 10 Hz y sin React, AD-20). Un cambio con la placa a la vista
+  // la hace aparecer en el sitio nuevo con el fundido de entrada, como al volver de debajo del HUD (§11.4)
+  private setSide(plate: Plate, side: PlateSide, right: boolean, now = 0): void {
+    const flank = side === 'side-in' || side === 'side-out';
+    if (side === plate.side && (!flank || right === plate.right)) return;
+    if (side !== plate.side) plate.root.dataset.plateSide = side;
+    plate.side = side;
+    plate.right = right;
+    // data-plate-right, solo en los costados: con el lado fijo, side-in dice qué lado daba al centro al entrar, no cuál da ahora
+    if (flank) plate.root.dataset.plateRight = right ? '1' : '0';
+    else delete plate.root.dataset.plateRight;
+    if (now > 0 && plate.display && !plate.hud) this.setHud(plate, false, now);
+  }
+
+  // D147 (§11.6, «Elegir el sitio»): las cajas de los 4 sitios con dy 0 (los costados, con el lado que da al centro en esta
+  // pasada), la elección con el sitio y el lado de ahora, y el ancla del sitio elegido en pt
+  private chooseSide(plate: Plate, now: number): void {
+    const { viewW, viewH } = this.host;
+    const b = this.sideBoxes;
+    const box = plate.box;
+    const s = plate.target!.ship;
+    this.host.projectInto(s.x, 0, s.z, pt);
+    const inIsRight = sideIsRight('side-in', pt.sx, viewW);
+    for (let i = 0; i < PLATE_SIDES.length; i++) {
+      plateAnchor(plate.target!, PLATE_SIDES[i], box, this.project, viewW, pt, i === 2 ? !inIsRight : inIsRight);
+      b[i * 4] = pt.sx - box.w / 2 - box.lead;
+      b[i * 4 + 1] = pt.sy;
+      b[i * 4 + 2] = box.w + box.lead + box.trail;
+      b[i * 4 + 3] = box.h;
+    }
+    const cur = this.placeNow;
+    cur.side = plate.side;
+    cur.right = plate.right;
+    choosePlateSide(b, cur, plate.hud, inIsRight, this.blocks, viewW, viewH, this.placeNext);
+    this.setSide(plate, this.placeNext.side, this.placeNext.right, now);
+    this.anchor(plate);
   }
 
   // ---- 10 Hz: declutter (§11.2) ----
-  private declutter(): void {
+  private declutter(now: number): void {
     const { viewW, viewH } = this.host;
     const order = this.order;
     order.length = 0;
@@ -481,7 +664,7 @@ export class LabelLayer {
     for (const plate of this.byId.values()) {
       const ship = plate.target!.ship;
       const visible = ship.state === 'alive' || (ship.state === 'sinking' && plate.opacity > 0);
-      this.anchor(plate);
+      this.anchor(plate, 'below'); // en pantalla: con la placa de abajo, la regla de §11.2
       plate.onScreen = visible && pt.sx > -plate.w && pt.sx < viewW + plate.w && pt.sy > -plate.h && pt.sy < viewH + 8;
       plate.sx = pt.sx;
       plate.sy = pt.sy;
@@ -501,11 +684,24 @@ export class LabelLayer {
       const lead = plate.reload ? LABEL.reloadPx + LABEL.reloadGapPx : 0;
       // D138: la pastilla de la munición especial, a la derecha de la propia, también ocupa sitio
       const trail = plate.ammoW > 0 ? plate.ammoW + LABEL.reloadGapPx : 0;
+      const h = plate.reload ? Math.max(plate.h, LABEL.reloadTopPx + LABEL.reloadPx) : plate.h;
+      const box = plate.box;
+      box.w = plate.w;
+      box.h = h;
+      box.lead = lead;
+      box.trail = trail;
+      // D147: el sitio lo decide solo el HUD; dentro del sitio, el declutter de §11.2 con otras placas
+      this.chooseSide(plate, now);
+      plate.sx = pt.sx;
+      plate.sy = pt.sy;
       const x = plate.sx - plate.w / 2 - lead;
       const w = plate.w + lead + trail;
-      const h = plate.reload ? Math.max(plate.h, LABEL.reloadTopPx + LABEL.reloadPx) : plate.h;
       let done = false;
-      for (const dy of DY_STEPS) {
+      let lastValid = 0;
+      for (const dy of plate.side === 'below' ? DY_STEPS : DY_STEPS_UP) {
+        // Un paso cuya caja queda a < 8 px de un bloque no vale (§11.6); el dy 0 es el sitio elegido
+        if (dy !== 0 && this.underHud(x, plate.sy + dy, w, h, LABEL.hudHidePx)) continue;
+        lastValid = dy;
         if (!this.hits(x, plate.sy + dy, w, h, gap)) {
           this.place(plate, 'full', dy, x, w, h);
           done = true;
@@ -514,8 +710,8 @@ export class LabelLayer {
       }
       if (done) continue;
       if (plate.priority < 2) {
-        // Nunca se ocultan ni se compactan la propia y la del objetivo
-        this.place(plate, 'full', LABEL.steps[LABEL.steps.length - 1], x, w, h);
+        // Nunca se ocultan ni se compactan la propia y la del objetivo: en el último paso válido
+        this.place(plate, 'full', lastValid, x, w, h);
         continue;
       }
       const cx = plate.sx - barW / 2;
@@ -557,11 +753,7 @@ export class LabelLayer {
 
   // ¿La caja, ampliada `margin` px por cada lado, se cruza con algún bloque del HUD?
   private underHud(x: number, y: number, w: number, h: number, margin: number): boolean {
-    const b = this.blocks;
-    for (let i = 0; i < b.length; i += 4) {
-      if (x - margin < b[i] + b[i + 2] && x + w + margin > b[i] && y - margin < b[i + 1] + b[i + 3] && y + h + margin > b[i + 1]) return true;
-    }
-    return false;
+    return nearBlock(x, y, w, h, margin, this.blocks);
   }
 
   private place(plate: Plate, mode: PlateMode, dy: number, x: number, w: number, h: number): void {
