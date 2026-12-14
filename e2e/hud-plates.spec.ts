@@ -40,6 +40,7 @@ const returnBound = (origin: string, reduced: boolean) => (origin === 'oculta' |
 interface Exit {
   to: string;
   ms: number;
+  detail?: string; // los pasos sin la placa a la vista, y en cuántos estaba oculta por el HUD
 }
 
 // O-283 (b): la vuelta en frames, con la regla (b) de O-157 y sin el margen de O-158 (decisión de producto «AC-235 (b): V2 no
@@ -97,7 +98,7 @@ function expectReturn(label: string, r: ReturnMeasure): void {
   test.info().annotations.push({ type: NOT_VERIFIED_MS, description: why }); // O-312 (i): la regla en frames ya está asertada, arriba
 }
 
-const describeExits = (exits: Exit[]) => (exits.length ? exits.map((e) => `a ${e.to} con ${e.ms.toFixed(0)} ms sin la placa a la vista`).join(', ') : 'ninguna a otro sitio');
+const describeExits = (exits: Exit[]) => (exits.length ? exits.map((e) => `a ${e.to} con ${e.ms.toFixed(0)} ms sin la placa a la vista${e.detail ? ` (${e.detail})` : ''}`).join(', ') : 'ninguna a otro sitio');
 
 // Punto 3 de AD-32 con D147: al salir de abajo hacia otro sitio, ≤ 250 ms sin la placa a la vista
 function expectExits(label: string, exits: Exit[]): void {
@@ -178,6 +179,22 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
       if (recording) requestAnimationFrame(rec);
     };
     requestAnimationFrame(rec);
+    // De dónde viene la vuelta, en el frame i: oculta si el juego la tiene oculta por el HUD (is-hud); el sitio, si está en otro;
+    // y si ya está abajo pero aún entra con el fundido, el estado anterior a ese fundido, que puede ser oculta (vuelve por
+    // position(), §11.4) o un sitio a la vista (vuelve por la regla b en la pasada de 10 Hz, D147). La opacidad sola no lo
+    // distingue: el fundido de entrada empieza en 0 en los 2 casos
+    const originAt = (i: number): string => {
+      if (fh[i]) return 'oculta';
+      if (fs[i] !== 'below') return fs[i];
+      if (fo[i] >= 0.999) return 'below';
+      for (let k = i - 1; k >= 0; k--) {
+        if (fh[k]) return 'oculta';
+        if (fs[k] !== 'below') return fs[k];
+        if (fo[k] >= 0.999) return 'below';
+      }
+      return 'oculta';
+    };
+    const frameTrail = (a: number, b: number) => fs.slice(a, b).map((side, k) => `${side}${fh[a + k] ? '/hud' : ''}/${fo[a + k].toFixed(2)}`).join(' ');
     const frames = (n: number) => new Promise<void>((resolve) => { const f = () => (--n <= 0 ? resolve() : requestAnimationFrame(f)); requestAnimationFrame(f); });
     const box = (e: Element): Box => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
     const sep = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
@@ -269,15 +286,25 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
       let maxArea = 0, minSep = Infinity, worst = '', steps = 0, hiddenInside = false;
       let returned = false, clearAt = -1, freeAt = -1, sepClear = NaN, sepFree = NaN;
       // Punto 3: el último paso que la ve abajo y, al verla después en otro sitio, los ms entre los 2 (las salidas de este recorrido)
-      let lastBelow = -1;
-      const exits: { to: string; ms: number }[] = [];
+      let lastBelow = -1, hudSteps = 0, gapSteps = 0;
+      const exits: { to: string; ms: number; detail: string }[] = [];
       const exitCheck = (now: number) => {
         const root = pirate();
-        if (opacity(root) <= 0) return;
+        if (opacity(root) <= 0) {
+          // Entre la salida y la aparición: cuántos pasos sin verse y en cuántos el juego la tenía oculta por el HUD (is-hud:
+          // ningún sitio cabía en la última pasada) en vez de en camino al sitio nuevo
+          if (lastBelow >= 0) {
+            gapSteps++;
+            if (root.classList.contains('is-hud')) hudSteps++;
+          }
+          return;
+        }
         const side = root.dataset.plateSide ?? '';
-        if (side === 'below') lastBelow = now;
-        else if (lastBelow >= 0) {
-          exits.push({ to: side, ms: now - lastBelow });
+        if (side === 'below') {
+          lastBelow = now;
+          hudSteps = gapSteps = 0;
+        } else if (lastBelow >= 0) {
+          exits.push({ to: side, ms: now - lastBelow, detail: `${gapSteps} pasos sin verse, ${hudSteps} con is-hud` });
           lastBelow = -1;
         }
       };
@@ -348,11 +375,13 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
       const from = freeAt < 0 ? -1 : ft.findIndex((ts) => ts > freeAt);
       const back = from < 0 ? -1 : fo.findIndex((o, k) => k >= from && o >= 0.999 && fs[k] === 'below');
       const returnMs = back >= 0 ? fn[back] - freeAt : null;
-      const origin = from < 0 ? 'oculta' : fo[from] > 0 ? fs[from] : 'oculta';
+      const origin = from < 0 ? 'oculta' : originAt(from);
       const clearFrom = clearAt < 0 ? -1 : ft.findIndex((ts) => ts > clearAt);
+      // El diagnóstico de la vuelta: el estado de la placa (sitio, is-hud, opacidad) en los frames de alrededor de su inicio
+      const around = from < 0 ? '' : frameTrail(Math.max(0, from - 3), Math.min(ft.length, from + 3));
       const unhid = from < 0 ? -1 : fh.findIndex((h, k) => k >= from && !h);
       const rel = (k: number) => (k < 0 ? '—' : `${k - from}`);
-      const note = `a ${sepClear.toFixed(1)} px en el paso de ≥ 16 (frame ${rel(clearFrom)}) y a ${sepFree.toFixed(1)} px en el de ≥ 17; el juego quita is-hud en el frame ${rel(unhid)}`;
+      const note = `a ${sepClear.toFixed(1)} px en el paso de ≥ 16 (frame ${rel(clearFrom)}) y a ${sepFree.toFixed(1)} px en el de ≥ 17; el juego quita is-hud en el frame ${rel(unhid)}; frames ${around}`;
       results.push({ block: path.block, steps, startSep, visibleAtStart, hiddenInside, maxArea, minSep, worst, returnMs, from, back, origin, note, minimap, exits });
     }
     recording = false;
@@ -427,7 +456,7 @@ async function enteringToast(page: Page, label: string, trials: number): Promise
         const root = document.querySelector<HTMLElement>(`[data-plate][data-ship-id="${ID}"]`)!;
         const cs = getComputedStyle(root);
         const op = cs.display === 'none' || cs.visibility === 'hidden' ? 0 : Number(cs.opacity) * Number(getComputedStyle(root.querySelector('.wo-plate__body')!).opacity);
-        w.__ad32log.push({ t: performance.now(), toast: toast ? box(toast) : null, marked: !!toast?.hasAttribute('data-hud-block'), op, side: root.dataset.plateSide ?? '', plate: box(root.querySelector('.wo-plate__body')!) });
+        w.__ad32log.push({ t: performance.now(), toast: toast ? box(toast) : null, marked: !!toast?.hasAttribute('data-hud-block'), op, side: root.dataset.plateSide ?? '', hud: root.classList.contains('is-hud'), plate: box(root.querySelector('.wo-plate__body')!) });
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
@@ -437,7 +466,7 @@ async function enteringToast(page: Page, label: string, trials: number): Promise
     await page.waitForTimeout(3500 + 1200); // TOAST_MS, la vuelta y margen
     results.push(await page.evaluate(() => {
       type Box = { x: number; y: number; w: number; h: number };
-      const w = window as unknown as { __ad32log: { t: number; toast: Box | null; marked: boolean; op: number; side: string; plate: Box }[]; __ad32run: boolean };
+      const w = window as unknown as { __ad32log: { t: number; toast: Box | null; marked: boolean; op: number; side: string; hud: boolean; plate: Box }[]; __ad32run: boolean };
       w.__ad32run = false;
       const log = w.__ad32log;
       const sep = (a: Box, b: Box) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
@@ -464,7 +493,20 @@ async function enteringToast(page: Page, label: string, trials: number): Promise
       if (gone >= 0) {
         back = log.findIndex((f, i) => i >= gone && f.op >= 0.999 && f.side === 'below');
         returnMs = back >= 0 ? log[back].t - log[gone].t : null;
-        origin = log[gone].op > 0 ? log[gone].side : 'oculta';
+        // De dónde viene: la misma regla que en el recorrido (originAt), con is-hud y no con la opacidad
+        origin = 'oculta';
+        for (let k = gone; k >= 0; k--) {
+          const f = log[k];
+          if (f.hud) break;
+          if (f.side !== 'below') {
+            origin = f.side;
+            break;
+          }
+          if (f.op >= 0.999) {
+            origin = 'below';
+            break;
+          }
+        }
       }
       // Punto 3: si el aviso la saca de abajo y se ve en otro sitio, los ms entre el último frame que la ve abajo y el primero que
       // la ve en el otro
