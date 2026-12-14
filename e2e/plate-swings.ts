@@ -217,6 +217,7 @@ export interface ExitStep {
   free: boolean; // ¿alguno de los 2 costados o arriba cabe a ≥ 17 px de todo bloque y entero en la pantalla?
 }
 export interface ExitMeasure {
+  from: number; // el índice del paso en que empieza el tiempo (el más tardío de (i) y (ii))
   at: number; // el índice del paso en que aparece en el otro sitio
   ms: number; // el tiempo del punto 3
   gapMs: number; // del último paso visto abajo al primero visto en otro sitio
@@ -238,6 +239,7 @@ export function exitTimings(steps: ExitStep[]): ExitMeasure[] {
     const start = room < 0 ? k : Math.max(below, room);
     const between = steps.slice(below + 1, k).filter((x) => x.seen === null);
     out.push({
+      from: start,
       at: k,
       ms: s.t - steps[start].t,
       gapMs: s.t - steps[below].t,
