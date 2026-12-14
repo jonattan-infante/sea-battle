@@ -100,6 +100,31 @@ describe('AC-290: el vaivén legítimo', () => {
     expect(a.unjustified[0].entry.why).toMatch(/^deja izquierda con su caja a 58.5 px/);
   });
 
+  test('QA142-1: una ocultación de < 200 ms entre 2 sitios; la salida se juzga con las distancias de la ocultación y la entrada, con las del cambio siguiente (ship-4)', () => {
+    // QA-142 §4 (1440×900, corrida 1): ship-4 entra en la izquierda; a los 108,77 s se oculta con la izquierda a 7,4 px de la barra
+    // (regla 1) y 84 ms después entra arriba, el primer sitio libre, a 77 px (regla 2). En el 2.º cambio, el casco ya subió 2 px y la
+    // izquierda está a 9,4 px: con esas distancias, la salida no estaría justificada
+    const hide: Change = { ...ch(108_770, 'oculta', null), distAt: dist({ abajo: -27, izquierda: 7.4, derecha: 7.4, arriba: 75 }, 'izquierda') };
+    const a = alarm([
+      ch(103_221, 'izquierda', dist({ abajo: 4, izquierda: 99.4 }, 'izquierda')),
+      hide,
+      ch(108_854, 'arriba', dist({ abajo: -27, izquierda: 9.4, derecha: 9.4, arriba: 77 }, 'izquierda'))
+    ]);
+    expect(a.shortHides).toBe(1);
+    expect(a.timelines.get('ship-1')!.map((e) => e.state)).toEqual(['izquierda', 'arriba']);
+    expect(a.unjustified).toEqual([]);
+    // La entrada sigue juzgándose con el cambio siguiente: si arriba no cabe en ese momento, cae
+    const b = alarm([
+      ch(103_221, 'izquierda', dist({ abajo: 4, izquierda: 99.4 }, 'izquierda')),
+      hide,
+      ch(108_854, 'arriba', dist({ abajo: -27, izquierda: 9.4, derecha: 9.4, arriba: 12 }, 'izquierda'))
+    ]);
+    expect(b.unjustified.map((u) => u.entry.why)).toEqual([expect.stringMatching(/^entra en arriba con su caja a 12.0 px/)]);
+    // Y la salida, con la ocultación: si al ocultarse la izquierda seguía a ≥ 9 px, cae
+    const c = alarm([ch(103_221, 'izquierda', dist({ abajo: 4, izquierda: 99.4 }, 'izquierda')), { ...hide, distAt: dist({ abajo: -27, izquierda: 9.4, arriba: 75 }, 'izquierda') }, ch(108_854, 'arriba', dist({ abajo: -27, izquierda: 9.4, arriba: 77 }, 'izquierda'))]);
+    expect(c.unjustified.map((u) => u.entry.why)).toEqual([expect.stringMatching(/^deja izquierda con su caja a 9.4 px/)]);
+  });
+
   test('O-342: lo que llega desde «sin dibujar» y los cambios sin distancias no son cambios sin justificar', () => {
     const a = alarm([ch(0, 'abajo', dist({})), ch(1000, 'fuera'), ch(1500, 'derecha', dist({ abajo: 40, derecha: 40 })), ch(5000, 'arriba', null)]);
     expect(a.unjustified).toEqual([]);
