@@ -81,15 +81,17 @@ const blocked = (d: Distances, k: Site) => d.sites[k].d < BLOCKED_PX || (k !== '
 export const siteOrder = (d: Distances): Site[] => ['abajo', d.centre, d.centre === 'derecha' ? 'izquierda' : 'derecha', 'arriba'];
 
 // ¿Está justificado el cambio de `from` a `to` con las distancias `d`? null si lo está; si no, el motivo
-export function unjustified(from: State, to: State, d: Distances): string | null {
+// `leave`: las distancias con las que se juzga la salida (regla 1); por defecto, las del cambio. Tras una ocultación de < 200 ms que
+// no cuenta como estado, las de esa ocultación, que es cuando la placa dejó de verse en su sitio (QA142-1)
+export function unjustified(from: State, to: State, d: Distances, leave: Distances = d): string | null {
   if (to === 'oculta') {
     const free = SITES.filter((k) => !blocked(d, k));
     return free.length ? `pasa a oculta con ${free.map((k) => `${k} a ${d.sites[k].d.toFixed(1)} px`).join(' y ')} (regla 3: los 4 a < ${BLOCKED_PX} px o fuera)` : null;
   }
   if (from !== 'oculta') {
-    const left = d.sites[from].d < LEAVE_PX || (from !== 'abajo' && d.sites[from].out);
+    const left = leave.sites[from].d < LEAVE_PX || (from !== 'abajo' && leave.sites[from].out);
     const back = to === 'abajo' && fits(d, 'abajo');
-    if (!left && !back) return `deja ${from} con su caja a ${d.sites[from].d.toFixed(1)} px${d.sites[from].out ? ' (fuera)' : ''} (regla 1: < ${LEAVE_PX} px, fuera o vuelta abajo a ≥ ${ENTER_PX})`;
+    if (!left && !back) return `deja ${from} con su caja a ${leave.sites[from].d.toFixed(1)} px${leave.sites[from].out ? ' (fuera)' : ''}${leave !== d ? ' al ocultarse' : ''} (regla 1: < ${LEAVE_PX} px, fuera o vuelta abajo a ≥ ${ENTER_PX})`;
   }
   const order = siteOrder(d);
   const i = order.indexOf(to);
@@ -103,13 +105,15 @@ export const describeDistances = (d: Distances) =>
 
 // ---- La alarma ----
 // Un cambio registrado por el MutationObserver: el estado nuevo de la placa, o «fuera» si deja de dibujarse. `dist`: las
-// distancias en el momento del cambio, y para «oculta», en la lectura que la confirma (null si no las hay)
+// distancias en el momento del cambio, y para «oculta», en la lectura que la confirma (null si no las hay). `distAt`, en
+// «oculta»: las del momento en que se oculta (QA142-1)
 export interface Change {
   t: number; // ms
   id: string;
   state: State | 'fuera';
   hull: [number, number];
   dist: Distances | null;
+  distAt?: Distances | null;
 }
 // Una entrada de la línea de tiempo de una placa: un estado, con el cambio que lo trae
 export interface Entry {
@@ -120,6 +124,7 @@ export interface Entry {
   viaOff: boolean; // llega desde «sin dibujar»: no es una decisión de D147
   first: boolean; // el estado de partida: no es un cambio
   why: string | null; // el motivo si el cambio no está justificado
+  leave: Distances | null; // QA142-1: las distancias de la ocultación de < 200 ms que había justo antes, si la había
 }
 export interface Swing {
   id: string;
@@ -151,10 +156,16 @@ export function alarm(changes: Change[]): Alarm {
   const byId = new Map<string, Change[]>();
   for (const c of changes) byId.set(c.id, [...(byId.get(c.id) ?? []), c]);
   for (const [id, list] of byId) {
-    // Fuera las ocultaciones de < 200 ms (un parpadeo, no el estado «oculta»)
+    // Fuera las ocultaciones de < 200 ms (un parpadeo, no el estado «oculta»). La salida del sitio de antes se juzga con las
+    // distancias del momento en que se ocultó, y la entrada en el siguiente, con las del cambio siguiente (QA142-1)
+    const hiddenBefore = new Map<Change, Distances>();
     const raw = list.filter((c, i) => {
       const short = c.state === 'oculta' && i + 1 < list.length && list[i + 1].t - c.t < HIDDEN_MIN_MS;
-      if (short) out.shortHides++;
+      if (short) {
+        out.shortHides++;
+        const at = c.distAt ?? c.dist;
+        if (at) hiddenBefore.set(list[i + 1], at);
+      }
       return !short;
     });
     // Dato (ii): cuánto dura cada estado visible, hasta el cambio siguiente (también si es «sin dibujar»). El primero de la placa
@@ -182,8 +193,9 @@ export function alarm(changes: Change[]): Alarm {
         continue;
       }
       const first = !prev;
-      const why = first || off || !c.dist ? null : unjustified(prev.state, c.state, c.dist);
-      tl.push({ t: c.t, state: c.state, hull: c.hull, dist: c.dist, viaOff: off && !first, first, why });
+      const leave = hiddenBefore.get(c) ?? null;
+      const why = first || off || !c.dist ? null : unjustified(prev.state, c.state, c.dist, leave ?? c.dist);
+      tl.push({ t: c.t, state: c.state, hull: c.hull, dist: c.dist, viaOff: off && !first, first, why, leave });
       off = false;
     }
     out.timelines.set(id, tl);
@@ -209,6 +221,7 @@ export function alarm(changes: Change[]): Alarm {
 export const describeEntry = (e: Entry) =>
   `${(e.t / 1000).toFixed(2)} s ${e.state} (casco ${e.hull.map(Math.round).join(', ')})${e.viaOff ? ' desde sin dibujar' : ''}` +
   (e.dist ? ` · ${describeDistances(e.dist)}` : e.first ? '' : ' · sin distancias') +
+  (e.leave ? ` · al ocultarse < 200 ms antes: ${describeDistances(e.leave)}` : '') +
   (e.first ? ' · estado de partida' : e.viaOff ? '' : e.why ? ` · NO JUSTIFICADO: ${e.why}` : e.dist ? ' · justificado' : '');
 
 // ---- AD-32 con D147, punto 3 (BACKLOG, «AD-32 con D147, punto 3: desde cuándo se mide (O-321)»; ART-DIRECTION `:1822`) ----
