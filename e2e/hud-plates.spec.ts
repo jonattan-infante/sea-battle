@@ -29,7 +29,8 @@ const EMPTY = `http://localhost:${PORTS.empty}`;
 // placa: (1) oculta, ≤ 250 ms; (2) a la vista en otro sitio, vuelve a `below` en ≤ 350 ms (la pasada de 10 Hz de la regla b, el
 // fundido y los frames, con el mismo margen de 100 ms). (3) Al salir de abajo hacia otro sitio, ≤ 250 ms desde el más tardío de
 // el último paso que la ve abajo y el primero, desde ese, en que un costado o arriba cabe a ≥ 17 px y entero en la pantalla (lo
-// calcula plate-swings.ts con la geometría) hasta el primero que la ve en el otro sitio. Con movimiento reducido, sin fundido: (1) ≤ 100 ms, como antes, y (2)
+// calcula plate-swings.ts con la geometría) hasta el primero que la ve en el otro sitio; como la vuelta, con su regla en frames
+// siempre y los ms solo con la vara de O-280. Con movimiento reducido, sin fundido: (1) ≤ 100 ms, como antes, y (2)
 // ≤ 200 ms (la pasada y el mismo margen de 100 ms; la letra de AD-32 no da esta cifra: decisión de dev, en el PR)
 const RETURN_MS = 250;
 const RETURN_MS_REDUCED = 100;
@@ -42,6 +43,7 @@ const returnBound = (origin: string, reduced: boolean) => (origin === 'oculta' |
 interface Exit {
   to: string;
   ms: number;
+  measure: ReturnMeasure; // la misma ventana de frames que la vuelta: la regla en frames siempre, y los ms con la vara de O-280
   detail?: string; // el hueco desde el último paso abajo, los pasos sin verse y los que no tenían sitio para el test
 }
 
@@ -72,8 +74,8 @@ interface ReturnMeasure {
   note: string; // lo que añade quien mide (el diagnóstico del redondeo en el recorrido)
 }
 
-function measureReturn(p: number[], from: number, back: number, ms: number | null, origin: string, reduced: boolean, note = ''): ReturnMeasure {
-  const bound = returnBound(origin, reduced);
+function measureReturn(p: number[], from: number, back: number, ms: number | null, origin: string, reduced: boolean, note = '', fixedBound?: number): ReturnMeasure {
+  const bound = fixedBound ?? returnBound(origin, reduced);
   if (from < 0) return { origin, bound, returnMs: ms, returnFrames: null, returnDueFrames: null, window: cadence([]), note };
   const due = returnDue(p, from, bound);
   const end = back >= 0 ? back : p.length - 1;
@@ -95,9 +97,13 @@ function expectReturn(label: string, r: ReturnMeasure): void {
     expect.soft(r.returnMs ?? Infinity, `${label}: vuelta en ≤ ${bound} ms (${cad})`).toBeLessThanOrEqual(bound);
     return;
   }
-  const why = `${label}: vuelta en ${ms} NO VERIFICADA (la cota de ${bound} ms solo se aserta a ≥ 30 fps: ≥ ${RETURN_MIN_FRAMES} frames y ≥ ${CADENCE_OK_SHARE * 100} % del tiempo en frames de ≤ ${CADENCE_MAX_MS} ms, O-280) · ${cad}`;
+  notVerifiedMs(`${label}: vuelta en ${ms} NO VERIFICADA (la cota de ${bound} ms solo se aserta a ≥ 30 fps: ≥ ${RETURN_MIN_FRAMES} frames y ≥ ${CADENCE_OK_SHARE * 100} % del tiempo en frames de ≤ ${CADENCE_MAX_MS} ms, O-280) · ${cad}`);
+}
+
+// Una cota en ms NO VERIFICADA por cadencia: al log y como anotación. O-312 (i): quien llama ya asertó su regla en frames
+function notVerifiedMs(why: string): void {
   console.log(why);
-  test.info().annotations.push({ type: NOT_VERIFIED_MS, description: why }); // O-312 (i): la regla en frames ya está asertada, arriba
+  test.info().annotations.push({ type: NOT_VERIFIED_MS, description: why });
 }
 
 // Punto 3 (BACKLOG, «AD-32 con D147, punto 3: desde cuándo se mide (O-321)»): de los pasos (o frames) leídos en la página, las
@@ -110,16 +116,41 @@ interface RawStep {
   geo: SiteGeometry;
   screen: Screen;
 }
-function exitsOf(raw: RawStep[]): Exit[] {
+// `frames`: los instantes de los frames de la muestra y si en cada uno la placa se ve en otro sitio. Con ellos, cada salida lleva su
+// ventana de frames, como la vuelta: desde el primer frame que empieza tras el inicio del punto 3 hasta el primero que la ve en
+// otro sitio
+interface FrameTrack {
+  t: number[];
+  elsewhere: boolean[];
+}
+function exitsOf(raw: RawStep[], frames: FrameTrack): Exit[] {
   const steps = raw.map((s) => ({ t: s.t, seen: s.op > 0 ? (s.side === 'below' ? ('below' as const) : ('elsewhere' as const)) : null, free: freeElsewhere(distances(s.geo, s.screen)) }));
-  return exitTimings(steps).map((m) => ({ to: raw[m.at].side, ms: m.ms, detail: `${m.gapMs.toFixed(0)} ms desde el último paso abajo, ${m.hiddenSteps} pasos sin verse, ${m.noRoomSteps} sin sitio para el test; ${m.note}` }));
+  return exitTimings(steps).map((m) => {
+    const detail = `${m.gapMs.toFixed(0)} ms desde el último paso abajo, ${m.hiddenSteps} pasos sin verse, ${m.noRoomSteps} sin sitio para el test; ${m.note}`;
+    const from = frames.t.findIndex((ts) => ts > raw[m.from].t);
+    const back = from < 0 ? -1 : frames.elsewhere.findIndex((e, k) => k >= from && e);
+    return { to: raw[m.at].side, ms: m.ms, detail, measure: measureReturn(frames.t, from, back, m.ms, raw[m.at].side, false, detail, EXIT_MS) };
+  });
 }
 
 const describeExits = (exits: Exit[]) => (exits.length ? exits.map((e) => `a ${e.to} en ${e.ms.toFixed(0)} ms (punto 3)${e.detail ? ` (${e.detail})` : ''}`).join(', ') : 'ninguna a otro sitio');
 
-// Punto 3 de AD-32 con D147: al salir de abajo hacia otro sitio, aparece ≤ 250 ms después de que haya sitio para el test
+// Punto 3 de AD-32 con D147: al salir de abajo hacia otro sitio, aparece ≤ 250 ms después de que haya sitio para el test. Como la
+// vuelta (expectReturn): la regla en frames siempre (a la vista en el otro sitio como mucho en el primer frame que empieza > 250 ms
+// después del inicio, O-157 b); los ms, solo si su ventana pasa la vara de O-280, y si no, NO VERIFICADOS por anotación
 function expectExits(label: string, exits: Exit[]): void {
-  for (const e of exits) expect.soft(e.ms, `${label}: sale de abajo a ${e.to} en ≤ ${EXIT_MS} ms desde que hay sitio (punto 3; ${e.detail})`).toBeLessThanOrEqual(EXIT_MS);
+  for (const e of exits) {
+    const r = e.measure;
+    const cad = describeCadence(r.window);
+    const what = `${label}: sale de abajo a ${e.to} (punto 3; ${e.detail})`;
+    expect.soft(r.returnFrames ?? Infinity, `${what}: a la vista en el otro sitio como mucho en el primer frame que empieza > ${EXIT_MS} ms después de que hay sitio (debido ≤ ${r.returnDueFrames ?? '—'} frames; ${cad})`).toBeLessThanOrEqual(r.returnDueFrames ?? -1);
+    if (msAsserted(r.window, RETURN_MIN_FRAMES)) {
+      console.log(`${what}: ${e.ms.toFixed(0)} ms (cota ${EXIT_MS} ms, asertada) · ${cad}`);
+      expect.soft(e.ms, `${what}: en ≤ ${EXIT_MS} ms desde que hay sitio (${cad})`).toBeLessThanOrEqual(EXIT_MS);
+      continue;
+    }
+    notVerifiedMs(`${what}: ${e.ms.toFixed(0)} ms NO VERIFICADOS (la cota de ${EXIT_MS} ms solo se aserta a ≥ 30 fps: ≥ ${RETURN_MIN_FRAMES} frames y ≥ ${CADENCE_OK_SHARE * 100} % del tiempo en frames de ≤ ${CADENCE_MAX_MS} ms, O-280) · ${cad}`);
+  }
 }
 
 // O-283 (b), punto 1 de la -v2 (QA-112 §4.12): el presupuesto de tiempo de los 3 tests crece con el freno. Lo que se acababa
@@ -403,9 +434,10 @@ async function trajectory(page: Page, paths: PathSpec[], reduced = false): Promi
       results.push({ block: path.block, steps, startSep, visibleAtStart, hiddenInside, maxArea, minSep, worst, returnMs, from, back, origin, note, minimap, exitSteps });
     }
     recording = false;
-    return { results, ft };
+    return { results, ft, fo, fs };
   }, paths);
-  return raw.results.map(({ returnMs, from, back, origin, note, exitSteps, ...r }) => ({ ...r, exits: exitsOf(exitSteps as RawStep[]), ret: measureReturn(raw.ft, from, back, returnMs, origin, reduced, note) }));
+  const frames: FrameTrack = { t: raw.ft, elsewhere: raw.fo.map((o, k) => o > 0 && raw.fs[k] !== 'below') };
+  return raw.results.map(({ returnMs, from, back, origin, note, exitSteps, ...r }) => ({ ...r, exits: exitsOf(exitSteps as RawStep[], frames), ret: measureReturn(raw.ft, from, back, returnMs, origin, reduced, note) }));
 }
 
 interface EnteringResult {
@@ -530,7 +562,11 @@ async function enteringToast(page: Page, label: string, trials: number): Promise
       // Punto 3: cada frame, con su geometría (las salidas, en Node)
       const exitSteps = log.map((f) => ({ t: f.t, op: f.op, side: f.side, geo: f.geo, screen: f.screen }));
       return { toastFrames, unmarked, violations, maxArea, minSep, returnMs, gone, back, origin, exitSteps, t: log.map((f) => f.t), worst };
-    }).then(({ returnMs, gone, back, origin, t, exitSteps, ...r }) => ({ ...r, exits: exitsOf(exitSteps as RawStep[]), ret: measureReturn(t, gone, back, returnMs, origin, false) })));
+    }).then(({ returnMs, gone, back, origin, t, exitSteps, ...r }) => {
+      const steps = exitSteps as RawStep[];
+      const frames: FrameTrack = { t, elsewhere: steps.map((s) => s.op > 0 && s.side !== 'below') };
+      return { ...r, exits: exitsOf(steps, frames), ret: measureReturn(t, gone, back, returnMs, origin, false) };
+    }));
   }
   for (const [i, r] of results.entries()) {
     console.log(`AD-32 ${label} · aviso que entra ${i + 1}/${results.length}: ${r.toastFrames} frames con el aviso (${r.unmarked} sin data-hud-block) · ${r.violations} frames con la placa visible encima o a < 7 px (${r.worst || '—'}) · cruce máx. ${r.maxArea.toFixed(0)} px² · separación mín. visible ${Number.isFinite(r.minSep) ? `${r.minSep.toFixed(1)} px` : '— (oculta)'} · vuelta desde ${r.ret.origin} ${r.ret.returnMs === null ? '—' : `${r.ret.returnMs.toFixed(0)} ms`} (cota ${r.ret.bound}) · salidas ${describeExits(r.exits)}`);
