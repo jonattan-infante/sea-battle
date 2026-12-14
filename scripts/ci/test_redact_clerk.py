@@ -146,16 +146,27 @@ class O334(unittest.TestCase):
         for planted in (AUTHOR, OTHER):
             self.assertEqual(kinds(b'contacto: ' + planted.encode()), ['correo(s)'], planted)
 
-    # El falso positivo del run 49212969065: en una traza con capturas (retain-on-failure), cada fotograma del screencast se
-    # llama page@<guid de 32 hex>-<timestamp>.jpeg. El nombre es el de una traza real de Playwright 1.56; un correo al lado
-    # sigue contando
+    # O-335 (QA-134 §5): en una traza con capturas (retain-on-failure), cada fotograma del screencast se llama
+    # page@<guid de 32 hex>-<marca>.jpeg (playwright-core 1.56, tracing.js:490). La línea es real: el 0-trace.trace de una traza
+    # de gpu-tests-macos-15 del run 48145069312. No cuenta; un correo puesto a propósito en el mismo archivo, sí
     def test_los_fotogramas_del_screencast_no_son_correos(self):
-        frame = b'{"type":"screencast-frame","pageId":"page@ec04ce26cd516846fd1f4b21b2e81153","sha1":"page@ec04ce26cd516846fd1f4b21b2e81153-1797225956238.jpeg","width":1280,"height":720}'
-        trace = zipped({'trace.trace': frame * 50 + b'\n', 'resources/page@ec04ce26cd516846fd1f4b21b2e81153-1797225956238.jpeg': b'\xff\xd8\xff\xe0\x00\x10JFIF'})
+        frame = (b'{"type":"screencast-frame","pageId":"page@129c820aefd142b511d12463d7f45600","sha1":"page@129c820aefd142b511d12463d7f45600-1796759407539.jpeg",'
+                 b'"width":1440,"height":813,"timestamp":108962.386,"frameSwapWallTime":1796759407486.624}\n')
+        jpeg = b'\xff\xd8\xff\xe0\x00\x10JFIF'
+        trace = zipped({'0-trace.trace': frame * 50, 'resources/page@129c820aefd142b511d12463d7f45600-1796759407539.jpeg': jpeg})
         self.assertEqual(findings(trace, 'trace.zip'), [])
-        self.assertEqual(kinds(frame.replace(b'-1797225956238.jpeg', b'-1797225956.238.jpeg')), [])  # con el timestamp en segundos
-        self.assertEqual(kinds(frame + b'\n' + AUTHOR.encode()), ['correo(s)'])
-        self.assertEqual(kinds(b'page@ec04ce26cd516846fd1f4b21b2e8115-1.jpeg'), ['correo(s)'])  # 31 hex: no es un guid
+        planted = zipped({'0-trace.trace': frame * 50 + b'{"type":"console","text":"' + AUTHOR.encode() + b'"}\n'})
+        self.assertEqual(findings(planted, 'trace.zip'), [('trace.zip!0-trace.trace', 'correo(s)', 1)])
+        self.assertEqual(kinds(frame.replace(b'-1796759407539.jpeg', b'-1796759407.539.jpeg')), [])  # con la marca en segundos
+        # Solo esa forma exacta: con 31 hexadecimales, otra parte local u otra extensión, cuenta
+        for other in (b'page@129c820aefd142b511d12463d7f4560-1.jpeg', b'autor@129c820aefd142b511d12463d7f45600-1.jpeg', b'page@129c820aefd142b511d12463d7f45600-1.com'):
+            self.assertEqual(kinds(other), ['correo(s)'], other)
+
+    # QA-134 §3, p5 y p6: un dominio reservado lo es entero, no por empezar igual; y sin distinguir mayúsculas
+    def test_un_dominio_que_empieza_como_uno_reservado_cuenta(self):
+        for real in (b'x@testing.io', b'x@test.empresa.com', b'x@examples.com', b'x@invalidos.es', b'x@localhost.net'):
+            self.assertEqual(kinds(real), ['correo(s)'], real)
+        self.assertEqual(findings(b'nombre@EXAMPLE.COM y otro@Correo.Example', 'x'), [])
 
     def test_en_un_binario_no_cuenta(self):
         planted = AUTHOR.encode()

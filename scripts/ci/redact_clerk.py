@@ -32,7 +32,7 @@ EMBEDDED_ZIP = re.compile(rb'(data:application/zip;base64,)([A-Za-z0-9+/=]+)')
 # clave en los metadatos
 EMAIL = re.compile(rb'[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})')
 RESERVED = re.compile(rb'(?:^|\.)(?:example\.(?:com|net|org)|example|invalid|test|localhost)$', re.IGNORECASE)
-SCREENCAST_FRAME = re.compile(rb'^[0-9a-f]{32}-[0-9.]+\.jpeg$')
+SCREENCAST_FRAME = re.compile(rb'page@[0-9a-f]{32}-[0-9.]+\.jpeg')
 GIT_DIFF = re.compile(rb'"gitDiff"\s*:')
 
 
@@ -49,7 +49,7 @@ def is_text(data: bytes) -> bool:
 def emails(data: bytes) -> int:
     if not is_text(data):
         return 0
-    return sum(1 for m in EMAIL.finditer(data) if not RESERVED.search(m.group(1)) and not SCREENCAST_FRAME.match(m.group(1)))
+    return sum(1 for m in EMAIL.finditer(data) if not RESERVED.search(m.group(1)) and not SCREENCAST_FRAME.fullmatch(m.group(0)))
 
 
 # [(qué, cuántos)]: lo que no puede subirse

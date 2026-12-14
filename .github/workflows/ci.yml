@@ -592,19 +592,31 @@ jobs:
         run: npx tsx scripts/ci/gpu-verdict.ts gpu-report.json "$PREVIOUS" | tee -a "$GITHUB_STEP_SUMMARY"
       # Sin datos de Clerk: invitado y clave ficticia. Las trazas y capturas son las de los que caen (retain-on-failure). O-334:
       # el repo es público y sus artefactos también; antes de subir nada se comprueba que no llevan ningún correo ni el diff
-      # del commit (playwright.config.ts ya no los captura). Si llevan alguno, no se sube nada
-      - name: Comprobar que no lleva ningún correo ni el diff del commit (O-334)
+      # del commit (playwright.config.ts ya no los captura). Lo que lleva alguno no se sube. O-335: el informe y las trazas van
+      # en 2 artefactos, cada uno tras su comprobación, para que el informe, que gpu-tests-relaunch necesita, no dependa de las
+      # trazas
+      - name: Comprobar el informe (O-334)
+        id: clean-report
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py check gpu-report.json
+      - name: Comprobar las trazas (O-334)
         id: clean
         if: ${{ !cancelled() }}
-        run: python3 scripts/ci/redact_clerk.py check gpu-report.json test-results
-      - name: Informe y trazas
-        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        run: python3 scripts/ci/redact_clerk.py check test-results
+      - name: El informe
+        if: ${{ !cancelled() && steps.clean-report.outcome == 'success' }}
         uses: actions/upload-artifact@v6.0.0
         with:
           name: gpu-tests-macos-15
-          path: |
-            gpu-report.json
-            test-results
+          path: gpu-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Las trazas
+        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: gpu-tests-traces-macos-15
+          path: test-results
           if-no-files-found: ignore
           retention-days: 7
 
@@ -644,10 +656,22 @@ jobs:
           CLERK_SECRET_KEY: sk_test_solo_para_compilar
         run: npm run build:e2e
       - name: El informe del 1.er intento
+        id: first
         uses: actions/download-artifact@v7.0.0
         with:
           name: gpu-tests-macos-15
           path: first
+      # O-335: sin el informe del 1.er intento (no se subió: su comprobación de O-334 cayó, o gpu-tests no llegó a subirlo), no
+      # se sabe quién repite. Lo dice en el resumen, los que hicieron saltar la salvaguarda vuelven a producto sin relanzar, y
+      # el job cae
+      - name: Sin el informe del 1.er intento (O-335)
+        if: ${{ failure() && steps.first.outcome == 'failure' }}
+        shell: bash
+        env:
+          RELAUNCH: ${{ needs.gpu-tests.outputs.relaunch }}
+        run: |
+          { echo '### AC-235 (d), O-306 (a): sin relanzamiento'; echo; echo "**No está el informe del 1.er intento (el artefacto gpu-tests-macos-15 no se subió), así que no se sabe quién repite. Vuelven a producto, sin relanzar, los que hicieron saltar la salvaguarda:** ${RELAUNCH}"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
       # Solo archivo:línea de e2e/: la lista sale del informe, pero se comprueba antes de pasarla a la línea de comandos
       - name: Los @gpu que hacen saltar la salvaguarda, otra vez (O-306 a)
         shell: bash
@@ -664,18 +688,28 @@ jobs:
         env:
           PREVIOUS: ${{ needs.gpu-tests.outputs.previous }}
         run: npx tsx scripts/ci/gpu-verdict.ts gpu-report.json "$PREVIOUS" first/gpu-report.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Comprobar que no lleva ningún correo ni el diff del commit (O-334)
+      - name: Comprobar el informe (O-334)
+        id: clean-report
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py check gpu-report.json
+      - name: Comprobar las trazas (O-334)
         id: clean
         if: ${{ !cancelled() }}
-        run: python3 scripts/ci/redact_clerk.py check gpu-report.json test-results
-      - name: Informe y trazas
-        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        run: python3 scripts/ci/redact_clerk.py check test-results
+      - name: El informe
+        if: ${{ !cancelled() && steps.clean-report.outcome == 'success' }}
         uses: actions/upload-artifact@v6.0.0
         with:
           name: gpu-tests-relaunch-macos-15
-          path: |
-            gpu-report.json
-            test-results
+          path: gpu-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Las trazas
+        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: gpu-tests-relaunch-traces-macos-15
+          path: test-results
           if-no-files-found: ignore
           retention-days: 7
 
