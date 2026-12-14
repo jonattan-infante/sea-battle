@@ -282,7 +282,8 @@ function judge(readings: Reading[]): Verdict {
 // La alarma (plate-swings.ts): cada cambio, con las distancias de las 4 cajas en su momento, y para «oculta», en el de su confirmación
 const toChange = (c: StateChange): Change => {
   const m = c.state === 'oculta' ? c.confirm : c.at;
-  return { t: c.t, id: c.id, state: c.state, hull: c.hull, dist: m ? distances(m.geo, m.screen) : null };
+  const at = c.state === 'oculta' && c.at ? distances(c.at.geo, c.at.screen) : null; // QA142-1: las del momento en que se oculta
+  return { t: c.t, id: c.id, state: c.state, hull: c.hull, dist: m ? distances(m.geo, m.screen) : null, distAt: at };
 };
 
 // (c) Una placa ajena visible, completa (sin is-compact ni el fundido de entrada) y en un costado: su caja, el centro del casco,
@@ -310,7 +311,7 @@ async function sidePlate(page: Page, only?: string) {
 
 // (c) con la relectura de O-342: captura, vuelve a leer la misma placa y, si se movió > 4 px (o ya no está en un costado), descarta
 // la captura y la repite, hasta 3 veces. Devuelve la placa de la captura que vale, o null si ninguna valió
-async function sideShot(page: Page, file: string, first: NonNullable<Awaited<ReturnType<typeof sidePlate>>>, tag: string) {
+async function sideShot(page: Page, file: string, first: NonNullable<Awaited<ReturnType<typeof sidePlate>>>, tag: string, stats: { discards: number }) {
   let shot = first;
   for (let attempt = 0; ; attempt++) {
     await page.screenshot({ path: file });
@@ -318,6 +319,7 @@ async function sideShot(page: Page, file: string, first: NonNullable<Awaited<Ret
     const again = await sidePlate(page, shot.id);
     const moved = again ? Math.max(...again.box.map((v, k) => Math.abs(v - shot.box[k]))) : Infinity;
     if (moved <= SHOT_MOVED_PX) return shot;
+    stats.discards++;
     console.log(`${tag}: captura descartada (intento ${attempt + 1} de ${SHOT_RETRIES + 1}): ${shot.id} ${again ? `se movió ${moved.toFixed(0)} px` : 'ya no está en un costado'} entre la lectura y la relectura`);
     const next = attempt < SHOT_RETRIES ? ((await sidePlate(page, shot.id)) ?? (await sidePlate(page))) : null;
     if (!next) {
@@ -340,6 +342,7 @@ async function directedMatch(browser: Browser, size: (typeof SIZES)[number]): Pr
     await sampleInPage(page);
     fs.mkdirSync(SHOTS, { recursive: true });
     let shots = 0;
+    const shotStats = { discards: 0 };
     const until = Date.now() + SECONDS * 1000;
     while (Date.now() < until) {
       const self = await me(page);
@@ -361,7 +364,7 @@ async function directedMatch(browser: Browser, size: (typeof SIZES)[number]): Pr
       const first = shots < SHOTS_PER_SIZE ? await sidePlate(page) : null;
       if (first) {
         const file = path.join(SHOTS, `${size.name}-${shots + 1}.png`);
-        const side = await sideShot(page, file, first, `AC-290 (c) ${size.name}`);
+        const side = await sideShot(page, file, first, `AC-290 (c) ${size.name}`, shotStats);
         if (side) {
           shots++;
           console.log(`AC-290 (c) ${size.name}: ${file} · ${side.id} en ${side.side}, placa ${side.box.join(', ')}, casco (${side.hull.join(', ')}), borde de abajo − casco ${side.bottomMinusHull.toFixed(1)} px, a ${side.sep.toFixed(1)} px del HUD · releída a ≤ ${SHOT_MOVED_PX} px`);
@@ -369,6 +372,8 @@ async function directedMatch(browser: Browser, size: (typeof SIZES)[number]): Pr
       }
       await page.waitForTimeout(1000);
     }
+    // QA142-3: cuántas capturas válidas quedaron, también cuando son 0 (en la CI, con WebGL por software, puede pasar)
+    console.log(`AC-290 (c) ${size.name}: ${shots} capturas válidas de ${SHOTS_PER_SIZE} (${shotStats.discards} descartes)`);
     return await page.evaluate(() => {
       const w = window as unknown as { __AC290: Reading[]; __AC290_CHANGES: StateChange[] };
       return { readings: w.__AC290, changes: w.__AC290_CHANGES };
