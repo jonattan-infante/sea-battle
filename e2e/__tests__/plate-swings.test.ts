@@ -1,0 +1,118 @@
+// AC-290 (b), la alarma de vaivenes (BACKLOG, «AC-290: la alarma con el log de dev, y A con una regla medible (O-321)», §2): los
+// 4 sitios, el cambio justificado y el vaivén legítimo de e2e/plate-swings.ts, con casos escritos a mano. Las distancias de ship-1
+// son las del log de dev del 2026-12-13 en 390×844 (BACKLOG, misma sección, §1)
+import { alarm, Change, Distances, distances, sites, Site, State, unjustified } from '../plate-swings';
+
+// Unas distancias de los 4 sitios (px; 'fuera' si la caja no cabe en la pantalla), con el costado del centro
+function dist(d: Partial<Record<Site, number | 'fuera'>>, centre: 'izquierda' | 'derecha' = 'derecha'): Distances {
+  const one = (v: number | 'fuera' | undefined) => (v === 'fuera' ? { d: 40, out: true } : { d: v ?? 40, out: false });
+  return { sites: { abajo: one(d.abajo), izquierda: one(d.izquierda), derecha: one(d.derecha), arriba: one(d.arriba) }, centre };
+}
+const ch = (t: number, state: State | 'fuera', d: Distances | null = null, id = 'ship-1'): Change => ({ t, id, state, hull: [0, 0], dist: d });
+
+describe('AC-290: los 4 sitios y sus distancias', () => {
+  test('las cajas de abajo, los 2 costados y arriba, y el costado del centro', () => {
+    const g = { body: [0, 0, 80, 35] as [number, number, number, number], hull: [300, 400] as [number, number], belowTop: 420, aboveBottom: 360, off: 30 };
+    expect(sites(g)).toEqual({ abajo: [260, 420, 80, 35], izquierda: [190, 365, 80, 35], derecha: [330, 365, 80, 35], arriba: [260, 325, 80, 35] });
+    const d = distances(g, { W: 1440, H: 900, blocks: [[0, 470, 1440, 40]] });
+    expect(d.centre).toBe('derecha'); // casco en la mitad izquierda: el costado del centro es el derecho
+    expect(d.sites.abajo).toEqual({ d: 15, out: false });
+    expect(d.sites.izquierda.d).toBe(70);
+    expect(distances({ ...g, hull: [1000, 400] }, { W: 1440, H: 900, blocks: [] }).centre).toBe('izquierda');
+    expect(distances({ ...g, hull: [20, 400] }, { W: 1440, H: 900, blocks: [] }).sites.izquierda.out).toBe(true);
+  });
+});
+
+describe('AC-290: el cambio justificado (§11.6 con 1 px de redondeo)', () => {
+  test('regla 1: deja un sitio visible a < 9 px o fuera, o vuelve abajo a ≥ 15', () => {
+    expect(unjustified('abajo', 'derecha', dist({ abajo: 8.9, derecha: 20 }))).toBeNull();
+    expect(unjustified('abajo', 'derecha', dist({ abajo: 9, derecha: 20 }))).toMatch(/^deja abajo/);
+    expect(unjustified('izquierda', 'abajo', dist({ abajo: 15, izquierda: 30 }))).toBeNull(); // (b)
+    expect(unjustified('izquierda', 'abajo', dist({ abajo: 14.9, izquierda: 30 }))).toMatch(/^deja izquierda/);
+    expect(unjustified('izquierda', 'arriba', dist({ abajo: 3, izquierda: 'fuera', derecha: 5 }))).toBeNull(); // fuera de la pantalla
+  });
+
+  test('regla 2: entra en el primero del orden a ≥ 15 px, con los anteriores a < 17 o fuera', () => {
+    expect(unjustified('oculta', 'derecha', dist({ abajo: 16.9, derecha: 15 }))).toBeNull();
+    expect(unjustified('oculta', 'derecha', dist({ abajo: 17, derecha: 15 }))).toMatch(/abajo a 17.0 px antes en el orden/);
+    // El orden sigue al costado del centro: con el centro a la izquierda, la derecha va después de la izquierda
+    expect(unjustified('oculta', 'derecha', dist({ abajo: 3, izquierda: 20, derecha: 20 }, 'izquierda'))).toMatch(/izquierda a 20.0 px antes/);
+    expect(unjustified('oculta', 'derecha', dist({ abajo: 3, izquierda: 'fuera', derecha: 20 }, 'izquierda'))).toBeNull();
+    expect(unjustified('oculta', 'arriba', dist({ abajo: 3, izquierda: 5, derecha: 5, arriba: 'fuera' }))).toMatch(/^entra en arriba/);
+  });
+
+  test('regla 3: pasa a oculta con los 4 sitios a < 17 px o fuera', () => {
+    expect(unjustified('abajo', 'oculta', dist({ abajo: 2, izquierda: 16.9, derecha: 'fuera', arriba: -4 }))).toBeNull();
+    expect(unjustified('abajo', 'oculta', dist({ abajo: 2, izquierda: 16.9, derecha: 'fuera', arriba: 17 }))).toMatch(/arriba a 17.0 px/);
+  });
+});
+
+describe('AC-290: el vaivén legítimo', () => {
+  // ship-1 en 390×844 (log de dev del 2026-12-13): los 2 vaivenes cruzando el hueco de los botones, con sus distancias
+  const ship1 = [
+    ch(32_310, 'abajo', dist({ abajo: 41.4 })),
+    ch(68_910, 'derecha', dist({ abajo: 4.4, izquierda: 66.4, derecha: 66.4, arriba: 97.1 })),
+    ch(71_510, 'arriba', dist({ abajo: -29.5, izquierda: 4.5, derecha: 4.5, arriba: 35.2 })),
+    ch(76_310, 'oculta', dist({ abajo: 6.1, izquierda: -31.1, derecha: -31.1, arriba: -0.4 })),
+    ch(76_710, 'abajo', dist({ abajo: 16.6, izquierda: -35.6, derecha: -42.8, arriba: -13.5 })),
+    ch(77_310, 'oculta', dist({ abajo: -1.1, izquierda: -21.4, derecha: -21.4, arriba: -34.9 }, 'izquierda')),
+    ch(78_520, 'izquierda', dist({ abajo: 13.9, izquierda: 12, derecha: -26.1, arriba: -8.2 }, 'izquierda')),
+    ch(78_710, 'abajo', dist({ abajo: 20.6, izquierda: 5.8, derecha: -32.3, arriba: -14.8 }, 'izquierda'))
+  ];
+
+  test('ship-1: 2 vaivenes, los 2 legítimos (vuelve a oculta tras 0,6 s y a abajo tras 1,4 s), y 1 estado visible de < 0,5 s', () => {
+    const a = alarm(ship1);
+    expect(a.swings.map((s) => [s.state, s.gapMs, s.legit])).toEqual([
+      ['oculta', 600, true],
+      ['abajo', 1400, true]
+    ]);
+    expect(a.changes).toBe(7);
+    // Visibles completos: derecha 2,6 s, arriba 4,8, abajo 0,6 e izquierda 0,19 (el último abajo no acaba)
+    expect([a.visible.n, a.visible.short]).toEqual([4, 1]);
+    // La entrada en la izquierda, medida en la lectura de 200 ms y no en el cambio, queda a 12 px: sin justificar, pero no es parte
+    // de ningún vaivén. Por eso el e2e mide en el momento del cambio
+    expect(a.timelines.get('ship-1')![6].why).toMatch(/^entra en izquierda con su caja a 12.0 px/);
+  });
+
+  test('cae el vaivén con un cambio sin justificar: el lado recalculado en cada pasada (el mutante M6)', () => {
+    // En un costado que sigue a 20 px, la placa salta al otro lado al cruzar el casco el centro, y vuelve
+    const a = alarm([
+      ch(0, 'abajo', dist({})),
+      ch(1000, 'derecha', dist({ abajo: 4, derecha: 30 })),
+      ch(1500, 'izquierda', dist({ abajo: 4, izquierda: 30, derecha: 20 }, 'izquierda')),
+      ch(2200, 'derecha', dist({ abajo: 4, izquierda: 20, derecha: 30 }))
+    ]);
+    expect(a.swings.map((s) => [s.state, s.legit])).toEqual([['derecha', false]]);
+    expect(a.swings[0].leave.why).toMatch(/^deja derecha con su caja a 20.0 px/);
+  });
+
+  test('cae el vaivén del control (la 1.4.0): se oculta con un costado libre', () => {
+    const a = alarm([ch(0, 'abajo', dist({})), ch(1000, 'oculta', dist({ abajo: 3, izquierda: 30 })), ch(1500, 'abajo', dist({ abajo: 16 }))]);
+    expect(a.swings.map((s) => [s.state, s.legit])).toEqual([['abajo', false]]);
+    expect(a.swings[0].leave.why).toMatch(/^pasa a oculta con izquierda a 30.0 px/);
+  });
+
+  test('sin las distancias de un cambio, el vaivén queda sin juzgar (QA vuelve a producto)', () => {
+    const a = alarm([ch(0, 'abajo', dist({})), ch(1000, 'derecha', null), ch(1500, 'abajo', dist({ abajo: 16 }))]);
+    expect(a.swings.map((s) => s.legit)).toEqual([null]);
+  });
+
+  test('una ocultación de < 200 ms no es un estado, y lo que pasa por «sin dibujar» no se juzga', () => {
+    const a = alarm([ch(0, 'abajo', dist({})), ch(1000, 'oculta', dist({ abajo: 3 })), ch(1150, 'abajo', dist({ abajo: 16 })), ch(3000, 'derecha', dist({ abajo: 3 })), ch(3200, 'fuera'), ch(3400, 'abajo', null), ch(3600, 'derecha', dist({ abajo: 3 }))]);
+    expect(a.shortHides).toBe(1);
+    expect(a.timelines.get('ship-1')!.map((e) => [e.state, e.viaOff])).toEqual([
+      ['abajo', false],
+      ['derecha', false],
+      ['abajo', true],
+      ['derecha', false]
+    ]);
+    // abajo → derecha → (sin dibujar) → abajo → derecha: vuelve a abajo 0,4 s después de dejarlo y a derecha 0,2 s después; lo que
+    // llega desde «sin dibujar» no se juzga, y lo demás está justificado
+    expect(a.swings.map((s) => [s.state, s.gapMs, s.legit])).toEqual([
+      ['abajo', 400, true],
+      ['derecha', 200, true]
+    ]);
+    // Dato (ii): derecha 0,2 s (hasta «sin dibujar») y abajo 0,2 s son visibles de < 0,5 s
+    expect([a.visible.n, a.visible.short]).toEqual([2, 2]);
+  });
+});
