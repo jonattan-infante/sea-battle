@@ -7501,3 +7501,66 @@ Se acepta la propuesta de QA: no lleva id mientras no se repita. Si se repite, s
 | Id | Qué | Severidad | Cuándo |
 |---|---|---|---|
 | **O-333** | Sigue abierto. El #182 entra como mejora parcial (§2) | P2 | Lo primero de la versión siguiente a la 1.4.1 (excepción, §1) |
+
+## QA-141 (#185: O-321 y O-336): se acepta, y O-342
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-141.md` (#185, `a98ca2f`), en esta rama, y en la descripción del #185 que da el lead. Las letras son las de AC-290 (`:7103-7106`), la alarma (`:7239`), AD-32 (`:7273` y `:7347`) y la regla de P1 (`:5825`). El id sigue a O-341. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #185 se acepta para fusionarlo en `feat/release-1-4-1`. O-321 y O-336 quedan hechos.** QA-141 da 18 de 19 criterios, 0 en FALLA, el control de la 1.4.0 cae en los 3 tamaños, AD-32 y AC-76 no se rompen y la CI 49251556079 sale en verde a la primera.
+- **Lo que ve el jugador**, en la misma partida y con la premisa: de la 1.4.0 a D147, las placas ocultas pasan del 32,5 al 1,7 % en 1440×900, del 72,8 al 2,5 % en 390×844 y del 87,6 al 0 % en 844×390 (QA-141 §4).
+- **El criterio NO VERIFICADO no frena el #185** (§2).
+- **Se ratifican las decisiones de la letra,** también las 2 que QA señala (§1).
+- **QA141-1 y QA141-2 van a O-342** (P3, sin frenar). QA141-3 lo corrige producto en su letra (§3).
+- **El dato (ii) cierra una pregunta:** no se abre un tiempo mínimo en la regla (b) (§4).
+
+### 1. Las decisiones de la letra
+| Decisión (descripción del #185) | Producto | Por qué |
+|---|---|---|
+| **Las distancias de «oculta» se miden 150 ms después de ocultarse**, en el `MutationObserver`, y no en la lectura que la confirma | **Ratificada** | A los 150 ms ya ha pasado al menos 1 pasada de 10 Hz, así que la geometría está más cerca de la que usó el juego que en la lectura que pedía la letra, que puede llegar 200 a 400 ms tarde. El desvío que queda solo puede ir en 2 sentidos. Si un sitio parece caber cuando no cabía, da un rojo de más, y eso es del lado seguro. Si parece no caber cuando cabía, ese defecto (oculta teniendo sitio) lo caza (b1) lectura a lectura, y da 0 |
+| **Con movimiento reducido, la vuelta desde otro sitio tiene una cota de 200 ms** (`RETURN_ELSEWHERE_MS_REDUCED`) | **Ratificada, sin pedir que se ejercite en el #185** | Es la misma cuenta que da los 350 ms: la pasada de 10 Hz y 100 ms de margen, sin los 150 del fundido. La vuelta sin fundido pasa por la misma pasada que ya se mide con fundido (QA-141 §6), así que lo que queda sin ejercitar es solo la falta del fundido. Hacerlo no cambiaría la aceptación |
+| N1 a N3 son los niveles del cañón, y (b) corre al zoom por defecto | Ratificada | QA-141 §7.1: las 9 combinaciones cubren lo que pedía (a) |
+| Lo que llega «desde sin dibujar» no se juzga, y un vaivén «SIN DISTANCIAS» va al log y no hace caer el test | Ratificada | No es una decisión de D147. Lo de «SIN DISTANCIAS» es lo que dice la alarma: QA vuelve a producto. En el candidato no hay ninguno |
+| AD-32: de dónde viene la vuelta se lee con `is-hud` y con el sitio de los frames anteriores, y el punto 3 sigue la regla de cadencia de la vuelta | Ratificada | Que la placa se veía en otro sitio se observa en los frames anteriores. La regla de cadencia es la de O-280 y O-157 (b), sin cifras nuevas |
+| Los títulos de los 3 tests de AD-32 no cambian | Ratificada | Así no se rompen las referencias de QA. El criterio es el del texto, no el del título |
+
+### 2. La regla de P1 de `:5825`, NO VERIFICADA: no frena el #185
+- **Lo que vigila es el panel del objetivo, no la placa.** La regla acepta que la placa del objetivo se oculte porque su panel da el nombre y la vida (§11.6, «Casos límite»), y sube O-321 a P1 si falta ese panel. El #185 no toca el panel: su diff es la elección del sitio, las cajas, el runtime, los tests y la documentación (descripción del #185, «Qué cambia»). Lo único que hace con la placa del objetivo es ocultarla menos.
+- **No hace falta buscarlo antes de aceptar.** La regla sigue en pie para la regresión de la versión: si QA ve en cualquier corrida o captura de la 1.4.1 un objetivo seleccionado con la placa oculta y sin su panel, fuera de un modal, O-321 sube a P1 y frena.
+
+### 3. Los hallazgos
+**O-342 (QA141-1 y QA141-2): el arnés de AC-290 (b) y (c).**
+- **QA141-1 tiene razón:** un cambio sin justificar es un defecto de D147, forme o no un vaivén. La alarma se escribió para los vaivenes, y producto la dejó corta: la partida real no ve M6, y solo lo ve (a). El candidato da 0 cambios sin justificar en las 9 corridas de dev y en las de QA, así que endurecerlo no rompe nada hoy.
+- **QA141-2:** una captura que no enseña la placa del log no sirve para compararla con la lámina.
+- **No frena el #185:** (a) ve M6 con 54 rojos, y en cada tamaño hay al menos 1 captura que cumple.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-342** | **P3, 1.4.1 si llega, sin frenar** | dev, en un PR pequeño de tests. QA, con una lectura corta y M6. Si no ha entrado cuando el PR de la versión esté listo, pasa a la versión siguiente | (1) AC-290 (b) cae con cualquier cambio sin justificar de la línea de tiempo, forme o no un vaivén, y el log lo da con sus distancias. (2) M6 (el lado recalculado en cada pasada) hace caer (b) por aserción en la partida de 390×844. (3) Tras cada captura de (c), el spec vuelve a leer la placa: si su caja se ha movido > 4 px, descarta la captura y la repite, hasta 3 veces. (4) El candidato sigue dando 0 cambios sin justificar, y la CI sale en verde a la primera |
+
+**QA141-3: lo corrige producto en su letra, sin id ni código.** En (c) de AC-290 (`:7106`), «y a ≥ 16 px del HUD» pasa a decir: «y a ≥ 8 px del HUD, que es lo que deja la regla (a) a una placa que se queda en su costado; en cada tamaño, al menos 1 de las capturas, a ≥ 16 px». Lo de antes no distinguía entre entrar en el costado (≥ 16 px) y quedarse en él (≥ 8 px). Con el texto nuevo, el #185 cumple: el mínimo es 11 px, y en cada tamaño hay 1 captura a ≥ 39 px (QA-141 §5).
+
+### 4. El dato (ii): no se abre un tiempo mínimo
+`:7263` dejaba esta decisión para cuando estuvieran las cifras.
+
+| Tamaño | D147, estados visibles < 0,5 s (QA local / CI) | La 1.4.0, en la misma partida (control) |
+|---|---|---|
+| 1440×900 | 3 de 30 / 2 de 8 | **9 de 27** |
+| 390×844 | 5 de 27 / 5 de 31 | 1 de 11 |
+| 844×390 | 1 de 7 / 0 de 4 | 0 de 4 |
+
+- **No se abre.** D147 tiene, en proporción, menos estancias cortas que la 1.4.0 en 1440×900 (10 % frente a 33 %), y en total son pocas: de 0 a 5 por tamaño en 110 s. En 390×844 son más que en el control, pero el control casi no enseña la placa en esa partida (11 estados visibles frente a 27-31). Un tiempo mínimo dejaría la placa más tiempo oculta o fuera de su sitio, a cambio de quitar unos pocos destellos.
+- **La nota de 8 frente a Seafight** que da QA en HUD y placas (QA-141, «Frente a Seafight») ya cuenta con esos destellos.
+
+### 5. Antes de fusionar, y el CHANGELOG
+- **La base:** la CI del #185 probó la fusión con `2c961e9` (QA-141 §1). **Si el #182 entra antes, la CI del #185 sobre la base nueva tiene que salir en verde antes de fusionar,** porque los 2 tocan el HUD: el #182 deja de montar los botones táctiles en escritorio, y D147 lee los bloques. Si el #185 entra antes, la misma condición la lleva el #182 (condición 2 de su sección, `:7471`).
+- **Entra en el CHANGELOG de la 1.4.1** la línea de `:7108`, que sustituye a la de O-321 en «Límites conocidos».
+- **El dato de AC-128 (d) «por anotación» en el `mac=gpu`** (QA-141 §7) no es del #185. Lo lee la salvaguarda en el run de (d) de la versión, con O-337 ya fusionado.
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | Hecho: QA-141, con (c) corregida (§3) | P2 | El #185 se fusiona en `feat/release-1-4-1` |
+| **O-336** | Hecho: QA-141 | P3 | El #185 |
+| **O-342** | El arnés de AC-290 (b) y (c): cambios sin justificar y capturas al día (QA141-1 y QA141-2) | P3 | 1.4.1 si llega, sin frenar |
