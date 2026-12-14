@@ -1677,13 +1677,36 @@ Nota: «Solo cambia el aspecto: la vida, la velocidad y los cañones son los mis
 | Velo | `linear-gradient(180deg, rgba(6,17,26,.15) 0%, rgba(6,17,26,.55) 60%, #06111A 100%)` | Igual |
 | Logo | "Sea Battle" en Pirata One 88 `--ui-gold` con `text-shadow: 0 3px 0 #6B3A1A, 0 8px 24px rgba(0,0,0,.5)`, alineado a la izquierda en x = 120, centrado en vertical | 52 px, centrado, y = 30 % |
 | Lema | Barlow 22/500 `--ui-text`, máx. 520 px: "Navega, hunde piratas y conviértete en el terror de los mares." | 17 px, máx. 342 px |
-| CTA | **"Zarpar"** 240×56, radio 8, fondo `--ui-gold`, texto `--ink` 18/700. *Hover* `--ui-gold-hi` y −1 px en Y | 358×56, fijo abajo (16 px + `safe-area`) |
+| CTA | **"Zarpar"** 240×56, radio 8, fondo `--ui-gold`, texto `--ink` 18/700. *Hover* `--ui-gold-hi` y −1 px en Y | 358×56, fijo abajo (16 px + `safe-area`). Bajo la franja de tarjetas se reserva su sitio (D150) |
 | Secundario | "Jugar como invitado", solo con `AUTH_BYPASS=1` (AC-10): botón fantasma con borde de 1 px `--ui-text` al 66 % | Debajo del CTA |
 | Mensaje de servidor lleno (AC-12) | Toast de peligro sobre el CTA: "Servidor lleno. Inténtalo en unos minutos." | Igual |
-| Bajo el pliegue | Franja `--wood-dark` con 3 tarjetas de 320×220 (**Navega**, **Combate**, **Mejora**), cada una con una captura del motor de 320×160 y 2 líneas de texto | Tarjetas apiladas de 358 de ancho |
+| Bajo el pliegue | Franja `--wood-dark` con 3 tarjetas de 320×220 (**Navega**, **Combate**, **Mejora**), cada una con una captura del motor de 320×160 y 2 líneas de texto | Tarjetas apiladas de 358 de ancho. Padding de la franja: 48 arriba y, abajo, el sitio de la barra de CTA (D150) |
 | Prohibido | Imágenes externas de stock y WebGL en la landing | — |
 
 **El texto de la tarjeta «Mejora» (D149; 1.4.x; O-329).** `game-ux` confirma el de producto, el 2026-12-13: **«Invierte el botín en cañones, casco y velas, y pasa de la Balandra al Navío de línea.»** Sustituye a «… y pasa a Bergantín y Fragata.» (`src/app/page.tsx:11`), que deja fuera la Goleta y el Navío desde la 1.3. Nombra el primer barco y el último, con su nombre de pantalla («Navío de línea», `constants.ts:245`), y deja entre medias los otros 3 sin listarlos. «Cañones, casco y velas» son las 3 mejoras por barco, y los pertrechos no entran: son opcionales (D142), y esta tarjeta dice cómo se progresa. **No cambia nada visible además del texto,** así que no lleva lámina. Medido con la Barlow del juego (500, 14 px): ocupa 2 líneas en los 2 tamaños, como hoy y como las otras 2 tarjetas. En 1440×900, con 290 px de texto, las líneas miden 266,6 y 221,0 px; en 390×844, con 328, 316,5 y 171,0. QA lo lee en la portada en los 2 tamaños: el texto literal, en 2 líneas (el alto de `.feature__text` de «Mejora» es el de «Navega», ±1 px).
+
+**El sitio de la barra de CTA bajo las tarjetas (D150; 1.4.1; O-339).** En los tamaños en los que `.landing__ctas` va fijo (`max-width: 699.98px`), la franja reserva bajo la última tarjeta el sitio de la barra, que hoy no reserva: con la página al fondo, la barra tapa el final de «Mejora» (QA-136 §6). La regla:
+
+**`padding-bottom` de `.landing__strip` = 24 + H + 16 + `env(safe-area-inset-bottom, 0px)`**, donde H es el alto de `.landing__ctas`: **56 con solo «Zarpar»** (prod) y **124 con «Jugar como invitado»** (`AUTH_BYPASS=1`: 56 + 12 + 56). Es decir, **96 px y 164 px**, más el `safe-area`.
+
+- **El 16** es el `bottom` de la barra, y **el 24**, el `gap` entre tarjetas: la barra queda como una tarjeta más de la pila, al mismo ritmo. El AC pide ≥ 8; 24 deja aire, y el hueco no depende del alto de la tarjeta ni del ancho de pantalla, porque se mide desde la barra.
+- **No cambia nada más.** El padding de arriba sigue en 48, la barra no se mueve (sube la franja) y la página crece 48 px (prod) o 116 (invitado). En ≥ 700 px, incluido 844×390, el CTA va en el hero y no es fijo: la franja conserva los 48 px de abajo, así que 1440×900 no cambia (±1 px).
+- **Con invitado, el fantasma no tiene fondo** (borde de 1 px y nada más): hoy deja ver «la Balandra al Navío de línea.» a través. Con la regla, debajo solo hay madera.
+- **No vale una reserva fija de 164 para los 2 casos:** en prod dejaría 68 px de madera vacía bajo la barra, y el final de la página parecería sin terminar. Si la barra gana o pierde un botón, H = 56 · n + 12 · (n − 1).
+- **Cómo se implementa lo decide dev.** Una forma: `--landing-cta-h: 56px` en `.landing`, que pasa a `124px` con un modificador (`.landing--guest`, puesto en `page.tsx` desde `guest`, o `.landing:has(.cta-ghost)`), y, dentro del `@media (max-width: 699.98px)`, `.landing__strip { padding-bottom: calc(var(--landing-cta-h) + 40px + env(safe-area-inset-bottom, 0px)); }`.
+
+| 390×844, al fondo (px CSS, sin `safe-area`) | Solo «Zarpar» (prod): hoy → D150 | Con invitado: hoy → D150 |
+|---|---|---|
+| `padding-bottom` de `.landing__strip` | 48 → **96** | 48 → **164** |
+| `top` de `.landing__ctas` | 772 → 772 | 704 → 704 |
+| `bottom` de `.feature__text` de «Mejora» | 795 → 747 | 795 → 679 |
+| **Hueco = top de la barra − bottom de `.feature__text`** (AC de O-339: ≥ 8) | −23 → **25** | −91 → **25** |
+| Hueco hasta los glifos de la 2.ª línea (14 de relleno + 2 de interlineado más arriba) | −7 → 41 | −75 → 41 |
+| `scrollHeight` (`844 + 48 + 3 × 254 + 2 × 24 + padding`) | 1750 → 1798 | 1750 → 1866 |
+
+Los «hoy» son los de QA-136 (`cap-180-c.log`: la barra en 772 y 704, y la 2.ª línea de 762 a 779), y los «D150», su cálculo con el CSS de `globals.css:551-567` (`.cta`, `.landing__strip`, `.feature__text` y `.landing__ctas` de móvil). La tarjeta mide 254 (1 + 160 + 10 + 24 + 2 + 2 × 21 + 14 + 1), y el `.feature__text` acaba 1 px por encima del borde de la tarjeta, por eso el hueco es 25 y no 24. **QA lo lee** al fondo en 390×844, con y sin invitado: el hueco es 25 ± 1 en los 2 casos (≥ 8 es lo que cierra el AC), la barra sigue en 772 y 704, y la captura se compara con la lámina. En 1440×900, las 3 tarjetas y el CTA, en el mismo sitio a ±1 px.
+
+**Lámina:** `docs/game/art/D150-portada-fondo-cta-390x844.png` (de `scripts/ux/portada-cta/lamina.py`; medidas en `scripts/ux/portada-cta/medidas.json`). Los 2 «antes» son las capturas de QA-136 tal cual (`o329-390x844-fondo-sin-invitado.png` y `-con-invitado.png`, DPR 2, con su sha256 en el JSON). Los 2 «después» son un montaje con sus píxeles, no una captura nueva: la franja sin la barra, subida 48 o 116 px, y la barra encima en su sitio. La 2.ª línea de «Mejora», que la barra tapa, se redibuja en Barlow 500 14, calibrada con la de «Combate» (error medio 0,95 de 255), y el pie de la tarjeta es el de «Combate», que mide lo mismo. **Control del montaje:** con las mismas piezas y el padding de hoy, el «antes» rehecho difiere de cada captura en 0,03 y 0,22 de media (de 255).
 
 ### 16.2 "Conectando" y "Desconectado"
 - **Conectando**: fondo `linear-gradient(#0F3F5C, #1A5F86)` (nunca negro), rosa de los vientos SVG de 64 px girando a 1 vuelta cada 2 s y "Izando velas…" en 16 px.

@@ -1,0 +1,80 @@
+{
+  "captures": {
+    "sin": {
+      "path": "o329-390x844-fondo-sin-invitado.png",
+      "sha256": "d2beda61cc364183ae6e64170afeb98931935b68574a557dfb3c83c24832b2bc"
+    },
+    "con": {
+      "path": "o329-390x844-fondo-con-invitado.png",
+      "sha256": "32ab962efbc6abab9a7afbdcf9110522940133d33132add98f2a0b18e38b883b"
+    }
+  },
+  "calibration": {
+    "combateLinea2MeanAbs": 0.952,
+    "dx": 0,
+    "baselineFromLineTop": 32
+  },
+  "control": {
+    "sin": {
+      "meanAbs": 0.028,
+      "pxOver24": 561,
+      "pxOver24Pct": 0.043
+    },
+    "con": {
+      "meanAbs": 0.217,
+      "pxOver24": 2690,
+      "pxOver24Pct": 0.204
+    },
+    "mejoraLinea2VisibleMeanAbs": 1.585
+  },
+  "frames": [
+    {
+      "frame": "ANTES solo «Zarpar» (prod)",
+      "ctasTop": 772,
+      "featureTextBottom": 795,
+      "gap": -23,
+      "glyphsBottom": 779,
+      "glyphGap": -7,
+      "stripPaddingBottom": 48,
+      "scrollHeight": 1750
+    },
+    {
+      "frame": "ANTES con «Jugar como invitado» (AUTH_BYPASS=1)",
+      "ctasTop": 704,
+      "featureTextBottom": 795,
+      "gap": -91,
+      "glyphsBottom": 779,
+      "glyphGap": -75,
+      "stripPaddingBottom": 48,
+      "scrollHeight": 1750
+    },
+    {
+      "frame": "DESPUÉS solo «Zarpar» (prod)",
+      "ctasTop": 772,
+      "featureTextBottom": 747,
+      "gap": 25,
+      "glyphsBottom": 731,
+      "glyphGap": 41,
+      "stripPaddingBottom": 96,
+      "scrollHeight": 1798
+    },
+    {
+      "frame": "DESPUÉS con «Jugar como invitado» (AUTH_BYPASS=1)",
+      "ctasTop": 704,
+      "featureTextBottom": 679,
+      "gap": 25,
+      "glyphsBottom": 663,
+      "glyphGap": 41,
+      "stripPaddingBottom": 164,
+      "scrollHeight": 1866
+    }
+  ],
+  "plate": {
+    "path": "D150-portada-fondo-cta-390x844.png",
+    "size": [
+      4368,
+      2318
+    ],
+    "sha256": "5510deaffc02fc667dd6e923ca001acb1cdc353c5f1995fe83c7dcf3a90abf43"
+  }
+}
