@@ -154,8 +154,12 @@ export function noteUnverifiedRounds(label: string, rounds: readonly { verdict: 
 // O-281 (b): las condiciones de una ronda que no dependen del ritmo de frames (la salvaguarda de (d), §5 de «Decisiones de
 // Jonattan del 2026-11-30» en BACKLOG): las intenciones, el estado del servidor (el ataque, y en AC-128 si repara) y la secuencia
 // de estados del HUD, que da el MutationObserver y no los frames. No están la latencia ni lo muestreado desde los 50 ms de la
-// pulsación (los cambios y el «fuera del estado final»): con un HUD que tarda más de 50 ms, caen a la vez que la latencia
-export const FRAME_FREE_CHECKS: readonly string[] = ['intenciones', 'servidor', 'reparando', 'sin reparar', 'secuencia'];
+// pulsación (los cambios y el «fuera del estado final»): con un HUD que tarda más de 50 ms, caen a la vez que la latencia.
+// O-338 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3) suma «selección», «panel» y «aviso»: se leen
+// del estado final, al acabar la ronda. La 2.ª Esc deselecciona en el manejador de la tecla (GameApp.tsx), la selección y el panel
+// salen del store y del DOM, y el aviso de AC-128 (c) es un rechazo del servidor (world.ts) que el cliente entrega al recibirlo
+// (game-client.ts). Δ, casco y objetivo son condiciones de que la ronda vale, no del juego, y quedan sin marcar
+export const FRAME_FREE_CHECKS: readonly string[] = ['intenciones', 'servidor', 'reparando', 'sin reparar', 'secuencia', 'selección', 'panel', 'aviso'];
 
 // La anotación de un test con sus rondas que caen en alguna de esas condiciones, todas en 1; null si no hay ninguna
 export function frameFreeFailNote(label: string, rounds: readonly { failed: readonly string[]; line: string }[]): Required<Note> | null {
@@ -170,4 +174,34 @@ export function noteFrameFreeFails(label: string, rounds: readonly { failed: rea
   if (!note) return;
   console.log(note.description);
   test.info().annotations.push(note);
+}
+
+// O-337 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3): una ronda corta por azar casi nunca lo es 3
+// veces seguidas, y una regresión que alarga los frames tras una pulsación sí. Así que una ronda se repite, hasta maxAttempts
+// intentos en total (GAP_ATTEMPTS en input-toggle.spec.ts), en 2 casos:
+// - el Δ entre pulsaciones se va de su tolerancia (GAP_CHECK): se repite como antes, sin juzgar sus otras condiciones, porque la
+//   ronda no probó lo que pide la letra (Δ es una condición de que la ronda vale, no del juego);
+// - no cae ninguna condición y tiene menos de minFrames frames.
+// Una FALLA (cualquier otra condición caída) no se repite: el test cae. Cuenta el último intento. `tries` da cada uno, para el log:
+// su motivo (`describe` lo puede detallar), «N frames» si fue corto, «FALLA (…)» u «OK»
+export const GAP_CHECK = 'Δ';
+export interface Attempt {
+  failed: string[];
+  frames: number;
+}
+export async function withAttempts<T extends Attempt>(
+  run: (attempt: number) => Promise<T>,
+  minFrames: number,
+  maxAttempts: number,
+  describe: (a: T) => string | undefined = () => undefined
+): Promise<{ last: T; verdict: RoundVerdict; tries: string[] }> {
+  const tries: string[] = [];
+  for (let attempt = 1; ; attempt++) {
+    const last = await run(attempt);
+    const gapOff = last.failed.includes(GAP_CHECK);
+    const verdict = roundVerdict(last.failed, last.frames, minFrames);
+    tries.push(describe(last) ?? (gapOff ? GAP_CHECK : verdict === ROUND_FAILED ? `${ROUND_FAILED} (${last.failed.join(', ')})` : verdict === ROUND_NOT_VERIFIED ? `${last.frames} frames` : ROUND_OK));
+    const retry = gapOff || verdict === ROUND_NOT_VERIFIED;
+    if (!retry || attempt >= maxAttempts) return { last, verdict, tries };
+  }
 }
