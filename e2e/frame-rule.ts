@@ -176,16 +176,20 @@ export function noteFrameFreeFails(label: string, rounds: readonly { failed: rea
   test.info().annotations.push(note);
 }
 
-// O-337 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3): una ronda corta por azar casi nunca lo es 3
-// veces seguidas, y una regresión que alarga los frames tras una pulsación sí. Así que una ronda se repite, hasta maxAttempts
-// intentos en total (GAP_ATTEMPTS en input-toggle.spec.ts), en 2 casos:
-// - el Δ entre pulsaciones se va de su tolerancia (GAP_CHECK): se repite como antes, sin juzgar sus otras condiciones, porque la
-//   ronda no probó lo que pide la letra (Δ es una condición de que la ronda vale, no del juego);
-// - no cae ninguna condición y tiene menos de minFrames frames.
-// Una FALLA (cualquier otra condición caída) no se repite: el test cae. Cuenta el último intento válido (con el Δ bien): si el
-// último tuvo el Δ caído, no es una ronda válida y no puede ser FALLA, así que cuenta el anterior válido; solo si ninguno lo fue,
-// FALLA por el Δ, como antes. `tries` da cada uno, para el log: su motivo (`describe` lo puede detallar), «N frames» si fue
-// corto, «FALLA (…)» u «OK»
+// O-337 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3), con la precisión sobre el #184 (QA-140,
+// §2 y §3 de su sección en BACKLOG, con el paso 1 que añadió producto): una ronda corta por azar casi nunca lo es 3 veces
+// seguidas, y una regresión que alarga los frames tras una pulsación sí. Así que una ronda tiene hasta maxAttempts intentos
+// (GAP_ATTEMPTS en input-toggle.spec.ts), repartidos entre el Δ y los frames, y cada intento se juzga en este orden:
+// 1. si cae una condición marcada (FRAME_FREE_CHECKS), FALLA aunque el Δ haya caído: el AC pide el mismo resultado de 80 a
+//    300 ms, y nada en el cliente ni en el servidor depende del Δ para las intenciones, el servidor o la secuencia;
+// 2. si cae el Δ entre pulsaciones (GAP_CHECK), el intento no mide: no se juzga más y se repite (Δ es una condición de que la
+//    ronda vale, no del juego);
+// 3. si cae otra condición, FALLA, tenga los frames que tenga (O-281 a: así I2 y E2 siguen en rojo con 700 ms por frame);
+// 4. con menos de minFrames frames, es corto y se repite;
+// 5. si no, OK.
+// Una FALLA no se repite: el test cae. Si ningún intento acaba en OK ni en FALLA, la ronda queda NO VERIFICADA, sin condiciones
+// caídas, también con el Δ caído en los 3 (antes de QA-140, FALLA por el Δ). `tries` da cada intento para el log: su medida
+// (`describe`: en el spec, el Δ real y los frames) y su estado («Δ fuera», «corto», «FALLA (…)» u «OK»)
 export const GAP_CHECK = 'Δ';
 export interface Attempt {
   failed: string[];
@@ -196,16 +200,18 @@ export async function withAttempts<T extends Attempt>(
   minFrames: number,
   maxAttempts: number,
   describe: (a: T) => string | undefined = () => undefined
-): Promise<{ last: T; verdict: RoundVerdict; tries: string[] }> {
+): Promise<{ last: T; verdict: RoundVerdict; failed: string[]; tries: string[] }> {
   const tries: string[] = [];
-  let valid: { last: T; verdict: RoundVerdict } | null = null;
   for (let attempt = 1; ; attempt++) {
     const last = await run(attempt);
     const gapOff = last.failed.includes(GAP_CHECK);
-    const verdict = roundVerdict(last.failed, last.frames, minFrames);
-    tries.push(describe(last) ?? (gapOff ? GAP_CHECK : verdict === ROUND_FAILED ? `${ROUND_FAILED} (${last.failed.join(', ')})` : verdict === ROUND_NOT_VERIFIED ? `${last.frames} frames` : ROUND_OK));
-    if (!gapOff) valid = { last, verdict };
-    const retry = gapOff || verdict === ROUND_NOT_VERIFIED;
-    if (!retry || attempt >= maxAttempts) return gapOff && valid ? { ...valid, tries } : { last, verdict, tries };
+    // Con el Δ caído solo se juzgan las marcadas (paso 1); con el Δ bien, todas
+    const judged = gapOff ? last.failed.filter((f) => FRAME_FREE_CHECKS.includes(f)) : last.failed;
+    const verdict = gapOff && !judged.length ? ROUND_NOT_VERIFIED : roundVerdict(judged, last.frames, minFrames);
+    const failed = verdict === ROUND_FAILED ? judged : [];
+    const status =
+      verdict === ROUND_FAILED ? `${ROUND_FAILED} (${failed.join(', ')})${gapOff ? ', con el Δ fuera' : ''}` : gapOff ? 'Δ fuera' : verdict === ROUND_NOT_VERIFIED ? 'corto' : ROUND_OK;
+    tries.push(`${describe(last) ?? `${last.frames} frames`} → ${status}`);
+    if (verdict !== ROUND_NOT_VERIFIED || attempt >= maxAttempts) return { last, verdict, failed, tries };
   }
 }
