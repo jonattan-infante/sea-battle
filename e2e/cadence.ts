@@ -110,6 +110,12 @@ export interface Note {
 export const notVerifiedNotes = (notes: Note[]): { text: string; inFrames: boolean }[] =>
   notes.filter((n) => n.type.startsWith('NO VERIFICAD')).map((n) => ({ text: n.description ?? n.type, inFrames: n.type === NOT_VERIFIED_MS }));
 
+// O-281 (b), con la salvaguarda de (d) (§5 de «Decisiones de Jonattan del 2026-11-30» en BACKLOG: «un rojo en una aserción que
+// no depende del ritmo de frames (una intención de más, un cruce en px² o la secuencia de estados) es un rojo de verdad aunque
+// la cadencia no pase la vara»): el test anota con este tipo cada aserción de esas que cae (e2e/frame-rule.ts,
+// frameFreeFailNote). Si no sale como se esperaba y lleva alguna, es rojo aunque la cadencia de todo el test no pase la vara
+export const FRAME_FREE_FAIL = 'FALLA que no depende de los frames';
+
 export type GpuVerdict = 'verde' | 'saltado' | typeof FRAMES_VERIFIED | typeof NOTE_NOT_VERIFIED | typeof CADENCE_NOT_VERIFIED | typeof TIMEOUT_RED | 'rojo' | 'rojo sin cadencia';
 export function gpuVerdict(status: string, expectedStatus: string, c: CadenceStats | null | undefined, notes: Note[] = []): GpuVerdict {
   if (status === expectedStatus) {
@@ -120,6 +126,7 @@ export function gpuVerdict(status: string, expectedStatus: string, c: CadenceSta
   }
   if (!c || !c.intervals) return 'rojo sin cadencia';
   if (passesCadence(c)) return 'rojo';
+  if (notes.some((n) => n.type === FRAME_FREE_FAIL)) return 'rojo';
   if (status === 'failed') return CADENCE_NOT_VERIFIED;
   return status === 'timedOut' ? TIMEOUT_RED : 'rojo';
 }
