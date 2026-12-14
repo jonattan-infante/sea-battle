@@ -6880,3 +6880,109 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 | **O-329** | La portada da la Fragata por el último barco | P3 | 1.4.x, en el siguiente PR que toque `page.tsx` |
 | **O-331** | AC-206 en móvil: el arrastre en 10 pasos y el barco bajo el dedo | P3 | 1.4.x, en el siguiente PR que toque `camera-options.spec.ts` |
 | **O-332** | La tienda en móvil habla de teclas | P3 | 1.4.x, con el texto y la lámina de `game-ux` antes |
+
+## O-321, O-332 y O-329 con los diseños de `game-ux` (D147, D148 y D149): AC-290 cerrado, sus cierres y O-326
+*Lo decide producto el 2026-12-13, a pregunta del lead, sobre ART-DIRECTION §11.6 (D147), «Texto táctil de la tienda (D148; O-332)» y §16.1 (D149), en `e93bb18` de la rama `docs/O-321-O-332-O-329-designs`. Producto ha visto las láminas `D147-placa-junto-al-hud-1440x900.png`, `D147-placa-junto-al-hud-estados.png` (con los recortes de 390×844 y 844×390) y `D148-tienda-pertrechos-tactil.png`, y ha leído `scripts/ux/placas/placas-medidas.json` y la propuesta de `game-ux` para AC-290, que es el «Texto propuesto» de §11.6. Las láminas las aprobó `game-ux`, con la delegación de Jonattan del 2026-12-13. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **AC-290 queda cerrado** con el texto de `game-ux` y 6 cambios (§1). O-321 sigue en P2, entra en la 1.4.1, y el PR de la versión lo espera.
+- **O-332 se cumple con D148:** «el botón de la munición» es lo que pedía la letra (§2).
+- **O-329 se cumple con D149** (§3).
+- **Van 2 PR de dev:** uno solo para O-321, y otro con O-332 y O-329 juntos (§4).
+- **O-326 no necesita excepción:** es operación, como `METRICS` (§5).
+
+### 1. AC-290
+
+**Se acepta la propuesta con 6 cambios.** Esto es lo que producto ha comparado con lo que pidió:
+
+| Lo que pidió producto (`:5805` y `:6381`) | Lo que trae la propuesta | Veredicto |
+|---|---|---|
+| Que la relación, el nombre y la vida sigan a la vista, y el poder activo | «Se ve entera», con las 4 cosas | Cumple |
+| Que nada se cruce con el HUD ni con otra placa | AD-32 y AC-76 en cada frame, y en (b), 0 placas a < 7 px de un bloque y 0 solapes | Cumple |
+| 0 lecturas ocultas en la partida dirigida, contando todos los bloques | 0 lecturas ocultas **cuando hay sitio**. Las ocultas sin esa condición solo van al log | **Cumple a medias.** La condición es correcta, porque el diseño no puede dar 0 sin ella: quedan los huecos entre botones (§11.6, «Medidas»). Pero sin una cota para las ocultas sin condición, AC-290 deja de medir lo que ve el jugador. Ver el cambio 2 |
+
+**Los 6 cambios:**
+1. **Una placa cuenta como «oculta» si lo está en 2 lecturas seguidas.** §11.6 la oculta hasta 100 ms cada vez que cambia de sitio, y con una lectura cada 200 ms, (b) la pillaría en medio: un rojo sin fallo.
+2. **(b2): las ocultas sin condición, ≤ 2 % de las lecturas de cada tamaño.** Hoy son el 37 % en escritorio y el 48 % en móvil (302 de 811 y 401 de 835 en `b2ffab7`). El modelo da 0 en la ventana de la partida, y 12 de 38 210 posiciones (un 0,03 %) con la rejilla corrida 2 px. El 2 % deja unas 60 veces el modelo de margen y queda entre 18 y 24 veces por debajo de hoy. **Si (b1) pasa y (b2) no,** el modelo no describe el juego: vuelve a `game-ux` y a producto, y AC-290 no se aprueba.
+3. **(b3): la placa está donde dice su `data-plate-side`,** a ±4 px. La propuesta solo lo comprueba en 3 capturas (c), y (a) prueba la elección del sitio, no `anchor()`, que es quien coloca la placa.
+4. **(a) también en N2** para (1), (2) y (4). El AC habla de los 3 niveles de zoom. (3) sigue solo en N1 y N3, porque el modelo no tiene N2.
+5. **2 mutantes más en (a),** el costado de fuera antes que el del centro y sin la vuelta abajo, **y un control en (b):** con la elección siempre abajo, como en la 1.4.0, (b1) y (b2) caen en los 3 tamaños. Es la regla de H-09 (`:17`): el e2e tiene que demostrar que ve el defecto.
+6. **(b4) mira todas las placas, también la propia.** Es la guarda de AD-32 y de AC-76, y D147 también mueve la propia en la vista libre.
+
+**El ±0,5 de (a)(3) es una cota del código del juego frente al modelo, no de lo que ve el jugador.** Lo que ve el jugador lo miden (b) y (c).
+- **Vale solo si las 4 cajas salen de las funciones del juego** que usa `position()`. Si el test copia la geometría, (3) compara 2 copias del modelo y no añade nada a (1) y (2).
+- **Si no cuadra, la tolerancia no se abre.** dev y `game-ux` buscan cuál de los 2 se equivoca. Si es el modelo, `game-ux` corrige `placas-medidas.json` y la tabla de §11.6 en el mismo PR. Si alguna cifra de «Con D147, al entrar» sube más de 1 punto, vuelve a producto, porque es la cifra con la que se aceptó el diseño.
+
+**La regla de `:5825` se queda, y pasa a la 1.4.1:** si QA encuentra, en la regresión o en las capturas de la 1.4.1, un objetivo seleccionado con la placa oculta y sin su panel, fuera de un modal, O-321 sube a P1 y frena la 1.4.1. D147 no la cambia (§11.6, «Casos límite»).
+
+**Se suma otra regla:** D147 toca la colocación de todas las placas en cada frame, y AD-32 y AC-76 están en prod. **Si el PR rompe cualquiera de los 2, no se fusiona aunque el resto de AC-290 pase.** Sería una regresión, no un matiz de un P2. De AD-32 solo cambia la línea de la captura `under` (§11.6, «Para dev»), y su recorrido sigue dando 0 cruces y ≥ 8 px en cada paso.
+
+**Una alarma, fijada antes de medir:** si en (b) alguna placa cambia de sitio más de 4 veces en 10 s, vuelve a producto con el log antes del APROBADO. La histéresis debería impedirlo. Si pasa, la placa salta de un sitio a otro, y eso no lo mide ninguna otra cota.
+
+**El rendimiento:** D147 suma trabajo a 10 Hz (§11.6, «Lo que cuesta»). AD-20 tiene que dar 0 commits de React, y `test:perf` tiene que pasar con los mismos presupuestos. **Un dato para O-333, sin decidir nada:** si alguna medida de O-333 se hace en una rama que ya tiene O-321, se dice.
+
+**Dónde corre (b):** QA lo corre entero, 110 s por tamaño, sobre el candidato. Si dev lo mete en la CI, cada tamaño va en su propio test y en ≤ 50 % de su tope (la regla de las partes nuevas, `:6211`).
+
+**Severidad y plazo: P2, en la 1.4.1.** Las razones de `:5813` no cambian. **El PR de la versión espera a O-321.** Si sigue rechazado después de 2 pasadas de QA, vuelve a producto, que decide si la 1.4.1 sale sin él. En ese caso, la línea de «Límites conocidos» de la 1.4.0 se mantiene.
+
+**El texto final:**
+
+- **AC-290 — Junto al HUD, la placa de un barco cambia de sitio en vez de esconderse** (**P2, 1.4.1;** O-321, D147) — Dado un barco ajeno vivo con el centro del casco fuera de todo bloque del HUD, sin ningún modal abierto, en 1440×900, 390×844 y 844×390 y en los 3 niveles de zoom, cuando su placa en el sitio de siempre (debajo del casco, ART-DIRECTION §11.1) queda a < 8 px de un bloque (§11.4), entonces la placa se ve entera, con su relación, su nombre, su vida y, si lo tiene, su poder activo, pegada al barco, en el primer sitio de D147 que quede a ≥ 16 px de todo bloque y dentro de la pantalla: el costado hacia el centro de la pantalla, el otro costado o encima del aparejo (§11.6). Solo se oculta si no cabe en ninguno. En ningún frame una placa visible queda a < 8 px de un bloque (AD-32) ni se solapa con otra (AC-76). **Verificación:**
+  - **(a) Jest, sin navegador.** La elección del sitio es una función pura exportada de `overlays.ts`, y las 4 cajas salen de las funciones del juego que usa `position()`, no de una copia en el test. Las entradas son las cajas del HUD de los 3 tamaños, los barcos y los rumbos de `scripts/ux/placas/geometria.py`, copiados a un fixture: el centro del casco en su rejilla de 4 px, 12 rumbos, y la placa de NPC (35 px), la de jugador (35) y la de jugador con un poder (49). (1) En N1, N2 y N3, en toda posición en la que alguno de los 4 sitios cabe a ≥ 16 px, devuelve el primero según el orden. (2) En N1, N2 y N3, donde no cabe ninguno, devuelve «oculta». (3) En N1 y N3, las 2 cifras de cada combinación, al entrar (16 px) y al quedarse (8 px), cuadran con `placas-medidas.json` a ±0,5 puntos. (4) La histéresis: una placa en un costado a 10 px se queda, a 6 px se mueve, y vuelve abajo cuando abajo queda a ≥ 16 px, aunque el costado siga libre. **Caen 5 mutantes, cada uno por aserción:** arriba antes que los costados; el costado de fuera antes que el del centro; sin la condición de que quepa en la pantalla; 8 px para entrar en vez de 16; y sin la vuelta abajo.
+  - **(b) e2e con la partida dirigida de dev-flaky** (`zz-dirigida.spec.ts`, que pasa a `e2e/` con los 3 tamaños; en 844×390, el punto es (200, 296)). Dura 110 s por tamaño, con una lectura cada 200 ms. Una placa está «oculta por el HUD» si lleva `is-hud` en esa lectura y en la anterior. El test calcula los 4 sitios con la caja medida de la placa, `sb_pick`, `socket_label` y `projectInto`, y cuenta todos los bloques, no solo los de la 1.4. (b1) **0 lecturas** de una placa ajena viva, con el centro del casco fuera de todo bloque, oculta por el HUD cuando, en esa lectura y en la anterior, alguno de los 4 sitios cabe a ≥ 17 px (16 + 1 de redondeo) de todo bloque y dentro de la pantalla. (b2) Las lecturas de esas placas ocultas por el HUD, sin más condición, son **≤ 2 % de las de cada tamaño**. (b3) Cada placa visible y no compacta (`is-compact`) con `data-plate-side` distinto de `below` está en la caja de ese sitio que calcula el test: a ±4 px en x, y en y a ±4 px de uno de sus pasos (0, −18 o −36). (b4) En las mismas lecturas, y en todas las placas, también la propia: 0 visibles a < 7 px de un bloque y 0 solapes entre visibles. **Control:** con la elección del sitio siempre abajo, como en la 1.4.0, (b1) y (b2) caen en los 3 tamaños. Al log, como dato: las placas ocultas en una sola lectura, el sitio de cada placa y los cambios de sitio por placa y minuto.
+  - **(c) Capturas frente a las láminas D147,** en los 3 tamaños y de la misma partida, cada una con un barco que tenga la placa en un costado. QA mira que esté pegada al barco, en el costado que manda §11.6 para esa posición, con el borde de abajo a la altura del centro del casco (±4 px) y a ≥ 16 px del HUD.
+
+**Para el CHANGELOG de la 1.4.1** (cuando se acepte, sustituye a la línea de O-321 de «Límites conocidos»): «La etiqueta de un barco ya no se esconde cuando los botones tapan su sitio: se pasa a un costado del barco o encima de él. Solo se esconde si el barco queda casi debajo de los botones o pegado al borde de la pantalla».
+
+### 2. O-332: se cumple con D148
+**La letra de `:6659` pide «**Viento**, **Pólvora** y el de la munición».** Ya decía «el de la munición», sin nombre y sin negrita, y D148 escribe «el botón de la munición»: es eso mismo.
+- **El nombre de la bala cargada no vale:** sería falso tras un toque (D148, «Descartados»).
+- **«Cada toque cambia de bala» suma algo útil:** dice qué hace el botón.
+- **Una precisión de la letra:** «con puntero táctil» pasa a ser «con el HUD táctil». El texto sigue la misma media query que enseña los 3 botones (D148, «Reglas»), así que nombra los controles que hay en pantalla. En 390×844 y 844×390 da lo mismo. En una ventana de escritorio estrecha, con ratón, nombra los botones que se ven, que es lo que se buscaba.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-332** | **P3, 1.4.1** | dev, en el PR de textos (§4); QA, con una lectura corta | (1) **PT-14 entera** (ART-DIRECTION, «Pertrechos (1.4)», «Reglas verificables»). En 1440×900, los 2 rótulos de escritorio, literales. En 390×844 y 844×390, los táctiles, literales, sin ninguna tecla (`/\b[1-4]\b/` no casa) y con los 2 `<b>` de Poderes iguales a `PW_SHORT.wind` y `PW_SHORT.powder`. Los altos de `.pw-section`: Munición especial ≤ 41 px en 390×844 y ≤ 21 en 844×390, y Poderes ≤ 21 en los 3 tamaños. (2) El e2e lo lee en los 3 tamaños y cae con el texto de la 1.4.0 en táctil, que es su control. (3) QA compara 390×844 y 844×390 con la lámina H (D148), y 1440×900 con la E (D142), que no cambia. (4) La CI sale en verde a la primera |
+
+**Sustituye a «en el siguiente PR que toque `Shop.tsx`»:** la 1.4.1 recoge la lista de la 1.4.x, y ese PR podría no llegar.
+
+### 3. O-329: se cumple con D149
+**`game-ux` confirma el texto de `:6399`** (ART-DIRECTION §16.1, D149). No lleva lámina, porque solo cambia el texto.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-329** | **P3, 1.4.1** | dev, en el PR de textos (§4); QA, con una lectura corta | (1) En 1440×900 y en 390×844, la tarjeta «Mejora» de la portada dice, literal: «Invierte el botín en cañones, casco y velas, y pasa de la Balandra al Navío de línea.». (2) Cabe en 2 líneas: el alto de su `.feature__text` es el de «Navega», ±1 px, en los 2 tamaños. (3) De lo que toca O-329, solo cambia esa cadena de `src/app/page.tsx`. QA lo lee en la portada, lo mide con `getBoundingClientRect` y adjunta una captura de cada tamaño |
+
+**Sustituye a «en el siguiente PR que toque `page.tsx`»,** por la misma razón que en O-332.
+
+### 4. Los PR de dev: O-321 va solo, y O-332 va con O-329
+
+| Opción | PR | A favor | En contra |
+|---|---|---|---|
+| A. Los 3 juntos | 1 | 1 CI y 1 pasada de QA | O-321 es el único con riesgo y con QA pesado (e2e de 3 × 110 s y capturas). Si se rechaza, retiene 2 textos ya listos |
+| **B. O-321 solo; O-332 y O-329 juntos (recomendada)** | 2 | El riesgo queda aislado, y los textos se cierran con una lectura corta y 1 e2e | 1 CI más |
+| C. Uno por ítem | 3 | El máximo aislamiento | Una CI y una pasada de QA solo para cambiar 1 línea de la portada |
+
+- **No comparten archivos:** O-321 toca `overlays.ts`, AD-32 y el e2e nuevo; los textos tocan `Shop.tsx`, su CSS y `page.tsx`.
+- **No hay orden obligado entre los 2.** El de textos puede ir primero.
+- **O-329 no va con O-321:** su cierre no necesita nada de O-321, y esperaría por él.
+
+### 5. O-326 y la regla de «lo que sale a prod sale visible» (`:16`)
+**No necesita excepción.** El precedente es de producto, del 2026-11-07, con el inventario de AC-210 (e) (`:1958`): `METRICS` «es operación», y las variables `RAILWAY_*` son «infraestructura, sin función para el jugador». Ninguno fue una excepción. La regla de Jonattan habla de lo que se hace para el jugador y queda latente, y O-326 cumple las 2 condiciones contrarias:
+- **no es una función para el jugador:** es una cifra para quien vigila el servidor;
+- **no está latente:** sale encendido, sin interruptor, y lo ve quien lee `/healthz`, que es a quien va dirigido.
+
+**Lo que sí se hace, aunque no sea una excepción:**
+- **El lead lo dice en 1 línea, en «qué cambia», antes del botón:** «`/healthz` cuenta cuántas veces el servidor no pudo cargar el progreso de un jugador porque la fila guardada no era válida. Es solo un número, sin datos de ningún jugador, y es público, como el resto de `/healthz`».
+- **El PR de la versión 1.4.1 lista lo que un jugador no ve,** con su motivo, como hizo AC-210 (e): O-326 por operación, y O-281, O-306, O-328, O-331 y O-334 porque son pruebas y CI, que no van en el juego que descarga el jugador. **Si aparece cualquier otra cosa, es una excepción nueva y va a Jonattan.**
+- **La 1.4.1 sí sale visible:** O-321, O-332 y O-329 se ven con los valores por defecto.
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambian estas filas de la tabla de «E21, CERRADA».*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | AC-290, cerrado (§1) | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
+| **O-332** | PT-14 con D148 (§2) | P3 | 1.4.1, en el PR de textos |
+| **O-329** | El texto de D149 (§3) | P3 | 1.4.1, en el PR de textos |
+| **O-326** | El contador de `/healthz`, sin excepción (§5) | P2 | 1.4.1 |
