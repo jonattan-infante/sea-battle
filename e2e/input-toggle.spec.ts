@@ -9,12 +9,14 @@
 // O-281 (QA-101 §9): cada ronda sale OK, FALLA o NO VERIFICADA (e2e/frame-rule.ts, roundVerdict). Con menos de MIN_FRAMES
 // frames en su ventana, el muestreo por frame no dice nada y la ronda es NO VERIFICADA (anotada, O-312 ii), pero sus condiciones
 // funcionales se siguen asertando: el test cae solo si alguna cae. Las que no dependen del ritmo de frames (FRAME_FREE_CHECKS:
-// las intenciones, el servidor y la secuencia de estados) se anotan al caer, y el veredicto de (d) las da como rojo aunque la
-// cadencia no pase la vara. E2E_MIN_FRAME_MS frena los frames de la página para comprobarlo (e2e/helpers.ts, slowFrames)
+// las intenciones, el servidor, la secuencia de estados y, desde O-338, la selección, el panel y el aviso) se anotan al caer, y
+// el veredicto de (d) las da como rojo aunque la cadencia no pase la vara. O-337: una ronda corta sin ninguna condición caída se
+// repite, hasta GAP_ATTEMPTS intentos en total, como la del Δ, y solo queda NO VERIFICADA si el último también es corto; una
+// FALLA no se repite (attempts). E2E_MIN_FRAME_MS frena los frames de la página para comprobarlo (e2e/helpers.ts, slowFrames)
 import { expect, Page } from '@playwright/test';
 import { CANNON_LEVELS, SHIP_CLASSES } from '../src/game/constants';
 import { ScenarioName, TARGET_FAN, TARGETS_POINT } from '../server/scenarios';
-import { failedChecks, noteFrameFreeFails, noteUnverifiedRounds, RoundVerdict, roundVerdict } from './frame-rule';
+import { failedChecks, GAP_CHECK, noteFrameFreeFails, noteUnverifiedRounds, RoundVerdict, withAttempts } from './frame-rule';
 import { clerkSettled, DebugShip, enterGame, hud, me, MIN_FRAME_MS, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { frames, intents, Net, sailTo } from './net';
 import { installNetDelay, setNetDelay } from './net-delay';
@@ -29,7 +31,8 @@ const HUD_MS = 50;
 const SAMPLE_MS = 500;
 const MIN_FRAMES = 10; // en 500 ms: por debajo, el muestreo por frame no diría nada y la ronda es NO VERIFICADA (O-281)
 // El Δ real entre las dos pulsaciones, medido en la página, es el pedido ± 40 ms. Si la máquina lo estira, la ronda se
-// repite (hasta 3 veces): es una condición de la prueba, no del juego
+// repite (hasta 3 intentos): es una condición de la prueba, no del juego. O-337: los mismos 3 intentos repiten también una
+// ronda corta (< MIN_FRAMES) sin ninguna condición caída (attempts)
 const GAP_TOLERANCE_MS = 40;
 const GAP_ATTEMPTS = 3;
 
@@ -214,6 +217,7 @@ interface Result {
   frames: number; // en la ventana de 500 ms
   verdict: RoundVerdict;
   failed: string[]; // las condiciones funcionales que caen
+  tries: string[]; // O-337: cada intento de la ronda
 }
 
 // Dos pulsaciones separadas `gap` ms (`press(0)` y `press(1)`); espera a que todo se asiente y mide intenciones,
@@ -271,18 +275,25 @@ async function doublePress(
 
 type Run = Awaited<ReturnType<typeof doublePress>>;
 
-async function withGap<T extends { r: Run }>(gap: number, round: () => Promise<T>): Promise<T & { attempts: number }> {
-  let out = await round();
-  let attempts = 1;
-  while (Math.abs(out.r.realGap - gap) > GAP_TOLERANCE_MS && attempts < GAP_ATTEMPTS) {
-    out = await round();
-    attempts++;
-  }
-  return { ...out, attempts };
+// O-337 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3): una ronda con sus intentos
+// (e2e/frame-rule.ts, withAttempts). Cada intento corre la ronda (round) y juzga todas sus condiciones (checks). Se repite, hasta
+// GAP_ATTEMPTS en total, si el Δ se va de su tolerancia (como antes, sin juzgar el resto: la ronda no valía) o si es corta
+// (< MIN_FRAMES) sin ninguna condición caída. Una FALLA no se repite. Cuenta el último intento, y `tries` da cada uno
+async function attempts<T extends object>(round: () => Promise<T>, checks: (out: T) => Record<string, boolean>, framesOf: (out: T) => number, gapOf?: (out: T) => string) {
+  const r = await withAttempts(
+    async () => {
+      const out = await round();
+      return { out, failed: failedChecks(checks(out)), frames: framesOf(out) };
+    },
+    MIN_FRAMES,
+    GAP_ATTEMPTS,
+    (a) => (a.failed.includes(GAP_CHECK) && gapOf ? `Δ real ${gapOf(a.out)}` : undefined)
+  );
+  return { ...r.last.out, frames: r.last.frames, failed: r.last.failed, verdict: r.verdict, tries: r.tries };
 }
 
 const gapOk = (r: Run, gap: number) => Math.abs(r.realGap - gap) <= GAP_TOLERANCE_MS;
-const fmtTries = (attempts: number) => (attempts > 1 ? ` · ${attempts} intentos` : '');
+const fmtTries = (tries: string[]) => (tries.length > 1 ? ` · ${tries.length} intentos: ${tries.join(', ')}` : '');
 
 // Lo común a los tres casos: latencia ≤ 50 ms, la secuencia exacta de estados y el muestreo por frame (ningún cambio tras los
 // primeros 50 ms y siempre el estado final). Los frames de la ventana no son una condición: con menos de MIN_FRAMES, la ronda
@@ -296,18 +307,13 @@ function hudChecks(r: Run, expected: string[], latencies = r.latencies): Record<
   };
 }
 
-// El veredicto de la ronda (O-281): las condiciones que caen y, si no cae ninguna, OK o NO VERIFICADA según sus frames
-function judge(checks: Record<string, boolean>, frames: number): { frames: number; verdict: RoundVerdict; failed: string[] } {
-  const failed = failedChecks(checks);
-  return { frames, verdict: roundVerdict(failed, frames, MIN_FRAMES), failed };
-}
-
 const fmtLat = (l: (number | null)[]) => l.map((v) => (v === null ? 'nunca' : `${v.toFixed(0)} ms`)).join(' / ');
 const fmtHud = (r: Run, latencies = r.latencies) =>
   `${fmtLat(latencies)} · estados ${JSON.stringify(r.sequence)} · ${r.frames} frames en 500 ms, ${r.changes} cambios tras 50 ms${r.off.length ? ` (${[...new Set(r.off)].join(',')})` : ''}`;
 const fmtVerdict = (r: { verdict: RoundVerdict; failed: string[] }) => (r.failed.length ? `${r.verdict} (${r.failed.join(', ')})` : r.verdict);
-// Lo que va a la anotación de una ronda NO VERIFICADA
-const fmtRound = (r: { delay: number; gap: number; frames: number }) => `retardo ${r.delay} ms, Δ ${r.gap} ms: ${r.frames} frames`;
+// Lo que va a la anotación de una ronda NO VERIFICADA, con sus intentos (O-337)
+const fmtRound = (r: { delay: number; gap?: number; frames: number; tries: string[] }) =>
+  `retardo ${r.delay} ms${r.gap === undefined ? '' : `, Δ ${r.gap} ms`}: ${r.frames} frames${r.tries.length > 1 ? ` (intentos: ${r.tries.join(', ')})` : ''}`;
 
 function report(label: string, results: Result[], targets: string) {
   console.log(`${label} · ${targets}\n${results.map((r) => `  retardo ${r.delay} ms · Δ ${r.gap} (real ${r.realGap.toFixed(0)}) ms → ${r.intents} · servidor: ${r.server ?? 'sin ataque'} · HUD ${r.hud} · ${fmtVerdict(r)}`).join('\n')}`);
@@ -335,23 +341,24 @@ test.describe('Doble pulsación con el estado del servidor en camino', () => {
     for (const delay of DELAYS) {
       await setNetDelay(page, delay);
       for (const gap of GAPS) {
-        const { r, target, after, attempts } = await withGap(gap, async () => {
-          await resetAttack(page);
-          const target = await targets.next();
-          const r = await doublePress(page, net, myId, () => page.keyboard.press('Space'), gap, expected);
-          return { r, target, after: await targets.after() };
-        });
-        const round = judge(
-          {
-            Δ: gapOk(r, gap),
+        const { r, target, after, frames, verdict, failed, tries } = await attempts(
+          async () => {
+            await resetAttack(page);
+            const target = await targets.next();
+            const r = await doublePress(page, net, myId, () => page.keyboard.press('Space'), gap, expected);
+            return { r, target, after: await targets.after() };
+          },
+          ({ r, target, after }) => ({
+            [GAP_CHECK]: gapOk(r, gap),
             intenciones: JSON.stringify(r.raw) === JSON.stringify([{ name: 'attack', data: { targetId: target.id } }, { name: 'cancelAttack' }]),
             servidor: r.server === null,
             ...hudChecks(r, expected),
             objetivo: after.startsWith('alive')
-          },
-          r.frames
+          }),
+          ({ r }) => r.frames,
+          ({ r }) => `${r.realGap.toFixed(0)} ms`
         );
-        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: r.server, hud: `${fmtHud(r)} · objetivo ${after}${fmtTries(attempts)}`, ...round });
+        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: r.server, hud: `${fmtHud(r)} · objetivo ${after}${fmtTries(tries)}`, frames, verdict, failed, tries });
         expect.soft((await hud(page)).selectedId, `selección tras Δ ${gap} y retardo ${delay}`).toBe(target.id);
       }
     }
@@ -376,31 +383,31 @@ test.describe('Doble pulsación con el estado del servidor en camino', () => {
     for (const delay of DELAYS) {
       await setNetDelay(page, delay);
       for (const gap of GAPS) {
-        const { r, selected, panel, after, attempts } = await withGap(gap, async () => {
-          // Objetivo seleccionado y atacado con Espacio, confirmado por el servidor y "a tiro" en el HUD
-          await resetAttack(page);
-          const target = await targets.next();
-          await page.keyboard.press('Space');
-          await waitFor(() => me(page), (s) => !!s && s.targetId === target.id, 5000, 50);
-          await page.waitForTimeout(2 * delay + 300);
-          await expect(page.getByTestId('action-state')).toHaveAttribute('data-state', 'firing');
-          const r = await doublePress(page, net, myId, () => page.keyboard.press('Escape'), gap, expected);
-          return { r, selected: (await hud(page)).selectedId, panel: await page.getByTestId('target-frame').count(), after: await targets.after() };
-        });
-        const latency = r.latencies.slice(0, 1);
-        const round = judge(
-          {
-            Δ: gapOk(r, gap),
+        const { r, selected, after, frames, verdict, failed, tries } = await attempts(
+          async () => {
+            // Objetivo seleccionado y atacado con Espacio, confirmado por el servidor y "a tiro" en el HUD
+            await resetAttack(page);
+            const target = await targets.next();
+            await page.keyboard.press('Space');
+            await waitFor(() => me(page), (s) => !!s && s.targetId === target.id, 5000, 50);
+            await page.waitForTimeout(2 * delay + 300);
+            await expect(page.getByTestId('action-state')).toHaveAttribute('data-state', 'firing');
+            const r = await doublePress(page, net, myId, () => page.keyboard.press('Escape'), gap, expected);
+            return { r, selected: (await hud(page)).selectedId, panel: await page.getByTestId('target-frame').count(), after: await targets.after() };
+          },
+          ({ r, selected, panel, after }) => ({
+            [GAP_CHECK]: gapOk(r, gap),
             intenciones: JSON.stringify(r.intents) === JSON.stringify(['cancelAttack']),
             servidor: r.server === null,
             selección: selected === null,
             panel: panel === 0,
-            ...hudChecks(r, expected, latency),
+            ...hudChecks(r, expected, r.latencies.slice(0, 1)),
             objetivo: after.startsWith('alive')
-          },
-          r.frames
+          }),
+          ({ r }) => r.frames,
+          ({ r }) => `${r.realGap.toFixed(0)} ms`
         );
-        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: r.server, hud: `${fmtHud(r, latency)} · selección ${selected ?? 'ninguna'} · objetivo ${after}${fmtTries(attempts)}`, ...round });
+        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: r.server, hud: `${fmtHud(r, r.latencies.slice(0, 1))} · selección ${selected ?? 'ninguna'} · objetivo ${after}${fmtTries(tries)}`, frames, verdict, failed, tries });
       }
     }
     await setNetDelay(page, 0);
@@ -457,47 +464,61 @@ test.describe('Doble pulsación con el estado del servidor en camino', () => {
     const lines: string[] = [];
     const fails: string[] = [];
     const rounds: { verdict: RoundVerdict; failed: string[]; line: string }[] = [];
+    const NOTICE = 'El casco ya está intacto';
+    const toastsText = async () => (await page.getByTestId('toasts').textContent()) ?? '';
     for (const delay of DELAYS) {
       await setNetDelay(page, delay);
-      // Objetivo seleccionado y atacado con Espacio, confirmado por el servidor y "a tiro" en el HUD
-      await resetAttack(page);
-      const target = await targets.next();
-      await page.keyboard.press('Space');
-      await waitFor(() => me(page), (s) => !!s && s.targetId === target.id, 5000, 50);
-      await page.waitForTimeout(2 * delay + 300);
-      await expect(actionState(page)).toHaveAttribute('data-state', 'firing');
-      const hull = await hullRatio(page);
-      const t0 = (await marks(page)).now;
-      net.reset();
-      await page.keyboard.press('KeyR');
-      await page.waitForTimeout(Math.max(2 * delay + 900, SAMPLE_MS + 200));
-      const m = await marks(page);
-      const from = m.input.find((i) => i.t >= t0 && i.code === 'KeyR' && !i.repeat)?.t ?? t0;
-      // Desde la pulsación, sin descontar los primeros 50 ms: ningún frame fuera de "firing"
-      const window500 = m.frames.filter((f) => f.t >= from && f.t <= from + SAMPLE_MS);
-      const off = window500.filter((f) => f.s !== 'firing').map((f) => f.s);
-      const sequence = m.action.filter((a) => a.t >= t0).map((a) => a.s);
-      const raw = intents(net);
-      const server = serverTarget(net, myId, target.id);
-      const repairing = serverRepairing(net, myId, false);
-      const toasts = (await page.getByTestId('toasts').textContent()) ?? '';
-      const after = await targets.after();
-      const round = judge(
-        {
-          'casco intacto': hull === 1,
-          intenciones: JSON.stringify(raw) === JSON.stringify([{ name: 'repair', data: { on: true } }]),
-          servidor: server === target.id,
-          'sin reparar': !repairing,
-          'fuera de "firing"': off.length === 0,
-          secuencia: sequence.length === 0,
-          aviso: toasts.includes('El casco ya está intacto'),
-          objetivo: after.startsWith('alive')
+      const round = await attempts(
+        async () => {
+          await resetAttack(page);
+          const target = await targets.next();
+          // O-338: el aviso se lee al acabar el intento, así que antes no puede quedar el de la ronda o el intento anterior: dura
+          // TOAST_MS (3,5 s, hud-store.ts), y uno con el mismo texto no se apila, renueva el visible. Se espera aquí, sin ataque,
+          // para que la ronda siga disparando como mucho 1 andanada
+          await expect.poll(toastsText, { message: 'AC-128 (c): sin el aviso anterior antes de la ronda', timeout: 10_000, intervals: [100] }).not.toContain(NOTICE);
+          // Objetivo seleccionado y atacado con Espacio, confirmado por el servidor y "a tiro" en el HUD
+          await page.keyboard.press('Space');
+          await waitFor(() => me(page), (s) => !!s && s.targetId === target.id, 5000, 50);
+          await page.waitForTimeout(2 * delay + 300);
+          await expect(actionState(page)).toHaveAttribute('data-state', 'firing');
+          const hull = await hullRatio(page);
+          const t0 = (await marks(page)).now;
+          net.reset();
+          await page.keyboard.press('KeyR');
+          await page.waitForTimeout(Math.max(2 * delay + 900, SAMPLE_MS + 200));
+          const m = await marks(page);
+          const from = m.input.find((i) => i.t >= t0 && i.code === 'KeyR' && !i.repeat)?.t ?? t0;
+          // Desde la pulsación, sin descontar los primeros 50 ms: ningún frame fuera de "firing"
+          const window500 = m.frames.filter((f) => f.t >= from && f.t <= from + SAMPLE_MS);
+          return {
+            target,
+            hull,
+            window500,
+            off: window500.filter((f) => f.s !== 'firing').map((f) => f.s),
+            sequence: m.action.filter((a) => a.t >= t0).map((a) => a.s),
+            raw: intents(net),
+            server: serverTarget(net, myId, target.id),
+            repairing: serverRepairing(net, myId, false),
+            toasts: await toastsText(),
+            after: await targets.after()
+          };
         },
-        window500.length
+        (o) => ({
+          'casco intacto': o.hull === 1,
+          intenciones: JSON.stringify(o.raw) === JSON.stringify([{ name: 'repair', data: { on: true } }]),
+          servidor: o.server === o.target.id,
+          'sin reparar': !o.repairing,
+          'fuera de "firing"': o.off.length === 0,
+          secuencia: o.sequence.length === 0,
+          aviso: o.toasts.includes(NOTICE),
+          objetivo: o.after.startsWith('alive')
+        }),
+        (o) => o.window500.length
       );
-      const line = `retardo ${delay} ms · casco ${(hull * 100).toFixed(0)} % → ${JSON.stringify(raw)} · servidor: ${server ?? 'sin ataque'}, ${repairing ? 'reparando' : 'sin reparar'} · HUD estados ${JSON.stringify(sequence)} · ${window500.length} frames en 500 ms${off.length ? `, fuera de "firing": ${[...new Set(off)].join(',')}` : ', todos "firing"'} · aviso ${JSON.stringify(toasts)} · objetivo ${after} · ${fmtVerdict(round)}`;
+      const { hull, raw, server, repairing, sequence, window500, off, toasts, after } = round;
+      const line = `retardo ${delay} ms · casco ${(hull * 100).toFixed(0)} % → ${JSON.stringify(raw)} · servidor: ${server ?? 'sin ataque'}, ${repairing ? 'reparando' : 'sin reparar'} · HUD estados ${JSON.stringify(sequence)} · ${window500.length} frames en 500 ms${off.length ? `, fuera de "firing": ${[...new Set(off)].join(',')}` : ', todos "firing"'} · aviso ${JSON.stringify(toasts)} · objetivo ${after}${fmtTries(round.tries)} · ${fmtVerdict(round)}`;
       lines.push(`  ${line}`);
-      rounds.push({ verdict: round.verdict, failed: round.failed, line: `retardo ${delay} ms: ${round.frames} frames` });
+      rounds.push({ verdict: round.verdict, failed: round.failed, line: fmtRound({ delay, frames: round.frames, tries: round.tries }) });
       if (round.failed.length) fails.push(line);
     }
     await setNetDelay(page, 0);
@@ -532,25 +553,26 @@ test.describe('Doble toque en Atacar @mobile', () => {
     for (const delay of DELAYS) {
       await setNetDelay(page, delay);
       for (const gap of GAPS) {
-        const { r, target, after, attempts } = await withGap(gap, async () => {
-          await resetAttack(page);
-          const target = await targets.next();
-          const box = (await btn.boundingBox())!;
-          const tap = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-          const r = await doublePress(page, net, myId, tap, gap, expected);
-          return { r, target, after: await targets.after() };
-        });
-        const round = judge(
-          {
-            Δ: gapOk(r, gap),
+        const { r, after, frames, verdict, failed, tries } = await attempts(
+          async () => {
+            await resetAttack(page);
+            const target = await targets.next();
+            const box = (await btn.boundingBox())!;
+            const tap = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+            const r = await doublePress(page, net, myId, tap, gap, expected);
+            return { r, target, after: await targets.after() };
+          },
+          ({ r, target, after }) => ({
+            [GAP_CHECK]: gapOk(r, gap),
             intenciones: JSON.stringify(r.raw) === JSON.stringify([{ name: 'attack', data: { targetId: target.id } }, { name: 'cancelAttack' }]),
             servidor: r.server === null,
             ...hudChecks(r, expected),
             objetivo: after.startsWith('alive')
-          },
-          r.frames
+          }),
+          ({ r }) => r.frames,
+          ({ r }) => `${r.realGap.toFixed(0)} ms`
         );
-        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: r.server, hud: `${fmtHud(r)} · objetivo ${after}${fmtTries(attempts)}`, ...round });
+        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: r.server, hud: `${fmtHud(r)} · objetivo ${after}${fmtTries(tries)}`, frames, verdict, failed, tries });
       }
     }
     await setNetDelay(page, 0);
@@ -575,31 +597,32 @@ test.describe('Reparar y atacar cruzados con el casco dañado (AC-128)', () => {
     for (const delay of DELAYS) {
       await setNetDelay(page, delay);
       for (const gap of CROSS_GAPS) {
-        const { r, target, hull, after, attempts } = await withGap(gap, async () => {
-          // Objetivo seleccionado y atacado con Espacio, sin reparar, confirmado por el servidor y "a tiro" en el HUD
-          await resetAttack(page);
-          const target = await targets.next();
-          await page.keyboard.press('Space');
-          await waitFor(() => me(page), (s) => !!s && s.targetId === target.id && !s.repairing, 5000, 50);
-          await page.waitForTimeout(2 * delay + 300);
-          await expect(actionState(page)).toHaveAttribute('data-state', 'firing');
-          const hull = await hullRatio(page);
-          const r = await doublePress(page, net, myId, (i) => page.keyboard.press(i === 0 ? 'KeyR' : 'Space'), gap, expected, { target: target.id, repairing: false });
-          return { r, target, hull, after: await targets.after() };
-        });
-        const round = judge(
-          {
-            Δ: gapOk(r, gap),
+        const { r, hull, after, frames, verdict, failed, tries } = await attempts(
+          async () => {
+            // Objetivo seleccionado y atacado con Espacio, sin reparar, confirmado por el servidor y "a tiro" en el HUD
+            await resetAttack(page);
+            const target = await targets.next();
+            await page.keyboard.press('Space');
+            await waitFor(() => me(page), (s) => !!s && s.targetId === target.id && !s.repairing, 5000, 50);
+            await page.waitForTimeout(2 * delay + 300);
+            await expect(actionState(page)).toHaveAttribute('data-state', 'firing');
+            const hull = await hullRatio(page);
+            const r = await doublePress(page, net, myId, (i) => page.keyboard.press(i === 0 ? 'KeyR' : 'Space'), gap, expected, { target: target.id, repairing: false });
+            return { r, target, hull, after: await targets.after() };
+          },
+          ({ r, target, hull, after }) => ({
+            [GAP_CHECK]: gapOk(r, gap),
             casco: hull <= MAX_HULL,
             intenciones: JSON.stringify(r.raw) === JSON.stringify([{ name: 'repair', data: { on: true } }, { name: 'attack', data: { targetId: target.id } }]),
             servidor: r.server === target.id,
             'sin reparar': !r.repairing,
             ...hudChecks(r, expected),
             objetivo: after.startsWith('alive')
-          },
-          r.frames
+          }),
+          ({ r }) => r.frames,
+          ({ r }) => `${r.realGap.toFixed(0)} ms`
         );
-        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: `${r.server ?? 'sin ataque'}, ${r.repairing ? 'reparando' : 'sin reparar'}`, hud: `${fmtHud(r)} · casco ${(hull * 100).toFixed(0)} % · objetivo ${after}${fmtTries(attempts)}`, ...round });
+        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: `${r.server ?? 'sin ataque'}, ${r.repairing ? 'reparando' : 'sin reparar'}`, hud: `${fmtHud(r)} · casco ${(hull * 100).toFixed(0)} % · objetivo ${after}${fmtTries(tries)}`, frames, verdict, failed, tries });
       }
     }
     await setNetDelay(page, 0);
@@ -622,34 +645,35 @@ test.describe('Reparar y atacar cruzados con el casco dañado (AC-128)', () => {
       const results: Result[] = [];
       await setNetDelay(page, delay);
       for (const gap of CROSS_GAPS) {
-        const { r, target, hull, after, attempts } = await withGap(gap, async () => {
-          // Reparando con R, el objetivo seleccionado y sin atacar, confirmado por el servidor y en el HUD
-          await resetAttack(page);
-          await resetRepair(page);
-          const target = await targets.next();
-          const hull = await hullRatio(page);
-          await page.keyboard.press('KeyR');
-          await waitFor(() => me(page), (s) => !!s && s.repairing && s.targetId === null, 5000, 50);
-          await page.waitForTimeout(2 * delay + 100);
-          await expect(actionState(page)).toHaveAttribute('data-state', 'repairing');
-          const r = await doublePress(page, net, myId, (i) => page.keyboard.press(i === 0 ? 'Space' : 'KeyR'), gap, expected, { target: null, repairing: true });
-          const out = { r, target, hull, after: await targets.after() };
-          await resetRepair(page);
-          return out;
-        });
-        const round = judge(
-          {
-            Δ: gapOk(r, gap),
+        const { r, target, hull, after, frames, verdict, failed, tries } = await attempts(
+          async () => {
+            // Reparando con R, el objetivo seleccionado y sin atacar, confirmado por el servidor y en el HUD
+            await resetAttack(page);
+            await resetRepair(page);
+            const target = await targets.next();
+            const hull = await hullRatio(page);
+            await page.keyboard.press('KeyR');
+            await waitFor(() => me(page), (s) => !!s && s.repairing && s.targetId === null, 5000, 50);
+            await page.waitForTimeout(2 * delay + 100);
+            await expect(actionState(page)).toHaveAttribute('data-state', 'repairing');
+            const r = await doublePress(page, net, myId, (i) => page.keyboard.press(i === 0 ? 'Space' : 'KeyR'), gap, expected, { target: null, repairing: true });
+            const out = { r, target, hull, after: await targets.after() };
+            await resetRepair(page);
+            return out;
+          },
+          ({ r, target, hull, after }) => ({
+            [GAP_CHECK]: gapOk(r, gap),
             casco: hull <= MAX_HULL,
             intenciones: JSON.stringify(r.raw) === JSON.stringify([{ name: 'attack', data: { targetId: target.id } }, { name: 'repair', data: { on: true } }]),
             servidor: r.server === null,
             reparando: r.repairing,
             ...hudChecks(r, expected),
             objetivo: after.startsWith('alive')
-          },
-          r.frames
+          }),
+          ({ r }) => r.frames,
+          ({ r }) => `${r.realGap.toFixed(0)} ms`
         );
-        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: `${r.server ?? 'sin ataque'}, ${r.repairing ? 'reparando' : 'sin reparar'}`, hud: `${fmtHud(r)} · casco ${(hull * 100).toFixed(0)} % · objetivo ${after}${fmtTries(attempts)}`, ...round });
+        results.push({ delay, gap, realGap: r.realGap, intents: JSON.stringify(r.intents), server: `${r.server ?? 'sin ataque'}, ${r.repairing ? 'reparando' : 'sin reparar'}`, hud: `${fmtHud(r)} · casco ${(hull * 100).toFixed(0)} % · objetivo ${after}${fmtTries(tries)}`, frames, verdict, failed, tries });
         expect.soft((await hud(page)).selectedId, `selección tras Δ ${gap}`).toBe(target.id);
       }
       await setNetDelay(page, 0);
@@ -713,72 +737,69 @@ test.describe('Reparar, navegar y reparar con el casco dañado (AC-128 d)', () =
       const fails: string[] = [];
       const rounds: { verdict: RoundVerdict; failed: string[]; line: string }[] = [];
       for (const gap of CROSS_GAPS) {
-        let attempts = 0;
-        let round: { realGaps: number[]; raw: { name: string; data: unknown }[]; repairing: boolean; drift: number; latencies: (number | null)[]; sequence: (string | null)[]; frames: number; changes: number; off: (string | null)[]; hull: number };
-        do {
-          attempts++;
-          await resetRepair(page);
-          const water = await waterPoint(page);
-          const hull = await hullRatio(page);
-          const t0 = (await marks(page)).now;
-          net.reset();
-          const s1 = Date.now();
-          await page.keyboard.press('KeyR');
-          await page.waitForTimeout(Math.max(0, gap - (Date.now() - s1)));
-          const s2 = Date.now();
-          await page.mouse.click(water.x, water.y);
-          await page.waitForTimeout(Math.max(0, gap - (Date.now() - s2)));
-          await page.keyboard.press('KeyR');
-          await page.mouse.move(5, 450);
-          await page.waitForTimeout(Math.max(2 * delay + 900, SAMPLE_MS + 200));
-          // Sin destino (AC-38): repara frenado, no sigue hacia el punto del clic
-          const p1 = (await me(page))!;
-          await page.waitForTimeout(400);
-          const p2 = (await me(page))!;
-          const m = await marks(page);
-          const inputs = m.input.filter((i) => i.t >= t0 && !i.repeat && (i.code === 'KeyR' || i.code === 'water'));
-          const action = m.action.filter((a) => a.t >= t0);
-          const latencies = inputs.map((p, i) => {
-            const hit = action.find((a) => a.t >= p.t && a.s === expected[i]);
-            return hit ? hit.t - p.t : null;
-          });
-          const last = inputs[inputs.length - 1]?.t ?? t0;
-          const window500 = m.frames.filter((f) => f.t >= last && f.t <= last + SAMPLE_MS);
-          round = {
-            realGaps: inputs.slice(1).map((p, i) => p.t - inputs[i].t),
-            raw: intents(net),
-            repairing: serverRepairing(net, myId, false),
-            drift: Math.hypot(p2.x - p1.x, p2.z - p1.z),
-            latencies,
-            sequence: action.map((a) => a.s),
-            frames: window500.length,
-            changes: window500.filter((f, i) => i > 0 && f.t > last + HUD_MS && f.s !== window500[i - 1].s).length,
-            off: window500.filter((f) => f.t > last + HUD_MS && f.s !== 'repairing').map((f) => f.s),
-            hull
-          };
-        } while (!(round.realGaps.length === 2 && round.realGaps.every((g) => Math.abs(g - gap) <= GAP_TOLERANCE_MS)) && attempts < GAP_ATTEMPTS);
-        const names = round.raw.map((i) => i.name);
-        const verdict = judge(
-          {
-            Δ: round.realGaps.length === 2 && round.realGaps.every((g) => Math.abs(g - gap) <= GAP_TOLERANCE_MS),
-            casco: round.hull <= MAX_HULL,
-            intenciones:
-              JSON.stringify(names) === JSON.stringify(['repair', 'moveTo', 'repair']) &&
-              JSON.stringify(round.raw[0]?.data) === JSON.stringify({ on: true }) &&
-              JSON.stringify(round.raw[2]?.data) === JSON.stringify({ on: true }),
-            reparando: round.repairing,
-            'sin destino': round.drift < 0.5,
-            latencia: round.latencies.length === 3 && round.latencies.every((l) => l !== null && l <= HUD_MS),
-            secuencia: JSON.stringify(round.sequence) === JSON.stringify(expected),
-            'cambios tras 50 ms': round.changes === 0,
-            'fuera del estado final': round.off.length === 0
+        const round = await attempts(
+          async () => {
+            await resetRepair(page);
+            const water = await waterPoint(page);
+            const hull = await hullRatio(page);
+            const t0 = (await marks(page)).now;
+            net.reset();
+            const s1 = Date.now();
+            await page.keyboard.press('KeyR');
+            await page.waitForTimeout(Math.max(0, gap - (Date.now() - s1)));
+            const s2 = Date.now();
+            await page.mouse.click(water.x, water.y);
+            await page.waitForTimeout(Math.max(0, gap - (Date.now() - s2)));
+            await page.keyboard.press('KeyR');
+            await page.mouse.move(5, 450);
+            await page.waitForTimeout(Math.max(2 * delay + 900, SAMPLE_MS + 200));
+            // Sin destino (AC-38): repara frenado, no sigue hacia el punto del clic
+            const p1 = (await me(page))!;
+            await page.waitForTimeout(400);
+            const p2 = (await me(page))!;
+            const m = await marks(page);
+            const inputs = m.input.filter((i) => i.t >= t0 && !i.repeat && (i.code === 'KeyR' || i.code === 'water'));
+            const action = m.action.filter((a) => a.t >= t0);
+            const latencies = inputs.map((p, i) => {
+              const hit = action.find((a) => a.t >= p.t && a.s === expected[i]);
+              return hit ? hit.t - p.t : null;
+            });
+            const last = inputs[inputs.length - 1]?.t ?? t0;
+            const window500 = m.frames.filter((f) => f.t >= last && f.t <= last + SAMPLE_MS);
+            return {
+              realGaps: inputs.slice(1).map((p, i) => p.t - inputs[i].t),
+              raw: intents(net),
+              repairing: serverRepairing(net, myId, false),
+              drift: Math.hypot(p2.x - p1.x, p2.z - p1.z),
+              latencies,
+              sequence: action.map((a) => a.s),
+              windowFrames: window500.length,
+              changes: window500.filter((f, i) => i > 0 && f.t > last + HUD_MS && f.s !== window500[i - 1].s).length,
+              off: window500.filter((f) => f.t > last + HUD_MS && f.s !== 'repairing').map((f) => f.s),
+              hull
+            };
           },
-          round.frames
+          (o) => ({
+            [GAP_CHECK]: o.realGaps.length === 2 && o.realGaps.every((g) => Math.abs(g - gap) <= GAP_TOLERANCE_MS),
+            casco: o.hull <= MAX_HULL,
+            intenciones:
+              JSON.stringify(o.raw.map((i) => i.name)) === JSON.stringify(['repair', 'moveTo', 'repair']) &&
+              JSON.stringify(o.raw[0]?.data) === JSON.stringify({ on: true }) &&
+              JSON.stringify(o.raw[2]?.data) === JSON.stringify({ on: true }),
+            reparando: o.repairing,
+            'sin destino': o.drift < 0.5,
+            latencia: o.latencies.length === 3 && o.latencies.every((l) => l !== null && l <= HUD_MS),
+            secuencia: JSON.stringify(o.sequence) === JSON.stringify(expected),
+            'cambios tras 50 ms': o.changes === 0,
+            'fuera del estado final': o.off.length === 0
+          }),
+          (o) => o.windowFrames,
+          (o) => `${o.realGaps.map((g) => g.toFixed(0)).join(' / ')} ms`
         );
-        const line = `retardo ${delay} ms · Δ ${gap} (real ${round.realGaps.map((g) => g.toFixed(0)).join(' / ')}) ms → ${JSON.stringify(round.raw.map((i) => (i.name === 'repair' ? `repair(${(i.data as { on: boolean }).on})` : i.name)))} · servidor: ${round.repairing ? 'reparando' : 'sin reparar'}, ${round.drift.toFixed(2)} m en 400 ms · HUD ${fmtLat(round.latencies)} · estados ${JSON.stringify(round.sequence)} · ${round.frames} frames en 500 ms, ${round.changes} cambios tras 50 ms${round.off.length ? ` (${[...new Set(round.off)].join(',')})` : ''} · casco ${(round.hull * 100).toFixed(0)} %${fmtTries(attempts)} · ${fmtVerdict(verdict)}`;
+        const line = `retardo ${delay} ms · Δ ${gap} (real ${round.realGaps.map((g) => g.toFixed(0)).join(' / ')}) ms → ${JSON.stringify(round.raw.map((i) => (i.name === 'repair' ? `repair(${(i.data as { on: boolean }).on})` : i.name)))} · servidor: ${round.repairing ? 'reparando' : 'sin reparar'}, ${round.drift.toFixed(2)} m en 400 ms · HUD ${fmtLat(round.latencies)} · estados ${JSON.stringify(round.sequence)} · ${round.frames} frames en 500 ms, ${round.changes} cambios tras 50 ms${round.off.length ? ` (${[...new Set(round.off)].join(',')})` : ''} · casco ${(round.hull * 100).toFixed(0)} %${fmtTries(round.tries)} · ${fmtVerdict(round)}`;
         lines.push(`  ${line}`);
-        rounds.push({ verdict: verdict.verdict, failed: verdict.failed, line: fmtRound({ delay, gap, frames: round.frames }) });
-        if (verdict.failed.length) fails.push(line);
+        rounds.push({ verdict: round.verdict, failed: round.failed, line: fmtRound({ delay, gap, frames: round.frames, tries: round.tries }) });
+        if (round.failed.length) fails.push(line);
       }
       await resetRepair(page);
       await setNetDelay(page, 0);
