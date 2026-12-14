@@ -146,6 +146,17 @@ class O334(unittest.TestCase):
         for planted in (AUTHOR, OTHER):
             self.assertEqual(kinds(b'contacto: ' + planted.encode()), ['correo(s)'], planted)
 
+    # El falso positivo del run 49212969065: en una traza con capturas (retain-on-failure), cada fotograma del screencast se
+    # llama page@<guid de 32 hex>-<timestamp>.jpeg. El nombre es el de una traza real de Playwright 1.56; un correo al lado
+    # sigue contando
+    def test_los_fotogramas_del_screencast_no_son_correos(self):
+        frame = b'{"type":"screencast-frame","pageId":"page@ec04ce26cd516846fd1f4b21b2e81153","sha1":"page@ec04ce26cd516846fd1f4b21b2e81153-1797225956238.jpeg","width":1280,"height":720}'
+        trace = zipped({'trace.trace': frame * 50 + b'\n', 'resources/page@ec04ce26cd516846fd1f4b21b2e81153-1797225956238.jpeg': b'\xff\xd8\xff\xe0\x00\x10JFIF'})
+        self.assertEqual(findings(trace, 'trace.zip'), [])
+        self.assertEqual(kinds(frame.replace(b'-1797225956238.jpeg', b'-1797225956.238.jpeg')), [])  # con el timestamp en segundos
+        self.assertEqual(kinds(frame + b'\n' + AUTHOR.encode()), ['correo(s)'])
+        self.assertEqual(kinds(b'page@ec04ce26cd516846fd1f4b21b2e8115-1.jpeg'), ['correo(s)'])  # 31 hex: no es un guid
+
     def test_en_un_binario_no_cuenta(self):
         planted = AUTHOR.encode()
         for binary in (b'glTF\x02\x00\x00\x00' + planted, b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR' + planted):
