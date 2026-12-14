@@ -204,3 +204,48 @@ export const describeEntry = (e: Entry) =>
   `${(e.t / 1000).toFixed(2)} s ${e.state} (casco ${e.hull.map(Math.round).join(', ')})${e.viaOff ? ' desde sin dibujar' : ''}` +
   (e.dist ? ` · ${describeDistances(e.dist)}` : e.first ? '' : ' · sin distancias') +
   (e.first ? ' · estado de partida' : e.viaOff ? '' : e.why ? ` · NO JUSTIFICADO: ${e.why}` : e.dist ? ' · justificado' : '');
+
+// ---- AD-32 con D147, punto 3 (BACKLOG, «AD-32 con D147, punto 3: desde cuándo se mide (O-321)»; ART-DIRECTION `:1822`) ----
+// Cuando la placa sale de abajo y aparece después en otro sitio, el tiempo empieza en el más tardío de 2 pasos: (i) el último en
+// que se ve abajo; (ii) el primero, contando desde (i), en que alguno de los 3 sitios que no son abajo tiene su caja a ≥ 17 px de
+// todo bloque y entera en la pantalla, calculada aquí con la geometría y sin el estado de la placa. Termina en el primer paso en
+// que se ve en otro sitio: ≤ 250 ms. Los pasos sin la placa a la vista y sin sitio para el test no cuentan (los vigila AC-290 b1)
+export const EXIT_FREE_PX = 17;
+export interface ExitStep {
+  t: number; // ms
+  seen: 'below' | 'elsewhere' | null; // dónde se ve la placa (opacidad efectiva > 0), o null si no se ve
+  free: boolean; // ¿alguno de los 2 costados o arriba cabe a ≥ 17 px de todo bloque y entero en la pantalla?
+}
+export interface ExitMeasure {
+  at: number; // el índice del paso en que aparece en el otro sitio
+  ms: number; // el tiempo del punto 3
+  gapMs: number; // del último paso visto abajo al primero visto en otro sitio
+  hiddenSteps: number; // pasos sin la placa a la vista entre los 2
+  noRoomSteps: number; // de esos, los que no tenían sitio para el test
+  note: string;
+}
+export const freeElsewhere = (d: Distances) => (['izquierda', 'derecha', 'arriba'] as const).some((k) => d.sites[k].d >= EXIT_FREE_PX && !d.sites[k].out);
+export function exitTimings(steps: ExitStep[]): ExitMeasure[] {
+  const out: ExitMeasure[] = [];
+  let below = -1; // (i): el índice del último paso visto abajo
+  for (let k = 0; k < steps.length; k++) {
+    const s = steps[k];
+    if (s.seen === 'below') below = k;
+    if (s.seen !== 'elsewhere' || below < 0) continue;
+    // (ii): el primer paso desde (i) con sitio; si el test no ve sitio hasta que aparece, empieza al aparecer (0 ms)
+    let room = -1;
+    for (let j = below; j <= k; j++) if (steps[j].free) { room = j; break; }
+    const start = room < 0 ? k : Math.max(below, room);
+    const between = steps.slice(below + 1, k).filter((x) => x.seen === null);
+    out.push({
+      at: k,
+      ms: s.t - steps[start].t,
+      gapMs: s.t - steps[below].t,
+      hiddenSteps: between.length,
+      noRoomSteps: between.filter((x) => !x.free).length,
+      note: room < 0 ? 'sin sitio para el test hasta que aparece' : room > below ? `con sitio desde el paso ${room - below} tras dejar abajo` : 'con sitio desde que deja abajo'
+    });
+    below = -1;
+  }
+  return out;
+}
