@@ -7209,3 +7209,63 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 | **O-337** | Las rondas cortas se repiten (§3) | P3 | 1.4.1, con O-338, sin frenar el PR de la versión |
 | **O-338** | «Selección», «panel» y «aviso», marcadas (§3) | P3 | 1.4.1, con O-337, sin frenar |
 | **O-339** | El CTA de móvil tapa la última tarjeta (§3) | P3 | 1.4.1 si llega; si no, la siguiente |
+
+## AC-290: la alarma con el log de dev, y A con una regla medible (O-321)
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en el log de dev del 2026-12-13 que da el lead: ship-1 en 390×844, con el código anterior al lado fijo, y el log de 1440×900. Producto no lo ha comprobado, porque el log no va a git. También se basa en ART-DIRECTION §11.4 (`:953-960`) y §11.6 (`:1086`, `:1100` y `:1110`), en esta rama. **Sustituye a «Si salta» de `:7094` y a la frase «Alarma» del texto de AC-290 de `:7105`** (de «**Alarma:**» a «como arriba).»). Lo demás de `:7061-7139` no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Se elige A, con una regla que QA aplica sin volver a producto.** Un vaivén es legítimo si las distancias de las 4 cajas, medidas en el momento de cada cambio, justifican los 2 cambios que lo forman. Si alguno no está justificado, es un defecto de O-321 (§2).
+- **La 1.4.0 ya hacía los 2 vaivenes de ship-1,** con la misma regla 8/16 y las mismas distancias. D147 no añade vaivenes con vuelta a abajo. Lo que añade es que, mientras la placa está fuera de abajo, se ve en otro sitio, que es justo lo que busca O-321. También añade estancias cortas, como los 0,2 s en un costado, que se miden (§1).
+- **Se corrige `:7094`:** que el casco invierta o no su movimiento no separa un vaivén legítimo de un defecto (§3).
+- **B no entra en la 1.4.1, y O-321 sigue en ella** (§4).
+
+### 1. Lo que ve el jugador, y lo que hacía la 1.4.0
+
+| Hora (s) | Distancia de la caja de abajo al bloque más cercano (px) | D147 (log de dev) | 1.4.0 con la regla 8/16 de §11.4 (deducido) |
+|---|---|---|---|
+| 76,3 | 0,6, 6,1 y 12,2 (lecturas en oculta) | oculta | oculta |
+| 76,7 | 16,6, y después 10,9 (se queda, por (a)) | abajo | abajo (≥ 16: vuelve) |
+| 77,3 | 5,3, y después 5,9 | oculta: vaivén de 0,6 s | oculta: el mismo vaivén |
+| 78,5 | 13,9 | costado izquierdo (`side-in`) | oculta (< 16: no vuelve) |
+| 78,7 | 20,6 | abajo: vaivén de 1,4 s | abajo: el mismo vaivén |
+
+- **La 1.4.0 hacía los mismos 2 vaivenes en ese hueco.** La placa aparecía 0,6 s entre las 2 filas de botones, se escondía y volvía 1,4 s después. Lo causa la histéresis de §11.4 (D39): ese hueco deja la caja de abajo a 16,6 px, justo por encima de 16. Esto lo deduce producto de las reglas y las distancias de dev, sin medirlo. Lo mide el control (§2, dato i).
+- **En general, D147 no añade vaivenes con vuelta a abajo.** Deja abajo cuando la 1.4.0 ocultaba la placa (< 8 px, regla (a) de `:1086`) y vuelve cuando la 1.4.0 la mostraba (≥ 16 px, regla (b)). La diferencia es de ≤ 100 ms, por la pasada de 10 Hz. Por eso, cada «abajo → X → abajo» de D147 es un «abajo → oculta → abajo» de la 1.4.0 a la misma hora, salvo el dy del declutter. Es el patrón de los 5 vaivenes de 1440×900.
+- **Lo que D147 sí añade:**
+  - Mientras la placa está fuera de abajo, se ve en otro sitio en vez de esconderse. Es lo que pide O-321.
+  - Estancias cortas. A los 78,5 s, la placa aparece 0,2 s en el costado izquierdo y después pasa abajo, cuando en la 1.4.0 estaba oculta esos 0,2 s. Con el fundido de 150 ms apenas se lee. Es ruido menor y no es un vaivén. Se mide (§2, dato ii).
+- **Para el jugador, el saldo es a favor de D147:** las ocultas bajan como dice `:7065`, y en los huecos entre botones la placa parpadea igual que antes.
+
+### 2. La alarma: texto final
+*Sustituye a la frase «Alarma» de `:7105`. Lo que sigue en `:7105` («Al log, como dato: …» y el informe de QA) no cambia, y gana los 2 datos de abajo.*
+
+> **Alarma:** si una placa vuelve a un estado que dejó hace < 2 s, es un vaivén. Los estados son 5: abajo, costado izquierdo, costado derecho y arriba (por `data-plate-side` y `data-plate-right`, registrados cuando cambian, con su hora, y no en las lecturas), y oculta (por el HUD, como arriba). Por cada cambio de estado, el log da su hora, el centro del casco en pantalla y, para cada uno de los 4 sitios, la distancia de su caja a todo bloque, o «fuera» si no cabe entera en la pantalla. Esas distancias se miden en el momento del cambio, en el mismo callback que lo registra. Para «oculta», se miden en la lectura que la confirma. Un cambio está **justificado** si cumple §11.6 (`:1086`) con 1 px de redondeo:
+> 1. Deja un sitio visible porque su caja quedó a < 9 px de un bloque o, si no es abajo, fuera de la pantalla. También está justificado si vuelve abajo con abajo a ≥ 15 px (regla b).
+> 2. Entra en el primer sitio del orden cuya caja queda a ≥ 15 px de todo bloque y, salvo abajo, dentro de la pantalla. El orden es abajo, el costado del centro en ese momento, el otro costado y arriba. Los sitios anteriores tienen que estar a < 17 px o fuera.
+> 3. Pasa a oculta con los 4 sitios a < 17 px o fuera.
+>
+> **Un vaivén es legítimo si están justificados tanto el cambio con el que deja el estado como el cambio con el que vuelve a él.** QA lo anota en el informe y no frena el APROBADO. **Si uno de los 2 no está justificado, es un defecto de O-321, y AC-290 no se aprueba.** Si el log no da las distancias de un vaivén, QA vuelve a producto con el log antes del APROBADO.
+
+**2 datos más para el log y el informe de QA, por tamaño, sin cota:**
+- **(i)** Los vaivenes del control (siempre abajo), contados con la misma regla. Sirven para compararlos con los de D147, y miden la deducción de §1.
+- **(ii)** La duración de cada estado visible, y cuántos duran < 0,5 s. Es HIPÓTESIS de producto que una placa visible menos de 0,5 s no llega a leerse, porque el fundido ya ocupa 150 ms.
+
+### 3. La corrección de `:7094`
+- **La letra no vale, y se corrige.** Decía que un vaivén con el casco invirtiendo su movimiento es legítimo, y que sin invertir es un defecto de O-321. Se apoyaba en que un barco que cruza los botones nunca vuelve al sitio que acaba de dejar (§11.6, «Casos límite», `:1110`). El log de ship-1 lo desmiente: volvió a oculta y a abajo sin invertir.
+- **La inversión no separa los 2 casos.** Un defecto de la histéresis o del lado solo produce vaivenes si la distancia oscila alrededor de un umbral. Eso ocurre sobre todo cuando el casco tiembla, que es invertir el movimiento a escala de px. En cambio, un vaivén legítimo ocurre sin invertir, al cruzar un hueco o al pasar junto a una esquina. Lo que separa los 2 casos es si las distancias justifican cada cambio (§2).
+- **La fila `:1110` de ART-DIRECTION** («Ningún cambio vuelve al sitio que acababa de dejar», con una secuencia de ship-1 a la que le falta el abajo de los 76,7 s) es de `game-ux`, que la corrige con este log. La regla de §11.6 no cambia, y la corrección no frena a dev ni a QA.
+
+### 4. Por qué no B, y O-321
+- **B no entra en la 1.4.1, por 3 razones:**
+  1. Lo que B quitaría es sobre todo comportamiento de §11.4, que está en la 1.4.0 desde D39, y no de D147 (§1).
+  2. No cabe un tiempo mínimo antes de ocultar, porque AD-32 oculta la placa en el mismo frame (`:959`). Un tiempo mínimo antes de volver abajo o de mostrarla la deja más tiempo fuera de su sitio o escondida, que es lo contrario de O-321.
+  3. B cambia D147 y §11.4, y obliga a repasar con `game-ux`, dev y QA el camino crítico de la 1.4.1, todo por un patrón que la 1.4.0 ya tenía.
+- **Lo que sí es nuevo de D147, las estancias cortas, queda medido** (§2, dato ii). Con esas cifras del informe de QA, producto decide si abre un tiempo mínimo para la regla (b) en la versión siguiente. No se abre ningún id hasta verlas.
+- **O-321 sigue en la 1.4.1,** con el AC-290 de `:7103-7106` y esta alarma. En el PR de O-321, dev añade al e2e las distancias en el momento del cambio y los 2 datos. En la descripción del PR pone los cambios de ship-1 con sus distancias. La corrida que cuenta es la de QA.
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | AC-290 con el texto de `:7103-7106` y la alarma de esta sección (§2) | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
