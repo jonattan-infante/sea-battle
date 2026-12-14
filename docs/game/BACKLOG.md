@@ -7738,3 +7738,10 @@ En un solo mensaje del lead, sin preguntas:
 | Id | Qué | Severidad | Cuándo |
 |---|---|---|---|
 | **O-343** | 2 placas visibles se solapan entre 2 pasadas del declutter cuando se acercan. Ya estaba en la 1.4.0; con D147 se ve más | **P2** (antes, P1 provisional) | Versión siguiente: primero `game-ux` (AC-76), después dev. En la 1.4.1, solo el unitario en C3 y, si toca, la línea del CHANGELOG |
+
+## QA-143 (el 5 + 5 de O-343): el CHANGELOG de la 1.4.1 no lleva la línea
+*Lo decide producto el 2026-12-14, a pregunta del lead, con `docs/game/qa/QA-REPORT-2026-12-14-143.md`, en esta rama. Va al final del archivo, sin notas en otras líneas.*
+
+- **Se aplica la regla tal como se fijó antes de medir** («O-343: el caso mixto…»: la línea solo va si la release da más corridas con solape que el control). **La release da 0 de 5 y la 1.4.0, 1 de 5** (A-2: ship-5 y ship-6, 14 px² en 1 lectura). **Así que no hay línea.** No se reabre la regla con el dato de QA-142 ni con el matiz de QA-143. Lo que D147 hace con este defecto (el encuentro pasa en todas las corridas, y cuando solapa mide más: 216-380 px² frente a 14) es un dato para el diseño de AC-76 en la versión siguiente, no para el CHANGELOG de esta.
+- **A-2 confirma en el e2e lo que ya decían la identidad del código y el unitario:** el solape ya estaba en la 1.4.0. O-343 sigue en P2 para la versión siguiente, y en la 1.4.1 queda pendiente su unitario en C3.
+- **Para el diseño de AC-76:** `game-ux` y dev parten de las 2 cifras. Hay más ocasiones con D147 (17-21 lecturas a 0-4 px en cada corrida), y el solape es mayor cuando se da (QA-142 y QA-143). El cierre medido en cada frame (§4 de «O-343 baja a P2…») tiene que cubrir ese encuentro.
