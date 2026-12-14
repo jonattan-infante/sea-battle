@@ -97,6 +97,11 @@ describe('AC-290: el vaivén legítimo', () => {
     expect(a.swings.map((s) => s.legit)).toEqual([null]);
   });
 
+  test('una placa que solo pasa por «sin dibujar» no suma cambios (el recuento no baja de 0)', () => {
+    const a = alarm([ch(0, 'fuera', null, 'ship-9'), ch(500, 'fuera', null, 'ship-9'), ch(0, 'abajo', dist({})), ch(1000, 'derecha', dist({ abajo: 3 }))]);
+    expect(a.changes).toBe(1);
+  });
+
   test('una ocultación de < 200 ms no es un estado, y lo que pasa por «sin dibujar» no se juzga', () => {
     const a = alarm([ch(0, 'abajo', dist({})), ch(1000, 'oculta', dist({ abajo: 3 })), ch(1150, 'abajo', dist({ abajo: 16 })), ch(3000, 'derecha', dist({ abajo: 3 })), ch(3200, 'fuera'), ch(3400, 'abajo', null), ch(3600, 'derecha', dist({ abajo: 3 }))]);
     expect(a.shortHides).toBe(1);

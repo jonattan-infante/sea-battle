@@ -182,7 +182,7 @@ export function alarm(changes: Change[]): Alarm {
       off = false;
     }
     out.timelines.set(id, tl);
-    out.changes += tl.length - 1;
+    out.changes += Math.max(0, tl.length - 1); // una placa que solo pasó por «sin dibujar» no tiene ninguno
     // Los vaivenes: vuelve a un estado que dejó hace < 2 s
     const leftAt = new Map<State, Entry>(); // el cambio con el que dejó cada estado
     tl.forEach((e, i) => {
