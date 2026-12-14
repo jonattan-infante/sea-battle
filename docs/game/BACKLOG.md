@@ -7564,3 +7564,64 @@ Se acepta la propuesta de QA: no lleva id mientras no se repita. Si se repite, s
 | **O-321** | Hecho: QA-141, con (c) corregida (§3) | P2 | El #185 se fusiona en `feat/release-1-4-1` |
 | **O-336** | Hecho: QA-141 | P3 | El #185 |
 | **O-342** | El arnés de AC-290 (b) y (c): cambios sin justificar y capturas al día (QA141-1 y QA141-2) | P3 | 1.4.1 si llega, sin frenar |
+
+## El PR de la versión 1.4.1: la lista C
+*Lo decide producto el 2026-12-14, a pregunta del lead. Sigue a «El PR de la versión 1.4.0: la lista C en una sola tabla» (`:6304-6364`), quitando lo que solo tenía sentido con una migración o un cambio de formato de la fila. El estado de los PR (el #186 con la CI en marcha, el #182 fusionado en `6aa9309`, el #184 con QA en `af455dc`) es dato del lead. Lo de los textos públicos está leído en esta rama: `README.md:25`, `ROADMAP.md:5` y `docs/GUIA-DEL-JUGADOR.md:5`. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **9 pasos, como la 1.4.0, con 2 cabezas (H1 y H2),** porque la lista de los `@gpu` NO VERIFICADOS del CHANGELOG sale de la CI del propio PR (§1 y §2).
+- **El ensayo de la vuelta atrás en staging no hace falta, porque la 1.4.1 no cambia la fila ni migra nada.** C1 lo comprueba con un diff, y si el diff no sale como se espera, el ensayo vuelve. **La soak sí hace falta:** D147 y el #182 cambian código que corre en cada frame y a 10 Hz (C3).
+- **Los 3 textos públicos pasan a la 1.4.1.** El README y la hoja de ruta cambian 1 frase, y la guía, solo su línea de versión (§4).
+- **La vuelta atrás es a la 1.4.0** (`v1.4.0`, `2c24139`), sin riesgo para la fila (C9).
+
+### 1. Antes de abrir el PR
+- **Fusionados en `feat/release-1-4-1`:** el #186 (el #185 rebasado, con su CI completa en verde, `:4760`) y el #184, con su QA y su aceptación.
+- **O-342 entra si llega, sin frenar.** Si no ha llegado cuando lo demás esté listo, el PR se abre sin él, y O-342 pasa a la versión siguiente.
+- **O-340 pasa a la versión siguiente,** como dice su letra (`:7331`): va en el próximo PR que toque `scripts/ci/`, y en la 1.4.1 ya no queda ninguno.
+- **Los commits de docs** (las aceptaciones y QA-REPORT) van en la rama antes del commit de versión, para que la versión lleve su aceptación.
+
+### 2. Las 2 cabezas
+Son las de `:6313-6320`, sin cambios:
+- **H1** es el commit de versión, con los huecos `[[…]]` del CHANGELOG sin rellenar.
+- **H2** es H1 con los huecos rellenos con el primer run completo de H1, salga lo que salga. H2 solo cambia archivos `.md` (`git diff --name-only H1 H2`), y su CI sale en verde a la primera.
+- **Un rojo de verdad cuenta, salga en H1 o en H2.**
+- **En `main` no llega ningún hueco:** `grep -c '\[\[' CHANGELOG.md` da 0 en H2.
+
+### 3. La tabla
+
+| # | Qué, y con qué se da por hecho | Quién | Después de |
+|---|---|---|---|
+| **C1** | **H1:** `package.json` y el lock en 1.4.1, el CHANGELOG `[1.4.1]` con sus huecos (producto revisa el borrador) y los 3 textos públicos de §4. **El texto del PR lleva 4 cosas:** (1) **Los interruptores de `server/features.ts`:** no hay ninguno nuevo, y la 1.4.1 sale visible con los valores por defecto: O-321, O-332, O-329 y O-339. (2) **Lo que el jugador no ve, cada id con su motivo** (`:6977` y `:7334`). Por operación, O-326. Por ser pruebas y CI, O-281, O-306 (a) y (c), O-328, O-331, O-334, O-335, O-337, O-338, O-341 y O-342 si entra. Por ser documentación interna, O-336. Por rendimiento interno sin cambio visible, el #182 (O-333 parcial, `:7473`). **El lead lo comprueba con `git log --first-parent v1.4.0..H1`:** cada PR fusionado está en esta lista o en el CHANGELOG. Si aparece cualquier otra cosa, es una excepción nueva y va a Jonattan. (3) **Sin cambio de formato ni migración:** `git diff --stat v1.4.0 H1 -- server/progress.ts` sale vacío, y `/healthz` de staging da `schemaVersion: 1` y `migrationsApplied: []`, como prod (`:6864`). Si no sale así, vuelve a producto, y el ensayo de la vuelta atrás vuelve a la lista. (4) **El A/B de (b) frente a la 1.4.0 y frente a `v1.3.1`** (C2). **H2:** los huecos, con el primer run completo de H1 | lead; producto revisa el CHANGELOG y el texto de H2 | §1 |
+| **C2** | **La CI de cada cabeza, con la etiqueta de staging** (y con ella, `mac=gpu`). (1) `verify` y el e2e en verde a la primera. Aquí no vale la regla del rojo ajeno, porque el PR cambia todo el código (`:4904`). (2) **Las duraciones:** QA compara la de cada test con su tope, y si alguno pasa del 75 %, vuelve a producto antes de aceptar la CI (`:6218`). Mira sobre todo las partidas de AC-290 (b), que van en ≤ 50 % de su tope. (3) **(e1) en verde.** Un rojo se lee con `:4861-4867`. (4) **(b), solo como dato,** frente a la 1.4.0 y también frente a `v1.3.1` (punto 4 de O-333, `:7481`), por la vía que ya admite el job (`BASELINE`). Si esa vía comparte la entrada con la referencia de (d), ese dispatch no cuenta para la salvaguarda. Los 2 A/B van al texto del PR. (5) **(c), (d) y (e3): en verde, o NO VERIFICADO y declarado.** En (d), la salvaguarda compara con `docs/game/qa/gpu-report-1.4.0.json` y relanza 1 vez en otro runner (O-306 a). Lo que lo repita vuelve a producto con los 2 runs antes del botón: se esperan D25 y AC-128 (d) (`:7413` y QA-141 §7). Un rojo que no depende del ritmo de frames es un rojo de verdad (`:4510`; desde O-281 y O-338, lo marca `FRAME_FREE_FAIL`). Un `timedOut` se lee con `:5967-5976` | QA; lead | C1 |
+| **C3** | **La regresión del candidato,** sobre H1. (1) **`test:perf`** con los mismos presupuestos que la 1.4.0: AC-83 a AC-89, y AC-281 (a) y (b). Es la primera vez que corren juntos D147 y el #182. (2) **La soak de 10 min** (`npm run test:soak`), con poderes, como en la 1.4.0, y sin fugas de memoria, DOM, escuchas, geometrías ni commits. (3) **`qa:capture`:** (i) las láminas nuevas de la 1.4.1, D147 en los 3 tamaños, D148 (PT-14), D149 (la tarjeta «Mejora») y D150 (la portada al fondo en 390×844); (ii) la escena de la mezcla con las 6 placas en `below` (AC-277, `:7111`); (iii) AC-72, AC-115 y AC-165, cada una por su nombre, con un Python que tenga `numpy` (`REJILLA_PYTHON`, QA-141 §2). (4) **La regla de P1 de `:5825`, buscada:** al menos 1 recorrido con un objetivo seleccionado que pasa junto al HUD, en 390×844 por la zona de los botones (donde D147 todavía oculta) y en 1440×900 junto a la barra. Con la placa oculta, el panel del objetivo se ve. Si en algún momento no se ve, fuera de un modal, O-321 sube a P1 y frena. Es lo que QA-141 dejó NO VERIFICABLE. (5) **`ci.yml` sin ningún `continue-on-error`,** con el comando y su salida (`:6294`). (6) **AC-142 no se corre si `git diff --stat v1.4.0 H1 -- src/game server` solo da O-326** (`server/persistence.ts` y `/healthz`): la 1.4.1 no toca la simulación ni el bucle del servidor. Si da cualquier otra cosa, se corren la oficial y su control, con la regla de `:4211-4217` | QA | C1 (H1) |
+| **C4** | **El informe de (d) del primer run completo de H1,** en `docs/game/qa/gpu-report-1.4.1.json` (O-306 b). Es la referencia de la versión siguiente | QA | C2 de H1 |
+| **C5** | **Staging sirve el candidato:** `/healthz` de staging da el SHA de H2, y `entry-staging` (e3) acabó. Sin el ensayo de AC-285 (§5) | QA; lead | C2 de H2 |
+| **C6** | **El QA-REPORT de la versión y la aceptación de producto.** (1) **Una fila por cada id de la 1.4.1,** con el informe que lo aprobó y su aceptación: O-326 (QA-133), O-331 y O-281 (QA-135), O-332 y O-329 (QA-136), O-306 (a) y (c), O-328, O-334 y O-335 (QA-138), O-339 (QA-139), O-337, O-338 y O-341 (QA-140), O-321 y O-336 (QA-141), el #182 (QA-137, mejora parcial) y O-342 si entra. (2) **Las sha256 de las láminas nuevas** (D147 ×4, D148, D149 y D150) frente a las que dan sus specs, como AC-192 (f). (3) C2 a C5, con su evidencia | QA; producto | C2 a C5 |
+| **C7** | **`/healthz` de prod da `v1.4.0`** (`2c24139`), o un commit que lo contiene: es lo que hay en prod y adonde se vuelve. El lead lo lee justo antes de pedir el botón | lead | C6 |
+| **C8** | **Lo que lee Jonattan, en un solo mensaje** (§6) | lead | C7 |
+| **C9** | **[J] El botón de prod.** **Antes:** «Rebase and merge» da SHA nuevos en `main`, así que el lead comprueba que el árbol de la punta de `main` es el de H2 (`git rev-parse <punta>^{tree} H2^{tree}`, `:6852`). **La vuelta atrás es a la 1.4.0,** sin riesgo para la fila: la 1.4.1 la lee y la escribe igual (C1, punto 3), así que la 1.4.0 lee lo que escriba la 1.4.1. **Después:** el job acaba en verde, con el tag `v1.4.1` y la release; el lead lee en `/healthz` de prod el commit desplegado; y Jonattan entra con su cuenta y ve su partida como antes, recomendado y no puerta. Nadie más entra en prod ni lee su BD | Jonattan; lead | C8 |
+
+### 4. Los textos públicos
+Pasan a la 1.4.1 en H1. Las frases de abajo son las de producto, y se ajustan a la letra del CHANGELOG `[1.4.1]` cuando producto lo revise.
+- **`README.md:25`:** «**Versión actual: 1.4.1.** Arregla la 1.4.0: la etiqueta de un barco ya no se esconde junto a los botones, y la portada se lee entera en el móvil. La 1.4.0 trajo los pertrechos: 2 poderes de 15 s y 2 municiones especiales que se compran en el puerto. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md)».
+- **`ROADMAP.md:5`:** «La versión que se juega hoy es la **1.4.1**, que arregla la 1.4.0: la etiqueta de un barco ya no se esconde junto a los botones, y la portada se lee entera en el móvil». El resto de la frase, desde «La 1.4.0 trae los pertrechos…», queda igual, con el verbo en pasado.
+- **`docs/GUIA-DEL-JUGADOR.md:5`:** «Esta guía es de la versión 1.4.1». **Solo cambia esa línea,** porque la guía no describe nada de lo que cambia la 1.4.1. Antes de cambiarla, el lead lo comprueba con `grep` en la guía: no cita el texto de PT-14 (O-332) ni el de la tarjeta «Mejora» (O-329). Si cita alguno, se corrige con el texto nuevo, en el mismo commit.
+- **Si el CHANGELOG nombra otro cambio visible** (los textos de O-332 y O-329), el README y la hoja de ruta no lo suman: hablan de lo que el jugador nota, y el detalle está en el CHANGELOG.
+
+### 5. Lo que no se hace, y por qué
+
+| Paso de la 1.4.0 | En la 1.4.1 | Por qué |
+|---|---|---|
+| El ensayo de AC-285 (el puente, la 1.4, el puente y la 1.4) | **No se hace** | Probaba que la versión anterior lee la fila nueva. La 1.4.1 no cambia la fila ni migra, y C1 (3) lo comprueba. Si no sale como se espera, el ensayo vuelve |
+| La puerta del puente en prod (AC-284 e) | No aplica | No hay formato nuevo |
+| AC-142, la oficial de estrés | **Solo si el diff de C3 (6) toca algo más que O-326** | Mide el servidor bajo carga, y la 1.4.1 no cambia la simulación ni el bucle |
+| El A/B de (b) en la GPU AMD de QA (el C6 de la 1.4.0) | **No se pide** | QA-137 ya midió el arreglo frente a `v1.3.1` en la AMD (dos veces, 12 pares). O-333 sigue en la versión siguiente con su método (`:7479`) |
+| La copia de la BD de prod | No se hace | Por decisión de Jonattan (`:6128`), y la 1.4.1 no toca la fila |
+
+### 6. Lo que lee Jonattan antes del botón (C8)
+En un solo mensaje del lead, sin preguntas:
+1. **Qué cambia, para el jugador:** las líneas visibles del CHANGELOG `[1.4.1]` (O-321, O-332, O-329 y O-339).
+2. **Qué cambia por dentro:** la línea de O-326 de `:6976`, y que el resto son pruebas, CI, documentación y el #182 (lista de C1).
+3. **O-333:** las 2 líneas de `:7486`.
+4. **Lo que salga de la salvaguarda de (d):** los tests que repitan NO VERIFICADO al relanzar, con su nombre (C2, punto 5).
+5. **El riesgo y la vuelta atrás:** la 1.4.1 no cambia la fila ni migra, así que volver a la 1.4.0 (`v1.4.0`) no pierde nada. Lo que más toca es la colocación de todas las placas (D147), y AD-32 y AC-76 están verificados (QA-141).
