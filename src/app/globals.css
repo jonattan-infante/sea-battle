@@ -538,7 +538,9 @@ body {
 .game-root.is-load-failed > :not(.offline-screen) { visibility: hidden; }
 
 /* ---------- Landing (§16.1) ---------- */
-.landing { position: relative; min-height: 100dvh; background: #06111a; color: var(--ui-text); overflow-x: hidden; }
+.landing { position: relative; min-height: 100dvh; background: #06111a; color: var(--ui-text); overflow-x: hidden; --landing-cta-h: 56px; }
+/* D150 (O-339): el alto de la barra de CTA, con «Jugar como invitado» debajo de «Zarpar»: 56 + 12 de gap + 56 */
+.landing--guest { --landing-cta-h: 124px; }
 .landing__hero { position: relative; min-height: 100dvh; display: flex; align-items: center; overflow: hidden; }
 .landing__bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 40%, #2b7aa3 0%, #1a5f86 35%, #0f3f5c 70%, #06111a 100%); }
 .landing__bg img { object-fit: cover; }
@@ -566,6 +568,9 @@ body {
   .landing__ctas { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); flex-direction: column; z-index: 5; }
   .cta, .cta-ghost { width: 100%; max-width: 358px; }
   .feature { width: 358px; max-width: 100%; }
+  /* D150 (O-339): con la barra fija, la franja reserva su sitio bajo la última tarjeta: 24 (el gap entre tarjetas) +
+     el alto de la barra + 16 (su bottom) + safe-area. 96 px con solo «Zarpar» y 164 con el botón de invitado */
+  .landing__strip { padding-bottom: calc(24px + var(--landing-cta-h) + 16px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ---------- Inicio de sesión y registro (§16.3, D53) ---------- */

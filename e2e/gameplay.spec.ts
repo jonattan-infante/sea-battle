@@ -54,6 +54,68 @@ test.describe('Landing', () => {
   test('O-329: la tarjeta «Mejora» nombra la Balandra y el Navío de línea, en 2 líneas (390×844) @mobile', async ({ page }) => {
     await checkUpgradeCard(page, '390×844');
   });
+
+  // O-339 (D150, ART-DIRECTION §16.1): donde la barra de CTA va fija (390×844), con la página al fondo, el texto de la
+  // última tarjeta («Mejora») acaba ≥ 8 px por encima de la barra, con y sin «Jugar como invitado». Sin invitado es el
+  // servidor sin AUTH_BYPASS (el de prod), no el botón quitado del DOM. D150 deja el hueco en 25 px en los 2 casos
+  const CTA_GAP_MIN = 8;
+  const checkCtaGap = async (page: Page, url: string, guest: boolean) => {
+    const label = guest ? 'con invitado' : 'sin invitado';
+    await page.goto(url);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByTestId('cta-guest')).toHaveCount(guest ? 1 : 0);
+    await expect(page.locator('.landing__ctas')).toHaveCSS('position', 'fixed');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight)).toBe(true);
+    const m = await page.evaluate(() => {
+      const last = [...document.querySelectorAll<HTMLElement>('.feature')].at(-1)!;
+      const text = last.querySelector('.feature__text')!.getBoundingClientRect();
+      const bar = document.querySelector('.landing__ctas')!.getBoundingClientRect();
+      return {
+        title: last.querySelector('.feature__text strong')!.textContent,
+        textBottom: text.bottom,
+        barTop: bar.top,
+        padding: getComputedStyle(document.querySelector('.landing__strip')!).paddingBottom,
+        scrollHeight: document.documentElement.scrollHeight
+      };
+    });
+    const gap = m.barTop - m.textBottom;
+    console.log(`O-339 (390×844, ${label}): hueco ${gap.toFixed(1)} px (barra en ${m.barTop.toFixed(1)}, texto de «${m.title}» hasta ${m.textBottom.toFixed(1)}) · padding-bottom de la franja ${m.padding} · scrollHeight ${m.scrollHeight}`);
+    expect(m.title).toBe('Mejora');
+    expect(gap, `${label}: el texto de «Mejora» acaba ≥ ${CTA_GAP_MIN} px por encima de la barra de CTA`).toBeGreaterThanOrEqual(CTA_GAP_MIN);
+  };
+  test('O-339: al fondo, «Mejora» acaba ≥ 8 px por encima de la barra de CTA, con invitado (390×844) @mobile', async ({ page }) => {
+    await checkCtaGap(page, '/', true);
+  });
+  test('O-339: al fondo, «Mejora» acaba ≥ 8 px por encima de la barra de CTA, sin invitado (390×844) @mobile @clerk', async ({ page }) => {
+    await checkCtaGap(page, `http://localhost:${PORTS.auth}/`, false);
+  });
+  // O-339 (3): en 1440×900 el CTA va en el hero, no fijo, y la portada no cambia. La base es la franja con el padding de
+  // abajo de antes de D150 (48 px), lo único que toca D150: las 3 tarjetas, el CTA, la franja y el alto de la página, a ±1 px
+  test('O-339: en 1440×900 la portada no cambia: tarjetas, CTA y franja a ±1 px de la base', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('.landing__ctas')).not.toHaveCSS('position', 'fixed');
+    const measure = () => page.evaluate(() => {
+      const box = (e: Element) => { const r = e.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height]; };
+      return {
+        cards: [...document.querySelectorAll('.feature')].map(box),
+        cta: [box(document.querySelector('.landing__ctas')!)],
+        strip: [box(document.querySelector('.landing__strip')!)],
+        scrollHeight: [[document.documentElement.scrollHeight]]
+      };
+    });
+    const now = await measure();
+    await page.addStyleTag({ content: '.landing__strip { padding-bottom: 48px !important; }' });
+    const base = await measure();
+    console.log(`O-339 (1440×900): ${JSON.stringify(now)}`);
+    expect(now.cards).toHaveLength(3);
+    for (const key of ['cards', 'cta', 'strip', 'scrollHeight'] as const) {
+      const a = now[key].flat();
+      const b = base[key].flat();
+      a.forEach((v, i) => expect(Math.abs(v - b[i]), `1440×900: ${key}[${i}] ${v} frente a ${b[i]} de la base`).toBeLessThanOrEqual(1));
+    }
+  });
 });
 
 test.describe('Partida como invitado', () => {
