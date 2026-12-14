@@ -33,6 +33,9 @@
 // Las lecturas y los cambios quedan en lecturas.json y cambios.json, en la carpeta de resultados del test.
 // (c) Para QA, frente a las láminas D147: hasta 2 capturas por tamaño de esta misma partida, cada una con una placa ajena en un
 // costado, en qa-artifacts/ac290/, con su caja, el centro del casco, el borde de abajo frente al casco y la separación al HUD.
+// O-342 (QA141-1 y QA141-2): (b) cae también con cualquier cambio sin justificar de la línea de tiempo, forme o no un vaivén, y el log
+// lo da con sus distancias; y tras cada captura de (c) se vuelve a leer la placa: si su caja se movió > 4 px, la captura se descarta
+// y se repite, hasta 3 veces.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Browser, expect, Page, test } from '@playwright/test';
@@ -59,6 +62,11 @@ const HIDDEN_CONFIRM_MS = 150;
 // (c): capturas de la misma partida para QA, con una placa en un costado (hasta 2 por tamaño)
 const SHOTS = path.join('qa-artifacts', 'ac290');
 const SHOTS_PER_SIZE = 2;
+// O-342 (QA141-2): tras cada captura se vuelve a leer la placa; si su caja se movió > 4 px, la captura no enseña la placa del log: se
+// descarta y se repite, hasta 3 veces. AC290_SHOT_CHECK_MS retrasa esa relectura (solo para probar el descarte, 0 por defecto)
+const SHOT_MOVED_PX = 4;
+const SHOT_RETRIES = 3;
+const SHOT_CHECK_MS = Number(process.env.AC290_SHOT_CHECK_MS ?? 0);
 
 // Lo que lee la página en cada lectura (sin lógica: los sitios se calculan en Node, con plate-swings.ts)
 interface PlateRead extends SiteGeometry {
@@ -278,13 +286,14 @@ const toChange = (c: StateChange): Change => {
 };
 
 // (c) Una placa ajena visible, completa (sin is-compact ni el fundido de entrada) y en un costado: su caja, el centro del casco,
-// el borde de abajo frente al casco y la separación al HUD, para la captura
-async function sidePlate(page: Page) {
-  return page.evaluate(() => {
+// el borde de abajo frente al casco y la separación al HUD, para la captura. Con `only`, solo esa placa (la relectura de O-342)
+async function sidePlate(page: Page, only?: string) {
+  return page.evaluate((only) => {
     const rt = window.__SEA_BATTLE__!.runtime() as unknown as { views: Map<string, { ship: { x: number; z: number } }>; myShipId(): string | null; projectInto(x: number, y: number, z: number, o: { sx: number; sy: number }): void };
     const blocks = [...document.querySelectorAll<HTMLElement>('[data-hud-block]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
     for (const el of document.querySelectorAll<HTMLElement>('[data-plate][data-ship-id]')) {
       const side = el.dataset.plateSide;
+      if (only && el.dataset.shipId !== only) continue;
       if (el.style.display !== 'block' || (side !== 'side-in' && side !== 'side-out') || el.dataset.shipId === rt.myShipId()) continue;
       if (el.classList.contains('is-hud') || el.classList.contains('is-compact') || el.classList.contains('is-entering')) continue;
       const v = rt.views.get(el.dataset.shipId!);
@@ -296,7 +305,28 @@ async function sidePlate(page: Page) {
       return { id: el.dataset.shipId!, side: `${side} (${el.dataset.plateRight === '1' ? 'derecha' : 'izquierda'})`, box: [b.left, b.top, b.width, b.height].map(Math.round), hull: [Math.round(hull.sx), Math.round(hull.sy)], bottomMinusHull: b.bottom - hull.sy, sep };
     }
     return null;
-  });
+  }, only);
+}
+
+// (c) con la relectura de O-342: captura, vuelve a leer la misma placa y, si se movió > 4 px (o ya no está en un costado), descarta
+// la captura y la repite, hasta 3 veces. Devuelve la placa de la captura que vale, o null si ninguna valió
+async function sideShot(page: Page, file: string, first: NonNullable<Awaited<ReturnType<typeof sidePlate>>>, tag: string) {
+  let shot = first;
+  for (let attempt = 0; ; attempt++) {
+    await page.screenshot({ path: file });
+    if (SHOT_CHECK_MS > 0) await page.waitForTimeout(SHOT_CHECK_MS);
+    const again = await sidePlate(page, shot.id);
+    const moved = again ? Math.max(...again.box.map((v, k) => Math.abs(v - shot.box[k]))) : Infinity;
+    if (moved <= SHOT_MOVED_PX) return shot;
+    console.log(`${tag}: captura descartada (intento ${attempt + 1} de ${SHOT_RETRIES + 1}): ${shot.id} ${again ? `se movió ${moved.toFixed(0)} px` : 'ya no está en un costado'} entre la lectura y la relectura`);
+    const next = attempt < SHOT_RETRIES ? ((await sidePlate(page, shot.id)) ?? (await sidePlate(page))) : null;
+    if (!next) {
+      fs.rmSync(file, { force: true });
+      console.log(`${tag}: sin captura válida tras ${attempt + 1} intentos; se prueba en la vuelta siguiente`);
+      return null;
+    }
+    shot = next;
+  }
 }
 
 async function directedMatch(browser: Browser, size: (typeof SIZES)[number]): Promise<{ readings: Reading[]; changes: StateChange[] }> {
@@ -328,11 +358,14 @@ async function directedMatch(browser: Browser, size: (typeof SIZES)[number]): Pr
           await sailTo(page, near.x - off.dx, near.z - off.dz);
         } else await sailTo(page, 150, 150);
       }
-      const side = shots < SHOTS_PER_SIZE ? await sidePlate(page) : null;
-      if (side) {
-        const file = path.join(SHOTS, `${size.name}-${++shots}.png`);
-        await page.screenshot({ path: file });
-        console.log(`AC-290 (c) ${size.name}: ${file} · ${side.id} en ${side.side}, placa ${side.box.join(', ')}, casco (${side.hull.join(', ')}), borde de abajo − casco ${side.bottomMinusHull.toFixed(1)} px, a ${side.sep.toFixed(1)} px del HUD`);
+      const first = shots < SHOTS_PER_SIZE ? await sidePlate(page) : null;
+      if (first) {
+        const file = path.join(SHOTS, `${size.name}-${shots + 1}.png`);
+        const side = await sideShot(page, file, first, `AC-290 (c) ${size.name}`);
+        if (side) {
+          shots++;
+          console.log(`AC-290 (c) ${size.name}: ${file} · ${side.id} en ${side.side}, placa ${side.box.join(', ')}, casco (${side.hull.join(', ')}), borde de abajo − casco ${side.bottomMinusHull.toFixed(1)} px, a ${side.sep.toFixed(1)} px del HUD · releída a ≤ ${SHOT_MOVED_PX} px`);
+        }
       }
       await page.waitForTimeout(1000);
     }
@@ -366,7 +399,7 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
         `${tag}: ${SECONDS} s, ${v.readings} lecturas · (b2) ${v.hidden} de ${v.counted} (${pct.toFixed(2)} %, cota ${size.b2} %) · sin la premisa ${v.hiddenAll} de ${v.countedAll} (${pctAll.toFixed(2)} %) · ` +
           `ocultas en una sola lectura ${v.hiddenOnce} · (b1) ${v.b1.length}, con el casco fuera de la pantalla ${v.b1All} · (b3) ${v.b3.length} de ${v.b3Checked} (${v.b3Entries} entradas en un costado) · (b4) ${v.b4.length} · ` +
           `sitios ${JSON.stringify(v.sides)} · ${a.changes} cambios de estado (sin ${a.shortHides} ocultaciones de < 200 ms), máx. ${a.maxIn10s.n} en 10 s (${a.maxIn10s.id || '—'}) · ` +
-          `vaivenes ${a.swings.length}: ${a.swings.length - bad.length - unjudged.length} legítimos, ${bad.length} no legítimos y ${unjudged.length} sin distancias · ` +
+          `vaivenes ${a.swings.length}: ${a.swings.length - bad.length - unjudged.length} legítimos, ${bad.length} no legítimos y ${unjudged.length} sin distancias · cambios sin justificar ${a.unjustified.length} · ` +
           `(ii) estados visibles ${a.visible.n}, de < 0,5 s ${a.visible.short}`
       );
       // Cada cambio de estado, con su hora, el casco y las distancias de las 4 cajas en su momento
@@ -377,12 +410,15 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
         const kind = x.legit ? 'legítimo' : x.legit === false ? 'NO LEGÍTIMO (defecto de O-321)' : 'SIN DISTANCIAS (vuelve a producto con el log)';
         console.log(`${tag} · VAIVÉN ${kind}: ${x.id} vuelve a ${x.state} a ${(x.t / 1000).toFixed(2)} s, ${(x.gapMs / 1000).toFixed(2)} s después de dejarlo · sale: ${describeEntry(x.leave)} · vuelve: ${describeEntry(x.back)}`);
       }
+      // O-342 (QA141-1): cada cambio sin justificar, forme o no un vaivén, con sus distancias; es un defecto de O-321
+      for (const u of a.unjustified) console.log(`${tag} · CAMBIO SIN JUSTIFICAR (defecto de O-321): ${u.id} · ${describeEntry(u.entry)}`);
       expect(v.counted, `${size.name}: la partida dirigida tiene que dejar placas ajenas junto al HUD`).toBeGreaterThan(0);
       expect.soft(v.b1, `${size.name}: (b1) placas ocultas por el HUD teniendo sitio`).toEqual([]);
       expect.soft(pct, `${size.name}: (b2) ocultas por el HUD, en % de las lecturas`).toBeLessThanOrEqual(size.b2);
       expect.soft(v.b3, `${size.name}: (b3) placas fuera de la caja de su sitio o de su lado`).toEqual([]);
       expect.soft(v.b4, `${size.name}: (b4) placas a < 7 px de un bloque o solapadas`).toEqual([]);
       expect.soft(bad.map((x) => `${x.id} vuelve a ${x.state} a ${(x.t / 1000).toFixed(2)} s: ${x.leave.why ?? x.back.why}`), `${size.name}: la alarma, vaivenes con un cambio sin justificar (defecto de O-321)`).toEqual([]);
+      expect.soft(a.unjustified.map((u) => `${u.id} a ${(u.entry.t / 1000).toFixed(2)} s, a ${u.entry.state}: ${u.entry.why}`), `${size.name}: cambios sin justificar en la línea de tiempo, formen o no un vaivén (O-342, defecto de O-321)`).toEqual([]);
     });
   }
 });
