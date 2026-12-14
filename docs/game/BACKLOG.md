@@ -7343,3 +7343,25 @@ La lista de `:6977` suma O-335 y O-340, porque son pruebas y CI. **Suma también
 | **O-328** | Hecho: QA-138 | P3 | El #178 |
 | **O-335** | Hecho: QA-138 | P1 del #178 | El #178 |
 | **O-340** | El texto «sin 2.º argumento» y R6 (§2) | P3 | 1.4.1 si llega, sin frenar |
+
+## AD-32 con D147, punto 3: desde cuándo se mide (O-321)
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en el dato de dev del #185 que da el lead, en local y con buena cadencia, que producto no ha comprobado: solo cae el punto 3, en 390×844, con «Zona segura», con 266 ms y «7 pasos sin verse, 6 con `is-hud`», y en esos pasos ningún sitio cabía. **Sustituye al punto 3 de `:7287` y a su «Por qué» de `:7292`,** y con ellos al punto 3 de AD-32 en ART-DIRECTION (`:1822`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** se elige **A, ampliada a los 3 sitios.** El punto 3 se mide desde que hay sitio, como la vuelta, y ese sitio lo calcula el test, no el juego. B se descarta porque usaría lo que el juego dice de sí mismo (`is-hud`) para excusarse: un `is-hud` puesto por error taparía justo el defecto que el punto 3 busca.
+
+**Corrección de producto:** el «Por qué» de `:7292` daba por hecho que, al salir de abajo, hay sitio en otro lado, y no siempre lo hay. En el dato de dev, la placa estuvo oculta sin sitio, como manda §11.6, y apareció arriba en cuanto cupo.
+
+**El texto del punto 3:**
+> 3. **Cuando la placa sale de abajo y aparece después en otro sitio,** el tiempo empieza en el más tardío de estos 2 pasos:
+>    - (i) el último paso en que la placa se ve abajo;
+>    - (ii) el primer paso, contando desde (i), en que alguno de los 3 sitios que no son abajo (los 2 costados y arriba) tiene su caja a ≥ 17 px de todo bloque (16 + 1 de redondeo) y entera dentro de la pantalla.
+>
+>    Las cajas las calcula el test con la geometría (`e2e/plate-swings.ts`), sin leer el estado de la placa (`is-hud`, `data-plate-side`). El tiempo termina en el primer paso en que la placa se ve en otro sitio (opacidad efectiva > 0), y tiene que ser ≤ 250 ms. Los pasos sin la placa a la vista y sin sitio para el test no cuentan aquí, porque los vigila AC-290 (b1). El log da, por cada salida, los ms del punto 3, los pasos sin verse y cuántos de ellos no tenían sitio.
+
+**Por qué los 3 sitios, y no solo el sitio en el que aparece,** como proponía dev:
+- **Con el sitio en el que aparece,** pasaría un defecto: una placa que espera oculta mientras su costado tiene sitio, y sale arriba cuando arriba cabe. El tiempo se contaría desde que cabe arriba.
+- **Con los 3 sitios,** ese defecto cae, porque el tiempo empieza cuando cabe el primero de los 3.
+- **Si sale en un sitio que no toca,** lo dicen el orden de AC-290 (a) y (b3), no este punto.
+- **Los 250 ms no cambian:** con sitio, §11.6 da ≤ 100 ms más el frame hasta que la placa empieza a verse (ART-DIRECTION `:1089`).
+
+**ART-DIRECTION `:1822`:** el lead sustituye el punto 3 de AD-32 por este texto, citando esta sección.
