@@ -28,6 +28,7 @@ import { levelOf } from '../../game/xp';
 import { PORT_FIRE_TOAST_KEY, portBlockReason, portUnderFireText, SHOP_UNAVAILABLE } from '../../client/hud-logic';
 import { useHud } from '../../client/hud-store';
 import { PW_KEYS, pwCards, PwCard, pwShipName } from '../../client/pertrechos';
+import { PW_SHORT } from '../../game/pertrechos-texts';
 import { previewAlt, SHIP_PREVIEW_SIZE, SHIP_PREVIEWS } from '../../client/ship-previews';
 import {
   FAMILY_CARDS,
@@ -411,9 +412,11 @@ function PertrechosTab({ player, locked, actions }: { player: PlayerView; locked
         <span><b>Opcionales:</b> el juego se juega igual sin ellos. Se gastan al usarlos y valen en todos tus barcos.</span>
         <span style={{ flex: 'none' }} data-testid="pw-ship">Cifras de tu <b>{pwShipName(player.activeShip)}</b></span>
       </div>
-      <div className="pw-section">Poderes <small>· se activan con {PW_KEYS.wind} y {PW_KEYS.powder}</small></div>
+      {/* D148 (O-332, PT-14): con el HUD táctil no hay teclas, así que el texto nombra los botones que hay en pantalla. Cuál
+          sale lo decide la media query que enseña los 3 botones (pertrechos.css), no el tipo de puntero */}
+      <div className="pw-section">Poderes <small>· <span className="pw-hint--keys">se activan con {PW_KEYS.wind} y {PW_KEYS.powder}</span><span className="pw-hint--touch">se activan con los botones <b>{PW_SHORT.wind}</b> y <b>{PW_SHORT.powder}</b></span></small></div>
       {section(true)}
-      <div className="pw-section">Munición especial <small>· se carga con {PW_KEYS.calibrated} y {PW_KEYS.light}; la bala rasa es infinita</small></div>
+      <div className="pw-section">Munición especial <small>· <span className="pw-hint--keys">se carga con {PW_KEYS.calibrated} y {PW_KEYS.light}; la bala rasa es infinita</span><span className="pw-hint--touch">se carga con el botón de la munición: cada toque cambia de bala. La bala rasa es infinita</span></small></div>
       {section(false)}
     </div>
   );
