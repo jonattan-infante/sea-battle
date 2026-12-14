@@ -7439,3 +7439,65 @@ La lista de `:6977` suma O-335 y O-340, porque son pruebas y CI. **Suma también
 |---|---|
 | **(2) y (3)** | (a) En `round-verdict.test.ts`, con los 5 pasos de §3: 3 intentos con el Δ caído y sin ninguna condición marcada caída dan NO VERIFICADA, y no FALLA. 1 intento con el Δ caído y 2 cortos dan NO VERIFICADA. 1 con el Δ caído y después 1 que pasa con ≥ 10 frames dan OK. **1 con el Δ caído y las intenciones caídas da FALLA, sin repetir.** 1 con el Δ bien, < 10 frames y la latencia caída da FALLA, sin repetir. (b) Caen por aserción 2 mutantes: el que vuelve a FALLA (Δ) con el Δ caído en los 3, y el que pasa el Δ caído antes que las condiciones marcadas. (c) Siguen cayendo los mutantes de O-337 y O-338: el que repite una FALLA, E2 e I2, con `E2E_MIN_FRAME_MS=700` y por aserción, y `gpuVerdict` los da en rojo. (d) El log da, por ronda, sus intentos, con el Δ real y los frames de cada uno. (e) La CI sale en verde a la primera. No hace falta otro run `mac=gpu`: el cambio solo convierte una FALLA (Δ) en NO VERIFICADA, y lo prueban los unitarios |
 | **(1)** | QA-140 lo da así, sin otro run. El run de (d) del PR de la versión lee D25 con la salvaguarda y O-306 (a) |
+
+## O-333 tras QA-137 (#182): B, el #182 entero y una excepción a la regla
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-137.md`, casi completo (§1.6 sigue PENDIENTE), en esta rama: el #182, con el código medido en `497982e` y la cabeza en `31aed05`. 2 cosas son datos del lead que producto no ha comprobado: que Jonattan decidió una única 1.4.1 y que pidió que el paso a prod no tarde días. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Se elige B.** El #182 se fusiona entero como mejora parcial, con 3 condiciones (§2). La 1.4.1 sale con O-333 abierto en P2, y O-333 pasa a ser lo primero de la versión siguiente (§3).
+- **Es una excepción a «antes del PR de la versión siguiente»** (`:6730` y `:6873`), y mantiene el porqué de esa regla: `v1.3.1` sigue siendo la referencia de O-333 hasta que se cierre (§1).
+- **El CHANGELOG da las 2 medidas sin redondear a favor, y no dice que la 1.4.1 mejore.** Con este método, el arreglo no se distingue de la 1.4.0 en el p95 (§4).
+- **Corrijo 2 cosas:** mi estimación del ruido se quedó corta (4 puntos, frente a los 7,6 medidos), y el «12 de 12» de la parte 1 no mide la mejora (§5).
+
+### 1. Por qué B
+
+| | A: seguir en la 1.4.1 | **B: fusionar el #182 y seguir después (elegida)** | C: no fusionar y seguir después |
+|---|---|---|---|
+| Lo que ve el jugador | O-321, O-332, O-329 y O-339 esperan de medio día a un día más | Salen ya | Salen ya |
+| Trabajo por frame | Quizá se cierra | El #182 solo quita trabajo (QA-137 §1.2 y §1.3). Lo que suma la 1.4.1, como D147, lo mide el punto 4 | El de la 1.4.0, más lo que sume la 1.4.1 |
+| Lo que cuesta | De 2 a 4 puntos de bisección de unos 36 min cada uno con la máquina en silencio, un 2.º arreglo y 2 medidas separadas al menos 2 h. Y puede no cerrar: el ruido entre medidas (7,6 puntos) es mayor que lo que queda por encima de las cotas (1,5 puntos en el p95 y 2,2 en el p50) | Lo mismo, en la versión siguiente, sin frenar nada | Lo mismo, y además rebasar y revisar otra vez el #182 |
+
+- **El porqué de la regla se mantiene sin frenar la 1.4.1.** La regla existe para que la subida no entre en la base y nadie la vuelva a ver (`:6732`). Eso lo evita el punto 4 de O-333 (`:6740`): el PR de la 1.4.1, y el de cada versión siguiente, comparan también con `v1.3.1` hasta que O-333 se cierre.
+- **A 60 fps, el jugador no lo nota.** Son de 0,14 a 0,37 ms más en el p95, de los 16,7 ms de cada frame (QA-137 §2.3 y §3.3). En un equipo que ya va justo podría notarse (HIPÓTESIS, sin medir), y el CHANGELOG lo dice.
+- **Producto no abre una versión por su cuenta.** O-333 va a «la versión siguiente a la 1.4.1», sin decir si es una 1.4.2 o la 1.5: Jonattan decidió una única 1.4.1, y el calendario es suyo. Lo lee antes del botón (§4).
+
+### 2. El #182 entero, con 3 condiciones
+- **Entero, y no solo la parte 1.**
+  - Las 2 partes, por construcción, solo quitan trabajo, y su corrección está probada frame a frame (QA-137 §1.2 a §1.6, con 9 mutantes).
+  - Que la medida no vea la parte 2 no prueba que no haga nada, porque el ruido entre medidas es mayor que lo que la parte 2 puede quitar.
+  - Separarla costaría otra cabeza, otra CI y otra revisión, sin nada que ganar.
+- **Condiciones antes de fusionar:**
+  1. **Lo PENDIENTE de QA-137 §1.6, en APROBADO.** Son `@perf` (AC-83, AC-86 y AC-281 (b): 0 commits de React) y las capturas A a D frente a la build de antes: los halos y las balas especiales en los 3 tamaños, y las ranuras y los botones táctiles. Es lo que demuestra en el navegador que nada visible cambia. **Si alguna falla, no se fusiona.**
+  2. **La CI en verde sobre la base del momento de fusionar.** El #182 sale de `0f0eb4b` y toca el HUD en `src/`, y la base ha cambiado en `src/` desde entonces (QA-137 §1.9).
+  3. **El PR no se presenta como el arreglo de O-333.** Su título o su descripción dice «mejora parcial; O-333 sigue abierto» (QA-137 §4.3).
+- **El #182 se suma a la lista de `:6977`**, como rendimiento interno sin cambio visible.
+
+### 3. O-333 en la versión siguiente
+
+| Id | Severidad | Cuándo | Se cierra con |
+|---|---|---|---|
+| **O-333** | **P2** | **Lo primero de la versión siguiente a la 1.4.1,** antes de su PR de versión. *Excepción del 2026-12-14 a `:6730` y `:6873`* | Los 4 puntos de `:6734-6740`, con el método de `:6990-7059`, y además: (a) **antes del 1.er punto de la bisección,** dev mira en las trazas de QA-137 (`fix-m1/ac90` y `fix-m2/ac90`) qué trabajo de la 1.4 queda en el ticker del HUD (+0,021 y +0,028 ms; la HIPÓTESIS de QA es que son otros pintores). Es lo más barato. (b) La bisección empieza por el plan B de QA-137 §4.3: `99edf05` y su padre `2cdd643`, y después `338fd9c` y `2cbcdfe`. (c) **Antes de la 1.ª medida,** producto revisa el número de pares con la desviación de las 4 medidas que ya hay (C6, QA-132 y las 2 de QA-137), porque la estimación de `:7048` se quedó corta (§5) |
+
+- **El PR de la versión 1.4.1 cumple el punto 4:** hace el A/B de la CI también frente a `v1.3.1`, como dato, ya con O-321 dentro (D147 suma trabajo a 10 Hz, `:6922`).
+
+### 4. Lo que lee Jonattan antes del botón, y el CHANGELOG
+- **La línea del CHANGELOG de la 1.4.1** sustituye a la de O-333 en «Límites conocidos»: «En el equipo con tarjeta AMD en el que lo medimos, la 1.4.1 sigue dando al navegador más trabajo que la 1.3.1 en las imágenes más costosas: un 6,5 % con las 2 medidas de esta versión juntas, y un 3,1 % y un 10,7 % por separado. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse. La causa se sigue buscando».
+  - **No dice que mejore:** con este método, el 1,065 del arreglo no se distingue del 1,084 y el 1,072 de la 1.4.0.
+- **Lo que el lead le dice a Jonattan antes del botón, en 2 líneas:** «O-333 no se cierra en la 1.4.1. El arreglo quita parte del trabajo del HUD, pero la subida frente a la 1.3.1 sigue: un 6,5 %, medido 2 veces. Producto lo deja como lo primero de la versión siguiente, como excepción a su propia regla, porque a 60 fps no se nota y cerrarlo ahora retrasaría la 1.4.1 entre medio día y un día». Es un dato para decidir, no una pregunta. Si Jonattan prefiere esperar a cerrarlo (la opción A), lo dice.
+
+### 5. Correcciones
+- **El ruido entre medidas.** Producto estimó que la mediana del p95 de 6 pares se movería unos 4 puntos de una medida a otra (`:7048`, HIPÓTESIS calculada). Se movió 7,6. La regla de 2 medidas hizo su trabajo: la medida 1 sola habría dado el arreglo por bueno (QA-137 §4.1).
+- **El «12 de 12» de la parte 1 no mide la mejora.**
+  - El 6 de 6 de cada medida dice que el ticker del HUD sigue por encima de la 1.3.1 en todos los pares.
+  - La bajada frente a la 1.4.0 sale de comparar con C6 y QA-132, que son de otros días. Las 2 medidas del arreglo quedan por debajo de las 2 de la 1.4.0, en la banda del p50 y en la media de todos los frames (QA-137 §4.2).
+  - Es coherente en las 4 medidas, y es lo que el código hace por construcción, pero no es una medida por pares. Por eso el CHANGELOG no lo presenta como mejora.
+
+### 6. La Obs. 1 de QA-137 (AC-65, 1,8 ms por encima de su cota)
+Se acepta la propuesta de QA: no lleva id mientras no se repita. Si se repite, se abre con su id como flaky de tiempo.
+
+### 7. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Sigue abierto. El #182 entra como mejora parcial (§2) | P2 | Lo primero de la versión siguiente a la 1.4.1 (excepción, §1) |
