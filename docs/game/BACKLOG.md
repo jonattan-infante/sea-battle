@@ -7698,3 +7698,43 @@ En un solo mensaje del lead, sin preguntas:
 - **Es la fila 1 de la tabla de §2: P2, versión siguiente, sin frenar la 1.4.1.** Vale aunque D147 lo haga más frecuente, siempre que el control dé ≥ 1 corrida con un solape de ≥ 2 lecturas seguidas, como el que vio QA. El mecanismo ya está en prod, D147 no lo crea, y el arreglo será el mismo para los 2 códigos.
 - **El CHANGELOG lleva una línea solo si la release da más corridas con solape que el control** en las 5 + 5. La línea: «A veces, cuando un barco pasa junto a otro, sus 2 etiquetas se montan unos píxeles durante menos de medio segundo. Se arreglará en una próxima versión». Con las mismas corridas o menos, no hay línea, porque el jugador ya lo tenía.
 - **AC-76 vuelve a `game-ux` en la versión siguiente.** Si el mecanismo está en la 1.4.0, el 0 de §11.2 nunca se cumplió con placas que se acercan, y la regla necesita un diseño. Puede ser un margen que la pasada calcule con lo que se moverán las placas hasta la siguiente, o un tope de px y ms aceptado por producto. Lo elige `game-ux` con su coste, y producto cierra la cota. No entra en la 1.4.1: un cambio en el declutter toca todas las placas (AD-11, AD-32, AC-76 y AC-290), y no se mete al final de la versión.
+
+## O-343 baja a P2: el mecanismo ya está en la 1.4.0, y la 1.4.1 no espera
+*Lo decide producto el 2026-12-14, a pregunta del lead, antes de que acabe el 5 + 5. Las pruebas son de 3 tipos:*
+- *lo que el lead comprobó: `src/client/overlays.ts` y `art.ts` son idénticos entre `v1.4.0` y `9045e9e`, según `git diff --quiet`;*
+- *lo que el lead leyó: `overlays.ts:281-282`, `:494` y `:608` de `v1.4.0`;*
+- *lo que da `dev-hud` y producto no ha visto correr: el unitario `plate-drift.test.ts`, sin commit, y `runtime.ts:1504-1506`.*
+
+*Sustituye a la tabla de §2 de «QA142-2…» y precisa «O-343: el caso mixto…». Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **(i) O-343 baja ya a P2, para la versión siguiente, y deja de frenar el PR de la versión.** No se espera al 5 + 5, que ahora solo decide la línea del CHANGELOG.
+- **(ii) Se acepta el criterio de `dev-hud`:** g/v, con g el hueco que dejó la pasada.
+- **(iii) El cierre de la versión siguiente mide (b4) en cada frame,** con el unitario como prueba de la causa.
+
+### 1. Por qué basta sin el 5 + 5
+- **La tabla de §2 buscaba saber si el defecto ya estaba en prod,** y lo hacía con corridas e2e porque no había otra cosa. Ahora la pregunta tiene una respuesta más directa:
+  - el declutter de la 1.4.0 es el mismo código que el de antes de D147 (comprobado por el lead);
+  - el mecanismo se sigue leyendo en él: una pasada a 10 Hz con el hueco del instante, y `position()` en cada frame sin comparar placas;
+  - el unitario de `dev-hud` reproduce el solape sin D147, con 2 placas abajo, lejos del HUD, que se acercan a 78 px/s. Da los mismos 5 frames con el código de la 1.4.0 y con el de hoy.
+- **El 5 + 5 no podía contestarlo mejor.** Con lecturas a 5 Hz, el solape sale por suerte: `dev-hud` lo vio en 0 de 4 corridas y QA, en 3 de 3. Un control con 0 solapes no habría probado que la 1.4.0 no lo tiene.
+- **No es elegir el instrumento después de ver las cifras.** La pregunta es la misma, y el instrumento nuevo es determinista y lee el código de la 1.4.0. Lo único que está sin verificar es el unitario. Por eso **QA lo corre en C3 de la lista C,** con el `overlays.ts` de `v1.4.0` y con el de la release. Tiene que dar rojo en los 2 en el caso sin D147, y verde con el juego quieto. Si no sale así, O-343 vuelve a P1 y a producto antes del botón.
+- **D147 no crea el defecto, pero lo hace más visible:** con D147 se ven más placas junto al HUD, que en la 1.4.0 estaban ocultas. Lo que eso supone para el jugador lo decide la línea del CHANGELOG (abajo).
+
+### 2. Lo que queda de la 1.4.1
+- **La línea del CHANGELOG** sigue con la regla fijada antes de medir: va solo si la release da más corridas con solape que el control en el 5 + 5. El texto es el de «O-343: el caso mixto…».
+- **Si (b4) da rojo en la CI del PR de la versión,** QA mira el log. Si el solape tiene la firma de O-343 (criterio de §3, en el log o en la traza), es este P2 ya conocido: se relanza ese job 1 vez, y si lo repite, vuelve a producto antes del botón. Cualquier otro solape es un rojo de verdad. No es la regla del rojo ajeno: es un defecto con causa conocida, que ya está en prod y que (b4) mide con más rigor que la letra de AC-76 (§4).
+
+### 3. (ii) El criterio de la firma, con g
+**Se acepta el de `dev-hud`, y corrige mi «2/v»:** la pasada deja ≥ 2 px, no exactamente 2. La traza da 4 y 5 px, y el solape empieza a los 66,7 y los 83 ms. **Un solape tiene la firma de O-343 si empieza a ≤ g/v + 1 frame de una pasada, con g el hueco que dejó esa pasada y v la velocidad relativa de las 2 placas, y desaparece en la pasada siguiente.** La build de diagnóstico registra g. Que dure ≥ 2 lecturas no contradice la firma: cada pasada sube la placa un paso, y al final de cada paso queda una ventana de menos de 1 pasada. Las lecturas de 200 ms pueden caer en 2 ventanas seguidas.
+
+### 4. (iii) El cierre en la versión siguiente
+- **AC-76 vuelve a `game-ux`,** como fijó «O-343: el caso mixto…». **La letra de hoy es más laxa que (b4):** AC-76 se verifica con una «captura» (`:1137`), y la captura congela la simulación sin la deriva entre 2 pasadas (`runtime.ts:1504-1506`, dato de `dev-hud`). AC-290 (b4) mide la partida en marcha. La letra nueva dirá si la deriva entre pasadas tiene que ser 0 o tiene un tope en px y ms.
+- **El arreglo que propone `dev-hud`** (la pasada barre la caja con la velocidad relativa por el intervalo hasta la siguiente, acotado a 100-250 ms, y v = 0 con el juego quieto) es una de las 2 opciones que ya nombraba esa sección. Lo valora `game-ux` con su coste.
+  - **Su riesgo es AD-32:** la vuelta desde la barra de acciones salió en 345 ms con una cota de 350 (QA-141 §6).
+  - **Y puede dejar algún paso o alguna placa más sin dibujar en (b).** El cierre tiene que dar (b1) y (b2) dentro de sus cotas y AD-32 en verde.
+- **El cierre mide (b4) en cada frame** (`requestAnimationFrame`), no a 5 Hz. Lleva además el unitario `plate-drift.test.ts`, con commit: en rojo con el código de hoy y en verde con el arreglo. Medido en cada frame, el control sin arreglo debería ver el solape en casi todas las corridas en las que se acercan 2 placas, y el N de corridas deja de depender de la suerte. **El N y la cota los fija producto cuando `game-ux` elija el diseño,** antes de medir.
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-343** | 2 placas visibles se solapan entre 2 pasadas del declutter cuando se acercan. Ya estaba en la 1.4.0; con D147 se ve más | **P2** (antes, P1 provisional) | Versión siguiente: primero `game-ux` (AC-76), después dev. En la 1.4.1, solo el unitario en C3 y, si toca, la línea del CHANGELOG |
