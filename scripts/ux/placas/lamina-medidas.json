@@ -1,0 +1,194 @@
+{
+ "fuente": "scripts/ux/placas/lamina.py",
+ "marcos": {
+  "1440x900": {
+   "archivo": "D147-placa-junto-al-hud-1440x900.png",
+   "fondo": "dirigida-desktop-1.png",
+   "fondo_sha256": "9e692a63976336b76b067189cff7dc54e55cca3b144b7191beeb3935cfe844be",
+   "barco": "mercante",
+   "rumbo_grados": 50,
+   "ppm": 6.2,
+   "centro_casco_css": [
+    1008,
+    747
+   ],
+   "placa_css": [
+    847,
+    712,
+    80,
+    35
+   ],
+   "sitio": "costado-centro",
+   "separacion_al_hud_px": 61.0,
+   "abajo_css": [
+    968.0,
+    805.3,
+    1048.0,
+    840.3
+   ],
+   "abajo_separacion_px": -32.3,
+   "cajas_css": {
+    "abajo": [
+     968.0,
+     805.3,
+     1048.0,
+     840.3
+    ],
+    "costado-centro": [
+     846.9,
+     712.0,
+     926.9,
+     747.0
+    ],
+    "costado-fuera": [
+     1089.1,
+     712.0,
+     1169.1,
+     747.0
+    ],
+    "arriba": [
+     968.0,
+     644.4,
+     1048.0,
+     679.4
+    ]
+   }
+  },
+  "390x844": {
+   "archivo": "D147-placa-junto-al-hud-390x844.png",
+   "fondo": "dirigida-mobile-1.png",
+   "fondo_sha256": "1fdce11a4545b7bac8fbc23347e6841011baa455f125b0eb7f4d1a8e2a99c02c",
+   "barco": "mercante",
+   "rumbo_grados": 52,
+   "ppm": 2.82,
+   "centro_casco_css": [
+    188,
+    651
+   ],
+   "placa_css": [
+    225,
+    616,
+    73.4,
+    35
+   ],
+   "sitio": "costado-centro",
+   "separacion_al_hud_px": 33.0,
+   "abajo_css": [
+    151.3,
+    677.0,
+    224.7,
+    712.0
+   ],
+   "abajo_separacion_px": -8.0,
+   "cajas_css": {
+    "abajo": [
+     151.3,
+     677.0,
+     224.7,
+     712.0
+    ],
+    "costado-centro": [
+     225.2,
+     616.0,
+     298.5,
+     651.0
+    ],
+    "costado-fuera": [
+     77.5,
+     616.0,
+     150.8,
+     651.0
+    ],
+    "arriba": [
+     151.3,
+     585.3,
+     224.7,
+     620.3
+    ]
+   }
+  },
+  "844x390": {
+   "archivo": "D147-placa-junto-al-hud-844x390.png",
+   "fondo": "landscape-danger-mark.png",
+   "fondo_sha256": "cfcaffc13777f069c8f684fe6c2fa2e6691cf536311c6ee5155c00dbfed5d2b6",
+   "barco": "canonera",
+   "rumbo_grados": 0,
+   "ppm": 3.44,
+   "centro_casco_css": [
+    318.5,
+    321
+   ],
+   "placa_css": [
+    343,
+    286,
+    119.0,
+    35
+   ],
+   "sitio": "costado-centro",
+   "separacion_al_hud_px": 94.6,
+   "abajo_css": [
+    259.0,
+    364.7,
+    378.0,
+    399.7
+   ],
+   "abajo_separacion_px": 11.0,
+   "cajas_css": {
+    "abajo": [
+     259.0,
+     364.7,
+     378.0,
+     399.7
+    ],
+    "costado-centro": [
+     342.6,
+     286.0,
+     461.6,
+     321.0
+    ],
+    "costado-fuera": [
+     175.4,
+     286.0,
+     294.4,
+     321.0
+    ],
+    "arriba": [
+     259.0,
+     242.3,
+     378.0,
+     277.3
+    ]
+   }
+  }
+ },
+ "laminas": {
+  "D147-placa-junto-al-hud-1440x900.png": {
+   "px": [
+    1440,
+    900
+   ],
+   "sha256": "4f55dcb63b5c9dee2ad5863d6b65a1c2139b50bf8181d169b1441a4146ed895e"
+  },
+  "D147-placa-junto-al-hud-390x844.png": {
+   "px": [
+    780,
+    1688
+   ],
+   "sha256": "3f687ed6a6abba9c974126b3370d5d783d5a6a2d938426659b8a72156968378f"
+  },
+  "D147-placa-junto-al-hud-844x390.png": {
+   "px": [
+    1688,
+    780
+   ],
+   "sha256": "da6100ff5c716c206eee519cdd042260579ebb1583ec338b1c87a8a1462e5025"
+  },
+  "D147-placa-junto-al-hud-estados.png": {
+   "px": [
+    2400,
+    3375
+   ],
+   "sha256": "49304ad4ecb827519d91a355b8b9e822e0e2aec7b7ee9d637f24dd1e25855f33"
+  }
+ }
+}
