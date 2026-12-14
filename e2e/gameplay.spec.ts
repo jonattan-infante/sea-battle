@@ -90,9 +90,12 @@ test.describe('Landing', () => {
   test('O-339: al fondo, «Mejora» acaba ≥ 8 px por encima de la barra de CTA, sin invitado (390×844) @mobile @clerk', async ({ page }) => {
     await checkCtaGap(page, `http://localhost:${PORTS.auth}/`, false);
   });
-  // O-339 (3): en 1440×900 el CTA va en el hero, no fijo, y la portada no cambia. La base es la franja con el padding de
-  // abajo de antes de D150 (48 px), lo único que toca D150: las 3 tarjetas, el CTA, la franja y el alto de la página, a ±1 px
-  test('O-339: en 1440×900 la portada no cambia: tarjetas, CTA y franja a ±1 px de la base', async ({ page }) => {
+  // O-339 (3) y O-341: en 1440×900 el CTA va en el hero, no fijo, y la regla de D150 (el padding de abajo de la franja,
+  // dentro de @media (max-width: 699.98px)) no actúa. El test compara la portada consigo misma con el padding de abajo de
+  // antes de D150 (48 px) forzado: las 3 tarjetas, el CTA, la franja y el alto de la página, a ±1 px. No dice que la portada
+  // de escritorio no cambie: no fija cifras (la portada es provisional, D14), y eso lo compara QA al píxel frente a la build
+  // de antes en el PR que toque la portada (QA-139 §3)
+  test('O-339: en 1440×900 la regla de D150 no actúa: con el padding de abajo de antes (48 px), tarjetas, CTA, franja y alto de la página a ±1 px', async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('.landing__ctas')).not.toHaveCSS('position', 'fixed');
