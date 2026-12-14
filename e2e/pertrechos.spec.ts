@@ -830,7 +830,8 @@ test.describe('AC-261 (f): la bienvenida a los pertrechos', () => {
       const close = el.querySelector('.pw-welcome__close')!.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, arrow: r.left + parseFloat(after.left), close: { w: close.width, h: close.height } };
     });
-  // Las que se ven: en escritorio, los botones táctiles están montados pero ocultos (y al revés)
+  // Las que se ven: en táctil, las ranuras de la barra están montadas pero ocultas (en escritorio, los botones táctiles no se
+  // montan desde O-333)
   const newRings = (page: Page) => page.locator('.is-new:visible').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid).sort());
 
   async function checkBox(page: Page, label: string, want: { left: number; right: number; top: number; bottom: number; arrow: number }) {
