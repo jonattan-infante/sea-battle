@@ -108,5 +108,95 @@ class RedactFiles(unittest.TestCase):
                 self.assertNotIn(s, printed)  # check dice dónde, nunca el valor
 
 
+# O-334: lo que Playwright metía en la CI en los metadatos de sus informes (captureGitInfo): el commit, con el correo del autor y
+# del committer, y el diff. Los correos de control se arman en tiempo de ejecución y no son de nadie. El del autor tiene la forma
+# real de los commits del repo, la de GitHub (id+usuario@users.noreply.github.com); el otro, la de un correo cualquiera
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+AUTHOR = '10000001+autor-de-control' + '@' + 'users.noreply.github.com'
+OTHER = 'autor.de.control' + '@' + 'correo-de-control.dev'
+GIT_COMMIT = {'shortHash': 'abc1234', 'hash': 'abc1234' * 5 + 'abcde', 'subject': 'chore: x', 'body': 'chore: x',
+              'author': {'name': 'A', 'email': AUTHOR, 'time': 1}, 'committer': {'name': 'A', 'email': AUTHOR, 'time': 1}, 'branch': 'x'}
+
+
+def report(metadata: dict) -> bytes:
+    # La forma del reporter json de Playwright 1.56: los metadatos en config y en cada proyecto
+    return json.dumps({'config': {'metadata': metadata, 'projects': [{'id': 'desktop', 'metadata': metadata}]}, 'suites': [], 'errors': []}).encode()
+
+
+def kinds(data: bytes, where: str = 'x') -> list:
+    return [what for _, what, _ in findings(data, where)]
+
+
+class O334(unittest.TestCase):
+    def test_el_correo_del_commit_cae_en_el_json_en_el_blob_y_en_el_html(self):
+        js = report({'gitCommit': GIT_COMMIT})
+        blob = zipped({'report.jsonl': b'{"method":"onConfigure","params":' + js + b'}'})
+        html = b'<script>window.playwrightReportBase64 = "data:application/zip;base64,' + base64.b64encode(zipped({'report.json': js})) + b'";</script>'
+        for data, where in ((js, 'gpu-report.json'), (blob, 'report-1.zip'), (html, 'index.html')):
+            self.assertEqual(kinds(data, where), ['correo(s)'], where)
+        self.assertEqual(findings(js, 'gpu-report.json'), [('gpu-report.json', 'correo(s)', 4)])  # autor y committer, 2 veces
+
+    def test_el_diff_del_commit_cae(self):
+        self.assertEqual(findings(report({'gitDiff': 'diff --git a/x b/x'}), 'x'), [('x', 'diff del commit (gitDiff)', 2)])
+
+    def test_sin_el_commit_ni_el_diff_no_cae_y_los_dominios_reservados_no_cuentan(self):
+        self.assertEqual(findings(report({'ci': {'commitHash': 'abc', 'prTitle': 'chore(release): 1.4.0'}, 'actualWorkers': 1}), 'x'), [])
+        markers = b'nombre@example.com you@example.org a@b.example.net c@d.example qa@clerk.sea-battle.invalid x@y.test z@h.localhost'
+        self.assertEqual(findings(markers, 'x'), [])
+        for planted in (AUTHOR, OTHER):
+            self.assertEqual(kinds(b'contacto: ' + planted.encode()), ['correo(s)'], planted)
+
+    # O-335 (QA-134 §5): en una traza con capturas (retain-on-failure), cada fotograma del screencast se llama
+    # page@<guid de 32 hex>-<marca>.jpeg (playwright-core 1.56, tracing.js:490). La línea es real: el 0-trace.trace de una traza
+    # de gpu-tests-macos-15 del run 48145069312. No cuenta; un correo puesto a propósito en el mismo archivo, sí
+    def test_los_fotogramas_del_screencast_no_son_correos(self):
+        frame = (b'{"type":"screencast-frame","pageId":"page@129c820aefd142b511d12463d7f45600","sha1":"page@129c820aefd142b511d12463d7f45600-1796759407539.jpeg",'
+                 b'"width":1440,"height":813,"timestamp":108962.386,"frameSwapWallTime":1796759407486.624}\n')
+        jpeg = b'\xff\xd8\xff\xe0\x00\x10JFIF'
+        trace = zipped({'0-trace.trace': frame * 50, 'resources/page@129c820aefd142b511d12463d7f45600-1796759407539.jpeg': jpeg})
+        self.assertEqual(findings(trace, 'trace.zip'), [])
+        planted = zipped({'0-trace.trace': frame * 50 + b'{"type":"console","text":"' + AUTHOR.encode() + b'"}\n'})
+        self.assertEqual(findings(planted, 'trace.zip'), [('trace.zip!0-trace.trace', 'correo(s)', 1)])
+        self.assertEqual(kinds(frame.replace(b'-1796759407539.jpeg', b'-1796759407.539.jpeg')), [])  # con la marca en segundos
+        # Solo esa forma exacta: con 31 hexadecimales, otra parte local u otra extensión, cuenta
+        for other in (b'page@129c820aefd142b511d12463d7f4560-1.jpeg', b'autor@129c820aefd142b511d12463d7f45600-1.jpeg', b'page@129c820aefd142b511d12463d7f45600-1.com'):
+            self.assertEqual(kinds(other), ['correo(s)'], other)
+
+    # QA-134 §3, p5 y p6: un dominio reservado lo es entero, no por empezar igual; y sin distinguir mayúsculas
+    def test_un_dominio_que_empieza_como_uno_reservado_cuenta(self):
+        for real in (b'x@testing.io', b'x@test.empresa.com', b'x@examples.com', b'x@invalidos.es', b'x@localhost.net'):
+            self.assertEqual(kinds(real), ['correo(s)'], real)
+        self.assertEqual(findings(b'nombre@EXAMPLE.COM y otro@Correo.Example', 'x'), [])
+
+    def test_en_un_binario_no_cuenta(self):
+        planted = AUTHOR.encode()
+        for binary in (b'glTF\x02\x00\x00\x00' + planted, b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR' + planted):
+            self.assertEqual(findings(binary, 'x'), [])
+        self.assertEqual(kinds(zipped({'resources/a.glb': b'glTF\x02\x00\x00\x00' + planted, 'trace.network': planted})), ['correo(s)'])
+
+    # El control: el informe de (d) de la 1.4.0, el que se guardó limpio a mano (QA-131 §3), pasa; con el commit puesto a
+    # propósito donde lo ponía Playwright, check cae y dice dónde, sin el correo
+    def test_control_el_informe_de_la_1_4_0_pasa_y_con_el_correo_puesto_cae(self):
+        with open(os.path.join(ROOT, 'docs', 'game', 'qa', 'gpu-report-1.4.0.json'), 'rb') as f:
+            real = json.load(f)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'gpu-report.json')
+            out = io.StringIO()
+            sys.stdout, old = out, sys.stdout
+            try:
+                with open(path, 'w') as f:
+                    json.dump(real, f)
+                self.assertEqual(redact_clerk.main(['x', 'check', path]), 0)
+                real['config']['metadata']['gitCommit'] = GIT_COMMIT
+                with open(path, 'w') as f:
+                    json.dump(real, f)
+                self.assertEqual(redact_clerk.main(['x', 'check', path]), 1)
+            finally:
+                sys.stdout = old
+            printed = out.getvalue()
+            self.assertIn(f'check: 2 correo(s) en {path}', printed)
+            self.assertNotIn(AUTHOR, printed)
+
+
 if __name__ == '__main__':
     unittest.main()

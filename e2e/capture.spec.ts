@@ -11,6 +11,7 @@ import { DANGER, LEGIBILITY, LEGIBILITY_165, LEGIBILITY_165_390, LEGIBILITY_165_
 import { postFamilyPlayers } from './family-visitors';
 import { closePwWelcome, enterGame, me, ships, waitFor } from './helpers';
 import { startOwnServer } from './own-server';
+import { describeDistances, distances, unjustified } from './plate-swings';
 
 const OUT = path.join(__dirname, '..', 'qa-artifacts');
 const SHOWCASE = `http://localhost:${PORTS.showcase}`;
@@ -277,6 +278,9 @@ async function shipPixels(page: Page, png: Buffer, ships: Box[]): Promise<(Box |
 
 // Captura de legibilidad y, junto a ella, el JSON de cajas de D57 (px CSS; `imagePx`, en px de la imagen), del mismo
 // frame congelado. Comprueba la verdad de terreno contra los píxeles de la propia captura
+// El nombre de la escena de la mezcla con los poderes de AC-277 (sus archivos: <vp>-mezcla-poderes.{png,json})
+const MIX_POWERS_NAME = 'mezcla-poderes';
+
 async function legibilityShot(page: Page, vp: Vp, scene: LegibilityScene = AC72) {
   await freeze(page);
   const classes = scene.byClass ? await classIds(page) : null;
@@ -314,6 +318,15 @@ async function legibilityShot(page: Page, vp: Vp, scene: LegibilityScene = AC72)
     for (const [name, b] of [['barco', e.ship], ['placa', e.plate], ['anillo', e.ring]] as const)
       if (b) expect.soft(inside(b, frame.viewport), `${e.role} ${e.id}: ${name} dentro del viewport`).toBe(true);
     expect.soft(e.plate, `${e.role} ${e.id}: placa visible`).not.toBeNull();
+  }
+  // AC-277 en la 1.4.1 (producto, 2026-12-14, «AC-290 con la partida de dev…», §3): D147 no mueve ninguna placa de la mezcla. Las 6
+  // siguen en su sitio de siempre; si alguna no, la escena cambió y vuelve a producto
+  if (scene.name === MIX_POWERS_NAME) {
+    const ids = frame.elements.map((e) => e.id);
+    const sides = await page.evaluate((ids) => Object.fromEntries(ids.map((id) => [id, document.querySelector<HTMLElement>(`[data-plate][data-ship-id="${id}"]`)?.dataset.plateSide ?? null])), ids);
+    console.log(`${scene.ac} ${vp.name}: sitio de las placas (D147) ${JSON.stringify(sides)}`);
+    expect.soft(ids.length, `${scene.ac}: las 6 placas de la mezcla`).toBe(6);
+    expect.soft(sides, `${scene.ac}: las placas de la mezcla, en su sitio de siempre (data-plate-side="below", D147)`).toEqual(Object.fromEntries(ids.map((id) => [id, 'below'])));
   }
   frame.elements.forEach((a, i) =>
     frame.elements.slice(i + 1).forEach((b) => expect.soft(separation(a.ship, b.ship), `D57 b: ${a.role} ${a.id} y ${b.role} ${b.id} a ≥ ${LEG_GAP} px CSS`).toBeGreaterThanOrEqual(LEG_GAP))
@@ -779,7 +792,7 @@ test.describe('Capturas @capture', () => {
   };
   const moved = (vp: 'desktop' | 'mobile') => MIX_LAYOUT[vp].map(([id, dx, dz, ...rest]): [string, number, number, number, string] => [id, ...(MIX_POWERS_POSTS[vp][id] ?? [dx, dz]), ...rest]);
   const MIX_POWERS_LAYOUT = { desktop: moved('desktop'), mobile: moved('mobile') };
-  const MIX_POWERS_SCENE: LegibilityScene = { name: 'mezcla-poderes', ac: 'AC-277', roles: ROLES, selected: ['pirate'], selectedLabel: 'un solo objetivo, el pirata', byClass: false, powers: MIX_POWERS };
+  const MIX_POWERS_SCENE: LegibilityScene = { name: MIX_POWERS_NAME, ac: 'AC-277', roles: ROLES, selected: ['pirate'], selectedLabel: 'un solo objetivo, el pirata', byClass: false, powers: MIX_POWERS };
   for (const vp of VIEWPORTS) {
     test(`la mezcla con los poderes en ${vp.name} (AC-277 a y b)`, async ({ browser }) => {
       test.setTimeout(300_000);
@@ -1058,14 +1071,44 @@ test.describe('Capturas @capture', () => {
             const op = cs.display === 'none' || cs.visibility === 'hidden' ? 0 : Number(cs.opacity) * Number(getComputedStyle(body).opacity);
             const p = body.getBoundingClientRect();
             const blocks = Array.from(document.querySelectorAll('[data-hud-block]')).map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
-            return { op, sep: Math.min(...blocks.map((b) => Math.max(b.left - p.right, p.left - b.right, b.top - p.bottom, p.top - b.bottom))) };
+            // D147: los 4 sitios de la placa, para ver si cabe en alguno (la misma geometría que e2e/plate-sides.spec.ts)
+            type View = { ship: { x: number; z: number; heading: number }; model: { recipe: { L: number; B: number }; extras: { sb_pick: number[] }; sockets: { label: { y: number } } } };
+            const rt = window.__SEA_BATTLE__!.runtime() as unknown as { views: Map<string, View>; projectInto(x: number, y: number, z: number, o: { sx: number; sy: number }): void };
+            const v = rt.views.get('g-pirate')!;
+            const P = (x: number, y: number, z: number) => {
+              const o = { sx: 0, sy: 0 };
+              rt.projectInto(x, y, z, o);
+              return o;
+            };
+            const c = Math.cos(v.ship.heading), sn = Math.sin(v.ship.heading);
+            const ez = Math.abs((v.model.recipe.L / 2) * c) + Math.abs((v.model.recipe.B / 2) * sn);
+            const ex = Math.abs(v.model.extras.sb_pick[2] * sn) + Math.abs(v.model.extras.sb_pick[0] * c);
+            const hull = P(v.ship.x, 0, v.ship.z);
+            const geo = {
+              body: [p.left, p.top, p.width, p.height] as [number, number, number, number],
+              hull: [hull.sx, hull.sy] as [number, number],
+              belowTop: P(v.ship.x, 0, v.ship.z + ez + 1.5).sy,
+              aboveBottom: Math.min(P(v.ship.x, v.model.sockets.label.y, v.ship.z).sy, P(v.ship.x, 0, v.ship.z - ez - 1.5).sy),
+              off: P(v.ship.x + ex + 1.5, 0, v.ship.z).sx - hull.sx
+            };
+            const screen = { W: innerWidth, H: innerHeight, blocks: blocks.map((b) => [b.left, b.top, b.width, b.height] as [number, number, number, number]) };
+            return { op, side: root.dataset.plateSide ?? '', sep: Math.min(...blocks.map((b) => Math.max(b.left - p.right, p.left - b.right, b.top - p.bottom, p.top - b.bottom))), geo, screen };
           });
-          console.log(`AD-32 captura ${vp.name}-${name}: opacidad ${plate.op.toFixed(2)} · separación mín. a un bloque del HUD ${plate.sep.toFixed(1)} px`);
+          const d = distances(plate.geo, plate.screen);
+          console.log(`AD-32 captura ${vp.name}-${name}: sitio ${plate.side} · opacidad ${plate.op.toFixed(2)} · separación mín. a un bloque del HUD ${plate.sep.toFixed(1)} px · los 4 sitios: ${describeDistances(d)}`);
           if (stack) {
             expect.soft(plate.op, `${vp.name}-${name}: placa visible`).toBeGreaterThan(0.99);
             expect.soft(plate.sep, `${vp.name}-${name}: a 16–32 px del bloque más cercano`).toBeGreaterThanOrEqual(16);
             expect.soft(plate.sep, `${vp.name}-${name}: a 16–32 px del bloque más cercano`).toBeLessThanOrEqual(32);
-          } else expect.soft(plate.op, `${vp.name}-${name}: placa oculta`).toBe(0);
+          } else if (plate.side !== 'below') {
+            // Desde la 1.4.1 (D147, §18): la placa sale de su sitio de siempre, visible y a ≥ 16 px de todo bloque
+            expect.soft(plate.op, `${vp.name}-${name}: placa visible en otro sitio (${plate.side})`).toBeGreaterThan(0.99);
+            expect.soft(plate.sep, `${vp.name}-${name}: a ≥ 16 px de todo bloque en ${plate.side}`).toBeGreaterThanOrEqual(16);
+          } else {
+            expect.soft(plate.op, `${vp.name}-${name}: placa oculta (no cabe en ninguno de los 4 sitios)`).toBe(0);
+            // Y de verdad no cabe: los 4 sitios a < 16 px (17 con el redondeo) o fuera de la pantalla, la regla 3 de la alarma de AC-290
+            expect.soft(unjustified('abajo', 'oculta', d), `${vp.name}-${name}: oculta sin sitio en ninguno de los 4`).toBeNull();
+          }
         }
         await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stopScene());
       } finally {

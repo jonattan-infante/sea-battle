@@ -2,7 +2,7 @@
 
 Sea Battle es un juego de barcos para el navegador. Navegas con un clic, hundes piratas y mercantes, cobras su oro y lo gastas en el puerto en barcos, en mejoras, en aspectos para tu flota y en poderes y munición especial. Compartes el mar con otros jugadores.
 
-Esta guía es de la versión 1.4.0.
+Esta guía es de la versión 1.4.1.
 
 ## Lo básico
 

@@ -25,7 +25,7 @@ import {
   zoneSlotOf
 } from '../../client/hud-logic';
 import { dismissPwWelcome, MeHud, openPwWelcome, Relation, startPwWelcomeTimer, TargetHud, useHud } from '../../client/hud-store';
-import { ammoButton, ammoSlot, loadedAmmo, powerFacts, powerSlot, PW_KEYS, SlotView } from '../../client/pertrechos';
+import { AmmoButtonViewer, AmmoSlotViewer, PowerSlotViewer, PW_KEYS, SlotView } from '../../client/pertrechos';
 import { PW_SHORT, PwKind } from '../../game/pertrechos-texts';
 import { isArrowCode } from '../../client/key-bindings';
 import { useOptions } from '../../client/options-store';
@@ -35,7 +35,7 @@ import FeedText from './FeedText';
 import { Alert, Close, CloudOff, Coins, Crosshair, Flame, PwIcon, Recenter, Sailboat, Shield, ShieldOff, Stop, Store, Swords, Target, Wrench } from './icons';
 import Minimap, { ViewRect } from './Minimap';
 import { KeyCap, OptionsButton, OptionsPanel, useKeyText } from './OptionsPanel';
-import { useHudLayout } from './layout';
+import { useHudLayout, useTouchButtons } from './layout';
 import RelationIcon from './RelationIcon';
 import Shop from './Shop';
 import { DeathOverlay } from './Overlays';
@@ -430,12 +430,18 @@ function setAttr(el: HTMLElement, name: string, value: string | null) {
 }
 
 // La vista de un pertrecho ahora mismo: las cargas y el enfriamiento de la vista privada, el fin del poder del último estado
-// del barco propio (sin el retraso de interpolación) y la munición con la intención pendiente
-function pwView(kind: StockId, client: GameClient, now: number): SlotView {
+// del barco propio (sin el retraso de interpolación) y la munición con la intención pendiente. null si no cambió desde el
+// frame anterior: el ticker la pide en cada frame y, sin un temporizador en marcha, no se construye nada (O-333)
+type SlotViewer = PowerSlotViewer | AmmoSlotViewer;
+
+function newSlotViewer(kind: StockId): SlotViewer {
+  return kind === 'wind' || kind === 'powder' ? new PowerSlotViewer(kind) : new AmmoSlotViewer(kind);
+}
+
+function pwView(viewer: SlotViewer, client: GameClient, now: number): SlotView | null {
   const s = useHud.getState();
-  const player = s.player;
-  if (kind === 'wind' || kind === 'powder') return powerSlot(kind, powerFacts(kind, player, client.ownPowers(), s.me?.state === 'alive', client.serverTime(now)));
-  return ammoSlot(kind, player?.stock[kind] ?? 0, loadedAmmo(client.myAmmo(now), player));
+  if (viewer instanceof PowerSlotViewer) return viewer.view(s.player, s.me?.state === 'alive', client.ownPowers(), client.serverTime(now));
+  return viewer.view(s.player, client.myAmmo(now));
 }
 
 interface PwRefs {
@@ -448,12 +454,14 @@ interface PwRefs {
 function usePwPainter(kind: StockId, client: GameClient, refs: PwRefs) {
   useLayoutEffect(() => {
     const power = kind === 'wind' || kind === 'powder';
+    const viewer = newSlotViewer(kind);
     let key = '';
     let sweep = -1;
     const paint = (now: number) => {
       const el = refs.root.current;
       if (!el) return;
-      const v = pwView(kind, client, now);
+      const v = pwView(viewer, client, now);
+      if (!v) return;
       const timed = v.state === 'active' || v.state === 'cooldown';
       const sw = refs.sweep?.current;
       if (sw && timed && Math.abs(v.sweep - sweep) > 0.004) {
@@ -566,13 +574,13 @@ function MobileAmmo({ client, alive, onPress }: { client: GameClient; alive: boo
   const stock = useRef<HTMLSpanElement>(null);
   useNewRing(root);
   useLayoutEffect(() => {
+    const viewer = new AmmoButtonViewer(); // O-333: la vista, solo si cambia la cargada o sus cargas
     let key = '';
     const paint = (now: number) => {
       const el = root.current;
       if (!el) return;
-      const player = useHud.getState().player;
-      const stocks = player?.stock ?? { wind: 0, powder: 0, calibrated: 0, light: 0 };
-      const v = ammoButton(loadedAmmo(client.myAmmo(now), player), stocks);
+      const v = viewer.view(useHud.getState().player, client.myAmmo(now));
+      if (!v) return;
       const k = `${v.ammo}|${v.stock}`;
       if (k === key) return;
       key = k;
@@ -945,6 +953,7 @@ export default function Hud({
 }) {
   const dead = useHud((s) => s.me?.state !== undefined && s.me.state !== 'alive');
   const shopOpen = useHud((s) => s.shopOpen);
+  const touch = useTouchButtons(); // O-333: los botones táctiles, solo donde se ven (layout.ts)
   return (
     <>
       <div className={`hud ${dead ? 'is-dead' : ''}`} data-testid="hud">
@@ -956,7 +965,7 @@ export default function Hud({
         <Toasts client={client} />
         <Feed />
         <ActionBar client={client} actions={actions} />
-        <MobileButtons client={client} actions={actions} />
+        {touch && <MobileButtons client={client} actions={actions} />}
         <RecenterButton onRecenter={onRecenter} />
         <Hint />
         <PwWelcome />

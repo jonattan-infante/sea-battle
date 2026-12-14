@@ -1,0 +1,287 @@
+// AC-290 (b), la geometría de los 4 sitios y la alarma de vaivenes, calculadas sin el código de overlays.ts (BACKLOG, «AC-290: la
+// alarma con el log de dev, y A con una regla medible (O-321)», §2; ART-DIRECTION §11.6, D147, `:1086`). Puro: lo usan
+// e2e/plate-sides.spec.ts y su test de Jest (e2e/__tests__/plate-swings.test.ts).
+//
+// La alarma: una placa que vuelve a un estado que dejó hace < 2 s hace un vaivén. Los estados son 5: abajo, costado izquierdo,
+// costado derecho, arriba y oculta (por el HUD, ≥ 200 ms). Un cambio de estado está justificado si cumple §11.6 con 1 px de
+// redondeo, con las distancias de las 4 cajas medidas en el momento del cambio (para «oculta», en la lectura que la confirma):
+// 1. Deja un sitio visible porque su caja quedó a < 9 px de un bloque o, si no es abajo, fuera de la pantalla; o vuelve abajo con
+//    abajo a ≥ 15 px (regla b).
+// 2. Entra en el primer sitio del orden (abajo, el costado del centro en ese momento, el otro costado y arriba) cuya caja queda a
+//    ≥ 15 px de todo bloque y, salvo abajo, dentro de la pantalla; los anteriores, a < 17 px o fuera.
+// 3. Pasa a oculta con los 4 sitios a < 17 px o fuera.
+// Un cambio entre 2 sitios visibles cumple 1 (por qué deja el suyo) y 2 (adónde va); uno que sale de oculta, 2; uno que entra en
+// oculta, 3. Los que pasan por «sin dibujar» (fuera de la pantalla o quitada por el declutter de §11.2) no son una decisión de
+// D147: no cuentan como estado y no se juzgan. Un vaivén es legítimo si están justificados el cambio con el que deja el estado y
+// el cambio con el que vuelve a él; si no, es un defecto de O-321.
+
+import { cadence, Cadence, msAsserted } from './frame-rule';
+
+export type Box = [number, number, number, number]; // x, y, w, h
+
+// Lo que hace falta para colocar los 4 sitios de una placa, leído en la página
+export interface SiteGeometry {
+  body: Box; // la caja del cuerpo de la placa (su ancho y su alto)
+  hull: [number, number]; // el centro del casco proyectado
+  belowTop: number; // borde de arriba de «abajo»: el extremo +Z de la caja del casco + 1,5 m
+  aboveBottom: number; // borde de abajo de «arriba»: lo más alto de socket_label y del extremo −Z del casco − 1,5 m
+  off: number; // (e_x + 1,5 m) · ppm: del centro del casco al borde cercano de los costados
+}
+export interface Screen {
+  W: number;
+  H: number;
+  blocks: Box[];
+}
+
+export const SITES = ['abajo', 'izquierda', 'derecha', 'arriba'] as const;
+export type Site = (typeof SITES)[number];
+export type State = Site | 'oculta';
+export const isSite = (s: string): s is Site => (SITES as readonly string[]).includes(s);
+
+// Los 4 sitios con dy 0 (§11.6, «La regla»)
+export function sites(g: SiteGeometry): Record<Site, Box> {
+  const [, , w, h] = g.body;
+  const [hx, hy] = g.hull;
+  return {
+    abajo: [hx - w / 2, g.belowTop, w, h],
+    izquierda: [hx - g.off - w, hy - h, w, h],
+    derecha: [hx + g.off, hy - h, w, h],
+    arriba: [hx - w / 2, g.aboveBottom - h, w, h]
+  };
+}
+
+// Separación entre 2 cajas: > 0 si no se tocan (la mayor de las 4 holguras)
+export const sep = (a: Box, b: Box) => Math.max(b[0] - (a[0] + a[2]), a[0] - (b[0] + b[2]), b[1] - (a[1] + a[3]), a[1] - (b[1] + b[3]));
+export const minSep = (a: Box, blocks: Box[]) => blocks.reduce((m, b) => Math.min(m, sep(a, b)), Infinity);
+export const inside = (a: Box, W: number, H: number) => a[0] >= 0 && a[1] >= 0 && a[0] + a[2] <= W && a[1] + a[3] <= H;
+export const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+
+// La distancia de cada sitio a todo bloque, y si su caja no cabe entera en la pantalla (para abajo es solo un dato: abajo no
+// tiene que caber). `centre` es el costado que da al centro de la pantalla en ese momento
+export interface SiteDistance {
+  d: number;
+  out: boolean;
+}
+export interface Distances {
+  sites: Record<Site, SiteDistance>;
+  centre: 'izquierda' | 'derecha';
+}
+export function distances(g: SiteGeometry, s: Screen): Distances {
+  const boxes = sites(g);
+  const of = (k: Site): SiteDistance => ({ d: minSep(boxes[k], s.blocks), out: !inside(boxes[k], s.W, s.H) });
+  return { sites: { abajo: of('abajo'), izquierda: of('izquierda'), derecha: of('derecha'), arriba: of('arriba') }, centre: g.hull[0] < s.W / 2 ? 'derecha' : 'izquierda' };
+}
+
+// Los umbrales de §11.6 (8 y 16 px) con 1 px de redondeo
+export const LEAVE_PX = 9;
+export const ENTER_PX = 15;
+export const BLOCKED_PX = 17;
+const fits = (d: Distances, k: Site) => d.sites[k].d >= ENTER_PX && (k === 'abajo' || !d.sites[k].out);
+const blocked = (d: Distances, k: Site) => d.sites[k].d < BLOCKED_PX || (k !== 'abajo' && d.sites[k].out);
+export const siteOrder = (d: Distances): Site[] => ['abajo', d.centre, d.centre === 'derecha' ? 'izquierda' : 'derecha', 'arriba'];
+
+// ¿Está justificado el cambio de `from` a `to` con las distancias `d`? null si lo está; si no, el motivo
+export function unjustified(from: State, to: State, d: Distances): string | null {
+  if (to === 'oculta') {
+    const free = SITES.filter((k) => !blocked(d, k));
+    return free.length ? `pasa a oculta con ${free.map((k) => `${k} a ${d.sites[k].d.toFixed(1)} px`).join(' y ')} (regla 3: los 4 a < ${BLOCKED_PX} px o fuera)` : null;
+  }
+  if (from !== 'oculta') {
+    const left = d.sites[from].d < LEAVE_PX || (from !== 'abajo' && d.sites[from].out);
+    const back = to === 'abajo' && fits(d, 'abajo');
+    if (!left && !back) return `deja ${from} con su caja a ${d.sites[from].d.toFixed(1)} px${d.sites[from].out ? ' (fuera)' : ''} (regla 1: < ${LEAVE_PX} px, fuera o vuelta abajo a ≥ ${ENTER_PX})`;
+  }
+  const order = siteOrder(d);
+  const i = order.indexOf(to);
+  if (!fits(d, to)) return `entra en ${to} con su caja a ${d.sites[to].d.toFixed(1)} px${d.sites[to].out ? ' (fuera)' : ''} (regla 2: ≥ ${ENTER_PX} px y dentro)`;
+  const before = order.slice(0, i).filter((k) => !blocked(d, k));
+  return before.length ? `entra en ${to} con ${before.map((k) => `${k} a ${d.sites[k].d.toFixed(1)} px`).join(' y ')} antes en el orden (regla 2: los anteriores a < ${BLOCKED_PX} px o fuera)` : null;
+}
+
+export const describeDistances = (d: Distances) =>
+  SITES.map((k) => `${k}${k === d.centre ? ' (centro)' : ''} ${d.sites[k].out && k !== 'abajo' ? 'fuera' : `${d.sites[k].d.toFixed(1)} px${d.sites[k].out ? ' (fuera)' : ''}`}`).join(' · ');
+
+// ---- La alarma ----
+// Un cambio registrado por el MutationObserver: el estado nuevo de la placa, o «fuera» si deja de dibujarse. `dist`: las
+// distancias en el momento del cambio, y para «oculta», en la lectura que la confirma (null si no las hay)
+export interface Change {
+  t: number; // ms
+  id: string;
+  state: State | 'fuera';
+  hull: [number, number];
+  dist: Distances | null;
+}
+// Una entrada de la línea de tiempo de una placa: un estado, con el cambio que lo trae
+export interface Entry {
+  t: number;
+  state: State;
+  hull: [number, number];
+  dist: Distances | null;
+  viaOff: boolean; // llega desde «sin dibujar»: no es una decisión de D147
+  first: boolean; // el estado de partida: no es un cambio
+  why: string | null; // el motivo si el cambio no está justificado
+}
+export interface Swing {
+  id: string;
+  state: State;
+  t: number;
+  gapMs: number;
+  leave: Entry; // el cambio con el que deja el estado
+  back: Entry; // el cambio con el que vuelve a él
+  legit: boolean | null; // null: sin las distancias de alguno de los 2 cambios
+}
+export interface Alarm {
+  timelines: Map<string, Entry[]>;
+  swings: Swing[];
+  shortHides: number;
+  changes: number;
+  maxIn10s: { id: string; n: number };
+  visible: { n: number; short: number; shortList: string[] }; // dato (ii): estados visibles completos, y los de < 0,5 s
+}
+
+export const SWING_MS = 2000;
+export const HIDDEN_MIN_MS = 200; // is-hud en 2 lecturas seguidas
+export const SHORT_VISIBLE_MS = 500;
+
+export function alarm(changes: Change[]): Alarm {
+  const out: Alarm = { timelines: new Map(), swings: [], shortHides: 0, changes: 0, maxIn10s: { id: '', n: 0 }, visible: { n: 0, short: 0, shortList: [] } };
+  const byId = new Map<string, Change[]>();
+  for (const c of changes) byId.set(c.id, [...(byId.get(c.id) ?? []), c]);
+  for (const [id, list] of byId) {
+    // Fuera las ocultaciones de < 200 ms (un parpadeo, no el estado «oculta»)
+    const raw = list.filter((c, i) => {
+      const short = c.state === 'oculta' && i + 1 < list.length && list[i + 1].t - c.t < HIDDEN_MIN_MS;
+      if (short) out.shortHides++;
+      return !short;
+    });
+    // Dato (ii): cuánto dura cada estado visible, hasta el cambio siguiente (también si es «sin dibujar»). El primero de la placa
+    // empieza antes de mirar y el último no acaba: no cuentan
+    raw.forEach((c, i) => {
+      if (i === 0 || i + 1 >= raw.length || !isSite(c.state) || raw[i - 1].state === c.state) return;
+      const ms = raw[i + 1].t - c.t;
+      out.visible.n++;
+      if (ms < SHORT_VISIBLE_MS) {
+        out.visible.short++;
+        if (out.visible.shortList.length < 12) out.visible.shortList.push(`${id} ${c.state} ${(ms / 1000).toFixed(2)} s a ${(c.t / 1000).toFixed(2)} s`);
+      }
+    });
+    // La línea de tiempo de los 5 estados: sin «sin dibujar», marcando lo que llega desde ahí, y sin repetidos
+    const tl: Entry[] = [];
+    let off = true; // antes del primero, como si viniera de no dibujarse
+    for (const c of raw) {
+      if (c.state === 'fuera') {
+        off = true;
+        continue;
+      }
+      const prev = tl[tl.length - 1];
+      if (prev && prev.state === c.state) {
+        off = false;
+        continue;
+      }
+      const first = !prev;
+      const why = first || off || !c.dist ? null : unjustified(prev.state, c.state, c.dist);
+      tl.push({ t: c.t, state: c.state, hull: c.hull, dist: c.dist, viaOff: off && !first, first, why });
+      off = false;
+    }
+    out.timelines.set(id, tl);
+    out.changes += Math.max(0, tl.length - 1); // una placa que solo pasó por «sin dibujar» no tiene ninguno
+    // Los vaivenes: vuelve a un estado que dejó hace < 2 s
+    const leftAt = new Map<State, Entry>(); // el cambio con el que dejó cada estado
+    tl.forEach((e, i) => {
+      if (i === 0) return;
+      leftAt.set(tl[i - 1].state, e);
+      const n = tl.filter((d, k) => k > 0 && d.t >= e.t && d.t < e.t + 10_000).length;
+      if (n > out.maxIn10s.n) out.maxIn10s = { id, n };
+      const leave = leftAt.get(e.state);
+      if (!leave || leave === e || e.t - leave.t >= SWING_MS) return;
+      const judged = (x: Entry) => x.viaOff || !!x.dist;
+      const legit = judged(leave) && judged(e) ? !leave.why && !e.why : null;
+      out.swings.push({ id, state: e.state, t: e.t, gapMs: e.t - leave.t, leave, back: e, legit });
+    });
+  }
+  return out;
+}
+
+export const describeEntry = (e: Entry) =>
+  `${(e.t / 1000).toFixed(2)} s ${e.state} (casco ${e.hull.map(Math.round).join(', ')})${e.viaOff ? ' desde sin dibujar' : ''}` +
+  (e.dist ? ` · ${describeDistances(e.dist)}` : e.first ? '' : ' · sin distancias') +
+  (e.first ? ' · estado de partida' : e.viaOff ? '' : e.why ? ` · NO JUSTIFICADO: ${e.why}` : e.dist ? ' · justificado' : '');
+
+// ---- AD-32 con D147, punto 3 (BACKLOG, «AD-32 con D147, punto 3: desde cuándo se mide (O-321)»; ART-DIRECTION `:1822`) ----
+// Cuando la placa sale de abajo y aparece después en otro sitio, el tiempo empieza en el más tardío de 2 pasos: (i) el último en
+// que se ve abajo; (ii) el primero, contando desde (i), en que alguno de los 3 sitios que no son abajo tiene su caja a ≥ 17 px de
+// todo bloque y entera en la pantalla, calculada aquí con la geometría y sin el estado de la placa. Termina en el primer paso en
+// que se ve en otro sitio: ≤ 250 ms. Los pasos sin la placa a la vista y sin sitio para el test no cuentan (los vigila AC-290 b1)
+export const EXIT_FREE_PX = 17;
+export interface ExitStep {
+  t: number; // ms
+  seen: 'below' | 'elsewhere' | null; // dónde se ve la placa (opacidad efectiva > 0), o null si no se ve
+  free: boolean; // ¿alguno de los 2 costados o arriba cabe a ≥ 17 px de todo bloque y entero en la pantalla?
+}
+export interface ExitMeasure {
+  from: number; // el índice del paso en que empieza el tiempo (el más tardío de (i) y (ii))
+  at: number; // el índice del paso en que aparece en el otro sitio
+  ms: number; // el tiempo del punto 3
+  gapMs: number; // del último paso visto abajo al primero visto en otro sitio
+  hiddenSteps: number; // pasos sin la placa a la vista entre los 2
+  noRoomSteps: number; // de esos, los que no tenían sitio para el test
+  note: string;
+}
+export const freeElsewhere = (d: Distances) => (['izquierda', 'derecha', 'arriba'] as const).some((k) => d.sites[k].d >= EXIT_FREE_PX && !d.sites[k].out);
+export function exitTimings(steps: ExitStep[]): ExitMeasure[] {
+  const out: ExitMeasure[] = [];
+  let below = -1; // (i): el índice del último paso visto abajo
+  for (let k = 0; k < steps.length; k++) {
+    const s = steps[k];
+    if (s.seen === 'below') below = k;
+    if (s.seen !== 'elsewhere' || below < 0) continue;
+    // (ii): el primer paso desde (i) con sitio; si el test no ve sitio hasta que aparece, empieza al aparecer (0 ms)
+    let room = -1;
+    for (let j = below; j <= k; j++) if (steps[j].free) { room = j; break; }
+    const start = room < 0 ? k : Math.max(below, room);
+    const between = steps.slice(below + 1, k).filter((x) => x.seen === null);
+    out.push({
+      from: start,
+      at: k,
+      ms: s.t - steps[start].t,
+      gapMs: s.t - steps[below].t,
+      hiddenSteps: between.length,
+      noRoomSteps: between.filter((x) => !x.free).length,
+      note: room < 0 ? 'sin sitio para el test hasta que aparece' : room > below ? `con sitio desde el paso ${room - below} tras dejar abajo` : 'con sitio desde que deja abajo'
+    });
+    below = -1;
+  }
+  return out;
+}
+
+// ---- AD-32: la vara de un retraso medido en frames (la vuelta y el punto 3) ----
+// O-157 b sin el margen de O-158 y O-280 (decisiones de producto sobre AD-32 y sobre QA-112): con p[] los instantes de los frames,
+// `from` el primero que empieza tras el inicio y `back` el primero que ve el resultado, el retraso cumple en frames si `back` no
+// pasa del primer frame que empieza más de `bound` ms después de `from`; esa regla se aserta siempre. Los ms solo se asertan si
+// la ventana de frames pasa la vara única de O-280 con ≥ minFrames frames; si no, quedan NO VERIFICADOS (por anotación)
+export function dueFrame(p: number[], i: number, bound: number): number {
+  const j = p.findIndex((t, k) => k > i && t - p[i] > bound);
+  return j < 0 ? p.length : j;
+}
+export interface Timed {
+  ms: number | null;
+  frames: number | null; // back − from
+  dueFrames: number | null; // dueFrame − from
+  window: Cadence;
+}
+export function timed(p: number[], from: number, back: number, ms: number | null, bound: number): Timed {
+  if (from < 0) return { ms, frames: null, dueFrames: null, window: cadence([]) };
+  const end = back >= 0 ? back : p.length - 1;
+  const window = cadence(p.slice(Math.max(0, from - 1), Math.min(p.length, end + 2)).map((t) => ({ p: t })));
+  return { ms, frames: back >= 0 ? back - from : null, dueFrames: dueFrame(p, from, bound) - from, window };
+}
+export interface TimedVerdict {
+  framesOk: boolean; // la regla en frames: siempre
+  msChecked: boolean; // ¿pasa la ventana la vara de O-280?
+  msOk: boolean | null; // null: NO VERIFICADO
+}
+export function timedVerdict(t: Timed, bound: number, minFrames: number): TimedVerdict {
+  const framesOk = (t.frames ?? Infinity) <= (t.dueFrames ?? -1);
+  const msChecked = msAsserted(t.window, minFrames);
+  return { framesOk, msChecked, msOk: msChecked ? (t.ms ?? Infinity) <= bound : null };
+}

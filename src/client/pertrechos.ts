@@ -155,6 +155,92 @@ export function ammoButton(loaded: AmmoId, stock: Record<StockId, number>): Ammo
   return { ammo: loaded, label: PW_SHORT[loaded], stock: stock[loaded], aria: `Munición: ${PW_SHORT[loaded]}, ${stock[loaded]}` };
 }
 
+// ---- Las vistas en el ticker del HUD, solo cuando cambian (O-333) ----
+// El ticker llama a los pintores de las ranuras y de los botones en cada frame. Sin un temporizador en marcha, su vista solo
+// depende de unos pocos primitivos (a flote, cargas, fines del poder y del enfriamiento, munición cargada): si no cambian,
+// no se construye nada, ni objetos ni cadenas. Con un poder activo o en enfriamiento, la vista cambia con el reloj (los
+// segundos y el barrido) y se construye en cada frame, como en la 1.4.0. El pintor sigue comparando la vista con la que
+// escribió, así que una vista nueva igual a la anterior no toca el DOM
+type GateInput = number | string | boolean;
+
+class ViewGate {
+  private primed = false;
+  private timed = false;
+  private a: GateInput = 0;
+  private b: GateInput = 0;
+  private c: GateInput = 0;
+  private d: GateInput = 0;
+
+  // ¿Hay que construir la vista? Sí la primera vez, con un temporizador en marcha ahora o en el frame anterior (para pintar
+  // su fin) y si cambia alguna entrada. Argumentos fijos y no un array: comparar no asigna memoria
+  open(timed: boolean, a: GateInput, b: GateInput, c: GateInput = 0, d: GateInput = 0): boolean {
+    const same = this.primed && !timed && !this.timed && a === this.a && b === this.b && c === this.c && d === this.d;
+    this.primed = true;
+    this.timed = timed;
+    this.a = a;
+    this.b = b;
+    this.c = c;
+    this.d = d;
+    return !same;
+  }
+}
+
+const NO_STOCK: Readonly<Record<StockId, number>> = Object.freeze({ wind: 0, powder: 0, calibrated: 0, light: 0 });
+
+// La ranura de un poder: powerSlot con powerFacts, solo si cambia. meAlive: el barco propio a flote (me.state del HUD)
+export class PowerSlotViewer {
+  private readonly gate = new ViewGate();
+
+  constructor(
+    readonly power: PowerId,
+    private readonly build: typeof powerSlot = powerSlot
+  ) {}
+
+  view(player: PlayerView | null, meAlive: boolean, pw: ShipSnapshot['pw'] | undefined, serverTime: number): SlotView | null {
+    const power = this.power;
+    // Las mismas entradas que powerFacts, sin construir el objeto
+    const alive = meAlive && !!player;
+    const stock = player?.stock[power] ?? 0;
+    const end = powerEnd(pw, power);
+    const cooldownEnd = player?.cd[power] ?? 0;
+    // La vista depende del reloj solo con el poder activo o en enfriamiento (powerBlock: 'active' o 'cooldown')
+    const timed = alive && (serverTime < end || serverTime < cooldownEnd);
+    if (!this.gate.open(timed, alive, stock, end, cooldownEnd)) return null;
+    return this.build(power, { alive, stock, end, cooldownEnd, serverTime });
+  }
+}
+
+// La ranura de una munición especial: ammoSlot con la munición cargada, solo si cambia. myAmmo: la de GameClient.myAmmo
+export class AmmoSlotViewer {
+  private readonly gate = new ViewGate();
+
+  constructor(
+    readonly ammo: SpecialAmmoId,
+    private readonly build: typeof ammoSlot = ammoSlot
+  ) {}
+
+  view(player: PlayerView | null, myAmmo: AmmoId): SlotView | null {
+    const stock = player?.stock[this.ammo] ?? 0;
+    const loaded = loadedAmmo(myAmmo, player);
+    if (!this.gate.open(false, stock, loaded)) return null;
+    return this.build(this.ammo, stock, loaded);
+  }
+}
+
+// El botón Munición (táctil): ammoButton con la cargada, solo si cambia. Solo lo cambian la cargada y sus cargas
+export class AmmoButtonViewer {
+  private readonly gate = new ViewGate();
+
+  constructor(private readonly build: typeof ammoButton = ammoButton) {}
+
+  view(player: PlayerView | null, myAmmo: AmmoId): AmmoButtonView | null {
+    const stocks = player?.stock ?? NO_STOCK;
+    const loaded = loadedAmmo(myAmmo, player);
+    if (!this.gate.open(false, loaded, loaded === NORMAL_AMMO ? 0 : stocks[loaded])) return null;
+    return this.build(loaded, stocks);
+  }
+}
+
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }

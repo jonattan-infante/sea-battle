@@ -5,7 +5,7 @@
 // la mediana entre frames ≤ 34 ms, que cuenta frames y no tiempo). Si no llega, la medida queda NO VERIFICADA (anotación del
 // test), no en rojo. E2E_MIN_FRAME_MS frena los frames de la página para comprobarlo (e2e/helpers.ts, slowFrames)
 import { expect, test } from '@playwright/test';
-import { CADENCE_MAX_MS, CADENCE_OK_SHARE, CadenceStats, cadenceStats, NOT_VERIFIED_MS, passesCadence } from './cadence';
+import { CADENCE_MAX_MS, CADENCE_OK_SHARE, CadenceStats, cadenceStats, FRAME_FREE_FAIL, Note, NOT_VERIFIED, NOT_VERIFIED_MS, passesCadence } from './cadence';
 
 export const SYNC_MS = 100; // el ciclo del sync del HUD (GameApp.tsx): lo que toma de cada snapshot, lo toma cada 100 ms
 export const FPS30_MS = CADENCE_MAX_MS; // O-157: un frame de ≤ 34 ms va a ≥ 30 fps
@@ -106,4 +106,112 @@ export function describeNoticeVerdict(v: NoticeVerdict): string {
     `aparición ${appearP.toFixed(0)}, llegada ${arrivalP.toFixed(0)} y aviso ${noticeP.toFixed(0)} ms (reloj de la página): de la aparición a la llegada ${(arrivalP - appearP).toFixed(0)} ms y de la llegada al aviso ${(noticeP - arrivalP).toFixed(0)} ms · ` +
     `ventana de la aparición al frame siguiente al del aviso (frames ${v.from} a ${v.to}): ${describeCadence(v.cadence)}, el más largo ${v.cadence.max.toFixed(0)} ms · ms ${v.asserted ? 'asertados' : 'NO asertados'}`
   );
+}
+
+// O-281 (QA-101 §9; BACKLOG, fila de O-281): las rondas de input-toggle.spec.ts (AC-125 y AC-128) muestrean el estado de acción
+// del HUD frame a frame en una ventana de 500 ms, y con menos de minFrames frames ese muestreo no dice nada. Cada ronda sale:
+// - FALLA si cae alguna condición funcional (las intenciones, el servidor, la latencia, la secuencia de estados, los cambios
+//   tras 50 ms...), también con pocos frames;
+// - NO VERIFICADA si solo le faltan frames;
+// - OK si no.
+// El test cae solo con una FALLA. Sus rondas NO VERIFICADAS van a 1 anotación NOT_VERIFIED (O-312, caso ii: el muestreo por frame
+// no tiene nada equivalente), que el veredicto de (d) lee como NO VERIFICADO por anotación (e2e/cadence.ts, gpuVerdict). Y cada
+// FALLA en una condición de FRAME_FREE_CHECKS, a 1 anotación FRAME_FREE_FAIL, con la que (d) da rojo aunque la cadencia no pase
+export const ROUND_OK = 'OK';
+export const ROUND_FAILED = 'FALLA';
+export const ROUND_NOT_VERIFIED = 'NO VERIFICADA';
+export type RoundVerdict = typeof ROUND_OK | typeof ROUND_FAILED | typeof ROUND_NOT_VERIFIED;
+
+// Las condiciones que no se cumplen, por su nombre y en el orden en que se dan: el log y el mensaje de la aserción dicen cuál cae
+export const failedChecks = (checks: Record<string, boolean>): string[] =>
+  Object.entries(checks)
+    .filter(([, ok]) => !ok)
+    .map(([name]) => name);
+
+export function roundVerdict(failed: readonly string[], frames: number, minFrames: number): RoundVerdict {
+  if (failed.length) return ROUND_FAILED;
+  return frames >= minFrames ? ROUND_OK : ROUND_NOT_VERIFIED;
+}
+
+// La anotación de un test con sus rondas NO VERIFICADAS, todas en 1, con la línea del log de cada una; null si no hay ninguna
+export function unverifiedRoundsNote(label: string, rounds: readonly { verdict: RoundVerdict; line: string }[], minFrames: number, windowMs: number): Required<Note> | null {
+  const nv = rounds.filter((r) => r.verdict === ROUND_NOT_VERIFIED);
+  if (!nv.length) return null;
+  return {
+    type: NOT_VERIFIED,
+    description: `${label}: ${nv.length} de ${rounds.length} rondas NO VERIFICADAS (menos de ${minFrames} frames en ${windowMs} ms; sus condiciones funcionales sí se asertan): ${nv.map((r) => r.line).join(' | ')}`
+  };
+}
+
+// La anota en el test y la escribe en el log, si la hay
+export function noteUnverifiedRounds(label: string, rounds: readonly { verdict: RoundVerdict; line: string }[], minFrames: number, windowMs: number): void {
+  const note = unverifiedRoundsNote(label, rounds, minFrames, windowMs);
+  if (!note) return;
+  console.log(note.description);
+  test.info().annotations.push(note);
+}
+
+// O-281 (b): las condiciones de una ronda que no dependen del ritmo de frames (la salvaguarda de (d), §5 de «Decisiones de
+// Jonattan del 2026-11-30» en BACKLOG): las intenciones, el estado del servidor (el ataque, y en AC-128 si repara) y la secuencia
+// de estados del HUD, que da el MutationObserver y no los frames. No están la latencia ni lo muestreado desde los 50 ms de la
+// pulsación (los cambios y el «fuera del estado final»): con un HUD que tarda más de 50 ms, caen a la vez que la latencia.
+// O-338 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3) suma «selección», «panel» y «aviso»: se leen
+// del estado final, al acabar la ronda. La 2.ª Esc deselecciona en el manejador de la tecla (GameApp.tsx), la selección y el panel
+// salen del store y del DOM, y el aviso de AC-128 (c) es un rechazo del servidor (world.ts) que el cliente entrega al recibirlo
+// (game-client.ts). Δ, casco y objetivo son condiciones de que la ronda vale, no del juego, y quedan sin marcar
+export const FRAME_FREE_CHECKS: readonly string[] = ['intenciones', 'servidor', 'reparando', 'sin reparar', 'secuencia', 'selección', 'panel', 'aviso'];
+
+// La anotación de un test con sus rondas que caen en alguna de esas condiciones, todas en 1; null si no hay ninguna
+export function frameFreeFailNote(label: string, rounds: readonly { failed: readonly string[]; line: string }[]): Required<Note> | null {
+  const hits = rounds.map((r) => ({ line: r.line, free: r.failed.filter((f) => FRAME_FREE_CHECKS.includes(f)) })).filter((r) => r.free.length);
+  if (!hits.length) return null;
+  return { type: FRAME_FREE_FAIL, description: `${label}: ${hits.map((r) => `${r.line}, cae en ${r.free.join(', ')}`).join(' | ')}` };
+}
+
+// La anota en el test y la escribe en el log, si la hay
+export function noteFrameFreeFails(label: string, rounds: readonly { failed: readonly string[]; line: string }[]): void {
+  const note = frameFreeFailNote(label, rounds);
+  if (!note) return;
+  console.log(note.description);
+  test.info().annotations.push(note);
+}
+
+// O-337 (BACKLOG, «QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329)», §3), con la precisión sobre el #184 (QA-140,
+// §2 y §3 de su sección en BACKLOG, con el paso 1 que añadió producto): una ronda corta por azar casi nunca lo es 3 veces
+// seguidas, y una regresión que alarga los frames tras una pulsación sí. Así que una ronda tiene hasta maxAttempts intentos
+// (GAP_ATTEMPTS en input-toggle.spec.ts), repartidos entre el Δ y los frames, y cada intento se juzga en este orden:
+// 1. si cae una condición marcada (FRAME_FREE_CHECKS), FALLA aunque el Δ haya caído: el AC pide el mismo resultado de 80 a
+//    300 ms, y nada en el cliente ni en el servidor depende del Δ para las intenciones, el servidor o la secuencia;
+// 2. si cae el Δ entre pulsaciones (GAP_CHECK), el intento no mide: no se juzga más y se repite (Δ es una condición de que la
+//    ronda vale, no del juego);
+// 3. si cae otra condición, FALLA, tenga los frames que tenga (O-281 a: así I2 y E2 siguen en rojo con 700 ms por frame);
+// 4. con menos de minFrames frames, es corto y se repite;
+// 5. si no, OK.
+// Una FALLA no se repite: el test cae. Si ningún intento acaba en OK ni en FALLA, la ronda queda NO VERIFICADA, sin condiciones
+// caídas, también con el Δ caído en los 3 (antes de QA-140, FALLA por el Δ). `tries` da cada intento para el log: su medida
+// (`describe`: en el spec, el Δ real y los frames) y su estado («Δ fuera», «corto», «FALLA (…)» u «OK»)
+export const GAP_CHECK = 'Δ';
+export interface Attempt {
+  failed: string[];
+  frames: number;
+}
+export async function withAttempts<T extends Attempt>(
+  run: (attempt: number) => Promise<T>,
+  minFrames: number,
+  maxAttempts: number,
+  describe: (a: T) => string | undefined = () => undefined
+): Promise<{ last: T; verdict: RoundVerdict; failed: string[]; tries: string[] }> {
+  const tries: string[] = [];
+  for (let attempt = 1; ; attempt++) {
+    const last = await run(attempt);
+    const gapOff = last.failed.includes(GAP_CHECK);
+    // Con el Δ caído solo se juzgan las marcadas (paso 1); con el Δ bien, todas
+    const judged = gapOff ? last.failed.filter((f) => FRAME_FREE_CHECKS.includes(f)) : last.failed;
+    const verdict = gapOff && !judged.length ? ROUND_NOT_VERIFIED : roundVerdict(judged, last.frames, minFrames);
+    const failed = verdict === ROUND_FAILED ? judged : [];
+    const status =
+      verdict === ROUND_FAILED ? `${ROUND_FAILED} (${failed.join(', ')})${gapOff ? ', con el Δ fuera' : ''}` : gapOff ? 'Δ fuera' : verdict === ROUND_NOT_VERIFIED ? 'corto' : ROUND_OK;
+    tries.push(`${describe(last) ?? `${last.frames} frames`} → ${status}`);
+    if (verdict !== ROUND_NOT_VERIFIED || attempt >= maxAttempts) return { last, verdict, failed, tries };
+  }
 }

@@ -1,0 +1,1861 @@
+{
+  "config": {
+    "configFile": "/Users/runner/work/sea-battle/sea-battle/playwright.config.ts",
+    "rootDir": "/Users/runner/work/sea-battle/sea-battle/e2e",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": "/Users/runner/work/sea-battle/sea-battle/e2e/global-setup.ts",
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "ci": {
+        "commitHref": "https://github.com/jonattan-infante/sea-battle/commit/6e60a3dba9a5dd15ed8f33433c53fb6f8f8321ca",
+        "commitHash": "6e60a3dba9a5dd15ed8f33433c53fb6f8f8321ca",
+        "prHref": "https://github.com/jonattan-infante/sea-battle/pull/189",
+        "prTitle": "chore(release): 1.4.1",
+        "prBaseHash": "2c24139224a633f3d13bc023afe183d89fa7b341",
+        "buildHref": "https://github.com/jonattan-infante/sea-battle/actions/runs/49281626999"
+      },
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "quiet": false,
+    "projects": [
+      {
+        "outputDir": "/Users/runner/work/sea-battle/sea-battle/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/jonattan-infante/sea-battle/commit/6e60a3dba9a5dd15ed8f33433c53fb6f8f8321ca",
+            "commitHash": "6e60a3dba9a5dd15ed8f33433c53fb6f8f8321ca",
+            "prHref": "https://github.com/jonattan-infante/sea-battle/pull/189",
+            "prTitle": "chore(release): 1.4.1",
+            "prBaseHash": "2c24139224a633f3d13bc023afe183d89fa7b341",
+            "buildHref": "https://github.com/jonattan-infante/sea-battle/actions/runs/49281626999"
+          },
+          "actualWorkers": 1
+        },
+        "id": "desktop",
+        "name": "desktop",
+        "testDir": "/Users/runner/work/sea-battle/sea-battle/e2e",
+        "testIgnore": [
+          "remote/**"
+        ],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 60000
+      },
+      {
+        "outputDir": "/Users/runner/work/sea-battle/sea-battle/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/jonattan-infante/sea-battle/commit/6e60a3dba9a5dd15ed8f33433c53fb6f8f8321ca",
+            "commitHash": "6e60a3dba9a5dd15ed8f33433c53fb6f8f8321ca",
+            "prHref": "https://github.com/jonattan-infante/sea-battle/pull/189",
+            "prTitle": "chore(release): 1.4.1",
+            "prBaseHash": "2c24139224a633f3d13bc023afe183d89fa7b341",
+            "buildHref": "https://github.com/jonattan-infante/sea-battle/actions/runs/49281626999"
+          },
+          "actualWorkers": 1
+        },
+        "id": "mobile",
+        "name": "mobile",
+        "testDir": "/Users/runner/work/sea-battle/sea-battle/e2e",
+        "testIgnore": [
+          "remote/**"
+        ],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "shard": null,
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.56.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "camera.spec.ts",
+      "file": "camera.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Cámara",
+          "file": "camera.spec.ts",
+          "line": 51,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-24: al comprar el cañón N2 y luego el N3, ppm₀ pasa a 5,76 y a 5,04 al cerrar la tienda, en 600 ms @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 23077,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-24 escritorio: Clerk sale de loading a +15.84 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.92 s\n"
+                        },
+                        {
+                          "text": "AC-24 N2 escritorio: R 70 m · ppm₀ 6.198 → a ~300 ms 5.983 → 5.755 (tabla 5.76)\n"
+                        },
+                        {
+                          "text": "AC-24 N3 escritorio: R 80 m · ppm₀ 5.755 → a ~300 ms 5.357 → 5.036 (tabla 5.04)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-24: al comprar el cañón N2 y luego el N3, ppm₀ pasa a 5,76 y a 5,04 al cerrar la tienda, en 600 ms @gpu: 20.0 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 33.3 / p90 66.7 / máx. 1083.3 ms, 19.6 fps, 406 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:51:24.920Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjQwNiwib2tTaGFyZSI6MC4xOTk5NjgwNjMxNzY4NDI1LCJwNTAiOjMzLjMsInA5MCI6NjYuNywibWF4IjoxMDgzLjMsImZwcyI6MTkuNiwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "46b3768d175a3aa7b8eb-c22289d7439e4f3c632b",
+              "file": "camera.spec.ts",
+              "line": 97,
+              "column": 7
+            },
+            {
+              "title": "AC-25: la rueda pasa por exactamente 3 niveles (0,7×, 1,0× y 1,5×) y la página no hace scroll @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 8612,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-25: niveles tras cada paso 1.5 → 1.5 → 1.5 → 1.5 → 1 → 0.7 → 0.7 → 0.7 → 0.7 → 0.7 · 10 eventos wheel, con preventDefault: 10\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-25: la rueda pasa por exactamente 3 niveles (0,7×, 1,0× y 1,5×) y la página no hace scroll @gpu: 29.0 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 33.3 / p90 66.7 / máx. 250 ms, 25.2 fps, 196 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:51:50.241Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjE5Niwib2tTaGFyZSI6MC4yODk3Njg0ODM5NDMyNDE0NSwicDUwIjozMy4zLCJwOTAiOjY2LjcsIm1heCI6MjUwLCJmcHMiOjI1LjIsIm1heE1zIjozNCwib2tTaGFyZU1pbiI6MC45fQ=="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "46b3768d175a3aa7b8eb-01b20509c9d567c3f23a",
+              "file": "camera.spec.ts",
+              "line": 112,
+              "column": 7
+            },
+            {
+              "title": "AC-24 @mobile: al comprar el cañón N2 y luego el N3, ppm₀ pasa a 2,61 y a 2,29 en 390×844 al cerrar la tienda, en 600 ms @gpu",
+              "ok": true,
+              "tags": [
+                "mobile:",
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 22007,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-24 móvil: Clerk sale de loading a +15.55 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.64 s\n"
+                        },
+                        {
+                          "text": "AC-24 N2 móvil: R 70 m · ppm₀ 2.815 → a ~300 ms 2.703 → 2.614 (tabla 2.61)\n"
+                        },
+                        {
+                          "text": "AC-24 N3 móvil: R 80 m · ppm₀ 2.614 → a ~300 ms 2.510 → 2.288 (tabla 2.29)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [mobile] AC-24 @mobile: al comprar el cañón N2 y luego el N3, ppm₀ pasa a 2,61 y a 2,29 en 390×844 al cerrar la tienda, en 600 ms @gpu: 23.6 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 99.9 / máx. 1266.7 ms, 21.2 fps, 444 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T13:01:13.570Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjQ0NCwib2tTaGFyZSI6MC4yMzYwNjkwNDU0NDk5OTE1NSwicDUwIjoxNi43LCJwOTAiOjk5LjksIm1heCI6MTI2Ni43LCJmcHMiOjIxLjIsIm1heE1zIjozNCwib2tTaGFyZU1pbiI6MC45fQ=="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "46b3768d175a3aa7b8eb-c97a2d4f94114ce35385",
+              "file": "camera.spec.ts",
+              "line": 104,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "damage-vfx.spec.ts",
+      "file": "damage-vfx.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Humo de daño de la Cañonera",
+          "file": "damage-vfx.spec.ts",
+          "line": 108,
+          "column": 6,
+          "specs": [
+            {
+              "title": "D25: al 40 % echa humo por sus 2 sockets, cada uno con la tasa completa (2 × 10–11 bocanadas vivas) @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 23483,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "D25: Clerk sale de loading a +15.24 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.45 s\n"
+                        },
+                        {
+                          "text": "D25 Cañonera al 40 %: bocanadas vivas 20–22 (10 muestras; con un solo socket, ≈ 10) · 10 muestras sin frames de más de 100 ms en sus 3,4 s (el peor frame, 67 ms)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] D25: al 40 % echa humo por sus 2 sockets, cada uno con la tasa completa (2 × 10–11 bocanadas vivas) @gpu: 37.6 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 66.7 / máx. 433.3 ms, 30.4 fps, 687 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:51:58.902Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjY4Nywib2tTaGFyZSI6MC4zNzYzODcxMjk5MTQxNzkxNiwicDUwIjoxNi43LCJwOTAiOjY2LjcsIm1heCI6NDMzLjMsImZwcyI6MzAuNCwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e08923864b905b161529-7efb1578b2a8a9db7219",
+              "file": "damage-vfx.spec.ts",
+              "line": 109,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "edge-indicators.spec.ts",
+      "file": "edge-indicators.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Indicadores de borde y Centrar (E13)",
+          "file": "edge-indicators.spec.ts",
+          "line": 94,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-121 y AD-30 en 1440×900: 8 direcciones, el rayo sobre el minimapa y Centrar, y bajo la barra de acciones sí sale @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 22954,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-121 1440×900: Clerk sale de loading a +15.78 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.85 s\n"
+                        },
+                        {
+                          "text": "AC-121 1440×900 0°: self en 1402.0, 450.0 · caja 1380.0–1424.0 × 428.0–490.0 · distancia below · deslizado 0 px · error 0.00° · bloque más cercano a 108.0 px · pista 712–752\n"
+                        },
+                        {
+                          "text": "AC-121 1440×900 45°: self en 1088.7, 752.0 · caja 1066.7–1110.7 × 730.0–792.0 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 44.7 px · pista 712–752\n"
+                        },
+                        {
+                          "text": "AC-121 1440×900 90°: self en 720.0, 770.0 · caja 698.0–742.0 × 730.0–792.0 · distancia above · deslizado 0 px · error 0.00° · bloque más cercano a 16.0 px · pista 140–181\n"
+                        },
+                        {
+                          "text": "AC-121 1440×900 135°: self en 351.3, 752.0 · caja 329.3–373.3 × 730.0–792.0 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 44.7 px · pista 140–181\n"
+                        },
+                        {
+                          "text": "AC-121 1440×900 180°: self en 38.0, 450.0 · caja 16.0–60.0 × 428.0–490.0 · distancia below · deslizado 0 px · error 0.00° · bloque más cercano a 324.0 px · pista 140–181\n"
+                        },
+                        {
+                          "text": "AC-121 1440×900 225°: self en 344.0, 142.0 · caja 322.0–366.0 × 120.0–182.0 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 16.0 px · pista 140–181\n"
+                        },
+                        {
+                          "text": "AC-121 1440×900 270°: self en 930.0, 142.0 · caja 908.0–952.0 × 120.0–182.0 · distancia below · deslizado 210 px · error 0.04° · bloque más cercano a 8.0 px · pista 140–181\n"
+                        },
+                        {
+                          "text": "AC-121 1440×900 315°: self en 1096.0, 142.0 · caja 1074.0–1118.0 × 120.0–182.0 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 74.0 px · pista 140–181\n"
+                        },
+                        {
+                          "text": "AC-121 1440×900 rayo sobre un bloque (150, -60) m: self en 1402.0, 350.0 · caja 1380.0–1424.0 × 328.0–390.0 · distancia below · deslizado 123.5 px · error 0.07° · bloque más cercano a 8.0 px · pista 140–181\n"
+                        },
+                        {
+                          "text": "AC-121 bajo la barra de acciones: barco en y = 851.1\n"
+                        },
+                        {
+                          "text": "AC-121 bajo la barra de acciones: self en 720.0, 770.0 · caja 698.0–742.0 × 730.0–792.0 · distancia above · deslizado 0 px · error 0.00° · bloque más cercano a 16.0 px · pista 140–181\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-121 y AD-30 en 1440×900: 8 direcciones, el rayo sobre el minimapa y Centrar, y bajo la barra de acciones sí sale @gpu: 53.4 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 66.6 / máx. 300 ms, 36.6 fps, 784 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:52:22.525Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjc4NCwib2tTaGFyZSI6MC41MzM4MTAxMTg3OTIzMDY5LCJwNTAiOjE2LjcsInA5MCI6NjYuNiwibWF4IjozMDAsImZwcyI6MzYuNiwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5bf7a7fe75c8eaae05e6-2dc693ab2c80f5c0f739",
+              "file": "edge-indicators.spec.ts",
+              "line": 97,
+              "column": 7
+            },
+            {
+              "title": "AC-121 y AD-30 @mobile en 390×844 (el rayo sobre Centrar) y 844×390 (sobre Reparar) @gpu",
+              "ok": true,
+              "tags": [
+                "mobile",
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 24337,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-121 móvil: Clerk sale de loading a +15.32 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.52 s\n"
+                        },
+                        {
+                          "text": "AC-121 390×844 0°: self en 354.0, 422.0 · caja 330.0–378.0 × 398.0–464.0 · distancia below · deslizado 0 px · error 0.00° · bloque más cercano a 152.0 px · pista 200–241\n"
+                        },
+                        {
+                          "text": "AC-121 390×844 45°: self en 354.0, 552.2 · caja 330.0–378.0 × 528.2–594.2 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 21.8 px · pista 200–241\n"
+                        },
+                        {
+                          "text": "AC-121 390×844 90°: self en 284.0, 698.0 · caja 260.0–308.0 × 674.0–740.0 · distancia below · deslizado 89 px · error 0.23° · bloque más cercano a 8.0 px · pista 200–241\n"
+                        },
+                        {
+                          "text": "AC-121 390×844 135°: self en 36.0, 552.2 · caja 12.0–60.0 × 528.2–594.2 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 109.8 px · pista 200–241\n"
+                        },
+                        {
+                          "text": "AC-121 390×844 180°: self en 36.0, 422.0 · caja 12.0–60.0 × 398.0–464.0 · distancia below · deslizado 0 px · error 0.00° · bloque más cercano a 206.0 px · pista 200–241\n"
+                        },
+                        {
+                          "text": "AC-121 390×844 225°: self en 36.0, 291.8 · caja 12.0–60.0 × 267.8–333.8 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 75.8 px · pista 200–241\n"
+                        },
+                        {
+                          "text": "AC-121 390×844 270°: self en 354.0, 224.0 · caja 330.0–378.0 × 200.0–266.0 · distancia below · deslizado 243 px · error 0.14° · bloque más cercano a 8.0 px · pista oculta o sin pista\n"
+                        },
+                        {
+                          "text": "AC-121 390×844 315°: self en 354.0, 291.8 · caja 330.0–378.0 × 267.8–333.8 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 75.8 px · pista 200–241\n"
+                        },
+                        {
+                          "text": "AC-121 390×844 rayo sobre un bloque (80, 110) m: self en 354.0, 583.6 · caja 330.0–378.0 × 541.6–607.6 · distancia above · deslizado 17.5 px · error 0.22° · bloque más cercano a 8.4 px · pista 200–241\n"
+                        },
+                        {
+                          "text": "AC-121 844×390 0°: self en 808.0, 188.0 · caja 784.0–832.0 × 164.0–230.0 · distancia below · deslizado 7 px · error 0.21° · bloque más cercano a 8.0 px · pista 64–105\n"
+                        },
+                        {
+                          "text": "AC-121 844×390 45°: self en 594.1, 336.0 · caja 570.1–618.1 × 312.0–378.0 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 65.9 px · pista 64–105\n"
+                        },
+                        {
+                          "text": "AC-121 844×390 90°: self en 422.0, 354.0 · caja 398.0–446.0 × 312.0–378.0 · distancia above · deslizado 0 px · error 0.00° · bloque más cercano a 150.0 px · pista 64–105\n"
+                        },
+                        {
+                          "text": "AC-121 844×390 135°: self en 280.4, 336.0 · caja 256.4–304.4 × 312.0–378.0 · distancia below · deslizado 30.5 px · error 0.24° · bloque más cercano a 8.4 px · pista 64–105\n"
+                        },
+                        {
+                          "text": "AC-121 844×390 180°: self en 36.0, 195.0 · caja 12.0–60.0 × 171.0–237.0 · distancia below · deslizado 0 px · error 0.00° · bloque más cercano a 29.0 px · pista 64–105\n"
+                        },
+                        {
+                          "text": "AC-121 844×390 225°: self en 36.0, 88.1 · caja 12.0–60.0 × 64.1–130.1 · distancia below · deslizado 244 px · error 0.09° · bloque más cercano a 8.1 px · pista 64–105\n"
+                        },
+                        {
+                          "text": "AC-121 844×390 270°: self en 604.0, 36.0 · caja 580.0–628.0 × 12.0–78.0 · distancia below · deslizado 182 px · error 0.24° · bloque más cercano a 8.0 px · pista 64–105\n"
+                        },
+                        {
+                          "text": "AC-121 844×390 315°: self en 616.1, 36.0 · caja 592.1–640.1 × 12.0–78.0 · distancia below · deslizado 0 px · error 0.18° · bloque más cercano a 20.1 px · pista 64–105\n"
+                        },
+                        {
+                          "text": "AC-121 844×390 rayo sobre un bloque (170, 40) m: self en 808.0, 187.9 · caja 784.0–832.0 × 163.9–229.9 · distancia below · deslizado 81.5 px · error 0.12° · bloque más cercano a 8.1 px · pista 64–105\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [mobile] AC-121 y AD-30 @mobile en 390×844 (el rayo sobre Centrar) y 844×390 (sobre Reparar) @gpu: 19.8 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.8 / p90 100 / máx. 200 ms, 20.7 fps, 485 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T13:01:36.702Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjQ4NSwib2tTaGFyZSI6MC4xOTc5ODYyNDczMzQyOTg2LCJwNTAiOjE2LjgsInA5MCI6MTAwLCJtYXgiOjIwMCwiZnBzIjoyMC43LCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5bf7a7fe75c8eaae05e6-4c4ffefb1ae857b878ea",
+              "file": "edge-indicators.spec.ts",
+              "line": 140,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "free-view.spec.ts",
+      "file": "free-view.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Vista libre (E13)",
+          "file": "free-view.spec.ts",
+          "line": 99,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-118: 2 s con una flecha pulsada mueven la vista 300 ±30 m; S detiene el barco y no mueve la vista @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 18541,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-118: Clerk sale de loading a +15.36 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.46 s\n"
+                        },
+                        {
+                          "text": "AC-118: 300.0 m hacia arriba en 2 s (en X 0.00 m)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-118: 2 s con una flecha pulsada mueven la vista 300 ±30 m; S detiene el barco y no mueve la vista @gpu: 39.0 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 33.3 / p90 66.7 / máx. 183.3 ms, 29.1 fps, 519 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:52:45.696Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjUxOSwib2tTaGFyZSI6MC4zOTAxMjEyMzkzMzU0MjczLCJwNTAiOjMzLjMsInA5MCI6NjYuNywibWF4IjoxODMuMywiZnBzIjoyOS4xLCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "0b8c7b44e08bab5e0f73-5e5806a0922a52f9aa0c",
+              "file": "free-view.spec.ts",
+              "line": 149,
+              "column": 7
+            },
+            {
+              "title": "AC-119 (daño, muerte y reaparición): cada uno devuelve la cámara al barco en ≤ 300 ms @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 39459,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-119 (daño, muerte y reaparición): Clerk sale de loading a +15.53 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.61 s\n"
+                        },
+                        {
+                          "text": "AC-119 (daño): el barco entra en el 10 % central a los 51 ms y sigue dentro: true; modo follow\n"
+                        },
+                        {
+                          "text": "AC-119 (muerte): el barco entra en el 10 % central a los 11 ms y sigue dentro: true; modo follow\n"
+                        },
+                        {
+                          "text": "AC-119 (reaparición): el barco entra en el 10 % central a los 258 ms y sigue dentro: true; modo follow\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-119 (daño, muerte y reaparición): cada uno devuelve la cámara al barco en ≤ 300 ms @gpu: 36.5 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 66.7 / máx. 533.2 ms, 29.2 fps, 1131 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:53:04.258Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjExMzEsIm9rU2hhcmUiOjAuMzY0NzA3Mzk4NDgxOTAxNSwicDUwIjoxNi43LCJwOTAiOjY2LjcsIm1heCI6NTMzLjIsImZwcyI6MjkuMiwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "0b8c7b44e08bab5e0f73-9c3f5b247071723fed26",
+              "file": "free-view.spec.ts",
+              "line": 261,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "gameplay.spec.ts",
+      "file": "gameplay.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Partida como invitado",
+          "file": "gameplay.spec.ts",
+          "line": 124,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-14 (a, c): marcador ≤ 50 ms y la posición renderizada cambia en ≤ 350 ms en 10 de 10 corridas @gpu",
+              "ok": false,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 26986,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m50\u001b[39m\nReceived:    \u001b[31m57.90000000002328\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m50\u001b[39m\nReceived:    \u001b[31m57.90000000002328\u001b[39m\n    at /Users/runner/work/sea-battle/sea-battle/e2e/gameplay.spec.ts:231:34",
+                        "location": {
+                          "file": "/Users/runner/work/sea-battle/sea-battle/e2e/gameplay.spec.ts",
+                          "column": 34,
+                          "line": 231
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 229 |\u001b[39m \u001b[32m    }\u001b[39m\n \u001b[90m 230 |\u001b[39m \u001b[32m    console.log(`\u001b[39m\u001b[33mAC\u001b[39m\u001b[33m-\u001b[39m\u001b[35m14\u001b[39m\u001b[33m:\u001b[39m marcador ${markers\u001b[33m.\u001b[39mmap((v) \u001b[33m=>\u001b[39m v\u001b[33m.\u001b[39mtoFixed(\u001b[35m0\u001b[39m))\u001b[33m.\u001b[39mjoin(\u001b[32m', '\u001b[39m)} ms · primer movimiento ${moves\u001b[33m.\u001b[39mmap((v) \u001b[33m=>\u001b[39m v\u001b[33m.\u001b[39mtoFixed(\u001b[35m0\u001b[39m))\u001b[33m.\u001b[39mjoin(\u001b[32m', '\u001b[39m)} ms\u001b[32m`);\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 231 |\u001b[39m \u001b[32m    expect(Math.max(...markers)).toBeLessThanOrEqual(50);\u001b[39m\n \u001b[90m     |\u001b[39m                                  \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 232 |\u001b[39m \u001b[32m    expect(markers.every((v) => v >= 0)).toBe(true);\u001b[39m\n \u001b[90m 233 |\u001b[39m \u001b[32m    expect(Math.max(...moves)).toBeLessThanOrEqual(350);\u001b[39m\n \u001b[90m 234 |\u001b[39m \u001b[32m  });\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/runner/work/sea-battle/sea-battle/e2e/gameplay.spec.ts",
+                            "column": 34,
+                            "line": 231
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m50\u001b[39m\nReceived:    \u001b[31m57.90000000002328\u001b[39m\n\n  229 |     }\n  230 |     console.log(`AC-14: marcador ${markers.map((v) => v.toFixed(0)).join(', ')} ms · primer movimiento ${moves.map((v) => v.toFixed(0)).join(', ')} ms`);\n> 231 |     expect(Math.max(...markers)).toBeLessThanOrEqual(50);\n      |                                  ^\n  232 |     expect(markers.every((v) => v >= 0)).toBe(true);\n  233 |     expect(Math.max(...moves)).toBeLessThanOrEqual(350);\n  234 |   });\n    at /Users/runner/work/sea-battle/sea-battle/e2e/gameplay.spec.ts:231:34"
+                        }
+                      ],
+                      "stdout": [
+                        {
+                          "text": "AC-14: Clerk sale de loading a +15.32 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.38 s\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 1: norte, clic en (720, 330) · pick null · barco ajeno más cercano: 840 px\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 2: sur, clic en (720, 570) · pick null · barco ajeno más cercano: 841 px\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 3: norte, clic en (720, 330) · pick null · barco ajeno más cercano: 841 px\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 4: sur, clic en (720, 570) · pick null · barco ajeno más cercano: 807 px\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 5: norte, clic en (720, 330) · pick null · barco ajeno más cercano: 828 px\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 6: sur, clic en (720, 570) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 7: norte, clic en (720, 330) · pick null · barco ajeno más cercano: 819 px\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 8: sur, clic en (720, 570) · pick null · barco ajeno más cercano: 750 px\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 9: norte, clic en (720, 330) · pick null · barco ajeno más cercano: 816 px\n"
+                        },
+                        {
+                          "text": "AC-14 corrida 10: sur, clic en (720, 570) · pick null · barco ajeno más cercano: 731 px\n"
+                        },
+                        {
+                          "text": "AC-14: marcador 33, 24, 48, 4, 3, 9, 48, 17, 58, 13 ms · primer movimiento 263, 152, 223, 55, 275, 393, 242, 175, 251, 157 ms\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-14 (a, c): marcador ≤ 50 ms y la posición renderizada cambia en ≤ 350 ms en 10 de 10 corridas @gpu: 32.3 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 66.8 / máx. 233.2 ms, 27.1 fps, 670 intervalos · failed → NO VERIFICADO por cadencia\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:53:43.813Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/runner/work/sea-battle/sea-battle/test-results/gameplay-Partida-como-invi-f338e-ms-en-10-de-10-corridas-gpu-desktop/test-failed-1.png"
+                        },
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjY3MCwib2tTaGFyZSI6MC4zMjI4MjI0Mjc0MDc0OTI1LCJwNTAiOjE2LjcsInA5MCI6NjYuOCwibWF4IjoyMzMuMiwiZnBzIjoyNy4xLCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/runner/work/sea-battle/sea-battle/test-results/gameplay-Partida-como-invi-f338e-ms-en-10-de-10-corridas-gpu-desktop/error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "/Users/runner/work/sea-battle/sea-battle/test-results/gameplay-Partida-como-invi-f338e-ms-en-10-de-10-corridas-gpu-desktop/trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/runner/work/sea-battle/sea-battle/e2e/gameplay.spec.ts",
+                        "column": 34,
+                        "line": 231
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "a8475ef9564cfbc88065-10ca89dd5b8107e9d34d",
+              "file": "gameplay.spec.ts",
+              "line": 145,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "hud-plates.spec.ts",
+      "file": "hud-plates.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Placas y HUD",
+          "file": "hud-plates.spec.ts",
+          "line": 613,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AD-32 (1440×900): ninguna placa se cruza con el minimapa, su pie del sector, la barra de acciones ni los avisos (también uno que entra); vuelve en ≤ 250 ms @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 150000,
+                  "annotations": [
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "minimap: vuelta en 215 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 12 frames, entre frames mediana 17 / p90 33 / máx. 50 ms, 79 % del tiempo en frames de ≤ 34 ms (47.1 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "action-bar: vuelta en 174 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 33 / p90 133 / máx. 133 ms, 33 % del tiempo en frames de ≤ 34 ms (20 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "action-bar: sale de abajo a side-in (punto 3; 231 ms desde el último paso abajo, 4 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 231 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 11 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 57 % del tiempo en frames de ≤ 34 ms (42.9 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "safe-zone: vuelta en 216 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 7 frames, entre frames mediana 50 / p90 67 / máx. 67 ms, 21 % del tiempo en frames de ≤ 34 ms (25.7 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "safe-zone: sale de abajo a above (punto 3; 201 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 201 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 7 frames, entre frames mediana 33 / p90 67 / máx. 67 ms, 42 % del tiempo en frames de ≤ 34 ms (30 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "aviso 1: la placa vuelve cuando el aviso sale: vuelta en 261 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 19 / p90 108 / máx. 108 ms, 17 % del tiempo en frames de ≤ 34 ms (29 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "aviso 1: sale de abajo a above (punto 3; 226 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 226 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 74 / p90 146 / máx. 146 ms, 9 % del tiempo en frames de ≤ 34 ms (16.7 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "aviso 2: la placa vuelve cuando el aviso sale: vuelta en 312 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 66 / p90 140 / máx. 140 ms, 5 % del tiempo en frames de ≤ 34 ms (17.9 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "aviso 2: sale de abajo a above (punto 3; 207 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 207 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 82 / p90 106 / máx. 106 ms, 16 % del tiempo en frames de ≤ 34 ms (18 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "aviso 3: la placa vuelve cuando el aviso sale: vuelta en 264 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 12 frames, entre frames mediana 16 / p90 62 / máx. 74 ms, 16 % del tiempo en frames de ≤ 34 ms (32.2 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "aviso 3: sale de abajo a above (punto 3; 130 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 130 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 72 / p90 81 / máx. 81 ms, 3 % del tiempo en frames de ≤ 34 ms (19.8 fps efectivos)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 47279,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AD-20 1440×900: Clerk sale de loading a +15.81 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.96 s\n"
+                        },
+                        {
+                          "text": "AD-20 1440×900: c0 = 11 commits\n"
+                        },
+                        {
+                          "text": "AD-32 1440×900 · aviso que entra 1/3: 81 frames con el aviso (0 sin data-hud-block) · 0 frames con la placa visible encima o a < 7 px (—) · cruce máx. 0 px² · separación mín. visible 75.0 px · vuelta desde above 261 ms (cota 350) · salidas a above en 226 ms (punto 3) (226 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo)\n"
+                        },
+                        {
+                          "text": "AD-32 1440×900 · aviso que entra 2/3: 85 frames con el aviso (0 sin data-hud-block) · 0 frames con la placa visible encima o a < 7 px (—) · cruce máx. 0 px² · separación mín. visible 75.0 px · vuelta desde above 312 ms (cota 350) · salidas a above en 207 ms (punto 3) (207 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo)\n"
+                        },
+                        {
+                          "text": "AD-32 1440×900 · aviso que entra 3/3: 93 frames con el aviso (0 sin data-hud-block) · 0 frames con la placa visible encima o a < 7 px (—) · cruce máx. 0 px² · separación mín. visible 75.0 px · vuelta desde above 264 ms (cota 350) · salidas a above en 130 ms (punto 3) (130 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo)\n"
+                        },
+                        {
+                          "text": "AD-32 1440×900 · minimap: 82 pasos desde 43 px · visible al salir true · oculta dentro true · cruce máx. 0 px² · separación mín. 10.0 px (g-pirate frente a minimap en el paso 8: separación 10.0 px, cruce 0 px²) · vuelta desde oculta 215 ms (cota 250) · salidas ninguna a otro sitio · minimapa 184×208, sector dentro true\n"
+                        },
+                        {
+                          "text": "AD-32 1440×900 · action-bar: 48 pasos desde 40 px · visible al salir true · oculta dentro true · cruce máx. 0 px² · separación mín. 8.0 px (g-pirate frente a action-bar en el paso 8: separación 8.0 px, cruce 0 px²) · vuelta desde above 174 ms (cota 350) · salidas a side-in en 231 ms (punto 3) (231 ms desde el último paso abajo, 4 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo) · minimapa 184×208, sector dentro true\n"
+                        },
+                        {
+                          "text": "AD-32 1440×900 · safe-zone: 38 pasos desde 41 px · visible al salir true · oculta dentro true · cruce máx. 0 px² · separación mín. 8.0 px (g-pirate frente a safe-zone en el paso 8: separación 8.0 px, cruce 0 px²) · vuelta desde above 216 ms (cota 350) · salidas a above en 201 ms (punto 3) (201 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo) · minimapa 184×208, sector dentro true\n"
+                        },
+                        {
+                          "text": "AD-32 1440×900: 0 commits de React durante el recorrido\n"
+                        },
+                        {
+                          "text": "minimap: vuelta desde oculta (cota 250 ms) en 9 frames (debido ≤ 13, O-157 b sin el margen de O-158) y 215 ms · ventana 12 frames, entre frames mediana 17 / p90 33 / máx. 50 ms, 79 % del tiempo en frames de ≤ 34 ms (47.1 fps efectivos) · a 18.5 px en el paso de ≥ 16 (frame 0) y a 18.5 px en el de ≥ 17; el juego quita is-hud en el frame 0; frames below/hud/0.00 below/hud/0.00 below/hud/0.00 below/0.00 below/0.00 below/0.18\n"
+                        },
+                        {
+                          "text": "minimap: vuelta en 215 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 12 frames, entre frames mediana 17 / p90 33 / máx. 50 ms, 79 % del tiempo en frames de ≤ 34 ms (47.1 fps efectivos)\n"
+                        },
+                        {
+                          "text": "action-bar: vuelta desde above (cota 350 ms) en 2 frames (debido ≤ 7, O-157 b sin el margen de O-158) y 174 ms · ventana 5 frames, entre frames mediana 33 / p90 133 / máx. 133 ms, 33 % del tiempo en frames de ≤ 34 ms (20 fps efectivos) · a 16.5 px en el paso de ≥ 16 (frame -2) y a 20.5 px en el de ≥ 17; el juego quita is-hud en el frame 0; frames above/1.00 below/0.00 below/0.00 below/0.18 below/0.49 below/1.00\n"
+                        },
+                        {
+                          "text": "action-bar: vuelta en 174 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 33 / p90 133 / máx. 133 ms, 33 % del tiempo en frames de ≤ 34 ms (20 fps efectivos)\n"
+                        },
+                        {
+                          "text": "action-bar: sale de abajo a side-in (punto 3; 231 ms desde el último paso abajo, 4 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 231 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 11 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 57 % del tiempo en frames de ≤ 34 ms (42.9 fps efectivos)\n"
+                        },
+                        {
+                          "text": "safe-zone: vuelta desde above (cota 350 ms) en 4 frames (debido ≤ 10, O-157 b sin el margen de O-158) y 216 ms · ventana 7 frames, entre frames mediana 50 / p90 67 / máx. 67 ms, 21 % del tiempo en frames de ≤ 34 ms (25.7 fps efectivos) · a 16.5 px en el paso de ≥ 16 (frame -2) y a 20.5 px en el de ≥ 17; el juego quita is-hud en el frame 0; frames above/1.00 below/0.00 below/0.00 below/0.00 below/0.18 below/0.34\n"
+                        },
+                        {
+                          "text": "safe-zone: vuelta en 216 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 7 frames, entre frames mediana 50 / p90 67 / máx. 67 ms, 21 % del tiempo en frames de ≤ 34 ms (25.7 fps efectivos)\n"
+                        },
+                        {
+                          "text": "safe-zone: sale de abajo a above (punto 3; 201 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 201 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 7 frames, entre frames mediana 33 / p90 67 / máx. 67 ms, 42 % del tiempo en frames de ≤ 34 ms (30 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 1: la placa vuelve cuando el aviso sale: vuelta desde above (cota 350 ms) en 6 frames (debido ≤ 9, O-157 b sin el margen de O-158) y 261 ms · ventana 9 frames, entre frames mediana 19 / p90 108 / máx. 108 ms, 17 % del tiempo en frames de ≤ 34 ms (29 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 1: la placa vuelve cuando el aviso sale: vuelta en 261 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 19 / p90 108 / máx. 108 ms, 17 % del tiempo en frames de ≤ 34 ms (29 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 1: sale de abajo a above (punto 3; 226 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 226 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 74 / p90 146 / máx. 146 ms, 9 % del tiempo en frames de ≤ 34 ms (16.7 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 2: la placa vuelve cuando el aviso sale: vuelta desde above (cota 350 ms) en 6 frames (debido ≤ 7, O-157 b sin el margen de O-158) y 312 ms · ventana 9 frames, entre frames mediana 66 / p90 140 / máx. 140 ms, 5 % del tiempo en frames de ≤ 34 ms (17.9 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 2: la placa vuelve cuando el aviso sale: vuelta en 312 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 66 / p90 140 / máx. 140 ms, 5 % del tiempo en frames de ≤ 34 ms (17.9 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 2: sale de abajo a above (punto 3; 207 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 207 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 82 / p90 106 / máx. 106 ms, 16 % del tiempo en frames de ≤ 34 ms (18 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 3: la placa vuelve cuando el aviso sale: vuelta desde above (cota 350 ms) en 9 frames (debido ≤ 13, O-157 b sin el margen de O-158) y 264 ms · ventana 12 frames, entre frames mediana 16 / p90 62 / máx. 74 ms, 16 % del tiempo en frames de ≤ 34 ms (32.2 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 3: la placa vuelve cuando el aviso sale: vuelta en 264 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 12 frames, entre frames mediana 16 / p90 62 / máx. 74 ms, 16 % del tiempo en frames de ≤ 34 ms (32.2 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 3: sale de abajo a above (punto 3; 130 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 130 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 72 / p90 81 / máx. 81 ms, 3 % del tiempo en frames de ≤ 34 ms (19.8 fps efectivos)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AD-32 (1440×900): ninguna placa se cruza con el minimapa, su pie del sector, la barra de acciones ni los avisos (también uno que entra); vuelve en ≤ 250 ms @gpu: 28.4 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.3 / máx. 1016.7 ms, 24.6 fps, 1114 intervalos · passed → verificado en frames\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:54:14.930Z",
+                      "annotations": [
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "minimap: vuelta en 215 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 12 frames, entre frames mediana 17 / p90 33 / máx. 50 ms, 79 % del tiempo en frames de ≤ 34 ms (47.1 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "action-bar: vuelta en 174 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 33 / p90 133 / máx. 133 ms, 33 % del tiempo en frames de ≤ 34 ms (20 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "action-bar: sale de abajo a side-in (punto 3; 231 ms desde el último paso abajo, 4 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 231 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 11 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 57 % del tiempo en frames de ≤ 34 ms (42.9 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "safe-zone: vuelta en 216 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 7 frames, entre frames mediana 50 / p90 67 / máx. 67 ms, 21 % del tiempo en frames de ≤ 34 ms (25.7 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "safe-zone: sale de abajo a above (punto 3; 201 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 201 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 7 frames, entre frames mediana 33 / p90 67 / máx. 67 ms, 42 % del tiempo en frames de ≤ 34 ms (30 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "aviso 1: la placa vuelve cuando el aviso sale: vuelta en 261 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 19 / p90 108 / máx. 108 ms, 17 % del tiempo en frames de ≤ 34 ms (29 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "aviso 1: sale de abajo a above (punto 3; 226 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 226 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 74 / p90 146 / máx. 146 ms, 9 % del tiempo en frames de ≤ 34 ms (16.7 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "aviso 2: la placa vuelve cuando el aviso sale: vuelta en 312 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 66 / p90 140 / máx. 140 ms, 5 % del tiempo en frames de ≤ 34 ms (17.9 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "aviso 2: sale de abajo a above (punto 3; 207 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 207 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 82 / p90 106 / máx. 106 ms, 16 % del tiempo en frames de ≤ 34 ms (18 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "aviso 3: la placa vuelve cuando el aviso sale: vuelta en 264 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 12 frames, entre frames mediana 16 / p90 62 / máx. 74 ms, 16 % del tiempo en frames de ≤ 34 ms (32.2 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "aviso 3: sale de abajo a above (punto 3; 130 ms desde el último paso abajo, 2 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 130 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 5 frames, entre frames mediana 72 / p90 81 / máx. 81 ms, 3 % del tiempo en frames de ≤ 34 ms (19.8 fps efectivos)"
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjExMTQsIm9rU2hhcmUiOjAuMjgzNjQ0ODI0NzM5MTczMTMsInA1MCI6MTYuNywicDkwIjo4My4zLCJtYXgiOjEwMTYuNywiZnBzIjoyNC42LCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a1149d0cc0ddb40d9430-54c15cc389d658144731",
+              "file": "hud-plates.spec.ts",
+              "line": 614,
+              "column": 7
+            },
+            {
+              "title": "AD-32 con movimiento reducido (1440×900): la placa vuelve sin fundido @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 23716,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AD-20 1440×900, movimiento reducido: Clerk sale de loading a +15.73 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.85 s\n"
+                        },
+                        {
+                          "text": "AD-20 1440×900, movimiento reducido: c0 = 11 commits\n"
+                        },
+                        {
+                          "text": "AD-32 1440×900, movimiento reducido · minimap: 82 pasos desde 43 px · visible al salir true · oculta dentro true · cruce máx. 0 px² · separación mín. 10.0 px (g-pirate frente a minimap en el paso 8: separación 10.0 px, cruce 0 px²) · vuelta desde below 12 ms (cota 100) · salidas ninguna a otro sitio · minimapa 184×208, sector dentro true\n"
+                        },
+                        {
+                          "text": "AD-32 1440×900, movimiento reducido: 0 commits de React durante el recorrido\n"
+                        },
+                        {
+                          "text": "vuelta sin fundido: vuelta desde below (cota 100 ms) en 0 frames (debido ≤ 6, O-157 b sin el margen de O-158) y 12 ms · ventana 3 frames, entre frames mediana 17 / p90 17 / máx. 17 ms, 100 % del tiempo en frames de ≤ 34 ms (59.9 fps efectivos) · a 18.5 px en el paso de ≥ 16 (frame 0) y a 18.5 px en el de ≥ 17; el juego quita is-hud en el frame 0; frames below/hud/0.00 below/hud/0.00 below/hud/0.00 below/1.00 below/1.00 below/1.00\n"
+                        },
+                        {
+                          "text": "vuelta sin fundido: vuelta en 12 ms (cota 100 ms, asertada) · 3 frames, entre frames mediana 17 / p90 17 / máx. 17 ms, 100 % del tiempo en frames de ≤ 34 ms (59.9 fps efectivos)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AD-32 con movimiento reducido (1440×900): la placa vuelve sin fundido @gpu: 34.4 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.3 / máx. 250 ms, 27.6 fps, 623 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:55:04.398Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjYyMywib2tTaGFyZSI6MC4zNDM2NTM3NTc2NTUxMzY0NSwicDUwIjoxNi43LCJwOTAiOjgzLjMsIm1heCI6MjUwLCJmcHMiOjI3LjYsIm1heE1zIjozNCwib2tTaGFyZU1pbiI6MC45fQ=="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a1149d0cc0ddb40d9430-f4ff0381555fb44b0945",
+              "file": "hud-plates.spec.ts",
+              "line": 627,
+              "column": 7
+            },
+            {
+              "title": "AD-32 (390×844) @mobile: ninguna placa se cruza con el minimapa, Atacar ni los avisos (también uno que entra); vuelve en ≤ 250 ms @gpu",
+              "ok": true,
+              "tags": [
+                "mobile:",
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 150000,
+                  "annotations": [
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "minimap: vuelta en 267 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 11 frames, entre frames mediana 17 / p90 83 / máx. 83 ms, 47 % del tiempo en frames de ≤ 34 ms (35.3 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "m-attack: vuelta en 239 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 11 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 60 % del tiempo en frames de ≤ 34 ms (40 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "m-attack: sale de abajo a side-in (punto 3; 149 ms desde el último paso abajo, 1 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 149 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 6 frames, entre frames mediana 50 / p90 100 / máx. 100 ms, 13 % del tiempo en frames de ≤ 34 ms (20 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "safe-zone: vuelta en 193 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 8 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 50 % del tiempo en frames de ≤ 34 ms (35 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "safe-zone: sale de abajo a above (punto 3; 495 ms desde el último paso abajo, 7 pasos sin verse, 5 sin sitio para el test; con sitio desde el paso 6 tras dejar abajo): 140 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 6 frames, entre frames mediana 50 / p90 67 / máx. 67 ms, 17 % del tiempo en frames de ≤ 34 ms (25 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "aviso 1: la placa vuelve cuando el aviso sale: vuelta en 303 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 54 / p90 109 / máx. 109 ms, 3 % del tiempo en frames de ≤ 34 ms (21.8 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "aviso 2: la placa vuelve cuando el aviso sale: vuelta en 214 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 10 frames, entre frames mediana 31 / p90 68 / máx. 68 ms, 28 % del tiempo en frames de ≤ 34 ms (30 fps efectivos)"
+                    },
+                    {
+                      "type": "NO VERIFICADA en ms",
+                      "description": "aviso 3: la placa vuelve cuando el aviso sale: vuelta en 199 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 33 / p90 95 / máx. 95 ms, 28 % del tiempo en frames de ≤ 34 ms (26.4 fps efectivos)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 50333,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AD-20 390×844: Clerk sale de loading a +15.58 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.72 s\n"
+                        },
+                        {
+                          "text": "AD-20 390×844: c0 = 11 commits\n"
+                        },
+                        {
+                          "text": "AD-32 390×844 · aviso que entra 1/3: 92 frames con el aviso (0 sin data-hud-block) · 0 frames con la placa visible encima o a < 7 px (—) · cruce máx. 0 px² · separación mín. visible — (oculta) · vuelta desde oculta 303 ms (cota 250) · salidas ninguna a otro sitio\n"
+                        },
+                        {
+                          "text": "AD-32 390×844 · aviso que entra 2/3: 93 frames con el aviso (0 sin data-hud-block) · 0 frames con la placa visible encima o a < 7 px (—) · cruce máx. 0 px² · separación mín. visible — (oculta) · vuelta desde oculta 214 ms (cota 250) · salidas ninguna a otro sitio\n"
+                        },
+                        {
+                          "text": "AD-32 390×844 · aviso que entra 3/3: 80 frames con el aviso (0 sin data-hud-block) · 0 frames con la placa visible encima o a < 7 px (—) · cruce máx. 0 px² · separación mín. visible — (oculta) · vuelta desde oculta 199 ms (cota 250) · salidas ninguna a otro sitio\n"
+                        },
+                        {
+                          "text": "AD-32 390×844 · minimap: 74 pasos desde 43 px · visible al salir true · oculta dentro true · cruce máx. 0 px² · separación mín. 10.0 px (g-pirate frente a safe-zone en el paso 8: separación 10.0 px, cruce 0 px²) · vuelta desde oculta 267 ms (cota 250) · salidas ninguna a otro sitio\n"
+                        },
+                        {
+                          "text": "AD-32 390×844 · m-attack: 104 pasos desde 42 px · visible al salir true · oculta dentro true · cruce máx. 0 px² · separación mín. 9.0 px (g-pirate frente a m-powder en el paso 27: separación 9.0 px, cruce 0 px²) · vuelta desde above 239 ms (cota 350) · salidas a side-in en 149 ms (punto 3) (149 ms desde el último paso abajo, 1 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo)\n"
+                        },
+                        {
+                          "text": "AD-32 390×844 · safe-zone: 38 pasos desde 41 px · visible al salir true · oculta dentro true · cruce máx. 0 px² · separación mín. 9.0 px (g-pirate frente a safe-zone en el paso 8: separación 9.0 px, cruce 0 px²) · vuelta desde oculta 193 ms (cota 250) · salidas a above en 140 ms (punto 3) (495 ms desde el último paso abajo, 7 pasos sin verse, 5 sin sitio para el test; con sitio desde el paso 6 tras dejar abajo)\n"
+                        },
+                        {
+                          "text": "AD-32 390×844: 0 commits de React durante el recorrido\n"
+                        },
+                        {
+                          "text": "minimap: vuelta desde oculta (cota 250 ms) en 8 frames (debido ≤ 9, O-157 b sin el margen de O-158) y 267 ms · ventana 11 frames, entre frames mediana 17 / p90 83 / máx. 83 ms, 47 % del tiempo en frames de ≤ 34 ms (35.3 fps efectivos) · a 18.5 px en el paso de ≥ 16 (frame 0) y a 18.5 px en el de ≥ 17; el juego quita is-hud en el frame 0; frames below/hud/0.00 below/hud/0.00 below/hud/0.00 below/0.00 below/0.00 below/0.18\n"
+                        },
+                        {
+                          "text": "minimap: vuelta en 267 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 11 frames, entre frames mediana 17 / p90 83 / máx. 83 ms, 47 % del tiempo en frames de ≤ 34 ms (35.3 fps efectivos)\n"
+                        },
+                        {
+                          "text": "m-attack: vuelta desde above (cota 350 ms) en 8 frames (debido ≤ 16, O-157 b sin el margen de O-158) y 239 ms · ventana 11 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 60 % del tiempo en frames de ≤ 34 ms (40 fps efectivos) · a 16.1 px en el paso de ≥ 16 (frame -2) y a 19.0 px en el de ≥ 17; el juego quita is-hud en el frame 0; frames above/1.00 above/1.00 above/1.00 above/1.00 below/0.00 below/0.00\n"
+                        },
+                        {
+                          "text": "m-attack: vuelta en 239 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 11 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 60 % del tiempo en frames de ≤ 34 ms (40 fps efectivos)\n"
+                        },
+                        {
+                          "text": "m-attack: sale de abajo a side-in (punto 3; 149 ms desde el último paso abajo, 1 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 149 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 6 frames, entre frames mediana 50 / p90 100 / máx. 100 ms, 13 % del tiempo en frames de ≤ 34 ms (20 fps efectivos)\n"
+                        },
+                        {
+                          "text": "safe-zone: vuelta desde oculta (cota 250 ms) en 5 frames (debido ≤ 8, O-157 b sin el margen de O-158) y 193 ms · ventana 8 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 50 % del tiempo en frames de ≤ 34 ms (35 fps efectivos) · a 16.5 px en el paso de ≥ 16 (frame -2) y a 20.5 px en el de ≥ 17; el juego quita is-hud en el frame 0; frames below/hud/0.00 below/0.00 below/0.00 below/0.18 below/0.49 below/0.62\n"
+                        },
+                        {
+                          "text": "safe-zone: vuelta en 193 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 8 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 50 % del tiempo en frames de ≤ 34 ms (35 fps efectivos)\n"
+                        },
+                        {
+                          "text": "safe-zone: sale de abajo a above (punto 3; 495 ms desde el último paso abajo, 7 pasos sin verse, 5 sin sitio para el test; con sitio desde el paso 6 tras dejar abajo): 140 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 6 frames, entre frames mediana 50 / p90 67 / máx. 67 ms, 17 % del tiempo en frames de ≤ 34 ms (25 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 1: la placa vuelve cuando el aviso sale: vuelta desde oculta (cota 250 ms) en 6 frames (debido ≤ 6, O-157 b sin el margen de O-158) y 303 ms · ventana 9 frames, entre frames mediana 54 / p90 109 / máx. 109 ms, 3 % del tiempo en frames de ≤ 34 ms (21.8 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 1: la placa vuelve cuando el aviso sale: vuelta en 303 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 54 / p90 109 / máx. 109 ms, 3 % del tiempo en frames de ≤ 34 ms (21.8 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 2: la placa vuelve cuando el aviso sale: vuelta desde oculta (cota 250 ms) en 7 frames (debido ≤ 8, O-157 b sin el margen de O-158) y 214 ms · ventana 10 frames, entre frames mediana 31 / p90 68 / máx. 68 ms, 28 % del tiempo en frames de ≤ 34 ms (30 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 2: la placa vuelve cuando el aviso sale: vuelta en 214 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 10 frames, entre frames mediana 31 / p90 68 / máx. 68 ms, 28 % del tiempo en frames de ≤ 34 ms (30 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 3: la placa vuelve cuando el aviso sale: vuelta desde oculta (cota 250 ms) en 6 frames (debido ≤ 7, O-157 b sin el margen de O-158) y 199 ms · ventana 9 frames, entre frames mediana 33 / p90 95 / máx. 95 ms, 28 % del tiempo en frames de ≤ 34 ms (26.4 fps efectivos)\n"
+                        },
+                        {
+                          "text": "aviso 3: la placa vuelve cuando el aviso sale: vuelta en 199 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 33 / p90 95 / máx. 95 ms, 28 % del tiempo en frames de ≤ 34 ms (26.4 fps efectivos)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [mobile] AD-32 (390×844) @mobile: ninguna placa se cruza con el minimapa, Atacar ni los avisos (también uno que entra); vuelve en ≤ 250 ms @gpu: 28.8 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 66.7 / máx. 200 ms, 26.1 fps, 1287 intervalos · passed → verificado en frames\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T13:02:01.095Z",
+                      "annotations": [
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "minimap: vuelta en 267 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 11 frames, entre frames mediana 17 / p90 83 / máx. 83 ms, 47 % del tiempo en frames de ≤ 34 ms (35.3 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "m-attack: vuelta en 239 ms NO VERIFICADA (la cota de 350 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 11 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 60 % del tiempo en frames de ≤ 34 ms (40 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "m-attack: sale de abajo a side-in (punto 3; 149 ms desde el último paso abajo, 1 pasos sin verse, 0 sin sitio para el test; con sitio desde que deja abajo): 149 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 6 frames, entre frames mediana 50 / p90 100 / máx. 100 ms, 13 % del tiempo en frames de ≤ 34 ms (20 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "safe-zone: vuelta en 193 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 8 frames, entre frames mediana 17 / p90 50 / máx. 50 ms, 50 % del tiempo en frames de ≤ 34 ms (35 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "safe-zone: sale de abajo a above (punto 3; 495 ms desde el último paso abajo, 7 pasos sin verse, 5 sin sitio para el test; con sitio desde el paso 6 tras dejar abajo): 140 ms NO VERIFICADOS (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 6 frames, entre frames mediana 50 / p90 67 / máx. 67 ms, 17 % del tiempo en frames de ≤ 34 ms (25 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "aviso 1: la placa vuelve cuando el aviso sale: vuelta en 303 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 54 / p90 109 / máx. 109 ms, 3 % del tiempo en frames de ≤ 34 ms (21.8 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "aviso 2: la placa vuelve cuando el aviso sale: vuelta en 214 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 10 frames, entre frames mediana 31 / p90 68 / máx. 68 ms, 28 % del tiempo en frames de ≤ 34 ms (30 fps efectivos)"
+                        },
+                        {
+                          "type": "NO VERIFICADA en ms",
+                          "description": "aviso 3: la placa vuelve cuando el aviso sale: vuelta en 199 ms NO VERIFICADA (la cota de 250 ms solo se aserta a ≥ 30 fps: ≥ 3 frames y ≥ 90 % del tiempo en frames de ≤ 34 ms, O-280) · 9 frames, entre frames mediana 33 / p90 95 / máx. 95 ms, 28 % del tiempo en frames de ≤ 34 ms (26.4 fps efectivos)"
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjEyODcsIm9rU2hhcmUiOjAuMjg4MTgxNTYzODcyMDk4NTMsInA1MCI6MTYuNywicDkwIjo2Ni43LCJtYXgiOjIwMCwiZnBzIjoyNi4xLCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "a1149d0cc0ddb40d9430-f76e893335f26c10c10f",
+              "file": "hud-plates.spec.ts",
+              "line": 646,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "input-toggle.spec.ts",
+      "file": "input-toggle.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Doble pulsación con el estado del servidor en camino",
+          "file": "input-toggle.spec.ts",
+          "line": 330,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-125: Espacio ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → exactamente attack → cancelAttack, el servidor sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 300000,
+                  "annotations": [
+                    {
+                      "type": "NO VERIFICADA",
+                      "description": "AC-125 (Espacio ×2): 1 de 8 rondas NO VERIFICADAS (menos de 10 frames en 500 ms; sus condiciones funcionales sí se asertan): retardo 0 ms, Δ 80 ms: 9 frames (intentos: Δ real 89 ms, 3 frames → corto; Δ real 82 ms, 7 frames → corto; Δ real 93 ms, 9 frames → corto)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 53485,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-125 Espacio: Clerk sale de loading a +15.57 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.81 s\n"
+                        },
+                        {
+                          "text": "AC-125 (Espacio ×2) · mercantes agotados: []\n  retardo 0 ms · Δ 80 (real 93) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 2 ms / 1 ms · estados [\"firing\",\"idle\"] · 9 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99910/100000 · 3 intentos: Δ real 89 ms, 3 frames → corto; Δ real 82 ms, 7 frames → corto; Δ real 93 ms, 9 frames → corto · NO VERIFICADA\n  retardo 0 ms · Δ 120 (real 126) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms / 1 ms · estados [\"firing\",\"idle\"] · 14 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99820/100000 · OK\n  retardo 0 ms · Δ 200 (real 218) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms / 3 ms · estados [\"firing\",\"idle\"] · 14 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99820/100000 · OK\n  retardo 0 ms · Δ 300 (real 322) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 2 ms / 2 ms · estados [\"firing\",\"idle\"] · 16 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99820/100000 · OK\n  retardo 100 ms · Δ 80 (real 87) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 3 ms / 2 ms · estados [\"firing\",\"idle\"] · 14 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99760/100000 · OK\n  retardo 100 ms · Δ 120 (real 133) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms / 1 ms · estados [\"firing\",\"idle\"] · 14 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99760/100000 · OK\n  retardo 100 ms · Δ 200 (real 208) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 2 ms / 1 ms · estados [\"firing\",\"idle\"] · 15 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99700/100000 · 2 intentos: Δ real 210 ms, 9 frames → corto; Δ real 208 ms, 15 frames → OK · OK\n  retardo 100 ms · Δ 300 (real 305) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 2 ms / 1 ms · estados [\"firing\",\"idle\"] · 11 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99670/100000 · 2 intentos: Δ real 310 ms, 8 frames → corto; Δ real 305 ms, 11 frames → OK · OK\n"
+                        },
+                        {
+                          "text": "AC-125 (Espacio ×2): 1 de 8 rondas NO VERIFICADAS (menos de 10 frames en 500 ms; sus condiciones funcionales sí se asertan): retardo 0 ms, Δ 80 ms: 9 frames (intentos: Δ real 89 ms, 3 frames → corto; Δ real 82 ms, 7 frames → corto; Δ real 93 ms, 9 frames → corto)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-125: Espacio ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → exactamente attack → cancelAttack, el servidor sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 32.1 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.4 / máx. 433.4 ms, 25.9 fps, 1320 intervalos · passed → NO VERIFICADO por anotación\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:55:28.247Z",
+                      "annotations": [
+                        {
+                          "type": "NO VERIFICADA",
+                          "description": "AC-125 (Espacio ×2): 1 de 8 rondas NO VERIFICADAS (menos de 10 frames en 500 ms; sus condiciones funcionales sí se asertan): retardo 0 ms, Δ 80 ms: 9 frames (intentos: Δ real 89 ms, 3 frames → corto; Δ real 82 ms, 7 frames → corto; Δ real 93 ms, 9 frames → corto)"
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjEzMjAsIm9rU2hhcmUiOjAuMzIwNjE1MTM3MDAyNDM0MTYsInA1MCI6MTYuNywicDkwIjo4My40LCJtYXgiOjQzMy40LCJmcHMiOjI1LjksIm1heE1zIjozNCwib2tTaGFyZU1pbiI6MC45fQ=="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-9100172c9b8c68578153",
+              "file": "input-toggle.spec.ts",
+              "line": 333,
+              "column": 7
+            },
+            {
+              "title": "AC-125: Esc ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → 1 cancelAttack, la 2.ª deselecciona sin red y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 360000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 53258,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-125 Esc: Clerk sale de loading a +15.62 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.70 s\n"
+                        },
+                        {
+                          "text": "AC-125 (Esc ×2) · mercantes agotados: []\n  retardo 0 ms · Δ 80 (real 80) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 2 ms · estados [\"idle\"] · 12 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99910/100000 · OK\n  retardo 0 ms · Δ 120 (real 127) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 11 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99910/100000 · OK\n  retardo 0 ms · Δ 200 (real 209) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 12 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99820/100000 · OK\n  retardo 0 ms · Δ 300 (real 286) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 3 ms · estados [\"idle\"] · 18 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99820/100000 · OK\n  retardo 100 ms · Δ 80 (real 102) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 19 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99760/100000 · OK\n  retardo 100 ms · Δ 120 (real 125) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 14 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99700/100000 · OK\n  retardo 100 ms · Δ 200 (real 196) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 19 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99700/100000 · OK\n  retardo 100 ms · Δ 300 (real 306) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 11 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99670/100000 · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-125: Esc ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → 1 cancelAttack, la 2.ª deselecciona sin red y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 31.8 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.3 / máx. 283.3 ms, 26.6 fps, 1354 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:56:21.789Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjEzNTQsIm9rU2hhcmUiOjAuMzE4MTQzMzAyMzAzMTc5MiwicDUwIjoxNi43LCJwOTAiOjgzLjMsIm1heCI6MjgzLjMsImZwcyI6MjYuNiwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-bfdf5072e7a9ed1d4f75",
+              "file": "input-toggle.spec.ts",
+              "line": 376,
+              "column": 7
+            },
+            {
+              "title": "AC-128 (c): con el casco intacto y un objetivo atacado, R con 0 y 100 ms de retardo → repair(true) rechazado por el servidor, el ataque sigue y el HUD no sale de \"atacando\" @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 38869,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-128 (c): Clerk sale de loading a +15.53 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.63 s\n"
+                        },
+                        {
+                          "text": "AC-128 (c): R con el casco intacto\n  retardo 0 ms · casco 100 % → [{\"name\":\"repair\",\"data\":{\"on\":true}}] · servidor: ship-1, sin reparar · HUD estados [] · 18 frames en 500 ms, todos \"firing\" · aviso \"Bajo fuego9 sEl casco ya está intacto\" · objetivo alive 99910/100000 · OK\n  retardo 100 ms · casco 100 % → [{\"name\":\"repair\",\"data\":{\"on\":true}}] · servidor: ship-1, sin reparar · HUD estados [] · 26 frames en 500 ms, todos \"firing\" · aviso \"Bajo fuego9 sEl casco ya está intacto\" · objetivo alive 99820/100000 · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-128 (c): con el casco intacto y un objetivo atacado, R con 0 y 100 ms de retardo → repair(true) rechazado por el servidor, el ataque sigue y el HUD no sale de \"atacando\" @gpu: 33.4 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.4 / máx. 200 ms, 27 fps, 980 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:57:15.109Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjk4MCwib2tTaGFyZSI6MC4zMzM3NzY1NzAwNjQ5NjczNiwicDUwIjoxNi43LCJwOTAiOjgzLjQsIm1heCI6MjAwLCJmcHMiOjI3LCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-64307552f0c1689d2c68",
+              "file": "input-toggle.spec.ts",
+              "line": 462,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Reparar y atacar cruzados con el casco dañado (AC-128)",
+          "file": "input-toggle.spec.ts",
+          "line": 590,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-128 (a): con un objetivo atacado, R y luego Espacio a Δ ∈ {80, 120, 200} ms con 0 y 100 ms de retardo → exactamente repair(true) → attack, el servidor atacando sin reparar y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 300000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 53568,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-128 (a): Clerk sale de loading a +15.77 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.85 s\n"
+                        },
+                        {
+                          "text": "AC-128 (a): R y luego Espacio · mercantes agotados: []\n  retardo 0 ms · Δ 80 (real 82) ms → [\"repair\",\"attack\"] · servidor: ship-1, sin reparar · HUD 3 ms / 2 ms · estados [\"repairing\",\"firing\"] · 23 frames en 500 ms, 0 cambios tras 50 ms · casco 10 % · objetivo alive 99910/100000 · OK\n  retardo 0 ms · Δ 120 (real 119) ms → [\"repair\",\"attack\"] · servidor: ship-1, sin reparar · HUD 2 ms / 1 ms · estados [\"repairing\",\"firing\"] · 14 frames en 500 ms, 0 cambios tras 50 ms · casco 10 % · objetivo alive 99760/100000 · 3 intentos: Δ real 135 ms, 9 frames → corto; Δ real 130 ms, 6 frames → corto; Δ real 119 ms, 14 frames → OK · OK\n  retardo 0 ms · Δ 200 (real 204) ms → [\"repair\",\"attack\"] · servidor: ship-1, sin reparar · HUD 2 ms / 1 ms · estados [\"repairing\",\"firing\"] · 24 frames en 500 ms, 0 cambios tras 50 ms · casco 10 % · objetivo alive 99760/100000 · OK\n  retardo 100 ms · Δ 80 (real 87) ms → [\"repair\",\"attack\"] · servidor: ship-1, sin reparar · HUD 1 ms / 1 ms · estados [\"repairing\",\"firing\"] · 21 frames en 500 ms, 0 cambios tras 50 ms · casco 10 % · objetivo alive 99700/100000 · OK\n  retardo 100 ms · Δ 120 (real 134) ms → [\"repair\",\"attack\"] · servidor: ship-1, sin reparar · HUD 2 ms / 2 ms · estados [\"repairing\",\"firing\"] · 14 frames en 500 ms, 0 cambios tras 50 ms · casco 10 % · objetivo alive 99670/100000 · OK\n  retardo 100 ms · Δ 200 (real 203) ms → [\"repair\",\"attack\"] · servidor: ship-1, sin reparar · HUD 2 ms / 1 ms · estados [\"repairing\",\"firing\"] · 10 frames en 500 ms, 0 cambios tras 50 ms · casco 10 % · objetivo alive 99670/100000 · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-128 (a): con un objetivo atacado, R y luego Espacio a Δ ∈ {80, 120, 200} ms con 0 y 100 ms de retardo → exactamente repair(true) → attack, el servidor atacando sin reparar y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 36.6 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.3 / máx. 216.6 ms, 28.5 fps, 1448 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:57:54.032Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjE0NDgsIm9rU2hhcmUiOjAuMzY2MzIyODEzMjY3MzU3MTYsInA1MCI6MTYuNywicDkwIjo4My4zLCJtYXgiOjIxNi42LCJmcHMiOjI4LjUsIm1heE1zIjozNCwib2tTaGFyZU1pbiI6MC45fQ=="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-499c4126259d17e0e5a3",
+              "file": "input-toggle.spec.ts",
+              "line": 593,
+              "column": 7
+            },
+            {
+              "title": "AC-128 (b): reparando y con un objetivo seleccionado sin atacar, Espacio y luego R a Δ ∈ {80, 120, 200} ms con 0 ms de retardo → exactamente attack → repair(true), el servidor reparando sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 43216,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-128 (b): Clerk sale de loading a +15.58 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.62 s\n"
+                        },
+                        {
+                          "text": "AC-128 (b): Espacio y luego R (retardo 0 ms) · mercantes agotados: []\n  retardo 0 ms · Δ 80 (real 101) ms → [\"attack\",\"repair\"] · servidor: sin ataque, reparando · HUD 1 ms / 3 ms · estados [\"firing\",\"repairing\"] · 18 frames en 500 ms, 0 cambios tras 50 ms · casco 16 % · objetivo alive 99820/100000 · 3 intentos: Δ real 74 ms, 8 frames → corto; Δ real 94 ms, 6 frames → corto; Δ real 101 ms, 18 frames → OK · OK\n  retardo 0 ms · Δ 120 (real 141) ms → [\"attack\",\"repair\"] · servidor: sin ataque, reparando · HUD 1 ms / 3 ms · estados [\"firing\",\"repairing\"] · 13 frames en 500 ms, 0 cambios tras 50 ms · casco 20 % · objetivo alive 99820/100000 · OK\n  retardo 0 ms · Δ 200 (real 219) ms → [\"attack\",\"repair\"] · servidor: sin ataque, reparando · HUD 6 ms / 1 ms · estados [\"firing\",\"repairing\"] · 16 frames en 500 ms, 0 cambios tras 50 ms · casco 24 % · objetivo alive 99760/100000 · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-128 (b): reparando y con un objetivo seleccionado sin atacar, Espacio y luego R a Δ ∈ {80, 120, 200} ms con 0 ms de retardo → exactamente attack → repair(true), el servidor reparando sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 33.2 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.4 / máx. 200 ms, 27.1 fps, 1100 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:58:47.663Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjExMDAsIm9rU2hhcmUiOjAuMzMyMjQ3MTU2MTY4MzIxOTYsInA1MCI6MTYuNywicDkwIjo4My40LCJtYXgiOjIwMCwiZnBzIjoyNy4xLCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-07be08c36bc7babe52f1",
+              "file": "input-toggle.spec.ts",
+              "line": 642,
+              "column": 9
+            },
+            {
+              "title": "AC-128 (b): reparando y con un objetivo seleccionado sin atacar, Espacio y luego R a Δ ∈ {80, 120, 200} ms con 100 ms de retardo → exactamente attack → repair(true), el servidor reparando sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 44938,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-128 (b): Clerk sale de loading a +15.56 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.70 s\n"
+                        },
+                        {
+                          "text": "AC-128 (b): Espacio y luego R (retardo 100 ms) · mercantes agotados: []\n  retardo 100 ms · Δ 80 (real 96) ms → [\"attack\",\"repair\"] · servidor: sin ataque, reparando · HUD 1 ms / 3 ms · estados [\"firing\",\"repairing\"] · 17 frames en 500 ms, 0 cambios tras 50 ms · casco 10 % · objetivo alive 100000/100000 · OK\n  retardo 100 ms · Δ 120 (real 125) ms → [\"attack\",\"repair\"] · servidor: sin ataque, reparando · HUD 2 ms / 1 ms · estados [\"firing\",\"repairing\"] · 10 frames en 500 ms, 0 cambios tras 50 ms · casco 16 % · objetivo alive 99910/100000 · OK\n  retardo 100 ms · Δ 200 (real 225) ms → [\"attack\",\"repair\"] · servidor: sin ataque, reparando · HUD 1 ms / 1 ms · estados [\"firing\",\"repairing\"] · 12 frames en 500 ms, 0 cambios tras 50 ms · casco 28 % · objetivo alive 99820/100000 · 2 intentos: Δ real 206 ms, 8 frames → corto; Δ real 225 ms, 12 frames → OK · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-128 (b): reparando y con un objetivo seleccionado sin atacar, Espacio y luego R a Δ ∈ {80, 120, 200} ms con 100 ms de retardo → exactamente attack → repair(true), el servidor reparando sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 33.6 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.4 / máx. 183.4 ms, 26.9 fps, 1150 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T12:59:30.939Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjExNTAsIm9rU2hhcmUiOjAuMzM1NzkxMDY2ODc2NTk0MSwicDUwIjoxNi43LCJwOTAiOjgzLjQsIm1heCI6MTgzLjQsImZwcyI6MjYuOSwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-4cb6da3503680bed868b",
+              "file": "input-toggle.spec.ts",
+              "line": 642,
+              "column": 9
+            }
+          ]
+        },
+        {
+          "title": "Reparar, navegar y reparar con el casco dañado (AC-128 d)",
+          "file": "input-toggle.spec.ts",
+          "line": 695,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 0 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 26093,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-128 (d): Clerk sale de loading a +15.63 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.68 s\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 777 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d): R, clic en el agua y R (retardo 0 ms)\n  retardo 0 ms · Δ 80 (real 91 / 106) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 1 ms / 1 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 18 frames en 500 ms, 0 cambios tras 50 ms · casco 14 % · 2 intentos: Δ real 112 / 81 ms, 9 frames → corto; Δ real 91 / 106 ms, 18 frames → OK · OK\n  retardo 0 ms · Δ 120 (real 133 / 128) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 1 ms / 1 ms / 2 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 18 frames en 500 ms, 0 cambios tras 50 ms · casco 20 % · OK\n  retardo 0 ms · Δ 200 (real 213 / 213) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 1 ms / 2 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 10 frames en 500 ms, 0 cambios tras 50 ms · casco 24 % · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 0 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 35.2 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.3 / máx. 366.7 ms, 27.8 fps, 661 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T13:00:15.925Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjY2MSwib2tTaGFyZSI6MC4zNTE1OTUwMDEwOTQ3NzE3NiwicDUwIjoxNi43LCJwOTAiOjgzLjMsIm1heCI6MzY2LjcsImZwcyI6MjcuOCwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-867cb882bef78a602376",
+              "file": "input-toggle.spec.ts",
+              "line": 732,
+              "column": 9
+            },
+            {
+              "title": "AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 100 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 27828,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-128 (d): Clerk sale de loading a +15.57 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.66 s\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 777 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d): R, clic en el agua y R (retardo 100 ms)\n  retardo 100 ms · Δ 80 (real 69 / 95) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 2 ms / 4 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 13 frames en 500 ms, 0 cambios tras 50 ms · casco 16 % · 2 intentos: Δ real 140 / 66 ms, 14 frames → Δ fuera; Δ real 69 / 95 ms, 13 frames → OK · OK\n  retardo 100 ms · Δ 120 (real 123 / 130) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 1 ms / 1 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 13 frames en 500 ms, 0 cambios tras 50 ms · casco 22 % · OK\n  retardo 100 ms · Δ 200 (real 208 / 215) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 1 ms / 2 ms / 2 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 16 frames en 500 ms, 0 cambios tras 50 ms · casco 28 % · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 100 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 33.1 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.4 / máx. 283.4 ms, 26.4 fps, 675 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T13:00:42.081Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjY3NSwib2tTaGFyZSI6MC4zMzA4ODkzNzk3Njg0NDkzNCwicDUwIjoxNi43LCJwOTAiOjgzLjQsIm1heCI6MjgzLjQsImZwcyI6MjYuNCwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-ae7902f13ba906668ff3",
+              "file": "input-toggle.spec.ts",
+              "line": 732,
+              "column": 9
+            }
+          ]
+        },
+        {
+          "title": "Doble toque en Atacar @mobile",
+          "file": "input-toggle.spec.ts",
+          "line": 538,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-125: en 390×844, el botón Atacar ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → exactamente attack → cancelAttack, el servidor sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "mobile",
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 360000,
+                  "annotations": [
+                    {
+                      "type": "NO VERIFICADA",
+                      "description": "AC-125 (botón Atacar ×2, 390×844): 1 de 8 rondas NO VERIFICADAS (menos de 10 frames en 500 ms; sus condiciones funcionales sí se asertan): retardo 100 ms, Δ 200 ms: 13 frames (intentos: Δ real 141 ms, 12 frames → Δ fuera; Δ real 135 ms, 11 frames → Δ fuera; Δ real 296 ms, 13 frames → Δ fuera)"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 60425,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-125 Atacar: Clerk sale de loading a +15.54 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.61 s\n"
+                        },
+                        {
+                          "text": "AC-125 (botón Atacar ×2, 390×844) · mercantes agotados: []\n  retardo 0 ms · Δ 80 (real 63) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 4 ms / 2 ms · estados [\"firing\",\"idle\"] · 11 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99910/100000 · OK\n  retardo 0 ms · Δ 120 (real 115) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms / 1 ms · estados [\"firing\",\"idle\"] · 16 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99820/100000 · 3 intentos: Δ real 166 ms, 11 frames → Δ fuera; Δ real 202 ms, 16 frames → Δ fuera; Δ real 115 ms, 16 frames → OK · OK\n  retardo 0 ms · Δ 200 (real 166) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms / 1 ms · estados [\"firing\",\"idle\"] · 13 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99820/100000 · OK\n  retardo 0 ms · Δ 300 (real 320) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 3 ms / 2 ms · estados [\"firing\",\"idle\"] · 15 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99760/100000 · 3 intentos: Δ real 304 ms, 8 frames → corto; Δ real 387 ms, 9 frames → Δ fuera; Δ real 320 ms, 15 frames → OK · OK\n  retardo 100 ms · Δ 80 (real 99) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms / 2 ms · estados [\"firing\",\"idle\"] · 10 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99760/100000 · OK\n  retardo 100 ms · Δ 120 (real 148) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 2 ms / 1 ms · estados [\"firing\",\"idle\"] · 10 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99700/100000 · OK\n  retardo 100 ms · Δ 200 (real 296) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 3 ms / 1 ms · estados [\"firing\",\"idle\"] · 13 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99670/100000 · 3 intentos: Δ real 141 ms, 12 frames → Δ fuera; Δ real 135 ms, 11 frames → Δ fuera; Δ real 296 ms, 13 frames → Δ fuera · NO VERIFICADA\n  retardo 100 ms · Δ 300 (real 316) ms → [\"attack\",\"cancelAttack\"] · servidor: sin ataque · HUD 2 ms / 1 ms · estados [\"firing\",\"idle\"] · 15 frames en 500 ms, 0 cambios tras 50 ms · objetivo alive 99580/100000 · 2 intentos: Δ real 180 ms, 12 frames → Δ fuera; Δ real 316 ms, 15 frames → OK · OK\n"
+                        },
+                        {
+                          "text": "AC-125 (botón Atacar ×2, 390×844): 1 de 8 rondas NO VERIFICADAS (menos de 10 frames en 500 ms; sus condiciones funcionales sí se asertan): retardo 100 ms, Δ 200 ms: 13 frames (intentos: Δ real 141 ms, 12 frames → Δ fuera; Δ real 135 ms, 11 frames → Δ fuera; Δ real 296 ms, 13 frames → Δ fuera)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [mobile] AC-125: en 390×844, el botón Atacar ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → exactamente attack → cancelAttack, el servidor sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 26.7 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 16.7 / p90 83.4 / máx. 350 ms, 24.2 fps, 1406 intervalos · passed → NO VERIFICADO por anotación\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-14T13:02:51.509Z",
+                      "annotations": [
+                        {
+                          "type": "NO VERIFICADA",
+                          "description": "AC-125 (botón Atacar ×2, 390×844): 1 de 8 rondas NO VERIFICADAS (menos de 10 frames en 500 ms; sus condiciones funcionales sí se asertan): retardo 100 ms, Δ 200 ms: 13 frames (intentos: Δ real 141 ms, 12 frames → Δ fuera; Δ real 135 ms, 11 frames → Δ fuera; Δ real 296 ms, 13 frames → Δ fuera)"
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjE0MDYsIm9rU2hhcmUiOjAuMjY3MTk2MDQ0ODAyMTgwNDUsInA1MCI6MTYuNywicDkwIjo4My40LCJtYXgiOjM1MCwiZnBzIjoyNC4yLCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-e644714bb9d6edca7127",
+              "file": "input-toggle.spec.ts",
+              "line": 541,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-14T12:51:12.758Z",
+    "duration": 760037.4010000001,
+    "expected": 20,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}

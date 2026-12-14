@@ -159,6 +159,18 @@ export const CAMERA = {
   shakeMs: 160
 };
 
+// Proyección de la cámara de §6.1 (ortográfica, elevación θ, guiñada 0) a px CSS del lienzo, con el punto mirado (look) en el
+// centro. La usan el runtime (projectInto) y los tests de la colocación de las placas (D147, AC-290 a)
+export function projectOrtho(
+  x: number, y: number, z: number,
+  lookX: number, lookY: number, lookZ: number,
+  viewW: number, viewH: number, ppm: number, sinT: number, cosT: number,
+  out: { sx: number; sy: number }
+): void {
+  out.sx = viewW / 2 + (x - lookX) * ppm;
+  out.sy = viewH / 2 - ((y - lookY) * cosT - (z - lookZ) * sinT) * ppm;
+}
+
 // ---- §6.2 Zoom: ppm₀ calculado, 3 niveles de extensión visible ----
 export const ZOOM = {
   // R nunca baja del mayor alcance de disparo de un NPC (cañonera y capitán, GDD §9): todo lo que te puede disparar

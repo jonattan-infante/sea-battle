@@ -6,6 +6,31 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-14
+
+### Cambiado
+
+- **La etiqueta de un barco ya no se esconde cuando los botones tapan su sitio:** se pasa a un costado del barco o encima de él. Solo se esconde mientras el barco pasa entre los botones o queda pegado al borde de la pantalla junto a un panel.
+- **En el móvil, la pestaña Pertrechos del Astillero nombra los botones de la pantalla.** Dice que los poderes «se activan con los botones Viento y Pólvora» y que la munición especial «se carga con el botón de la munición: cada toque cambia de bala», en lugar de nombrar las teclas `1` a `4`, que solo existen en el ordenador.
+- **La tarjeta «Mejora» de la portada dice que pasas de la Balandra al Navío de línea,** en lugar de nombrar solo el Bergantín y la Fragata.
+- **En el móvil, el botón Zarpar ya no tapa el final de la última tarjeta de la portada.**
+- **Interno: el HUD repinta las ranuras de la barra solo cuando cambia lo que enseñan, y los efectos de los pertrechos solo actualizan sus estilos cuando hay alguno en pantalla.** No cambia nada de lo que se ve. La medida de esta versión no distingue el trabajo por frame del de la 1.4.0 (ver «Límites conocidos»).
+- **Interno: las pruebas que piden tarjeta gráfica, más fiables.** En las de pulsaciones seguidas, si la máquina va demasiado lenta para medir una ronda, la ronda se repite hasta 3 veces, y solo queda sin comprobar si no se puede medir en ninguna. Un fallo que no depende de la velocidad de la máquina cuenta siempre como fallo. Y si una prueba que la versión anterior comprobó queda sin comprobar en el runner de macOS, se relanza una vez en otro antes de darla por no comprobada.
+- **Interno: los informes de las pruebas ya no llevan el correo del autor ni los cambios del commit,** y la integración continua falla si alguno los lleva. La prueba de arrastrar en el móvil lo hace en 10 pasos, como un dedo.
+
+### Operación
+
+- **`/healthz` cuenta cuántas veces el servidor no pudo cargar el progreso de un jugador porque la fila guardada no era válida** (`progressReadsRejected`, desde el arranque). Es solo un número, sin datos de ningún jugador, y es público, como el resto de `/healthz`.
+- **Sin variables nuevas, sin interruptores y sin migración de la base de datos.** La partida guardada tiene el mismo formato que en la 1.4.0.
+- **La vuelta atrás es a la 1.4.0,** que lee todo lo que guarda la 1.4.1.
+
+### Límites conocidos
+
+- **En el equipo con tarjeta AMD en el que lo medimos, la 1.4.1 sigue dando al navegador más trabajo que la 1.3.1 en las imágenes más costosas:** un 6,5 % con las 2 medidas de esta versión juntas, y un 3,1 % y un 10,7 % por separado. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse. La causa se sigue buscando. Detalle técnico: es el p95 del trabajo por frame del hilo principal, 1,065 veces el de la 1.3.1 (mediana de 12 pares en 2 medidas separadas, de 6 pares cada una). Con este método, la cifra no se distingue de la de la 1.4.0 (1,084 y 1,072, en 2 medidas de otros días). Se mide sin poderes ni munición especial en pantalla; con ellos no está medido.
+- **Las pruebas automáticas no miden cuántas imágenes por segundo da el juego con una tarjeta gráfica real.** Solo se ha medido en un equipo con tarjeta AMD, con la 1.4.0: iba a 60 con 41 barcos en combate. Detalle técnico: los runners de GitHub, donde corren las pruebas, no tienen una GPU real. El de esta versión da «Apple Paravirtual device», una tarjeta virtual.
+- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Son menos que en la 1.4.0, y ninguna de las que la 1.4.0 comprobó ha quedado sin comprobar. Detalle técnico: son 3 de 21, frente a 6 en la 1.4.0, y las 3 ya quedaban sin comprobar entonces. Una es que, al hacer clic en el agua, la marca del destino salga en 0,05 s y el barco empiece a moverse en 0,35 s (AC-14). Las otras 2 son que el ataque quede parado al pulsar dos veces seguidas Espacio o, en el móvil, Atacar (AC-125, 2 pruebas). En esas 2 se comprobaron 7 de las 8 combinaciones de cada una. En la que falta no falló nada de lo que se pudo comprobar, pero ninguno de sus 3 intentos se pudo medir como pide la prueba: le faltaron imágenes por segundo, o no se pudieron dar las 2 pulsaciones con el intervalo pedido. Al no haber ninguna nueva, no hubo que relanzar ninguna en otra máquina.
+- **No está comprobado cuánto alarga la entrada esperar al modelo de tu barco, si tiene familia.** La espera tiene un tope de medio segundo, y eso sí se comprueba. Detalle técnico: el runner no fue lo bastante fluido para dar un veredicto. La diferencia medida es de 71 ms en una red de casa y de 91 ms con el móvil como punto de acceso, y la cota de la prueba es de 517 ms. La máquina fue a 30 fps o más el 7,7 % del tiempo en casa y el 3,8 % con el móvil.
+
 ## [1.4.0] - 2026-12-08
 
 ### Añadido

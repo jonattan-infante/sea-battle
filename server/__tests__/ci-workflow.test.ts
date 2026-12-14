@@ -270,7 +270,7 @@ describe('AC-234: e2e de invitado sin Clerk', () => {
 describe('AC-235: lo que medía el Mac, en la CI', () => {
   // *Cambiado a propósito con la 1.4 (decisiones 2 y 4 de «QA-90, QA-91 y QA-92»):* (e) solo en macOS, sin
   // entry-staging-mac, y (d), los @gpu en macOS (gpu-tests)
-  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging', 'gpu-tests'];
+  const JOBS = ['ac235', 'gpu-probe', 'ac90-relative', 'clerk-captures', 'entry-staging', 'gpu-tests', 'gpu-tests-relaunch'];
   const stepsOf = (name: string) => job(name).split(/\n {6}- /);
 
   test('ac235: el PR de una versión (hacia main, desde este repo, con la etiqueta staging) o a mano; nunca cualquier PR', () => {
@@ -289,10 +289,11 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     // entry: (e) a mano; gpu: solo (d), para su run de prueba
     expect(CI).toMatch(/^ {6}mac:\n[\s\S]*?options: \['no', probe, all, entry, gpu\]\n {8}default: 'no'$/m);
     // O-186 (QA-85): un solo workflow_dispatch, con e2e (AC-234) primero y después mac y baseline. *Cambiado a propósito con
-    // AC-142 en la CI:* al final, stress
+    // AC-142 en la CI:* al final, stress. *Cambiado a propósito con O-306 (a):* gpu_control, el control de la salvaguarda de (d)
     expect(CI.match(/^ {2}workflow_dispatch:$/gm)).toHaveLength(1);
     const dispatch = CI.slice(CI.indexOf('\n  workflow_dispatch:\n'), CI.indexOf('\npermissions:'));
-    expect([...dispatch.matchAll(/^ {6}([a-z0-9_]+):$/gm)].map((m) => m[1])).toEqual(['e2e', 'mac', 'baseline', 'stress']);
+    expect([...dispatch.matchAll(/^ {6}([a-z0-9_]+):$/gm)].map((m) => m[1])).toEqual(['e2e', 'mac', 'baseline', 'gpu_control', 'stress']);
+    expect(dispatch).toMatch(/^ {6}gpu_control:\n.*\n {8}type: boolean\n {8}default: false$/m);
   });
 
   test('(a) en macos-15, con la clasificación de gpu_probe.py y sin fallar si no hay GPU real', () => {
@@ -392,7 +393,8 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(steps[run]).toContain('PLAYWRIGHT_JSON_OUTPUT_FILE: gpu-report.json');
     expect(steps[run + 1]).toMatch(/^name: Veredicto por test \(AC-235 d\)\n/);
     expect(steps[run + 1]).toContain('shell: bash'); // pipefail: el tee no tapa el código de salida
-    expect(steps[run + 1]).toContain('npx tsx scripts/ci/gpu-verdict.ts gpu-report.json | tee -a "$GITHUB_STEP_SUMMARY"');
+    // *Cambiado a propósito con O-306 (b):* con el informe de la versión anterior como 2.º argumento
+    expect(steps[run + 1]).toContain('npx tsx scripts/ci/gpu-verdict.ts gpu-report.json "$PREVIOUS" | tee -a "$GITHUB_STEP_SUMMARY"');
     expect(d).toMatch(/retention-days: 7$/m);
     // La sonda de GPU de los GPU_ARGS de darwin: los 3 flags de Metal de AC-204 (d)
     const config = fs.readFileSync(path.join(__dirname, '..', '..', 'playwright.config.ts'), 'utf8');
@@ -406,6 +408,82 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
       const src = fs.readFileSync(path.join(e2e, f), 'utf8');
       if (/test\([`'"][^\n]*@gpu/.test(src)) expect([f, src.includes("import { test } from './gpu-cadence';")]).toEqual([f, true]);
     }
+  });
+
+  // O-306 (producto, «Aceptación de QA-106», §2): (b) la referencia de la salvaguarda es el informe de (d) de la versión
+  // anterior, guardado en docs/game/qa/; (a) si salta, gpu-tests-relaunch relanza una vez, en otro macos-15, solo los tests que
+  // la hacen saltar, y su veredicto, con el informe del 1.er intento, manda a producto solo el que repite NO VERIFICADO
+  test('O-306: (d) recibe el informe de la versión anterior y, si la salvaguarda salta, relanza esos tests una vez en otro macos-15', () => {
+    const steps = stepsOf('gpu-tests');
+    const prev = steps.findIndex((s) => s.startsWith('name: El informe de (d) de la versión anterior (O-306 b)'));
+    expect(prev).toBeGreaterThan(-1);
+    expect(prev).toBeLessThan(steps.findIndex((s) => s.startsWith('name: Los @gpu (AC-235 d)')));
+    expect(steps[prev]).toContain('id: previous');
+    expect(steps[prev]).toContain(`sed -nE 's/^gpu-report-([0-9]+[.][0-9]+[.][0-9]+)[.]json$/\\1/p' | { grep -vxF "$version" || true; } | sort -t. -k1,1n -k2,2n -k3,3n | tail -1`);
+    expect(steps[prev]).toContain('BASELINE: ${{ inputs.baseline }}');
+    // Una referencia que no existe o no se lee no tumba el paso: lo dice gpu-verdict.ts (readReference), sin inventar ninguna
+    expect(steps[prev]).not.toContain('test -f');
+    // El control de O-306 (a), solo a mano: la misma referencia con todos los @gpu en verde
+    expect(steps[prev]).toContain('CONTROL: ${{ inputs.gpu_control }}');
+    expect(steps[prev]).toContain('if [ "$CONTROL" = true ]; then path="control:${path}";');
+    // La referencia de la versión siguiente a la 1.4 está en el repo (C4 de la 1.4.0)
+    expect(fs.existsSync(path.join(__dirname, '..', '..', 'docs', 'game', 'qa', 'gpu-report-1.4.0.json'))).toBe(true);
+    const d = job('gpu-tests');
+    expect(d).toContain('previous: ${{ steps.previous.outputs.path }}');
+    expect(d).toContain('relaunch: ${{ steps.verdict.outputs.relaunch }}');
+    const verdict = steps.find((s) => s.startsWith('name: Veredicto por test (AC-235 d)'))!;
+    expect(verdict).toContain('id: verdict');
+    expect(verdict).toContain('PREVIOUS: ${{ steps.previous.outputs.path }}');
+
+    const r = job('gpu-tests-relaunch');
+    expect(r).toMatch(/^ {4}needs: gpu-tests$/m);
+    expect(r).toContain("if: ${{ !cancelled() && needs.gpu-tests.outputs.relaunch != '' }}");
+    expect(r).toMatch(/^ {4}runs-on: macos-15$/m);
+    // El mismo entorno que gpu-tests: los 3 flags de Metal, el build con la clave ficticia y sin secretos
+    expect(r.split('\n').filter((l) => !/^ {2}#/.test(l)).join('\n')).not.toMatch(/llvmpipe|ubuntu|EGL_PLATFORM|secrets\./);
+    expect(r).toContain('for flag in --use-angle=metal --enable-gpu-rasterization --ignore-gpu-blocklist; do grep -q -- "$flag" "$RUNNER_TEMP/webgl.txt"; done');
+    expect(r).toContain('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk');
+    // O-335: el informe del 1.er intento va en su artefacto, tras su propia comprobación, sin depender de las trazas
+    const report = steps.find((s) => s.includes('actions/upload-artifact') && s.includes('name: gpu-tests-macos-15'))!;
+    expect(report).toMatch(/^ {10}path: gpu-report\.json$/m);
+    expect(report).toContain("if: ${{ !cancelled() && steps.clean-report.outcome == 'success' }}");
+    expect(steps.find((s) => s.includes('id: clean-report'))).toMatch(/^ {8}run: python3 scripts\/ci\/redact_clerk\.py check gpu-report\.json$/m);
+    const rs = stepsOf('gpu-tests-relaunch');
+    const first = rs.findIndex((s) => s.includes('actions/download-artifact'));
+    expect(rs[first]).toContain('id: first');
+    expect(rs[first]).toContain('name: gpu-tests-macos-15');
+    expect(rs[first]).toContain('path: first');
+    // O-335: si no está, lo dice en el resumen, manda a producto los que saltaron sin relanzar, y el job cae
+    expect(rs[first + 1]).toMatch(/^name: Sin el informe del 1\.er intento \(O-335\)\n/);
+    expect(rs[first + 1]).toContain("if: ${{ failure() && steps.first.outcome == 'failure' }}");
+    expect(rs[first + 1]).toContain('RELAUNCH: ${{ needs.gpu-tests.outputs.relaunch }}');
+    expect(rs[first + 1]).toContain('Vuelven a producto, sin relanzar, los que hicieron saltar la salvaguarda:** ${RELAUNCH}"; } | tee -a "$GITHUB_STEP_SUMMARY"');
+    expect(rs[first + 1]).toMatch(/^ {10}exit 1$/m);
+    const run = rs.findIndex((s) => s.startsWith('name: Los @gpu que hacen saltar la salvaguarda, otra vez (O-306 a)'));
+    expect(run).toBeGreaterThan(first);
+    expect(rs[run]).toContain('RELAUNCH: ${{ needs.gpu-tests.outputs.relaunch }}');
+    expect(rs[run]).toContain('npx playwright test $RELAUNCH --grep @gpu --retries=0 --reporter=list,json ||');
+    expect(rs[run + 1]).toContain('PREVIOUS: ${{ needs.gpu-tests.outputs.previous }}');
+    expect(rs[run + 1]).toContain('npx tsx scripts/ci/gpu-verdict.ts gpu-report.json "$PREVIOUS" first/gpu-report.json | tee -a "$GITHUB_STEP_SUMMARY"');
+    expect(rs[run + 1]).toContain('shell: bash'); // pipefail: el tee no tapa el código de salida
+  });
+
+  // O-306 (a), del lead: el relanzamiento no frena ni cambia ningún deploy. Ningún needs: lo nombra, y los deploys no miran (d)
+  test('ningún job depende de gpu-tests-relaunch, y los deploys no dependen de (d)', () => {
+    const needs = [...CI.matchAll(/^ {4}needs:.*(?:\n(?! {0,4}[A-Za-z_][\w-]*:).*)*/gm)].map((m) => m[0].replace(/(^|\s)#.*$/gm, '').trim());
+    expect(needs.filter((n) => /\bgpu-tests-relaunch\b/.test(n))).toEqual([]);
+    expect(CI).not.toMatch(/\bneeds\.gpu-tests-relaunch\b/);
+    for (const name of ['deploy-staging', 'deploy-production', 'entry-staging']) expect([name, /gpu-tests/.test(job(name))]).toEqual([name, false]);
+  });
+
+  // La lista de RELAUNCH llega a la línea de comandos sin comillas (son varios argumentos): antes, su forma se comprueba en bash
+  test('O-306 (a): la lista que se relanza solo pasa si es archivo:línea de e2e/', () => {
+    const { spawnSync } = jest.requireActual('child_process') as typeof import('child_process');
+    const step = stepsOf('gpu-tests-relaunch').find((s) => s.includes('[[ "$RELAUNCH" =~'))!;
+    const guard = step.match(/^ {10}(\[\[ "\$RELAUNCH" =~ .+ \]\])$/m)![1];
+    const ok = (v: string) => spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', guard], { env: { PATH: process.env.PATH ?? '', RELAUNCH: v } as unknown as NodeJS.ProcessEnv }).status === 0;
+    expect(['e2e/hud-plates.spec.ts:446', 'e2e/hud-plates.spec.ts:446 e2e/input-toggle.spec.ts:300'].map(ok)).toEqual([true, true]);
+    expect(['', 'e2e/a.spec.ts:1; touch x', 'e2e/a.spec.ts:1 $(id)', '../x.spec.ts:1', 'e2e/a.spec.ts', 'e2e/a.spec.ts:1 --config=x'].map(ok)).toEqual([false, false, false, false, false, false]);
   });
 
   test('los secretos de Clerk solo en el paso que los usa, salida por redact_clerk.py, y nada se sube sin tapar y comprobar', () => {
@@ -432,9 +510,11 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
   });
 
   // QA-108, m12 (producto, «Aceptación de QA-108 y QA-113»): (b) es informativo (decisión de Jonattan). Si otro job dependiera
-  // de ac90-relative, (b) volvería a frenarlo sin una decisión. Vale para needs: x, needs: [a, x] y la lista en bloque
+  // de ac90-relative, (b) volvería a frenarlo sin una decisión. Vale para needs: x, needs: [a, x] y la lista en bloque. O-328
+  // (QA-124 §3, A5 a A7): el valor de needs: llega hasta la siguiente clave del job, así que cuenta también la lista en bloque
+  // con un comentario en medio o sin sangrar, y la de corchetes en varias líneas. Sin los comentarios
   test('ningún job depende de ac90-relative: ningún needs: lo nombra', () => {
-    const needs = [...CI.matchAll(/^ {4}needs:(.*)((?:\n {6}- .+)*)$/gm)].map((m) => `${m[1]} ${m[2]}`.trim());
+    const needs = [...CI.matchAll(/^ {4}needs:.*(?:\n(?! {0,4}[A-Za-z_][\w-]*:).*)*/gm)].map((m) => m[0].replace(/(^|\s)#.*$/gm, '').trim());
     expect(needs.length).toBeGreaterThan(0);
     expect(needs.filter((n) => /\bac90-relative\b/.test(n))).toEqual([]);
     expect(CI).not.toMatch(/\bneeds\.ac90-relative\b/);
@@ -661,19 +741,61 @@ describe('AC-142: el job stress', () => {
     expect(upload).toMatch(/retention-days: 7$/m);
   });
 
-  // QA-114, Q1 (producto, «Las 2 observaciones: 2 expect en el #150»): el case es el veredicto del paso. Un comando detrás del
-  // esac deja la salida del paso en la suya, y una oficial o un humo malos salen en verde. El run: acaba en esac, o en un
-  // exit $? justo detrás del esac, que propaga la salida del case
-  test('el veredicto es lo último del paso: su run: acaba en esac, o en un exit $? justo detrás', () => {
+  // QA-114, Q1 (producto, «Las 2 observaciones: 2 expect en el #150», con el dato de QA-124 §4): el case es el veredicto del
+  // paso. Un comando detrás del esac deja la salida del paso en la suya, y un humo malo sale en verde. El run: acaba en esac,
+  // o en un exit $? justo detrás del esac, que propaga la salida del case
+  test('el veredicto es lo último del paso: su run: acaba en esac, o en un exit $? justo detrás, y nada lo ignora', () => {
     const verdict = stepsOf().filter((s) => s.includes('case "$MODE" in'));
     expect(verdict).toHaveLength(1);
     const lines = verdict[0].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
     const [prev, last] = lines.slice(-2);
     expect(last === 'esac' || (/^exit "?\$\?"?$/.test(last) && prev === 'esac') ? 'acaba en el case' : `acaba en «${last}»`).toBe('acaba en el case');
+    // O-328 (QA-124 §3, B7): con continue-on-error, en el paso o en el job, una corrida mala no tumba el job, sea cual sea su rama
+    expect(stress()).not.toContain('continue-on-error');
   });
 
-  // QA-114, Q4: O-268 (b), el job no usa secretos con ninguna sintaxis: ni secrets.X, ni secrets['X'], ni toJSON(secrets)
+  // QA-114, Q4: O-268 (b), el job no usa secretos con ninguna sintaxis: ni secrets.X, ni secrets['X'], ni toJSON(secrets). O-328
+  // (QA-124 §3, C4): tampoco en mayúsculas, porque GitHub lee los nombres de los contextos sin distinguirlas
   test('sin secretos con ninguna sintaxis: ninguna palabra secrets en el job', () => {
-    expect(stress()).not.toMatch(/\bsecrets\b/);
+    expect(stress()).not.toMatch(/\bsecrets\b/i);
+  });
+});
+
+// O-334 (producto, «O-334: los informes de Playwright que sube la CI llevan el correo del autor»): ningún artefacto de
+// Playwright que sube la CI lleva un correo ni el diff del commit. Las 2 configuraciones que usa la CI no los capturan, y cada
+// job que sube uno pasa antes redact_clerk.py check, que cae con un correo o con el diff (sus unitarios, con el control, en
+// scripts/ci/test_redact_clerk.py), sobre todo lo que sube. Si cae, no se sube nada
+describe('O-334: sin correos ni el diff del commit en los artefactos de Playwright', () => {
+  const ROOT = path.join(__dirname, '..', '..');
+  const JOBS = ['e2e', 'e2e-report', 'gpu-tests', 'gpu-tests-relaunch', 'clerk-captures', 'entry-staging'];
+
+  test('playwright.config.ts y playwright.remote.config.ts no capturan el commit ni el diff', () => {
+    for (const f of ['playwright.config.ts', 'playwright.remote.config.ts'])
+      expect([f, fs.readFileSync(path.join(ROOT, f), 'utf8').includes('captureGitInfo: { commit: false, diff: false }')]).toEqual([f, true]);
+  });
+
+  // O-335: un job puede comprobar por separado lo que sube en artefactos distintos (gpu-tests: el informe y las trazas). Cada
+  // subida va detrás de las comprobaciones que cubren lo que sube y solo si salen bien: o sin if: (solo si todo lo anterior
+  // salió bien), o con steps.<id>.outcome == 'success' de cada una; nunca solo !cancelled()
+  test('cada job que sube un artefacto de Playwright comprueba antes todo lo que sube, y sube solo si sale bien', () => {
+    for (const name of JOBS) {
+      const steps = job(name).split(/\n {6}- /);
+      const checks = steps
+        .map((s, i) => ({ i, id: s.match(/^ {8}id: (\S+)$/m)?.[1], args: s.match(/python3 scripts\/ci\/redact_clerk\.py check (.+)$/m)?.[1].split(' ') }))
+        .filter((c): c is { i: number; id: string | undefined; args: string[] } => c.args !== undefined);
+      expect([name, checks.length > 0]).toEqual([name, true]);
+      const uploads = steps.map((s, i) => [s, i] as const).filter(([s]) => s.includes('actions/upload-artifact'));
+      expect([name, uploads.length > 0]).toEqual([name, true]);
+      for (const [s, i] of uploads) {
+        const cond = s.match(/^ {8}if: (.+)$/m)?.[1];
+        const gated = cond === undefined ? checks.filter((c) => c.i < i) : checks.filter((c) => c.i < i && c.id && cond.includes(`steps.${c.id}.outcome == 'success'`));
+        expect([name, i, gated.length > 0]).toEqual([name, i, true]);
+        const checked = gated.flatMap((c) => c.args);
+        // Lo que sube (path: x, o la lista de path: |), por su primera carpeta, está entre lo comprobado por esas
+        const block = s.match(/^ {10}path: \|\n((?: {12}.+\n?)+)/m)?.[1].split('\n').map((l) => l.trim()).filter(Boolean);
+        const paths = block ?? [s.match(/^ {10}path: (.+)$/m)![1]];
+        for (const p of paths) expect([name, p, checked.includes(p.split('/')[0])]).toEqual([name, p, true]);
+      }
+    }
   });
 });

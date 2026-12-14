@@ -63,7 +63,7 @@ import {
 import { drainPvpLog } from '../src/game/xp';
 import type { Identity } from './auth';
 import { createServerMetrics } from './metrics';
-import { createPersistence, FlushResult, ProgressStore, StoredProgress } from './persistence';
+import { createPersistence, FlushResult, InvalidProgressError, ProgressStore, StoredProgress } from './persistence';
 import { progressOf, SavedProgress } from './progress';
 
 export interface GameServerOptions {
@@ -90,6 +90,9 @@ export interface GameServerOptions {
 export interface GameServer {
   world: World;
   onlinePlayers: () => number;
+  // O-326, para /healthz: las lecturas de progreso al entrar que la fila no pasó la validación (InvalidProgressError), desde el
+  // arranque. Solo el número. Lecturas, no jugadores (cada Reintentar suma otra); la BD caída no cuenta
+  progressReadsRejected: () => number;
   tick: () => void;
   stop: () => void;
   flushProgress: () => Promise<FlushResult>; // escribe ya todo el progreso que cambió y espera: cuántas fallaron y cuántas chocaron
@@ -137,6 +140,7 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
   const world = createWorld({ seed: options.seed, spawnNpcs: options.spawnNpcs, i2: options.i2, map: options.map });
   options.setup?.(world);
   const clients = new Map<string, ClientState>(); // por userId: una sola pestaña por usuario
+  let progressReadsRejected = 0; // O-326
   let ticks = 0;
   let pendingEvents: GameEvent[] = [];
   const purchasing = new Set<string>(); // usuarios con una compra o un cambio de barco o de familia esperando a la BD
@@ -282,6 +286,7 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
         (err: Error) => {
           joining = false;
           // Nunca se entra con un estado por defecto: podría sobrescribir el progreso real (AC-131)
+          if (err instanceof InvalidProgressError) progressReadsRejected++; // O-326: la fila no es de un formato que entienda
           log(`⚠️  No se pudo cargar el progreso de ${userId}: ${err.message}`);
           if (socket.connected) socket.emit(S2C.progressError, { text: PROGRESS_ERROR_TEXT });
         }
@@ -533,6 +538,7 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
   return {
     world,
     onlinePlayers: () => clients.size,
+    progressReadsRejected: () => progressReadsRejected,
     tick,
     stop: () => {
       stopped = true;

@@ -161,6 +161,27 @@ function commit(geometry: THREE.InstancedBufferGeometry, attributes: THREE.Insta
   mesh.visible = count > 0;
 }
 
+// O-333: los atributos de estilo de la 1.4 (la forma y el color de un halo en P_CONTACT; el núcleo, el aro y el brillo de
+// una bala) llevan casi siempre su valor por defecto: la espuma y la bala rasa. Se suben a la GPU solo si el frame tiene
+// alguno distinto o si la copia de la GPU no lleva el valor por defecto en todas las casillas que se dibujan. Así, sin
+// poderes ni munición especial, se sube lo mismo que en la 1.3
+class StyleUpload {
+  private defaultUpTo = 0; // casillas, desde la 0, cuya copia en la GPU lleva el valor por defecto
+
+  constructor(private readonly attributes: THREE.InstancedBufferAttribute[]) {}
+
+  // special: alguna de las `count` casillas de este frame lleva un estilo que no es el de por defecto
+  commit(count: number, special: boolean): void {
+    if (count === 0 || (!special && count <= this.defaultUpTo)) return;
+    for (const attr of this.attributes) {
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, count * attr.itemSize);
+      attr.needsUpdate = true;
+    }
+    this.defaultUpTo = special ? 0 : count;
+  }
+}
+
 // Balas (billboard de tamaño constante en px) y sus sombras (elipse en el agua)
 export class BallLayer {
   readonly balls: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
@@ -168,7 +189,10 @@ export class BallLayer {
   readonly capacity: number;
   private readonly ballData: ReturnType<typeof instanced>;
   private readonly shadowData: ReturnType<typeof instanced>;
+  private readonly ballPosition: THREE.InstancedBufferAttribute[]; // aBall, en cada frame
+  private readonly ballStyle: StyleUpload; // aCore, aRim y aStyle, solo si hace falta (O-333)
   private count = 0;
+  private styled = 0; // balas especiales de este frame
 
   private readonly normalCore: THREE.Color;
   private readonly normalRim: THREE.Color;
@@ -178,6 +202,8 @@ export class BallLayer {
     this.normalCore = new THREE.Color(core);
     this.normalRim = new THREE.Color(rim);
     this.ballData = instanced(capacity, [['aBall', 4], ['aCore', 3], ['aRim', 3], ['aStyle', 3]]);
+    this.ballPosition = this.ballData.attributes.slice(0, 1);
+    this.ballStyle = new StyleUpload(this.ballData.attributes.slice(1));
     this.shadowData = instanced(capacity, [['aFlat', 4], ['aDims', 2]]);
     this.balls = new THREE.Mesh(this.ballData.geometry, new THREE.ShaderMaterial({
       vertexShader: ballVertex,
@@ -209,6 +235,7 @@ export class BallLayer {
 
   begin(): void {
     this.count = 0;
+    this.styled = 0;
   }
 
   // Bala en (x, y, z) y su sombra en el agua: ancho en m y opacidad dados por la altura relativa del arco. style: núcleo y aro
@@ -216,6 +243,7 @@ export class BallLayer {
   push(x: number, y: number, z: number, shadowSizeM: number, shadowAlpha: number, style?: BallStyle): void {
     if (this.count >= this.capacity) return;
     const i = this.count++;
+    if (style) this.styled++;
     const b = this.ballData.arrays[0];
     b[i * 4] = x; b[i * 4 + 1] = y; b[i * 4 + 2] = z; b[i * 4 + 3] = 1;
     const core = style?.core ?? this.normalCore;
@@ -237,7 +265,8 @@ export class BallLayer {
     u.uSizeM.value = sizeM;
     u.uCamRight.value.copy(camRight);
     u.uCamUp.value.copy(camUp);
-    commit(this.ballData.geometry, this.ballData.attributes, this.count, this.balls);
+    commit(this.ballData.geometry, this.ballPosition, this.count, this.balls);
+    this.ballStyle.commit(this.count, this.styled > 0);
     commit(this.shadowData.geometry, this.shadowData.attributes, this.count, this.shadows);
   }
 
@@ -268,6 +297,8 @@ export class ContactLayer {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   readonly capacity: number;
   private readonly data: ReturnType<typeof instanced>;
+  private readonly place: THREE.InstancedBufferAttribute[]; // aFlat y aDims, en cada frame
+  private readonly shape: StyleUpload; // aHalo y aColor, solo si hace falta (O-333)
   private readonly foam: THREE.Color;
   private count = 0;
   halos = 0; // halos de este frame (VFX-33: P_CONTACT ≤ 96 vivas)
@@ -276,6 +307,8 @@ export class ContactLayer {
     this.capacity = capacity;
     this.foam = new THREE.Color(foam);
     this.data = instanced(capacity, [['aFlat', 4], ['aDims', 2], ['aHalo', 4], ['aColor', 3]]);
+    this.place = this.data.attributes.slice(0, 2);
+    this.shape = new StyleUpload(this.data.attributes.slice(2));
     this.mesh = new THREE.Mesh(this.data.geometry, new THREE.ShaderMaterial({
       vertexShader: contactVertex,
       fragmentShader: contactFragment,
@@ -314,7 +347,11 @@ export class ContactLayer {
   private write(x: number, z: number, heading: number, width: number, length: number, alpha: number, a: number, b: number, w: number, veil: number, color: THREE.Color): boolean {
     if (this.count >= this.capacity) return false;
     const i = this.count++;
-    const [f, d, h, c] = this.data.arrays;
+    const arrays = this.data.arrays; // por índice: desestructurar un array en cada escritura pasa por su iterador
+    const f = arrays[0];
+    const d = arrays[1];
+    const h = arrays[2];
+    const c = arrays[3];
     f[i * 4] = x; f[i * 4 + 1] = z; f[i * 4 + 2] = heading; f[i * 4 + 3] = alpha;
     d[i * 2] = width; d[i * 2 + 1] = length;
     h[i * 4] = a; h[i * 4 + 1] = b; h[i * 4 + 2] = w; h[i * 4 + 3] = veil;
@@ -323,7 +360,8 @@ export class ContactLayer {
   }
 
   end(): void {
-    commit(this.data.geometry, this.data.attributes, this.count, this.mesh);
+    commit(this.data.geometry, this.place, this.count, this.mesh);
+    this.shape.commit(this.count, this.halos > 0);
   }
 
   get active(): number {

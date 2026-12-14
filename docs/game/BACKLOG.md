@@ -6750,3 +6750,998 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 - **Cambian 2 líneas de `CHANGELOG-H2.md`, la `:41` y la `:42`.** La `:41` decía que no hay ninguna medida con una tarjeta real, y ahora la hay, en un solo equipo. Producto da por revisado el texto con los puntos 1, 3 y 4 de §7.
 - **El texto del PR** lleva los 2 A/B: 1,101 en el runner y 1,084 en la AMD.
 - **En C9, el lead se lo dice a Jonattan antes del botón,** junto al riesgo y la vuelta atrás: «La 1.4 le da al navegador un 8 % más de trabajo en las imágenes más costosas. A 60 fps no se nota, y todavía no sabemos la causa». Es un dato para decidir, no una pregunta.
+
+## AC-285, aceptado: la vuelta atrás a la 1.3.1 no pierde nada
+*Lo decide producto el 2026-12-08, a pregunta del lead, con los registros de `qa-artifacts/release-1-4/ensayo/registros/` (`veredicto.txt`, `a.log`, `a-lectura.log`, `a2.log`, `b.log` y `c.log`), leídos por producto. QA lo da por APROBADO (dato del lead; va en el QA-REPORT 131). Va al final del archivo, sin notas en otras líneas.*
+
+**Se acepta AC-285, y con él el paso 7 de AC-289 y C5.** `comparar.py` da 18 de 18 líneas en «bien». **De los P0 de E21 no queda ninguno abierto;** AC-281 (c) es informativo (`:4892`).
+
+| Paso | Staging | Oro | XP | Velas de la Goleta | `stock` al volver, tras 16 s fuera |
+|---|---|---|---|---|---|
+| (a), en 2 sesiones | H1, `518abbf` | De 993 a 753 | De 2 220 a 2 240 | 1 | `{ wind: 0, powder: 1, calibrated: 37, light: 20 }` |
+| (b) | La 1.3.1, `fbd1ce3` | De 753 a 603, por la mejora | 2 240 | **De 1 a 2** | El cliente no lo enseña |
+| (c) | H1 otra vez | 603 | 2 240 | **2** | **El mismo de (a), clave a clave** |
+
+- **Las 2 condiciones de (a) se cumplen:** la segunda sesión entra con lo que leyó `a-lectura`, sin otra bienvenida, y acaba en el `stock` de la letra.
+- **Cada paso va en un proceso nuevo,** con 3 arranques distintos en `/healthz`, y sin migraciones.
+- **Qué demuestra:** si hay que volver de la 1.4.0 a la 1.3.1, el jugador conserva su progreso, puede gastar oro, y al volver a la 1.4 recupera sus cargas.
+- **Qué no demuestra:** es 1 usuario de prueba en staging. El resto lo cubren AC-282, AC-284 y AC-291, y el riesgo que se le dice a Jonattan no cambia (`:6167`).
+- **Para el QA-REPORT 131:** las 2 sesiones de (a), con la primera en rojo y su motivo; que el árbol de `fbd1ce3` es el de `v1.3.1`, con el comando; y que el paso 0 se hizo antes de poner la etiqueta.
+
+### H2 (`cacd347`)
+**El texto queda revisado** con las condiciones de §7 y §9 de «H1 de la 1.4.0», que el lead da por cumplidas. QA las coteja en el informe. Si H2 no cambia, producto no vuelve a mirar el CHANGELOG.
+
+### Lo que falta hasta el botón
+1. **La CI de H2 (48145069312),** en verde a la primera, con las duraciones por debajo del 75 % de su tope y sin ningún rojo de verdad en los jobs de macOS (`:6317-6319`).
+2. **El QA-REPORT 131,** con los 10 pasos de AC-289, y la aceptación de producto (C7).
+3. **C8,** el lead lee `/healthz` de prod justo antes de pedir el botón.
+4. **C9, el botón, que es solo de Jonattan.** Antes, el lead le dice qué cambia, el riesgo, la vuelta atrás y el 8 % de O-333.
+
+**Esta sección no va a `main` en un PR suelto.** Cada push a `main` pide el botón de prod, también uno de documentación (`:6359`). Va con la primera rama de la 1.4.x.
+
+## `entry-staging` de H2 se quedó sin máquina: el intento 2 vale, y se espera con un límite
+*Lo decide producto el 2026-12-08, a pregunta del lead y antes de que haya resultado del intento 2, con `qa-artifacts/release-1-4/c2-h2/` (los jobs y las anotaciones del intento 1 del run 48145069312, sobre `cacd347`). Va al final del archivo, sin notas en otras líneas.*
+
+### 1. El intento 2 cumple «en verde a la primera»
+**Sí: cuenta como la primera ejecución de ese job.** La regla existe para que un reintento no tape un rojo, y en el intento 1 no corrió nada: el job tiene 0 pasos. La anotación dice «The job was not acquired by Runner of type hosted even after multiple attempts», y otra avisa de falta de capacidad en los runners macOS arm64.
+- **Vale solo para un job sin ningún paso ejecutado,** relanzado él solo y sobre el mismo SHA. Si llegó a empezar, aunque solo fuera el checkout, la regla es la de siempre.
+- **Un rojo de (e1) se lee con `:4861-4867`,** la regla fijada antes de medir. El lead propone no relanzarlo nunca, y eso es más duro que la regla: un rojo fuera de la vara de cadencia se relanza 1 vez. No se cambia ahora, ni para ablandar ni para endurecer.
+
+### 2. Se espera, con un límite fijado ahora
+**El `entry-staging` de H1 ya vale para H2 por contenido** (`:6316`): H2 solo cambia 3 `.md` y el `.json`, y (e1) salió en verde en los 3 perfiles. El de H2 es una segunda lectura del mismo juego. Merece la pena mientras no cueste tiempo, y hoy no lo cuesta: QA está leyendo (d) y escribiendo el informe.
+
+| Qué pasa con el intento 2 | Qué se hace |
+|---|---|
+| **Empieza antes de que el resto del QA-REPORT 131 esté listo** | Se espera a que acabe, tarde lo que tarde, y **cuenta su resultado. Desde que empieza, ya no se puede cambiar por el de H1** |
+| GitHub lo vuelve a cancelar sin máquina | Se relanza 1 vez más, con la misma regla |
+| **El informe está listo en todo lo demás y el job sigue sin empezar** | Vale el de H1. El lead cancela el job en cola antes de usarlo, para que no salga después un resultado que nadie lea |
+
+**Si se usa el de H1,** el QA-REPORT y el texto del PR lo dicen: que el job de H2 no llegó a correr, por qué, y que (e) es la del run 48125610514. QA comprueba además 2 cosas:
+1. `git diff --name-only 518abbf cacd347` solo da los 4 archivos;
+2. `/healthz` de staging sirve `cacd347`, así que el despliegue de H2 funcionó.
+
+**Si el check en rojo o cancelado no deja fusionar el #174,** se espera a que haya máquina. Nadie toca el ruleset de `main` (`CLAUDE.md`).
+
+### 3. (b) de H2 da 1,014, y qué cambia en O-333
+- **El CHANGELOG no cambia:** sus cifras son las del primer run completo de H1 (`:6315`), y lo que dice del runner sigue siendo cierto.
+- **Corrección a §9 de «H1 de la 1.4.0»:** usé el 1,101 del runner como segundo indicio. Con el mismo juego, el runner da ahora 1,014, así que **no confirma nada, ni a favor ni en contra.** La subida se apoya solo en C6: 1 medida, en 1 equipo, estable y con los 6 pares por encima de 1.
+- **O-333 sigue en P2, con un paso previo:** antes de bisecar, se repite el A/B 1 vez en la AMD, con la regla de `c6/REGLA.md`. Si da ≤ 1,05, estable y con el A/A en banda, vuelve a producto con las 2 medidas antes de gastar horas en la causa.
+- **A Jonattan se le dice «en el equipo en el que lo medimos».** La frase de C9 queda así: «En el equipo con tarjeta AMD en el que lo medimos, la 1.4 le da al navegador un 8 % más de trabajo en las imágenes más costosas. A 60 fps no se nota, y todavía no sabemos la causa».
+
+### 4. (d) de H2, con 8 caídos frente a 6
+**La regla ya está escrita** (`:6318-6319`): un NO VERIFICADO distinto del de H1 va al informe y no cambia el CHANGELOG, y un rojo de verdad vuelve a producto. QA lee la aserción que cae en cada uno de los 8 con `:4510`, como se hizo con los 6 de H1. La referencia de la versión siguiente sigue siendo el informe de H1 (C4).
+
+## O-334: los informes de Playwright que sube la CI llevan el correo del autor
+*Lo decide producto el 2026-12-08, sobre la observación sin id de `docs/game/qa/QA-REPORT-2026-12-08-131.md` §8, leído antes de que QA lo cierre. El id lo pone producto y sigue a O-333. Va al final del archivo, sin notas en otras líneas.*
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-334** · el informe JSON de (d) lleva en sus metadatos el correo del autor del commit y el diff, y el repo es público | **P3, antes del PR de la versión siguiente** | dev, en un PR pequeño; QA, con una lectura de los artefactos | (1) En un run con (d), ningún artefacto de Playwright lleva un correo ni el diff del commit: el JSON de (d), y también el informe del e2e, que QA no ha mirado. (2) Una comprobación en la CI falla si alguno lleva un correo, y un control con uno puesto a propósito la hace caer. (3) `gpu-verdict.ts` da la misma salida que antes |
+
+- **Por qué P3 y no más:** ese correo ya está en 135 commits antiguos de `main` (QA-131 §8), y los artefactos caducan a los 7 días. No se expone nada nuevo.
+- **Por qué con id y con plazo:** el informe de (d) se guarda en el repo en cada versión (C4), y esta vez se limpió a mano. Un paso a mano se olvida.
+- **No frena la 1.4.0:** el `.json` que entra en H2 ya va limpio (QA-131 §3).
+
+## La 1.4.0, ACEPTADA por producto (QA-131, C7)
+*Lo decide producto el 2026-12-08, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-08-131.md`, ya cerrado, y `qa-artifacts/release-1-4/c2-h2/entry-staging-intento-2.log`. Va al final del archivo, sin notas en otras líneas.*
+
+**Se acepta la 1.4.0 en `cacd347539b65c925d6460516d7a14370dce95d3` (H2, #174), con las observaciones de QA-131.** Por producto se puede pedir el botón. **Publicar lo decide Jonattan:** esta aceptación no lo sustituye.
+
+| Paso de AC-289 | Estado |
+|---|---|
+| 1. El puente en prod | Cumplido en QA-93. El lead lo vuelve a leer justo antes del botón (C8) |
+| 2 a 8 | APROBADOS por QA y aceptados |
+| 9. AC-291, en lugar de la copia de prod | APROBADO y aceptado (`:6406`) |
+| 10. El botón | **[J]** |
+
+**Lo que producto ha mirado para aceptar:**
+- **La fila de (e) de H2, contra su log:** staging sirve `cacd347`. (e1) sale en verde en los 3 perfiles, con 5 041 ms de 10 000 en el hotspot; (e2) en casa da 20 de 20; y (e3) sigue NO VERIFICADO por cadencia, con −107 y 248 ms. Es el intento 2, que cuenta como la primera ejecución (`:6782`).
+- **El veredicto:** APROBADO CON OBSERVACIONES, 0 pasos en FALLA.
+- **El resto del informe:** la regresión, el ensayo y la tabla de los P0 son los que producto ya había leído.
+- **El texto del #174:** da los 3 A/B y dice que el runner no confirma la subida.
+
+**Lo que se publica sabiéndolo:**
+- **O-333 (P2):** un 8 % más de trabajo por frame, medido 1 vez y en 1 equipo, sin causa conocida. Está en el CHANGELOG.
+- **O-321 (P2):** la etiqueta de un barco se esconde junto a los botones. Está en el CHANGELOG.
+- **Sin verificar:** los fps en los runners, 6 de los 21 `@gpu` en H1 y (e3). Están en el CHANGELOG.
+- **O-332 y O-334 (P3),** y los 3 matices de QA-131 §9.1, que no obligan a cambiar H2.
+- **Sin copia de la BD de prod,** por decisión de Jonattan. El riesgo, con el texto de `:6167`.
+
+**La aceptación vale para ese contenido:**
+1. **Si H2 cambia, o si `main` deja de estar en `24d6ace` antes de fusionar,** vuelve a producto.
+2. **«Rebase and merge» da SHA nuevos en `main`.** El lead comprueba que el árbol de la punta de `main` es el de `cacd347` (`git rev-parse <punta>^{tree} cacd347^{tree}`) antes de pedir el botón, y después del deploy, que `/healthz` de prod da ese commit de `main`.
+
+**Después del botón:**
+- E21 se cierra cuando `/healthz` de prod sirva la 1.4.0.
+- Esta sección, las de antes que no entraron en H2 y QA-131 van con la primera rama de la 1.4.x, no en un PR suelto a `main`.
+- Lo primero de la 1.4.x es O-333, que empieza por repetir el A/B en la AMD.
+
+## E21, CERRADA: la 1.4.0 está en prod
+*Lo decide producto el 2026-12-09, con la evidencia que da el lead (2026-12-09T01:31Z), sin comprobar por producto. Va al final del archivo, sin notas en otras líneas.*
+
+**E21 (poderes y munición especial) queda cerrada.** Jonattan aprobó el deploy, y con él se cumple el paso 10 de AC-289.
+- **El deploy:** run 48165838024, `deploy-production` en verde, de 01:28:40Z a 01:30:38Z.
+- **`/healthz` de prod:** `ok: true`, commit `2c24139224a633f3d13bc023afe183d89fa7b341`, arranque a las 01:30:15Z, `migrationsApplied: []` y `schemaVersion: 1`.
+- **El tag `v1.4.0`** apunta a ese commit, y la release está publicada.
+
+**Lo que no está comprobado:** el progreso de los jugadores en prod. Nadie ha entrado todavía con una cuenta real. Lo que lo respalda son las pruebas de antes (AC-282, AC-285 y AC-291), no una lectura en prod. Sigue recomendado, y no es puerta, que Jonattan entre con su cuenta y vea su progreso (`:6336`).
+
+### La lista de la 1.4.x
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 8 % más de p95 por frame en la GPU AMD, sin causa conocida | P2 | **Lo primero,** y antes del PR de la versión siguiente. Empieza por repetir el A/B 1 vez |
+| **O-321** | La etiqueta de un barco se esconde junto al HUD (AC-290, en borrador) | P2 | 1.4.x, con el diseño de `game-ux` antes |
+| **O-326** | El contador de lecturas rechazadas en `/healthz` | P2 | 1.4.x |
+| **O-281** | Las rondas de `input-toggle` con menos de 10 frames | P3 | Antes del PR de la versión siguiente |
+| **O-306 (a) y (c)** | La salvaguarda de (d) se relanza 1 vez, y su clave no lleva la línea | P3 | Antes del PR de la versión siguiente (`:4858`) |
+| **O-334** | El correo del autor en los informes de Playwright | P3 | Antes del PR de la versión siguiente |
+| **O-328** | El hallazgo de QA-124 sobre la CI (`:6273`) | P3 | 1.4.x |
+| **O-329** | La portada da la Fragata por el último barco | P3 | 1.4.x, en el siguiente PR que toque `page.tsx` |
+| **O-331** | AC-206 en móvil: el arrastre en 10 pasos y el barco bajo el dedo | P3 | 1.4.x, en el siguiente PR que toque `camera-options.spec.ts` |
+| **O-332** | La tienda en móvil habla de teclas | P3 | 1.4.x, con el texto y la lámina de `game-ux` antes |
+
+## O-321, O-332 y O-329 con los diseños de `game-ux` (D147, D148 y D149): AC-290 cerrado, sus cierres y O-326
+*Lo decide producto el 2026-12-13, a pregunta del lead, sobre ART-DIRECTION §11.6 (D147), «Texto táctil de la tienda (D148; O-332)» y §16.1 (D149), en `e93bb18` de la rama `docs/O-321-O-332-O-329-designs`. Producto ha visto las láminas `D147-placa-junto-al-hud-1440x900.png`, `D147-placa-junto-al-hud-estados.png` (con los recortes de 390×844 y 844×390) y `D148-tienda-pertrechos-tactil.png`, y ha leído `scripts/ux/placas/placas-medidas.json` y la propuesta de `game-ux` para AC-290, que es el «Texto propuesto» de §11.6. Las láminas las aprobó `game-ux`, con la delegación de Jonattan del 2026-12-13. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **AC-290 queda cerrado** con el texto de `game-ux` y 6 cambios (§1). O-321 sigue en P2, entra en la 1.4.1, y el PR de la versión lo espera.
+- **O-332 se cumple con D148:** «el botón de la munición» es lo que pedía la letra (§2).
+- **O-329 se cumple con D149** (§3).
+- **Van 2 PR de dev:** uno solo para O-321, y otro con O-332 y O-329 juntos (§4).
+- **O-326 no necesita excepción:** es operación, como `METRICS` (§5).
+
+### 1. AC-290
+
+**Se acepta la propuesta con 6 cambios.** Esto es lo que producto ha comparado con lo que pidió:
+
+| Lo que pidió producto (`:5805` y `:6381`) | Lo que trae la propuesta | Veredicto |
+|---|---|---|
+| Que la relación, el nombre y la vida sigan a la vista, y el poder activo | «Se ve entera», con las 4 cosas | Cumple |
+| Que nada se cruce con el HUD ni con otra placa | AD-32 y AC-76 en cada frame, y en (b), 0 placas a < 7 px de un bloque y 0 solapes | Cumple |
+| 0 lecturas ocultas en la partida dirigida, contando todos los bloques | 0 lecturas ocultas **cuando hay sitio**. Las ocultas sin esa condición solo van al log | **Cumple a medias.** La condición es correcta, porque el diseño no puede dar 0 sin ella: quedan los huecos entre botones (§11.6, «Medidas»). Pero sin una cota para las ocultas sin condición, AC-290 deja de medir lo que ve el jugador. Ver el cambio 2 |
+
+**Los 6 cambios:**
+1. **Una placa cuenta como «oculta» si lo está en 2 lecturas seguidas.** §11.6 la oculta hasta 100 ms cada vez que cambia de sitio, y con una lectura cada 200 ms, (b) la pillaría en medio: un rojo sin fallo.
+2. **(b2): las ocultas sin condición, ≤ 2 % de las lecturas de cada tamaño.** Hoy son el 37 % en escritorio y el 48 % en móvil (302 de 811 y 401 de 835 en `b2ffab7`). El modelo da 0 en la ventana de la partida, y 12 de 38 210 posiciones (un 0,03 %) con la rejilla corrida 2 px. El 2 % deja unas 60 veces el modelo de margen y queda entre 18 y 24 veces por debajo de hoy. **Si (b1) pasa y (b2) no,** el modelo no describe el juego: vuelve a `game-ux` y a producto, y AC-290 no se aprueba.
+3. **(b3): la placa está donde dice su `data-plate-side`,** a ±4 px. La propuesta solo lo comprueba en 3 capturas (c), y (a) prueba la elección del sitio, no `anchor()`, que es quien coloca la placa.
+4. **(a) también en N2** para (1), (2) y (4). El AC habla de los 3 niveles de zoom. (3) sigue solo en N1 y N3, porque el modelo no tiene N2.
+5. **2 mutantes más en (a),** el costado de fuera antes que el del centro y sin la vuelta abajo, **y un control en (b):** con la elección siempre abajo, como en la 1.4.0, (b1) y (b2) caen en los 3 tamaños. Es la regla de H-09 (`:17`): el e2e tiene que demostrar que ve el defecto.
+6. **(b4) mira todas las placas, también la propia.** Es la guarda de AD-32 y de AC-76, y D147 también mueve la propia en la vista libre.
+
+**El ±0,5 de (a)(3) es una cota del código del juego frente al modelo, no de lo que ve el jugador.** Lo que ve el jugador lo miden (b) y (c).
+- **Vale solo si las 4 cajas salen de las funciones del juego** que usa `position()`. Si el test copia la geometría, (3) compara 2 copias del modelo y no añade nada a (1) y (2).
+- **Si no cuadra, la tolerancia no se abre.** dev y `game-ux` buscan cuál de los 2 se equivoca. Si es el modelo, `game-ux` corrige `placas-medidas.json` y la tabla de §11.6 en el mismo PR. Si alguna cifra de «Con D147, al entrar» sube más de 1 punto, vuelve a producto, porque es la cifra con la que se aceptó el diseño.
+
+**La regla de `:5825` se queda, y pasa a la 1.4.1:** si QA encuentra, en la regresión o en las capturas de la 1.4.1, un objetivo seleccionado con la placa oculta y sin su panel, fuera de un modal, O-321 sube a P1 y frena la 1.4.1. D147 no la cambia (§11.6, «Casos límite»).
+
+**Se suma otra regla:** D147 toca la colocación de todas las placas en cada frame, y AD-32 y AC-76 están en prod. **Si el PR rompe cualquiera de los 2, no se fusiona aunque el resto de AC-290 pase.** Sería una regresión, no un matiz de un P2. De AD-32 solo cambia la línea de la captura `under` (§11.6, «Para dev»), y su recorrido sigue dando 0 cruces y ≥ 8 px en cada paso.
+
+**Una alarma, fijada antes de medir:** si en (b) alguna placa cambia de sitio más de 4 veces en 10 s, vuelve a producto con el log antes del APROBADO. La histéresis debería impedirlo. Si pasa, la placa salta de un sitio a otro, y eso no lo mide ninguna otra cota.
+
+**El rendimiento:** D147 suma trabajo a 10 Hz (§11.6, «Lo que cuesta»). AD-20 tiene que dar 0 commits de React, y `test:perf` tiene que pasar con los mismos presupuestos. **Un dato para O-333, sin decidir nada:** si alguna medida de O-333 se hace en una rama que ya tiene O-321, se dice.
+
+**Dónde corre (b):** QA lo corre entero, 110 s por tamaño, sobre el candidato. Si dev lo mete en la CI, cada tamaño va en su propio test y en ≤ 50 % de su tope (la regla de las partes nuevas, `:6211`).
+
+**Severidad y plazo: P2, en la 1.4.1.** Las razones de `:5813` no cambian. **El PR de la versión espera a O-321.** Si sigue rechazado después de 2 pasadas de QA, vuelve a producto, que decide si la 1.4.1 sale sin él. En ese caso, la línea de «Límites conocidos» de la 1.4.0 se mantiene.
+
+**El texto final:**
+
+- **AC-290 — Junto al HUD, la placa de un barco cambia de sitio en vez de esconderse** (**P2, 1.4.1;** O-321, D147) — Dado un barco ajeno vivo con el centro del casco fuera de todo bloque del HUD, sin ningún modal abierto, en 1440×900, 390×844 y 844×390 y en los 3 niveles de zoom, cuando su placa en el sitio de siempre (debajo del casco, ART-DIRECTION §11.1) queda a < 8 px de un bloque (§11.4), entonces la placa se ve entera, con su relación, su nombre, su vida y, si lo tiene, su poder activo, pegada al barco, en el primer sitio de D147 que quede a ≥ 16 px de todo bloque y dentro de la pantalla: el costado hacia el centro de la pantalla, el otro costado o encima del aparejo (§11.6). Solo se oculta si no cabe en ninguno. En ningún frame una placa visible queda a < 8 px de un bloque (AD-32) ni se solapa con otra (AC-76). **Verificación:**
+  - **(a) Jest, sin navegador.** La elección del sitio es una función pura exportada de `overlays.ts`, y las 4 cajas salen de las funciones del juego que usa `position()`, no de una copia en el test. Las entradas son las cajas del HUD de los 3 tamaños, los barcos y los rumbos de `scripts/ux/placas/geometria.py`, copiados a un fixture: el centro del casco en su rejilla de 4 px, 12 rumbos, y la placa de NPC (35 px), la de jugador (35) y la de jugador con un poder (49). (1) En N1, N2 y N3, en toda posición en la que alguno de los 4 sitios cabe a ≥ 16 px, devuelve el primero según el orden. (2) En N1, N2 y N3, donde no cabe ninguno, devuelve «oculta». (3) En N1 y N3, las 2 cifras de cada combinación, al entrar (16 px) y al quedarse (8 px), cuadran con `placas-medidas.json` a ±0,5 puntos. (4) La histéresis: una placa en un costado a 10 px se queda, a 6 px se mueve, y vuelve abajo cuando abajo queda a ≥ 16 px, aunque el costado siga libre. **Caen 5 mutantes, cada uno por aserción:** arriba antes que los costados; el costado de fuera antes que el del centro; sin la condición de que quepa en la pantalla; 8 px para entrar en vez de 16; y sin la vuelta abajo.
+  - **(b) e2e con la partida dirigida de dev-flaky** (`zz-dirigida.spec.ts`, que pasa a `e2e/` con los 3 tamaños; en 844×390, el punto es (200, 296)). Dura 110 s por tamaño, con una lectura cada 200 ms. Una placa está «oculta por el HUD» si lleva `is-hud` en esa lectura y en la anterior. El test calcula los 4 sitios con la caja medida de la placa, `sb_pick`, `socket_label` y `projectInto`, y cuenta todos los bloques, no solo los de la 1.4. (b1) **0 lecturas** de una placa ajena viva, con el centro del casco fuera de todo bloque, oculta por el HUD cuando, en esa lectura y en la anterior, alguno de los 4 sitios cabe a ≥ 17 px (16 + 1 de redondeo) de todo bloque y dentro de la pantalla. (b2) Las lecturas de esas placas ocultas por el HUD, sin más condición, son **≤ 2 % de las de cada tamaño**. (b3) Cada placa visible y no compacta (`is-compact`) con `data-plate-side` distinto de `below` está en la caja de ese sitio que calcula el test: a ±4 px en x, y en y a ±4 px de uno de sus pasos (0, −18 o −36). (b4) En las mismas lecturas, y en todas las placas, también la propia: 0 visibles a < 7 px de un bloque y 0 solapes entre visibles. **Control:** con la elección del sitio siempre abajo, como en la 1.4.0, (b1) y (b2) caen en los 3 tamaños. Al log, como dato: las placas ocultas en una sola lectura, el sitio de cada placa y los cambios de sitio por placa y minuto.
+  - **(c) Capturas frente a las láminas D147,** en los 3 tamaños y de la misma partida, cada una con un barco que tenga la placa en un costado. QA mira que esté pegada al barco, en el costado que manda §11.6 para esa posición, con el borde de abajo a la altura del centro del casco (±4 px) y a ≥ 16 px del HUD.
+
+**Para el CHANGELOG de la 1.4.1** (cuando se acepte, sustituye a la línea de O-321 de «Límites conocidos»): «La etiqueta de un barco ya no se esconde cuando los botones tapan su sitio: se pasa a un costado del barco o encima de él. Solo se esconde si el barco queda casi debajo de los botones o pegado al borde de la pantalla».
+
+### 2. O-332: se cumple con D148
+**La letra de `:6659` pide «**Viento**, **Pólvora** y el de la munición».** Ya decía «el de la munición», sin nombre y sin negrita, y D148 escribe «el botón de la munición»: es eso mismo.
+- **El nombre de la bala cargada no vale:** sería falso tras un toque (D148, «Descartados»).
+- **«Cada toque cambia de bala» suma algo útil:** dice qué hace el botón.
+- **Una precisión de la letra:** «con puntero táctil» pasa a ser «con el HUD táctil». El texto sigue la misma media query que enseña los 3 botones (D148, «Reglas»), así que nombra los controles que hay en pantalla. En 390×844 y 844×390 da lo mismo. En una ventana de escritorio estrecha, con ratón, nombra los botones que se ven, que es lo que se buscaba.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-332** | **P3, 1.4.1** | dev, en el PR de textos (§4); QA, con una lectura corta | (1) **PT-14 entera** (ART-DIRECTION, «Pertrechos (1.4)», «Reglas verificables»). En 1440×900, los 2 rótulos de escritorio, literales. En 390×844 y 844×390, los táctiles, literales, sin ninguna tecla (`/\b[1-4]\b/` no casa) y con los 2 `<b>` de Poderes iguales a `PW_SHORT.wind` y `PW_SHORT.powder`. Los altos de `.pw-section`: Munición especial ≤ 42 px en 390×844 y ≤ 21 en 844×390, y Poderes ≤ 21 en los 3 tamaños. (2) El e2e lo lee en los 3 tamaños y cae con el texto de la 1.4.0 en táctil, que es su control. (3) QA compara 390×844 y 844×390 con la lámina H (D148), y 1440×900 con la E (D142), que no cambia. (4) La CI sale en verde a la primera |
+
+**Sustituye a «en el siguiente PR que toque `Shop.tsx`»:** la 1.4.1 recoge la lista de la 1.4.x, y ese PR podría no llegar.
+
+### 3. O-329: se cumple con D149
+**`game-ux` confirma el texto de `:6399`** (ART-DIRECTION §16.1, D149). No lleva lámina, porque solo cambia el texto.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-329** | **P3, 1.4.1** | dev, en el PR de textos (§4); QA, con una lectura corta | (1) En 1440×900 y en 390×844, la tarjeta «Mejora» de la portada dice, literal: «Invierte el botín en cañones, casco y velas, y pasa de la Balandra al Navío de línea.». (2) Cabe en 2 líneas: el alto de su `.feature__text` es el de «Navega», ±1 px, en los 2 tamaños. (3) De lo que toca O-329, solo cambia esa cadena de `src/app/page.tsx`. QA lo lee en la portada, lo mide con `getBoundingClientRect` y adjunta una captura de cada tamaño |
+
+**Sustituye a «en el siguiente PR que toque `page.tsx`»,** por la misma razón que en O-332.
+
+### 4. Los PR de dev: O-321 va solo, y O-332 va con O-329
+
+| Opción | PR | A favor | En contra |
+|---|---|---|---|
+| A. Los 3 juntos | 1 | 1 CI y 1 pasada de QA | O-321 es el único con riesgo y con QA pesado (e2e de 3 × 110 s y capturas). Si se rechaza, retiene 2 textos ya listos |
+| **B. O-321 solo; O-332 y O-329 juntos (recomendada)** | 2 | El riesgo queda aislado, y los textos se cierran con una lectura corta y 1 e2e | 1 CI más |
+| C. Uno por ítem | 3 | El máximo aislamiento | Una CI y una pasada de QA solo para cambiar 1 línea de la portada |
+
+- **No comparten archivos:** O-321 toca `overlays.ts`, AD-32 y el e2e nuevo; los textos tocan `Shop.tsx`, su CSS y `page.tsx`.
+- **No hay orden obligado entre los 2.** El de textos puede ir primero.
+- **O-329 no va con O-321:** su cierre no necesita nada de O-321, y esperaría por él.
+
+### 5. O-326 y la regla de «lo que sale a prod sale visible» (`:16`)
+**No necesita excepción.** El precedente es de producto, del 2026-11-07, con el inventario de AC-210 (e) (`:1958`): `METRICS` «es operación», y las variables `RAILWAY_*` son «infraestructura, sin función para el jugador». Ninguno fue una excepción. La regla de Jonattan habla de lo que se hace para el jugador y queda latente, y O-326 cumple las 2 condiciones contrarias:
+- **no es una función para el jugador:** es una cifra para quien vigila el servidor;
+- **no está latente:** sale encendido, sin interruptor, y lo ve quien lee `/healthz`, que es a quien va dirigido.
+
+**Lo que sí se hace, aunque no sea una excepción:**
+- **El lead lo dice en 1 línea, en «qué cambia», antes del botón:** «`/healthz` cuenta cuántas veces el servidor no pudo cargar el progreso de un jugador porque la fila guardada no era válida. Es solo un número, sin datos de ningún jugador, y es público, como el resto de `/healthz`».
+- **El PR de la versión 1.4.1 lista lo que un jugador no ve,** con su motivo, como hizo AC-210 (e): O-326 por operación, y O-281, O-306, O-328, O-331 y O-334 porque son pruebas y CI, que no van en el juego que descarga el jugador. **Si aparece cualquier otra cosa, es una excepción nueva y va a Jonattan.**
+- **La 1.4.1 sí sale visible:** O-321, O-332 y O-329 se ven con los valores por defecto.
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambian estas filas de la tabla de «E21, CERRADA».*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | AC-290, cerrado (§1) | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
+| **O-332** | PT-14 con D148 (§2) | P3 | 1.4.1, en el PR de textos |
+| **O-329** | El texto de D149 (§3) | P3 | 1.4.1, en el PR de textos |
+| **O-326** | El contador de `/healthz`, sin excepción (§5) | P2 | 1.4.1 |
+
+## O-333: cómo se miden la bisección y el A/B del arreglo (fijado antes de medir)
+*Lo decide producto el 2026-12-13, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-13-132.md` (`9475d94`), antes de que nadie mida un punto. Las desviaciones las calcula producto con las tablas de QA-132 §2: la desviación típica del logaritmo de los cocientes por par, con n = 6. **Sustituye a lo que decían de la bisección el punto 1 de `:6736` y de la medida el punto 2 de `:6738`.** Lo demás de O-333 no cambia: sigue en P2, y es lo primero de la 1.4.1, antes del PR de la versión. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La bisección lee el p50,** con 3 builds y 12 rondas por punto, y confirma el commit final con una 2.ª medida.
+- **El arreglo se acepta por el p95,** con la mediana de 12 pares en 2 medidas: ≤ 1,05 frente a `v1.3.1`.
+- **Si el p95 y el p50 discrepan,** decide la tabla del final, y ninguna discrepancia lleva a bisecar por el p95.
+
+**QA-132 es el caso 3 de la regla (A/B 1,072, A/A 1,002 y estabilidad 0,980), y se busca la causa (`:6808`).** La subida se repite, pero más débil: 4 de 6 pares del p95 por encima de 1. La frase de `:6719`, «la 1.4 es más lenta en los 6 pares», vale solo para C6. Con las 2 medidas, la subida se apoya en la mediana del p95 (1,084 y 1,072) y en el p50, que sale por encima de 1 en 11 de los 12 pares.
+
+**Por qué la bisección lee el p50 y el arreglo se acepta por el p95:**
+
+| | p50 | p95 |
+|---|---|---|
+| Subida, en C6 / en QA-132 | 1,046 / 1,030 | 1,084 / 1,072 |
+| Pares por encima de 1 | 5 de 6 / 6 de 6 | 6 de 6 / 4 de 6 |
+| Desviación por par | 1,7 % (A/B de QA-132) | 5,0 % (A/A de QA-132 y A/B de C6) a 11,5 % (A/B de QA-132) |
+| Subida frente a la desviación de un par | ≈ 2 veces | de 0,6 a 1,4 veces |
+
+- **Para buscar, en cada punto hay que decidir si el commit tiene la subida o no.** El p50 lo decide con 12 rondas. El p95 necesitaría decenas por punto.
+- **Para aceptar el arreglo manda el p95,** porque es la cifra de O-333 y la que miden AC-281 (c) y AC-90.
+- **El riesgo:** que el p50 y el p95 suban por causas distintas. Es la pista de `:6747`, y sigue siendo una HIPÓTESIS. Lo cubren la tabla de discrepancias del final y la cota del arreglo, que lee el p95.
+
+**La bisección:**
+1. **La lista:** los commits de primer padre entre `v1.3.1` y `518abbf` que cambian algo de lo que corre la medida: `src/`, `server/`, `public/`, `package.json`, `package-lock.json` o `next.config.ts`. **Corrige `:6736`,** que dejaba solo los de `src/client` y `src/components`: una dependencia, un modelo o la simulación compartida también cambian el trabajo por frame. QA da la lista, con el comando y el orden, antes del primer punto.
+2. **Cada punto mide 3 builds en la misma sesión:** A (`v1.3.1`), B (`518abbf`) y X (el commit que se prueba). Son 12 rondas de 3 bloques de 30 s, con cada uno de los 6 órdenes posibles 2 veces, tras el calentamiento de 300 s, en la misma escena de C6. Son unos 36 min.
+   - **B frente a A es el control positivo del día.** El nivel absoluto se movió un 8 % entre C6 y QA-132 (QA-132 §4), así que no se compara X con lo medido otro día.
+   - **Los 6 órdenes reparten el efecto de orden** que sospecha QA (QA-132 §4, HIPÓTESIS).
+3. **Dónde cae X, en el p50:** f = mediana por ronda de ln(X/A), dividida por la mediana por ronda de ln(B/A). Con f = 0, X es como la 1.3.1, y con f = 1, como la 1.4.0.
+   - **f ≤ 0,33:** X es como la 1.3.1, y la causa va después.
+   - **f ≥ 0,67:** X es como la 1.4.0, y la causa es X o va antes.
+   - **En medio:** se repite el punto con 12 rondas más, y se decide con las 24. Si sigue en medio, la subida está repartida en más de un commit. Se para, y vuelve a producto con las f medidas.
+4. **El control positivo,** en cada punto: B/A en el p50 da ≥ 1,02 de mediana y sale por encima de 1 en ≥ 10 de las 12 rondas, y A es estable (< 10 %, como hoy). Si no se cumple, el punto queda NO VERIFICADO y se repite 1 vez. Si vuelve a fallar, vuelve a producto: la subida no se reproduce ese día.
+5. **La confirmación:** el commit C en el que acaba la búsqueda se mide 1 vez más. **C es la causa si sus 2 puntos dan f ≥ 0,67 y el de su padre da f ≤ 0,33.** Si no cuadra, la búsqueda sigue desde el punto que no cuadra. Producto calcula, sin medirlo, un error de clasificación de un 2 a un 7 % por punto con 12 rondas (HIPÓTESIS). La confirmación existe para que un solo punto mal clasificado no señale el commit equivocado.
+6. **El p95 de cada punto va al informe como dato,** con su f y su B/A. No decide nada.
+7. **Si las trazas que analiza dev señalan un commit antes del primer punto,** se mide primero ese commit, y después su padre, con la misma regla. Si cuadra, la búsqueda acaba con la confirmación.
+8. **El tope es de 8 puntos,** contando las repeticiones y la confirmación. Si hacen falta más, vuelve a producto.
+- **No se relanza ningún punto por su resultado.** Solo se repite lo que piden los puntos 3 y 4.
+- **Los puntos no tienen que ir seguidos** (*precisado el 2026-12-13 por producto, a pregunta del lead, por el uso del equipo*).
+  - **Cada punto vale solo,** porque lleva su A, su B y su control. La bisección se puede repartir en ventanas de unos 40 min con la máquina en silencio, entre los tests de otras sesiones y en días distintos.
+  - **Los builds de cada X se hacen fuera de esas ventanas.**
+  - **Lo que no se puede es cortar un punto.** Si otro Playwright o la falta de RAM lo interrumpen, queda NO VERIFICADO y se repite entero. Esa repetición no cuenta para el tope de 8, pero el informe la dice.
+  - **La confirmación de C va en otra ventana** que su 1.ª medida, con builds y perfil nuevos (las condiciones 2 y 3 del A/B del arreglo).
+  - **Lo esperable,** con 16 a 32 commits en la lista, son 5 o 6 puntos con la confirmación: de 3 a 3,6 h de máquina en silencio. El tope de 8 son unas 5 h.
+
+**El A/B del arreglo** (sustituye a «1 sola medida» de `:6738`):
+- **Van 2 medidas** con el método de C6, 6 pares A/A y 6 A/B intercalados, **independientes entre sí y sin reiniciar la máquina,** que no lo puede hacer ningún agente. *Corregido el 2026-12-13 por producto, a pregunta del lead: antes pedía un reinicio.* Cada medida cumple 5 condiciones:
+  1. **Tiempo:** ≥ 2 h entre el final de la 1.ª y el principio de la 2.ª.
+  2. **Builds y servidores nuevos:** los 2 builds se rehacen desde una carpeta limpia, y los servidores son procesos nuevos.
+  3. **Sin herencia de shaders:** un perfil de Chromium nuevo, que se borra al acabar, y la caché de shaders de Mesa en una carpeta nueva (`MESA_SHADER_CACHE_DIR`). Así ninguna medida usa los shaders que compiló la otra.
+  4. **La máquina en silencio al empezar:** sin otro Chromium de Playwright, con el turno de `cola.sh` y una carga a 1 min ≤ 1,5.
+  5. **Un registro al empezar:** `free -m`, la carga, `uname -r`, la GPU y la versión de Mesa que da Chrome, el gobernador de la CPU y el perfil de energía.
+  - **Si el kernel, Mesa, el gobernador o el perfil de energía cambian entre las 2 medidas,** el informe lo dice. QA-132 §4 no pudo explicar el 8 % de diferencia en el nivel absoluto entre C6 y QA-132 porque nada de eso estaba registrado.
+  - **El estado del kernel y del driver no lo renueva ningún agente.** Por eso se registra.
+  - **Cada medida lleva el A/A en banda y es estable.** Una que salga NO VERIFICADA se repite, y no cuenta. No se mide una tercera para mejorar el resultado.
+- **Decide la mediana de los 12 pares A/B juntos:**
+  - **p95 ≤ 1,05.** Es la cota de `:6738`, con el doble de pares.
+  - **p50 ≤ 1,02,** como dato de cierre (ver la tabla de abajo). El 1,02 queda unas 3 veces por encima del error de esa mediana y por debajo de las 2 subidas medidas.
+- **Por qué 2 medidas y no 1:** con 6 pares y un 8 % de desviación por par, la mediana del p95 se mueve unos 4 puntos de una medida a otra (1,25 × 8 % / √6, una HIPÓTESIS calculada y no medida). Una sola medida podría dar ≤ 1,05 por suerte, que es el riesgo que señala QA-132 §6.
+
+**Si el p95 y el p50 no dicen lo mismo:**
+
+| p50 | p95 | Qué indica | En la bisección | En el arreglo |
+|---|---|---|---|---|
+| Sube | Sube | La misma subida | Sigue con la regla | No se cierra |
+| Sube | No sube | Un coste pequeño, repartido en todos los frames | Sigue: decide el p50 | El p95 cumple. Si el p50 da > 1,02, vuelve a producto con la causa y su coste (punto 2 de O-333): ningún AC le pone cota al p50 |
+| No sube | Sube | Trabajo en algunos frames | Falla el control del punto 4. Si se repite, vuelve a producto, que manda a las trazas de los frames largos y al perfil de CPU, no a una bisección por el p95 | No se cierra: el arreglo no quitó el trabajo de los frames caros |
+| No sube | No sube | Nada que buscar | Falla el control del punto 4 | Se cierra |
+
+*«Sube» es > 1,02 en el p50 y > 1,05 en el p95, siempre frente a `v1.3.1`.*
+
+## AC-290 con la partida de dev, y QA-133 (#177, O-326) aceptado
+*Lo decide producto el 2026-12-14, a pregunta del lead, sobre ART-DIRECTION §11.6, «Revisión del 2026-12-14» (`4b53464`, dato del lead, rama `docs/O-321-O-332-O-329-designs`), con las cifras de la partida de dev que da el lead, sin comprobar por producto (el log no va a git); y sobre `docs/game/qa/QA-REPORT-2026-12-14-133.md` (PR #177, `ecdb95d`, en la rama de QA) y la descripción del #177. **Sustituye al texto de AC-290 de `:6930-6933`, a la alarma de `:6920` y a la línea del CHANGELOG de `:6935`.** Lo demás de `:6894-6935` no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **O-321 sigue en la 1.4.1.** En la partida de dev, un barco que se ve se queda sin placa en el 1,02 % de las lecturas en 1440×900, el 3,16 % en 390×844 y el 0 % en 844×390. La 1.4.0 daba el 37 y el 48 % en esa misma partida, y contando solo los bloques nuevos.
+- **AC-290 cambia en 5 puntos (§1):** la premisa pasa a «con el centro del casco dentro de la pantalla»; (b2), a ≤ 3, 8 y 7 %, que salen del residuo del modelo y no de la corrida; la alarma cuenta vaivenes, no cambios; y (a)(4) y (b3) fijan el lado del costado. El texto entero, en §2.
+- **La tanda de AC-277 vale para la 1.4.1,** con 1 aserción más (§3).
+- **El #177 se acepta** con las 3 decisiones ratificadas, y O-326 queda hecho (§4). **Se abre O-336** (P3): la documentación no nombra `reconcile` (§5).
+
+### 1. AC-290: lo que cambia
+
+| Punto | Antes (`:6920-6932`) | Ahora | Por qué |
+|---|---|---|---|
+| **Premisa** (el «Dado», y con él (b1) y (b2)) | El centro del casco fuera de todo bloque | **Y dentro de la pantalla** (0 ≤ sx ≤ ancho y 0 ≤ sy ≤ alto): «un barco que se ve» de §11.6 | Un casco con el centro fuera de la pantalla se ve a medias o nada. Por encima del borde de arriba no cabe ningún sitio, por geometría, y abajo se oculta como en la 1.4.0: D147 no lo empeora. Contarlo medía el encuadre de la partida, no el diseño: 28 de las 39 ocultas de 1440×900 y 67 de las 90 de 390×844 (§11.6, «La regla») |
+| **(b2)** | ≤ 2 % en cada tamaño | **≤ 3 % en 1440×900, ≤ 8 % en 390×844 y ≤ 7 % en 844×390** | Abajo, «La cota de (b2)» |
+| **Alarma** | Más de 4 cambios de sitio en 10 s | **Un vaivén:** la placa vuelve a un estado que dejó hace < 2 s | Abajo, «La alarma» |
+| **(a)(4)** | La histéresis de 8 y 16 px | **Más el lado fijo:** cruzar el centro de la pantalla no cambia de lado. Y un 6.º mutante: el lado recalculado en cada pasada | Es la regla nueva de §11.6, «El lado del costado». Sin su mutante, el test no demuestra que ve el defecto (H-09, `:17`) |
+| **(b3)** | El costado, por `data-plate-side` | **El lado, por `data-plate-right`,** y la elección del lado, comprobada al entrar | Con el lado fijo, `side-in` dice qué lado daba al centro al entrar, no cuál da ahora (§11.6, «Lo que lee el e2e») |
+
+**La propuesta 2 de `game-ux` se acepta:** la zona de los botones de 390×844 es residuo, y el diseño no cambia ahí. Las 2 alternativas probadas siguen dejando sin sitio más del 64 % de esa franja y meten placas entre los botones (§11.6, «Revisión del 2026-12-14»). Ahí manda la lectura de los botones, como ya decía §11.6.
+
+**La cota de (b2):**
+- **Sale del residuo del modelo, no de la corrida.** Lo que D147 promete es su residuo: la parte de la pantalla en la que un barco que se ve no tiene sitio para la placa. Con la placa de NPC, que es la de la partida, el modelo da en toda la pantalla, al entrar, del 1,4 al 1,5 % en 1440×900, del 7,5 al 7,7 % en 390×844 y del 6,4 al 6,8 % en 844×390 (N1 y N3; §11.6, «Medidas»). La cota es la mayor de cada tamaño, redondeada al punto de arriba, con un suelo de 3 puntos.
+- **Por qué esa vara:** la partida dirigida lleva el casco junto a la barra, donde la 1.4.0 ocultaba la placa y D147 no deja residuo, y solo pasa por las zonas del residuo (la franja de arriba y los huecos de los botones). Si en ella un barco que se ve pasa sin placa más lecturas que la parte de la pantalla que D147 deja sin sitio, o el juego deja más residuo que el modelo, o la partida se queda en el residuo. Las 2 cosas vuelven a `game-ux` y a producto, y AC-290 no se aprueba.
+- **El suelo de 3 puntos:** en la partida de dev, 1 punto son de 7 a 11 lecturas, de 1,5 a 2,2 s de una sola placa (calculado por producto con las cifras de §11.6, sin el log). Por debajo de 3 puntos, una sola pasada lenta por la franja de arriba junto a un aviso rompería la cota sin que nada falle (HIPÓTESIS: nadie ha medido cuánto dura).
+- **Lo que dio dev** queda por debajo de la mitad de cada cota: 1,02 de 3, 3,16 de 8 y 0 de 7. Dice que la cota se puede cumplir; no es su base.
+- **Frente a la 1.4.0,** las cotas quedan 12 y 6 veces por debajo de lo que medía en esta partida (37 y 48 %, contando solo los bloques nuevos). La comparación exacta, con los mismos bloques y la misma premisa, la da el control de (b), y va al informe de QA.
+- **Las cotas quedan en estos números.** Si `game-ux` corrige las cifras de «Medidas», no se mueven solas, y la regla de `:6914` (más de 1 punto vuelve a producto) sigue valiendo.
+
+**La alarma:**
+- **Lo que buscaba es un vaivén:** una placa que se va de un sitio y vuelve enseguida. Contar cambios no lo separa de un barco que cruza un grupo de botones, que pasa por varios sitios seguidos por diseño (§11.6, «Casos límite»). ship-1 hizo 5 cambios en 9,8 s, 1 cada 2 s de media.
+- **No pierde lo que veía la cuenta:** con 5 estados, una placa que cambia 5 veces en 2 s vuelve por fuerza a uno que dejó hace < 2 s.
+- **Los 2 s:** una placa que vuelve antes apenas se ha asentado en el sitio nuevo (el fundido dura 150 ms), y se lee como un salto, no como un cambio de sitio (HIPÓTESIS de producto, no medida). Un fallo de la histéresis o del lado se repite en cada pasada o en pocas, de 100 a 500 ms: muy dentro.
+- **Si salta,** vuelve a producto con el log antes del APROBADO. Producto mira si el casco invirtió su movimiento en pantalla (el barco o la cámara dieron la vuelta), que es un vaivén legítimo, o no, y entonces es un defecto de O-321.
+- **Los cambios de sitio se registran cuando cambia el atributo, con su hora, no en las lecturas.** Corrige `:6920`, que no lo decía: leyendo cada 200 ms, una placa que cambia de lado en cada pasada de 100 ms se vería quieta.
+- **Se fija después de ver la corrida de dev, así que esa corrida no la valida.** dev relee su log con esta regla y pone en el PR los tiempos de los 5 cambios de ship-1. Producto no los ha visto: si alguno es un vaivén, vuelve a producto antes de pasar a QA. La corrida que cuenta es la de QA.
+
+**Lo que no cambia:** (b1) en 0; (b4) en todas las placas, también la propia y las de cascos fuera de la pantalla; el control; la regla de P1 de `:5825`; la de AD-32 y AC-76 (`:6918`); y la P2, la 1.4.1 y las 2 pasadas de QA de `:6926`.
+
+### 2. El texto final de AC-290
+*Sustituye al de `:6930-6933`.*
+
+- **AC-290 — Junto al HUD, la placa de un barco cambia de sitio en vez de esconderse** (**P2, 1.4.1;** O-321, D147; texto del 2026-12-14) — Dado un barco ajeno vivo con el centro del casco dentro de la pantalla y fuera de todo bloque del HUD, sin ningún modal abierto, en 1440×900, 390×844 y 844×390 y en los 3 niveles de zoom, cuando su placa en el sitio de siempre (debajo del casco, ART-DIRECTION §11.1) queda a < 8 px de un bloque (§11.4), entonces la placa se ve entera, con su relación, su nombre, su vida y, si lo tiene, su poder activo, pegada al barco, en el primer sitio de D147 que quede a ≥ 16 px de todo bloque y dentro de la pantalla: el costado hacia el centro de la pantalla, el otro costado o encima del aparejo (§11.6). En un costado, se queda en ese lado mientras quepa, aunque el casco cruce el centro de la pantalla. Solo se oculta si no cabe en ninguno. En ningún frame una placa visible queda a < 8 px de un bloque (AD-32) ni se solapa con otra (AC-76). **Verificación:**
+  - **(a) Jest, sin navegador.** La elección del sitio es una función pura exportada de `overlays.ts`, y las 4 cajas salen de las funciones del juego que usa `position()`, no de una copia en el test. Las entradas son las cajas del HUD de los 3 tamaños, los barcos y los rumbos de `scripts/ux/placas/geometria.py`, copiados a un fixture: el centro del casco en su rejilla de 4 px, 12 rumbos, y la placa de NPC (35 px), la de jugador (35) y la de jugador con un poder (49). (1) En N1, N2 y N3, en toda posición en la que alguno de los 4 sitios cabe a ≥ 16 px, devuelve el primero según el orden. (2) En N1, N2 y N3, donde no cabe ninguno, devuelve «oculta». (3) En N1 y N3, las 2 cifras de cada combinación, al entrar (16 px) y al quedarse (8 px), cuadran con `placas-medidas.json` a ±0,5 puntos. (4) En N1, N2 y N3, la histéresis: una placa en un costado a 10 px se queda, a 6 px se mueve, y vuelve abajo cuando abajo queda a ≥ 16 px, aunque el costado siga libre. Y el lado: con la placa en un costado, a ≥ 8 px de todo bloque, y el centro del casco a 3 px del centro de la pantalla, el casco cruza hasta 100 px del otro lado, en los 2 sentidos, y la placa no cambia de lado mientras su caja quede a ≥ 8 px de todo bloque y dentro de la pantalla. En la pasada en que deja de cumplirlo, se elige de nuevo, con el costado del centro de esa pasada. **Caen 6 mutantes, cada uno por aserción:** arriba antes que los costados; el costado de fuera antes que el del centro; sin la condición de que quepa en la pantalla; 8 px para entrar en vez de 16; sin la vuelta abajo; y el lado recalculado en cada pasada.
+  - **(b) e2e con la partida dirigida de dev-flaky** (`zz-dirigida.spec.ts`, que pasa a `e2e/` con los 3 tamaños; en 844×390, el punto es (200, 296)). Dura 110 s por tamaño, con una lectura cada 200 ms. Una placa está «oculta por el HUD» si lleva `is-hud` en esa lectura y en la anterior. Un casco está «dentro de la pantalla» si su centro proyectado cumple 0 ≤ sx ≤ ancho y 0 ≤ sy ≤ alto. El test calcula los 4 sitios con la caja medida de la placa, `sb_pick`, `socket_label` y `projectInto`, y cuenta todos los bloques, no solo los de la 1.4. (b1) **0 lecturas** de una placa ajena viva, con el centro del casco dentro de la pantalla y fuera de todo bloque, oculta por el HUD cuando, en esa lectura y en la anterior, alguno de los 4 sitios cabe a ≥ 17 px (16 + 1 de redondeo) de todo bloque y dentro de la pantalla. (b2) De las lecturas de esas mismas placas (ajenas, vivas, con el centro del casco dentro de la pantalla y fuera de todo bloque), las ocultas por el HUD, sin más condición, son **≤ 3 % en 1440×900, ≤ 8 % en 390×844 y ≤ 7 % en 844×390.** (b3) Cada placa visible y no compacta (`is-compact`) con `data-plate-side` distinto de `below` está en la caja de ese sitio que calcula el test, y en los costados, en la del lado que dice `data-plate-right`: a ±4 px en x, y en y a ±4 px de uno de sus pasos (0, −18 o −36). En la lectura en la que una placa entra en un costado o cambia de lado, `side-in` está en el lado que da al centro de la pantalla y `side-out` en el otro, salvo si el centro del casco cruzó el centro de la pantalla desde la lectura anterior. (b4) En las mismas lecturas, y en todas las placas, también la propia y las de cascos fuera de la pantalla: 0 visibles a < 7 px de un bloque y 0 solapes entre visibles. **Control:** con la elección del sitio siempre abajo, como en la 1.4.0, (b1) y (b2) caen en los 3 tamaños. **Alarma:** si una placa vuelve a un estado que dejó hace < 2 s, vuelve a producto con el log antes del APROBADO. Los estados son 5: abajo, costado izquierdo, costado derecho y arriba (por `data-plate-side` y `data-plate-right`, registrados cuando cambian, con su hora, y no en las lecturas), y oculta (por el HUD, como arriba). Al log, como dato: (b2) sin la premisa; (b1) contado también con el centro del casco fuera de la pantalla; las placas ocultas en una sola lectura; y cada cambio de estado, con su hora y el centro del casco en pantalla, con el máximo de cambios por placa en 10 s. **El informe de QA da, por tamaño, (b2) y (b2) sin la premisa, y las mismas 2 cifras del control:** el control es la 1.4.0 en la misma partida y con los mismos bloques, y es la comparación que ve el jugador.
+  - **(c) Capturas frente a las láminas D147,** en los 3 tamaños y de la misma partida, cada una con un barco que tenga la placa en un costado. QA mira que esté pegada al barco, en el costado que manda §11.6 para esa posición, con el borde de abajo a la altura del centro del casco (±4 px) y a ≥ 16 px del HUD.
+
+**Para el CHANGELOG de la 1.4.1** (cuando se acepte, sustituye a la línea de O-321 de «Límites conocidos»; corrige la de `:6935`, que decía «casi debajo de los botones», como corrigió §11.6 el 2026-12-14): «La etiqueta de un barco ya no se esconde cuando los botones tapan su sitio: se pasa a un costado del barco o encima de él. Solo se esconde mientras el barco pasa entre los botones o queda pegado al borde de la pantalla junto a un panel».
+
+### 3. La tanda de AC-277 vale para la 1.4.1
+`game-ux` lo deja a producto (§11.6, «Para producto»). **Vale, sin llamadas nuevas:** D147 solo mueve placas que la 1.4.0 ocultaba, y en la escena de la mezcla se ven las 6, con la de Lucía a unos 20 px de los botones (`:5831` y `:5887`), por encima de los 8 que la harían moverse. **Para que no sea solo un argumento:** la escena de la mezcla de `capture.spec.ts`, donde ya afirma «placa visible», afirma también `data-plate-side="below"` en las 6, en los 2 tamaños. Va en el PR de O-321, y QA lo corre en las capturas de la 1.4.1. Si alguna no está abajo, la escena cambió y vuelve a producto.
+
+### 4. QA-133: el #177 se acepta
+**Se acepta, y se puede fusionar en `feat/release-1-4-1`.** QA-133 lo aprueba con 8 de 8 sobre `ecdb95d`, con los 7 mutantes caídos por aserción y la CI 49212919972 en verde en el intento 1 sobre esa cabeza (QA-133 §2 y §3). **O-326 queda hecho.**
+
+| Decisión de la letra (descripción del #177) | Producto | Por qué |
+|---|---|---|
+| 1. Solo cuenta la fila rechazada (`InvalidProgressError`), no la BD caída ni la relectura de `adoptOwnWrite` | **Ratificada** | O-326 nace del eje D (`:6159`): saber, sin leer la BD, si la versión publicada no entiende filas reales. La BD caída es AC-131 y sale en el log. Con las 2 juntas, un número > 0 no diría cuál de las 2 pasa. Es lo que dice la frase de `:6976` para el PR de la versión |
+| 2. Cuenta lecturas, no jugadores | **Ratificada** | La letra dice «lecturas» (`:6164`), y contar jugadores obliga a guardar `userId` en memoria. Para su uso basta: 0 dice que, desde el arranque, ningún jugador vio el aviso por una fila no válida, y > 0 manda al log, que da el `userId` de cada rechazo (`Registro de progreso no válido (<id>)`, QA-133 §4) |
+| 3. `progressReadsRejected`, entero, del proceso | **Ratificada** | «Desde el arranque» es «del proceso», y `startedAt` dice desde cuándo |
+
+**Las 2 observaciones de QA-133 §6:**
+1. **El título de O-326 habla de jugadores:** se resuelve con la decisión 2, sin tocar código. El título se lee como «cuántas veces se rechaza al entrar la fila de un jugador». Los jugadores que vieron el aviso por una fila no válida son ≤ el contador.
+2. **`reconcile` tampoco cuenta, y la documentación solo nombra `adoptOwnWrite`:** excluirla es correcto, por el criterio de la decisión 1, porque no es una entrada (QA-133 §6). El hueco es de la documentación: O-336.
+
+### 5. O-336
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-336** | **P3, 1.4.1** | dev, en el primer PR de la 1.4.1 que toque `TECH-ARCHITECTURE.md`, y como tarde en el PR de la versión. Sin PR ni CI propios | `TECH-ARCHITECTURE.md` §2.1 nombra las 2 relecturas internas que no suben el contador, `adoptOwnWrite` y `reconcile` (`server/persistence.ts:144` y `:217` en `ecdb95d`, QA-133 §2), con su porqué: no son una entrada. QA lo lee en el diff |
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambian estas filas de `:6983-6988`.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | AC-290 con el texto del 2026-12-14 (§2) | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
+| **O-326** | Hecho: QA-133, aceptado (§4) | P2 | El #177 se fusiona en `feat/release-1-4-1` |
+| **O-336** | `reconcile` en `TECH-ARCHITECTURE.md` §2.1 (§5) | P3 | 1.4.1 |
+
+## QA-135 (#179: O-331 y O-281) y QA-136 (#180: O-332 y O-329): se aceptan, y O-337 a O-339
+*Lo decide producto el 2026-12-14, a pregunta del lead, sobre `docs/game/qa/QA-REPORT-2026-12-14-135.md` (#179, `0e45d8a`) y `QA-REPORT-2026-12-14-136.md` (#180, `e4d99ea`), en la rama de QA, y las descripciones de los 2 PR. Producto ha leído además `e2e/input-toggle.spec.ts:354-366` y `:446`, `src/components/GameApp.tsx:628-632`, `src/game/world.ts:644` y `src/client/game-client.ts:432`, en esta rama. Los ids siguen a O-336. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #179 se acepta:** O-331 y O-281 quedan hechos, y se ratifican las 5 decisiones de la letra, con la corrección del lead sobre «los cambios» (§1).
+- **El #180 se acepta:** O-332 y O-329 quedan hechos, y se ratifica la cota de 42 px de PT-14 (§2).
+- **3 hallazgos, los 3 P3 y en la 1.4.1, sin frenar el PR de la versión (§3):** O-337 (las rondas cortas se repiten) y O-338 («selección», «panel» y «aviso» se marcan) van juntos en un PR solo de tests. O-339 (el CTA de móvil tapa la última tarjeta) va en un PR pequeño propio. Los 2 PR van fuera del camino crítico, que son O-321 y O-333.
+
+### 1. QA-135: el #179 se acepta
+**Se acepta para fusionarlo en `feat/release-1-4-1`.** QA-135 da 16 de 16 sobre `0e45d8a`, con los 7 mutantes caídos o pasando donde dice la letra, ninguna cota pasada y la CI 49213737238 en verde en el intento 1 (QA-135 §2 y §3). **O-331 y O-281 quedan hechos.**
+
+| Decisión de la letra (descripción del #179) | Producto | Por qué |
+|---|---|---|
+| 1. O-331 se cierra con 6 puntos, con B5 y B6, y G1 en la espera del `moveTo` | **Ratificada** | Es `:6561-6564` más `:6583-6594` |
+| 2. Las medidas, los mutantes y el control, en la desechable de QA-99 §2; «lenta» = compila en > 12,5 s; el control, 1 vez; las cotas en ms, NO VERIFICADAS en la CI | **Ratificada** | Es la regla de `:4265-4270`, con sus 5 condiciones, que QA comprueba una a una (QA-135 §3.3). Las cotas en ms las verifica QA en local con GPU (QA-135 §5), como pide la condición 5 |
+| 3. El mutante de O-281 (d), `GameClient.attack` emitiendo `attack` 2 veces (I2) | **Ratificada** | QA-101 §9 (d) pide «un mutante que mande la intención 2 veces», y I2 la duplica en el paso del cliente al servidor, que es lo que protege AC-125. Solo lo ve la aserción de las intenciones, que es la que no puede quedar tapada por la falta de frames: cae con 0 y con 700 ms (QA-135 §4.3) |
+| 4. Marcadas: intenciones, servidor («reparando» y «sin reparar») y secuencia. Sin marcar: la latencia, los cambios, el «fuera» y el resto | **Ratificada, con la corrección del lead y con O-338** | **«Los cambios» no van marcados:** se muestrean en frames desde los 50 ms, como la latencia (QA-135 §6), y marcarlos devolvería el rojo del runner lento. **La lista se queda corta en 3:** «selección», «panel» y «aviso» no dependen del ritmo de frames (O-338, §3) |
+| 5. `verify` en local, por pasos | **Ratificada** | `verify` de la CI del PR, en verde |
+
+- **Los 2 comentarios que quedan cortos** (`gpu-verdict.ts:166-167` y `ci.yml:502-510`, QA-135 §6): van en el PR de O-306 (a) y (c), que los lleva `dev-ci`, y se suman a su cierre.
+- **La base avanzó a `2b5b91f` (O-326) mientras QA evaluaba.** Para producto no hace falta otra CI antes de fusionar: no hay ningún archivo en común y la fusión sale sin conflictos (QA-135 §1). La CI del PR de la versión corre todo junto. Lo decide el lead.
+
+### 2. QA-136: el #180 se acepta
+**Se acepta para fusionarlo en `feat/release-1-4-1`.** QA-136 da 13 de 13 sobre `e4d99ea`, el control con la tienda de la 1.4.0 cae en táctil y la CI 49214217170 sale en verde en el intento 1 (QA-136 §2 y §3). **O-332 y O-329 quedan hechos.** El hallazgo de QA-136 es anterior al PR (O-339).
+
+- **La cota de PT-14 en 390×844, ≤ 42 px (`d8d3b94`, `ART-DIRECTION.md:2586`): ratificada.** La regla pide 2 líneas, y cada línea de `.pw-section` mide 21 px, la cifra que la propia PT-14 pone para 1 línea y que dan los 5 altos de (1c). El texto de la 1.4.0 también mide 42,0 px (QA-136 §3.1), así que D148 no cambia ese alto. 3 líneas darían 63. **La fila de O-332 de `:6945` se corrige en su sitio,** de 41 a 42 px, a pregunta del lead, para que no contradiga a PT-14. El archivo es de `game-ux`: si no está de acuerdo con la cifra, vuelve a producto.
+- **`expect.soft` en PT-14: ratificado.** El test cae igual, y el control enseña los fallos de los 2 tamaños (QA-136 §3.2).
+- **El e2e de O-329: se acepta.** Deja el texto y las 2 líneas en la CI, y no sustituye a la lectura de QA, que se hizo.
+- **La base:** lo mismo que en §1 (QA-136 §1).
+
+### 3. Hallazgos
+
+**O-337 (QA135-1): las rondas cortas se repiten.**
+- **Por qué:** O-281 se adelantó para que la salvaguarda de (d) no saltara por azar en la versión siguiente a la 1.4 (`:6057`), y no lo consigue. Con O-281, una ronda corta ya no da rojo, pero da «NO VERIFICADO por anotación», y en el run `mac=gpu` de prueba 2 tests verdes en la 1.4.0 lo dan por 1 ronda de 8 o 9 frames (QA-135 §7).
+- **Se elige (i), repetir la ronda, y no (ii), cambiar la regla.**
+  - (ii) dejaría de separar el azar de una regresión: un cambio que alarga los frames tras una pulsación daría también rondas cortas, y la salvaguarda ya no lo diría.
+  - (i) los separa: una ronda corta por azar casi nunca lo es 3 veces seguidas, y una regresión sí.
+- **En la 1.4.1, sin frenar el PR de la versión.** Si no está aceptado cuando lo estén O-321 y O-333, el run de (d) de la 1.4.1 se lee como hoy: con la salvaguarda y su relanzamiento de O-306 (a). Lo que repita «NO VERIFICADO por anotación» vuelve a producto con su log.
+
+**O-338 (QA135-2): «selección», «panel» y «aviso» se marcan.**
+- **No dependen del ritmo de frames.** La 2.ª Esc deselecciona en el manejador de la tecla (`GameApp.tsx:632`). «Selección» y «panel» se leen al acabar la ronda, del store y del DOM, sin muestrear frames (`input-toggle.spec.ts:363`). El aviso de AC-128 (c) es un rechazo del servidor (`world.ts:644`) que el cliente entrega al recibirlo de la red (`game-client.ts:432`), y el test lo lee al acabar la espera (`input-toggle.spec.ts:446`). Son lecturas del estado final, como las intenciones y el servidor.
+- **La lista de `:4510` pone ejemplos, no cierra la lista** (QA-135 §7).
+- **Los demás siguen sin marcar:** la latencia, los cambios y el «fuera» se muestrean en frames. Δ, casco y objetivo son condiciones de que la ronda vale, no del juego. «Sin destino» no lo ha leído producto, y se queda como está.
+- **Hasta que se fusione,** en el run de (d) de la 1.4.1 QA aplica `:4510` a esas 3 leyendo `failedChecks` en el log (`:4511`).
+
+**O-339 (QA136-1): en 390×844, la barra fija de CTA tapa el final de la última tarjeta.**
+- **P3:** es cosmético, solo pasa con la página al fondo, y en prod la línea se sigue entendiendo (7 de sus 17 px tapados). No es del #180: pasa desde que el CTA es fijo.
+- **Entra en la 1.4.1 si llega:** la línea tapada es justo la que añade O-329, y el arreglo es pequeño y va fuera del camino crítico. Si no está aceptado cuando lo estén O-321 y O-333, pasa a la versión siguiente sin frenar nada, y la 1.4.1 sale como está.
+- **Antes de dev:** `game-ux` añade a §16.1 la reserva de sitio bajo la franja de tarjetas, con su cifra, y dice si hace falta lámina. Hoy §16.1 pide el CTA «fijo abajo», pero no reserva su sitio (QA-136 §6).
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-337** | **P3, 1.4.1, sin frenar** | dev, en un PR solo de tests junto con O-338. QA, con la desechable de QA-99 §2 y 1 run `mac=gpu` | (1) En `input-toggle.spec.ts`, una ronda NO VERIFICADA (< 10 frames) se repite hasta 3 intentos en total, como el Δ (`GAP_ATTEMPTS`), y solo queda NO VERIFICADA si los 3 son cortos. En cada intento se asertan todas sus condiciones, y una FALLA nunca se repite: el test cae. (2) El log da los intentos de cada ronda. (3) En `round-verdict.test.ts`: 2 cortos y 1 bueno dan OK; 3 cortos dan NO VERIFICADA; 1 corto con una condición caída da FALLA sin repetir. Cae por aserción el mutante que repite también una FALLA. (4) Con `E2E_MIN_FRAME_MS=700`, la familia da «NO VERIFICADO por anotación», sin rojo y sin agotar su tiempo, y I2 sigue cayendo. (5) El run `mac=gpu`, frente a `gpu-report-1.4.0.json`: si un test verde en la 1.4.0 sale «por anotación», QA da los intentos de cada ronda corta y vuelve a producto antes de aceptar. (6) La CI sale en verde a la primera |
+| **O-338** | **P3, 1.4.1, sin frenar** | dev, en el PR de O-337 | (1) `FRAME_FREE_CHECKS` suma «selección», «panel» y «aviso» a los 5 de hoy, y nada más. (2) En `round-verdict.test.ts`, por cada una, una ronda con < 10 frames que solo falla en ella da FALLA con `FRAME_FREE_FAIL`. (3) El mutante de la 2.ª Esc que no deselecciona (sin el `st.select(null)` de `GameApp.tsx:632`), con `E2E_MIN_FRAME_MS=700`: Esc ×2 cae por aserción, y `gpuVerdict` da rojo, no NO VERIFICADO. (4) La CI sale en verde a la primera |
+| **O-339** | **P3, 1.4.1 si llega; si no, la versión siguiente** | `game-ux`, la regla de §16.1; después, dev en un PR pequeño propio y QA con una lectura corta | (1) En los tamaños en los que `.landing__ctas` va fijo (al menos 390×844), con la página al fondo y con y sin el botón de invitado, el `.feature__text` de la última tarjeta acaba ≥ 8 px por encima de `.landing__ctas` (`getBoundingClientRect`). (2) Un e2e lo mide en los 2 casos y cae con el CSS de hoy, que es su control. (3) En 1440×900, la portada no cambia: las 3 tarjetas y el CTA, en el mismo sitio a ±1 px. (4) QA adjunta la captura al fondo en 390×844, con y sin invitado, y la compara con la regla de §16.1. (5) La CI sale en verde a la primera |
+
+**Si O-339 entra, va al CHANGELOG de la 1.4.1:** «En el móvil, el botón Zarpar ya no tapa el final de la última tarjeta de la portada».
+
+### 4. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-331** | Hecho: QA-135 (§1) | P3 | El #179 se fusiona en `feat/release-1-4-1` |
+| **O-281** | Hecho: QA-135 (§1) | P3 | El #179 |
+| **O-332** | Hecho: QA-136, con ≤ 42 px (§2) | P3 | El #180 se fusiona en `feat/release-1-4-1` |
+| **O-329** | Hecho: QA-136 (§2) | P3 | El #180 |
+| **O-306 (a) y (c)** | Suma los 2 comentarios de QA-135 §6 (§1) | P3 | 1.4.1 |
+| **O-337** | Las rondas cortas se repiten (§3) | P3 | 1.4.1, con O-338, sin frenar el PR de la versión |
+| **O-338** | «Selección», «panel» y «aviso», marcadas (§3) | P3 | 1.4.1, con O-337, sin frenar |
+| **O-339** | El CTA de móvil tapa la última tarjeta (§3) | P3 | 1.4.1 si llega; si no, la siguiente |
+
+## AC-290: la alarma con el log de dev, y A con una regla medible (O-321)
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en el log de dev del 2026-12-13 que da el lead: ship-1 en 390×844, con el código anterior al lado fijo, y el log de 1440×900. Producto no lo ha comprobado, porque el log no va a git. También se basa en ART-DIRECTION §11.4 (`:953-960`) y §11.6 (`:1086`, `:1100` y `:1110`), en esta rama. **Sustituye a «Si salta» de `:7094` y a la frase «Alarma» del texto de AC-290 de `:7105`** (de «**Alarma:**» a «como arriba).»). Lo demás de `:7061-7139` no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Se elige A, con una regla que QA aplica sin volver a producto.** Un vaivén es legítimo si las distancias de las 4 cajas, medidas en el momento de cada cambio, justifican los 2 cambios que lo forman. Si alguno no está justificado, es un defecto de O-321 (§2).
+- **La 1.4.0 ya hacía los 2 vaivenes de ship-1,** con la misma regla 8/16 y las mismas distancias. D147 no añade vaivenes con vuelta a abajo. Lo que añade es que, mientras la placa está fuera de abajo, se ve en otro sitio, que es justo lo que busca O-321. También añade estancias cortas, como los 0,2 s en un costado, que se miden (§1).
+- **Se corrige `:7094`:** que el casco invierta o no su movimiento no separa un vaivén legítimo de un defecto (§3).
+- **B no entra en la 1.4.1, y O-321 sigue en ella** (§4).
+
+### 1. Lo que ve el jugador, y lo que hacía la 1.4.0
+
+| Hora (s) | Distancia de la caja de abajo al bloque más cercano (px) | D147 (log de dev) | 1.4.0 con la regla 8/16 de §11.4 (deducido) |
+|---|---|---|---|
+| 76,3 | 0,6, 6,1 y 12,2 (lecturas en oculta) | oculta | oculta |
+| 76,7 | 16,6, y después 10,9 (se queda, por (a)) | abajo | abajo (≥ 16: vuelve) |
+| 77,3 | 5,3, y después 5,9 | oculta: vaivén de 0,6 s | oculta: el mismo vaivén |
+| 78,5 | 13,9 | costado izquierdo (`side-in`) | oculta (< 16: no vuelve) |
+| 78,7 | 20,6 | abajo: vaivén de 1,4 s | abajo: el mismo vaivén |
+
+- **La 1.4.0 hacía los mismos 2 vaivenes en ese hueco.** La placa aparecía 0,6 s entre las 2 filas de botones, se escondía y volvía 1,4 s después. Lo causa la histéresis de §11.4 (D39): ese hueco deja la caja de abajo a 16,6 px, justo por encima de 16. Esto lo deduce producto de las reglas y las distancias de dev, sin medirlo. Lo mide el control (§2, dato i).
+- **En general, D147 no añade vaivenes con vuelta a abajo.** Deja abajo cuando la 1.4.0 ocultaba la placa (< 8 px, regla (a) de `:1086`) y vuelve cuando la 1.4.0 la mostraba (≥ 16 px, regla (b)). La diferencia es de ≤ 100 ms, por la pasada de 10 Hz. Por eso, cada «abajo → X → abajo» de D147 es un «abajo → oculta → abajo» de la 1.4.0 a la misma hora, salvo el dy del declutter. Es el patrón de los 5 vaivenes de 1440×900.
+- **Lo que D147 sí añade:**
+  - Mientras la placa está fuera de abajo, se ve en otro sitio en vez de esconderse. Es lo que pide O-321.
+  - Estancias cortas. A los 78,5 s, la placa aparece 0,2 s en el costado izquierdo y después pasa abajo, cuando en la 1.4.0 estaba oculta esos 0,2 s. Con el fundido de 150 ms apenas se lee. Es ruido menor y no es un vaivén. Se mide (§2, dato ii).
+- **Para el jugador, el saldo es a favor de D147:** las ocultas bajan como dice `:7065`, y en los huecos entre botones la placa parpadea igual que antes.
+
+### 2. La alarma: texto final
+*Sustituye a la frase «Alarma» de `:7105`. Lo que sigue en `:7105` («Al log, como dato: …» y el informe de QA) no cambia, y gana los 2 datos de abajo.*
+
+> **Alarma:** si una placa vuelve a un estado que dejó hace < 2 s, es un vaivén. Los estados son 5: abajo, costado izquierdo, costado derecho y arriba (por `data-plate-side` y `data-plate-right`, registrados cuando cambian, con su hora, y no en las lecturas), y oculta (por el HUD, como arriba). Por cada cambio de estado, el log da su hora, el centro del casco en pantalla y, para cada uno de los 4 sitios, la distancia de su caja a todo bloque, o «fuera» si no cabe entera en la pantalla. Esas distancias se miden en el momento del cambio, en el mismo callback que lo registra. Para «oculta», se miden en la lectura que la confirma. Un cambio está **justificado** si cumple §11.6 (`:1086`) con 1 px de redondeo:
+> 1. Deja un sitio visible porque su caja quedó a < 9 px de un bloque o, si no es abajo, fuera de la pantalla. También está justificado si vuelve abajo con abajo a ≥ 15 px (regla b).
+> 2. Entra en el primer sitio del orden cuya caja queda a ≥ 15 px de todo bloque y, salvo abajo, dentro de la pantalla. El orden es abajo, el costado del centro en ese momento, el otro costado y arriba. Los sitios anteriores tienen que estar a < 17 px o fuera.
+> 3. Pasa a oculta con los 4 sitios a < 17 px o fuera.
+>
+> **Un vaivén es legítimo si están justificados tanto el cambio con el que deja el estado como el cambio con el que vuelve a él.** QA lo anota en el informe y no frena el APROBADO. **Si uno de los 2 no está justificado, es un defecto de O-321, y AC-290 no se aprueba.** Si el log no da las distancias de un vaivén, QA vuelve a producto con el log antes del APROBADO.
+
+**2 datos más para el log y el informe de QA, por tamaño, sin cota:**
+- **(i)** Los vaivenes del control (siempre abajo), contados con la misma regla. Sirven para compararlos con los de D147, y miden la deducción de §1.
+- **(ii)** La duración de cada estado visible, y cuántos duran < 0,5 s. Es HIPÓTESIS de producto que una placa visible menos de 0,5 s no llega a leerse, porque el fundido ya ocupa 150 ms.
+
+### 3. La corrección de `:7094`
+- **La letra no vale, y se corrige.** Decía que un vaivén con el casco invirtiendo su movimiento es legítimo, y que sin invertir es un defecto de O-321. Se apoyaba en que un barco que cruza los botones nunca vuelve al sitio que acaba de dejar (§11.6, «Casos límite», `:1110`). El log de ship-1 lo desmiente: volvió a oculta y a abajo sin invertir.
+- **La inversión no separa los 2 casos.** Un defecto de la histéresis o del lado solo produce vaivenes si la distancia oscila alrededor de un umbral. Eso ocurre sobre todo cuando el casco tiembla, que es invertir el movimiento a escala de px. En cambio, un vaivén legítimo ocurre sin invertir, al cruzar un hueco o al pasar junto a una esquina. Lo que separa los 2 casos es si las distancias justifican cada cambio (§2).
+- **La fila `:1110` de ART-DIRECTION** («Ningún cambio vuelve al sitio que acababa de dejar», con una secuencia de ship-1 a la que le falta el abajo de los 76,7 s) es de `game-ux`, que la corrige con este log. La regla de §11.6 no cambia, y la corrección no frena a dev ni a QA.
+
+### 4. Por qué no B, y O-321
+- **B no entra en la 1.4.1, por 3 razones:**
+  1. Lo que B quitaría es sobre todo comportamiento de §11.4, que está en la 1.4.0 desde D39, y no de D147 (§1).
+  2. No cabe un tiempo mínimo antes de ocultar, porque AD-32 oculta la placa en el mismo frame (`:959`). Un tiempo mínimo antes de volver abajo o de mostrarla la deja más tiempo fuera de su sitio o escondida, que es lo contrario de O-321.
+  3. B cambia D147 y §11.4, y obliga a repasar con `game-ux`, dev y QA el camino crítico de la 1.4.1, todo por un patrón que la 1.4.0 ya tenía.
+- **Lo que sí es nuevo de D147, las estancias cortas, queda medido** (§2, dato ii). Con esas cifras del informe de QA, producto decide si abre un tiempo mínimo para la regla (b) en la versión siguiente. No se abre ningún id hasta verlas.
+- **O-321 sigue en la 1.4.1,** con el AC-290 de `:7103-7106` y esta alarma. En el PR de O-321, dev añade al e2e las distancias en el momento del cambio y los 2 datos. En la descripción del PR pone los cambios de ship-1 con sus distancias. La corrida que cuenta es la de QA.
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | AC-290 con el texto de `:7103-7106` y la alarma de esta sección (§2) | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
+
+## AD-32 con D147: la vuelta abajo desde otro sitio (O-321)
+*Lo decide producto el 2026-12-14, a pregunta del lead. Las cifras son de dev y las da el lead: en 1440×900, 283 ms con la barra de acciones y 266 con «Zona segura»; en corridas anteriores, ≤ 216 ms. Producto no las ha comprobado. La causa (`overlays.ts:797-801`, en la rama de O-321) también es de dev, y producto no ha leído ese código, porque en esta rama `overlays.ts` tiene 778 líneas. Se apoya además en ART-DIRECTION AD-32 (`:1822`) y §11.6 (`:1088-1089` y `:1166`), en esta rama. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Se elige A.** AD-32 se escribió para una placa oculta. Con D147, en su recorrido la placa no se oculta: pasa a un costado, a la vista, y vuelve abajo en la pasada de 10 Hz de la regla (b). El objetivo de AD-32 era que el jugador recupere la placa en cuanto hay sitio, y se cumple mejor que en la 1.4.0, porque la placa no llega a perderse.
+- **B se descarta.** Añade trabajo por frame y por placa justo cuando O-333 intenta quitarlo, y lo único que gana son ≤ 100 ms en la vuelta de una placa que ya se ve.
+- **Hay que corregir `:1822` y `:1166` de ART-DIRECTION con el texto de §1.** Lo hace el lead, citando esta sección, y `game-ux` lo revisa sin frenar a dev ni a QA.
+
+### 1. El texto de AD-32 que cambia
+*En el criterio de `:1822`, sustituye a «Al alejarse a ≥ 16 px, la placa vuelve con opacidad 1 en ≤ 250 ms» y a «y la placa vuelve en ≤ 250 ms cuando el aviso sale». Lo demás no cambia.*
+
+> **La vuelta (desde la 1.4.1, D147).** El tiempo se mide desde el primer paso en que la caja de abajo (el sitio de siempre) queda a ≥ 17 px de todo bloque (16 + 1 de redondeo). Con el aviso que entra, se mide desde el primer frame en que el aviso ya no se pinta.
+> 1. **Si la placa estaba oculta,** vuelve abajo con opacidad 1 en ≤ 250 ms, como antes.
+> 2. **Si estaba a la vista en otro sitio de §11.6** (`data-plate-side` distinto de `below`), vuelve abajo (`below`) con opacidad 1 en ≤ 350 ms.
+> 3. **Cuando la placa sale de abajo y aparece después en otro sitio,** entre el último paso en que se ve abajo y el primero en que se ve en el otro sitio (opacidad efectiva > 0) pasan ≤ 250 ms.
+>
+> El log da, por cada vuelta, de qué sitio venía y los ms, y, por cada salida, los ms sin la placa a la vista.
+
+- **Por qué 350 ms.** La vuelta desde otro sitio suma 3 cosas: la espera hasta la siguiente pasada de 10 Hz (≤ 100 ms), el fundido (150 ms) y los frames. Dev mide 283 y 266 ms. La 1.4.0 dejaba 100 ms de margen sobre los 150 del fundido, y 350 deja el mismo margen sobre los 250 de pasada y fundido. Sigue cazando una regresión: con (b) evaluada solo cada 2 pasadas, la vuelta sería de 200 + 150 + frames, ≥ 350 ms; y sin (b), la placa no vuelve nunca.
+- **Por qué el punto 3.** A se apoya en que la placa no se pierde, y el punto 3 lo comprueba en el mismo recorrido. §11.6 da ≤ 100 ms más el frame entre que se oculta y la pasada siguiente (`:1089`). Que se quede oculta teniendo sitio lo cubre AC-290 (b1), no AD-32.
+- **Lo que ve el jugador:** la placa se queda hasta 100 ms más en el costado antes de volver abajo, y se ve todo el rato, salvo el paso de ≤ 100 ms al salir de abajo. En la 1.4.0, en ese mismo recorrido, estaba oculta hasta que la caja quedaba a 16 px.
+- **`:1166`** («El recorrido de AD-32 sigue igual») gana: «salvo la vuelta, que tiene los 2 plazos de AD-32 y el punto 3».
+
+### 2. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | AC-290 con el texto de `:7103-7106` y la alarma de `:7239`, y AD-32 con la vuelta de §1 | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
+
+## QA-138 (#178: O-306 a y c, O-334, O-328 y O-335): se acepta, y O-340
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-138.md` (#178, `3642e3c`) y `-134.md` (el rechazo de `a76943b`), en esta rama, y en la descripción del #178 que da el lead. Producto ha leído además 2 cosas:*
+- *en esta rama, `e2e/cadence.ts:117` y `:129`;*
+- *en la carpeta `sea-battle-1-4-1-ci`, `e2e/gpu-verdict.ts:217-218` y `.github/workflows/ci.yml:514`. Producto toma esa carpeta por la del #178, sin haber comprobado su cabeza.*
+
+*El id sigue a O-339. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #178 se acepta para fusionarlo en `feat/release-1-4-1`.** O-306 (a) y (c), O-334, O-328 y O-335 quedan hechos, con los 2 comentarios de QA-135 §6 que `:7160` sumaba al cierre de O-306. El PR toca `ci.yml`, así que la fusión necesita el permiso `workflow`.
+- **Se ratifican las 3 decisiones de la letra** (§1).
+- **De las 3 observaciones de QA-138,** la 1.ª y la 2.ª van a O-340 (P3, sin frenar), y la 3.ª queda resuelta (§2).
+- **La lista de lo que el jugador no ve (`:6977`) suma 5 ids** (§3).
+
+### 1. Las decisiones de la letra
+
+| Decisión | Producto | Por qué |
+|---|---|---|
+| **O-306 (a):** relanzar en otro `macos-15` solo los tests que hicieron saltar la salvaguarda, y mandar a producto el que repite NO VERIFICADO, el que cae y el que no corrió | **Ratificada, con las 2 desviaciones de QA-134 §6** | (1) La regla solo juzga los tests que saltaron. Relanzar el job entero solo añadiría tests que nadie juzga, y en un runner de macOS. El runner es otro de verdad (`1000003976` frente a `1000003942`, QA-138 criterio 4), y eso es lo que separa el azar de la máquina de una regresión. (2) «Solo el que repita» no pretendía dejar pasar un test que cae o que no corre. El rojo ya volvía a producto por la regla general, y un test que no corrió tampoco sale verificado. La desviación es más prudente que la letra, y no la contradice |
+| **La referencia:** el `gpu-report-<versión>.json` de la versión más alta que no es la de `package.json`, como 2.º argumento. En un dispatch, la fija `baseline`. Si no hay ninguno, no se inventa | **Ratificada** | Es el cierre de (b) de `:4858`: «el job de la versión siguiente lo recibe como 2.º argumento». No inventar ninguna es lo que dice `:5108`, porque una referencia que no es de una versión va contra la salvaguarda. Mientras las versiones salgan en línea, como hasta hoy, «la más alta que no es la propia» es la anterior: con la 1.4.1, elige la 1.4.0 (QA-134 §4). Si un día sale una versión de una línea anterior a la última publicada, su referencia sería una versión posterior. Ese caso vuelve a producto |
+| **O-334, qué es un correo:** todo `local@dominio.tld`, salvo los dominios reservados de las RFC 2606 y 6761, que tienen que coincidir enteros. Solo cuenta en texto (sin NUL en los primeros 8 000 bytes) y sin los fotogramas `page@<32 hex>-<marca>.jpeg`. Las trazas de `ac90-relative` quedan fuera | **Ratificada** | Los dominios reservados son los de los fixtures, y que tengan que coincidir enteros cierra p5: `x@testing.io` cuenta. «Solo en texto» es la regla de git, y los zips y el zip en base64 se abren. La excepción del screencast es la forma exacta que pone Playwright (QA-138 criterio 2), y falla del lado seguro: con 31 hex, con `frame@` o con `.png`, cuenta. Si Playwright cambia el nombre, `check` da rojo en vez de dejar pasar nada. Los 3 mutantes vivos que aflojan la forma (s5 a s7) solo eximen nombres que acaban en `.jpeg`, que no es el dominio de nadie (QA-138 §3). `ac90-relative` se queda fuera por la lectura de dev: 0 `gitCommit` y 0 `gitDiff` en sus 32 archivos. QA no la repitió, por el tamaño del artefacto (QA-134 §8) |
+
+### 2. Las 3 observaciones de QA-138 §5
+1. **«(sin 2.º argumento)» con el 2.º argumento puesto: va a O-340.** El texto engaña justo en el caso raro que cubre O-335, y el job cae igual, así que no frena.
+2. **R6 vivo: va a O-340.** Con `continue-on-error` en la descarga, el job sigue en rojo, pero el resumen deja de listar los tests que vuelven a producto. Lo tapa una aserción, como la de `stress`.
+3. **Los comentarios de `FRAME_FREE_FAIL`: resuelta.** En esta rama, que ya lleva el #179, `FRAME_FREE_FAIL` existe (`e2e/cadence.ts:117`) y da rojo (`:129`). Los comentarios del #178 lo dicen así (`e2e/gpu-verdict.ts:217-218` y `ci.yml:514`, en `sea-battle-1-4-1-ci`). Con eso quedan hechos también los 2 comentarios de QA-135 §6.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-340** | **P3, 1.4.1 si llega, sin frenar** | dev, en el próximo PR de la 1.4.1 que toque `scripts/ci/` o `ci-workflow.test.ts`, sin PR ni CI propios. Si no ha entrado cuando el PR de la versión esté listo, pasa a la versión siguiente | (1) Con la referencia puesta y sin el informe del 1.er intento, `scripts/ci/gpu-verdict.ts` dice que falta el informe del 1.er intento, y no dice «sin 2.º argumento». Un unitario lo aserta, y cae el mutante que vuelve al texto de hoy. (2) `ci-workflow.test.ts` aserta que `gpu-tests-relaunch` no lleva `continue-on-error`, ni en el job ni en sus pasos, y R6 cae por aserción. (3) La CI sale en verde a la primera |
+
+### 3. Lo que el jugador no ve, en el PR de la versión
+La lista de `:6977` suma O-335 y O-340, porque son pruebas y CI. **Suma también O-337 y O-338** (pruebas, `:7193-7194`) **y O-336** (documentación interna, `:7130`). Producto los abrió sin sumarlos, y se corrige aquí. Sin esto, el PR de la versión los tomaría por una excepción nueva y los mandaría a Jonattan. O-339 no entra en esta lista: el jugador lo ve, y va al CHANGELOG (`:7197`).
+
+### 4. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-306 (a) y (c)** | Hecho: QA-138, con los comentarios de QA-135 §6 (§1 y §2) | P3 | El #178 se fusiona en `feat/release-1-4-1` |
+| **O-334** | Hecho: QA-138 (§1) | P3 | El #178 |
+| **O-328** | Hecho: QA-138 | P3 | El #178 |
+| **O-335** | Hecho: QA-138 | P1 del #178 | El #178 |
+| **O-340** | El texto «sin 2.º argumento» y R6 (§2) | P3 | 1.4.1 si llega, sin frenar |
+
+## AD-32 con D147, punto 3: desde cuándo se mide (O-321)
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en el dato de dev del #185 que da el lead, en local y con buena cadencia, que producto no ha comprobado: solo cae el punto 3, en 390×844, con «Zona segura», con 266 ms y «7 pasos sin verse, 6 con `is-hud`», y en esos pasos ningún sitio cabía. **Sustituye al punto 3 de `:7287` y a su «Por qué» de `:7292`,** y con ellos al punto 3 de AD-32 en ART-DIRECTION (`:1822`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:** se elige **A, ampliada a los 3 sitios.** El punto 3 se mide desde que hay sitio, como la vuelta, y ese sitio lo calcula el test, no el juego. B se descarta porque usaría lo que el juego dice de sí mismo (`is-hud`) para excusarse: un `is-hud` puesto por error taparía justo el defecto que el punto 3 busca.
+
+**Corrección de producto:** el «Por qué» de `:7292` daba por hecho que, al salir de abajo, hay sitio en otro lado, y no siempre lo hay. En el dato de dev, la placa estuvo oculta sin sitio, como manda §11.6, y apareció arriba en cuanto cupo.
+
+**El texto del punto 3:**
+> 3. **Cuando la placa sale de abajo y aparece después en otro sitio,** el tiempo empieza en el más tardío de estos 2 pasos:
+>    - (i) el último paso en que la placa se ve abajo;
+>    - (ii) el primer paso, contando desde (i), en que alguno de los 3 sitios que no son abajo (los 2 costados y arriba) tiene su caja a ≥ 17 px de todo bloque (16 + 1 de redondeo) y entera dentro de la pantalla.
+>
+>    Las cajas las calcula el test con la geometría (`e2e/plate-swings.ts`), sin leer el estado de la placa (`is-hud`, `data-plate-side`). El tiempo termina en el primer paso en que la placa se ve en otro sitio (opacidad efectiva > 0), y tiene que ser ≤ 250 ms. Los pasos sin la placa a la vista y sin sitio para el test no cuentan aquí, porque los vigila AC-290 (b1). El log da, por cada salida, los ms del punto 3, los pasos sin verse y cuántos de ellos no tenían sitio.
+
+**Por qué los 3 sitios, y no solo el sitio en el que aparece,** como proponía dev:
+- **Con el sitio en el que aparece,** pasaría un defecto: una placa que espera oculta mientras su costado tiene sitio, y sale arriba cuando arriba cabe. El tiempo se contaría desde que cabe arriba.
+- **Con los 3 sitios,** ese defecto cae, porque el tiempo empieza cuando cabe el primero de los 3.
+- **Si sale en un sitio que no toca,** lo dicen el orden de AC-290 (a) y (b3), no este punto.
+- **Los 250 ms no cambian:** con sitio, §11.6 da ≤ 100 ms más el frame hasta que la placa empieza a verse (ART-DIRECTION `:1089`).
+
+**ART-DIRECTION `:1822`:** el lead sustituye el punto 3 de AD-32 por este texto, citando esta sección.
+
+## QA-139 (#183: O-339): se acepta, y O-341
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-139.md` (#183, `ec0c997`), en esta rama, y en `e2e/gameplay.spec.ts:93-116` de la carpeta `sea-battle-1-4-1-o339`, que producto toma por la del #183 sin haber comprobado su cabeza. El criterio es O-339 en `:7195`. El id sigue a O-340. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #183 se acepta para fusionarlo en `feat/release-1-4-1`, y O-339 queda hecho.** QA-139 da 8 de 8. La CI 49225407742 sale en verde en el intento 1. Con el CSS de antes, el control cae (−91 y −23 px), y en 1440×900 hay 0 píxeles distintos frente a la build anterior (QA-139 §2 y §3).
+- **Lo que pasa con la base:** desde la CI, la base avanzó con el #178 y el #181. El PR solo comparte `ART-DIRECTION.md` con ellos, y la fusión sale limpia (QA-139 §1). Para producto basta la CI del PR de la versión, como en `:7161`.
+- **Entra en el CHANGELOG de la 1.4.1** la línea de `:7197`: «En el móvil, el botón Zarpar ya no tapa el final de la última tarjeta de la portada». O-339 lo ve el jugador, así que no va en la lista de `:6977`.
+- **QA139-1 va a O-341 (P3), pero no como la propone QA:** el test pasa a decir lo que de verdad comprueba, y no se fijan en él las cifras de la 1.4.0.
+
+**QA139-1, el triaje:**
+- **QA tiene razón en el hueco.** El test de 1440×900 se compara consigo mismo, así que solo ve el `padding-bottom` de la franja. Sin embargo, su título dice «la portada no cambia» (`gameplay.spec.ts:95`), y promete más de lo que mira.
+- **No se fijan las cifras de la 1.4.0:** la portada es provisional (D14), y la altura de las tarjetas depende de su texto, que O-329 acaba de cambiar. Fijarlas haría caer el test con cualquier cambio legítimo de la portada, que es justo lo que (3) de O-339 no pedía. (3) pedía que este PR no cambiara el escritorio, y QA-139 §3 lo comprobó al píxel.
+- **Lo que vale para la regla de D150** es lo que el test ya hace, y su mutante cae (+116 px).
+- **Para que la portada de escritorio no cambie sin que nadie lo vea,** un PR que toque la portada lleva la comparación al píxel de QA en 1440×900, con y sin invitado, frente a la build de antes, como QA-139 §3. Va en el informe de QA, sin test nuevo.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-341** | **P3, 1.4.1 si llega, sin frenar** | dev, en el PR de O-337 y O-338, que es solo de tests, sin PR ni CI propios. Si no ha entrado cuando el PR de la versión esté listo, pasa a la versión siguiente | (1) El título y el comentario del test de 1440×900 de O-339 (`gameplay.spec.ts:93-95`) dicen lo que comprueba: que la regla de D150 no actúa en ≥ 700 px. No dicen que la portada no cambie. (2) El test sigue igual en lo demás, y el mutante de QA-139 §2 (la regla fuera del `@media`) sigue cayendo por aserción. (3) La CI sale en verde a la primera |
+
+**O-341 se suma a la lista de `:6977`:** es una prueba, y el jugador no la ve.
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-339** | Hecho: QA-139 | P3 | El #183 se fusiona en `feat/release-1-4-1` |
+| **O-341** | El título del test de 1440×900 de O-339 (QA139-1) | P3 | 1.4.1 si llega, con O-337 y O-338, sin frenar |
+
+## El #184 (O-337, O-338 y O-341): D25, QA140-1 y los 3 intentos
+*Lo decide producto el 2026-12-14, a pregunta del lead, antes de que QA acepte. Se basa en estas fuentes:*
+- *`docs/game/qa/QA-REPORT-2026-12-14-140.md`, en borrador y sin corridas locales, en esta rama;*
+- *los datos del lead sobre el run `mac=gpu` 49248726447 (cabeza `2cfc6fd`), que producto no ha comprobado;*
+- *`docs/game/qa/gpu-report-1.4.0.json:327-330`, para D25 en la 1.4.0;*
+- *`e2e/input-toggle.spec.ts:30-34` y `:277`, en esta rama;*
+- *`e2e/gpu-verdict.ts:121-139` y `:235-255`, en la carpeta `sea-battle-1-4-1-ci`, que producto toma por la del #178, ya fusionado.*
+
+*Precisa O-337 (`:7193`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **(1) D25 no frena el #184,** que no toca D25. Se lee en el run de (d) de la versión, con el relanzamiento de O-306 (a). Ahora no se relanza nada.
+- **(2) Si el Δ cae en los 3 intentos, la ronda queda NO VERIFICADA, no FALLA (Δ).** Esto cambia el código, y dev lo hace en el mismo PR.
+- **(3) Los 3 intentos se reparten entre el Δ y los frames.** Se corrige la letra de O-337: la ronda queda NO VERIFICADA si ninguno de sus 3 intentos acaba en OK ni en FALLA. Cada intento se juzga con los 5 pasos de §3 (*corregido el 2026-12-14*).
+
+### 1. D25 en el run `mac=gpu` del #184
+- **El #184 no lo causa.** Es un PR de tests que no toca D25 (QA-140, borrador). La anotación de D25 sale de su propia regla: una muestra vale si no tiene ningún frame de más de 100 ms (`:6004`). En el run del PR, las 10 muestras tienen alguno, y el peor dura 150 ms. En la 1.4.0, las 10 valían, con un peor frame de 67 ms (`gpu-report-1.4.0.json:327`). Lo que cambió es el ritmo del runner, no el juego.
+- **El punto (5) de O-337 se cumple.** Su objeto son las rondas de la familia que toca O-337: pide «los intentos de cada ronda corta», y D25 no tiene rondas. De `input-toggle`, ningún test verde en la 1.4.0 sale «por anotación» (QA-140).
+- **La salvaguarda de `:4509` es de la versión,** y actúa «antes del botón». D25 se lee en el run de (d) del PR de la versión. Ese run ya trae O-306 (a), que relanza también lo que sale «por anotación» (`isNotVerified`, `e2e/gpu-verdict.ts:124`). Si D25 sale verificado al relanzar, no vuelve. Si lo repite, vuelve a producto con los 2 runs, como dice la salvaguarda.
+- **Ahora no se relanza nada para buscar un verde** (la regla de `:6002`). Relanzar no cambiaría la aceptación del #184, y el run de la versión lo hace solo.
+
+### 2. QA140-1: el Δ caído en los 3 intentos
+- **La ronda queda NO VERIFICADA, con su motivo,** y no FALLA (Δ). El Δ es una condición de que la ronda vale (`:7183`), y el propio código lo dice: «es una condición de la prueba, no del juego» (`input-toggle.spec.ts:31-32`). Una ronda sin ningún intento válido no llegó a medirse. Con una cadencia que pasa la vara, FALLA (Δ) daría un rojo sin ningún fallo del juego.
+- **Esto no esconde nada.** Una ronda NO VERIFICADA hace que (d) dé el test como «NO VERIFICADO por anotación». Si era verde en la versión anterior, la salvaguarda lo relanza y, si lo repite, lo devuelve a producto. Si no lo era, se lee como cualquier NO VERIFICADO de (d) (`:4512-4516` y `:6008-6010`).
+- **El log separa los 2 motivos.** Por cada ronda NO VERIFICADA da sus intentos, y por cada intento, el Δ real y los frames. Así, QA distingue una ronda corta de frames de una con el Δ estirado.
+
+### 3. Los 3 intentos, repartidos
+- **Se reparten, con un tope de 3 intentos por ronda.** *Corregido el 2026-12-14, a pregunta del lead.* La versión anterior de este punto exigía ≥ 10 frames para juzgar un intento. Leída al pie de la letra, con 700 ms por frame, las rondas de I2 y E2 quedaban NO VERIFICADAS y esos 2 mutantes pasaban. Eso contradice O-281 (d), O-337 (4), O-338 (3) y el (c) de §4. Por eso se sustituye. **Cada intento se juzga en este orden:**
+  1. **Cae una condición marcada** (`FRAME_FREE_CHECKS`: las intenciones, el servidor, la secuencia, la selección, el panel y el aviso): da **FALLA**, sin repetir, con cualquier Δ y cualquier número de frames.
+  2. **Si no, con el Δ caído** (fuera de ±40 ms del pedido, `GAP_TOLERANCE_MS`): el intento no se juzga y se repite.
+  3. **Si no, cae otra condición:** da **FALLA**, sin repetir, tenga los frames que tenga. Es `roundVerdict` (`e2e/frame-rule.ts:131-134`). Después, (d) decide si esa FALLA es un rojo o un NO VERIFICADO por cadencia.
+  4. **Si no, con < 10 frames** (`MIN_FRAMES`): se repite.
+  5. **Si no, da OK.**
+
+  **Si ninguno de los 3 intentos acaba en OK ni en FALLA, la ronda queda NO VERIFICADA,** también si el Δ cae en los 3.
+- **Solo el paso 1 se aparta de la lectura que el lead pasó a dev:** una condición marcada que cae da FALLA aunque el Δ haya caído.
+  - **Por qué:** lo que esperan las condiciones marcadas no depende del Δ. AC-125 y AC-128 piden el mismo resultado para todo Δ de 80 a 300 ms, y un Δ estirado solo aleja las 2 pulsaciones de la carrera. Por ejemplo, Espacio ×2 tiene que dar `attack` → `cancelAttack` y el servidor sin ataque, con 80 ms o con 700. Es la lectura del AC que hace producto: si QA encuentra una condición marcada cuyo resultado esperado cambia con el Δ estirado, vuelve a producto.
+  - **Qué protege:** I2 duplica `attack`, y solo lo ve la aserción de las intenciones, que «no puede quedar tapada por la falta de frames» (`:7156`). Tampoco puede quedar tapada por el Δ. Si el Δ cayera en los 3 intentos de cada ronda, el mutante I2 pasaría. A 700 ms en móvil, el Δ cayó en 7 de 8 rondas.
+- **Esto corrige la letra de O-337,** que decía «solo queda NO VERIFICADA si los 3 son cortos». Producto la escribió pensando solo en los frames, y daba por hecho que el Δ seguía con sus propios intentos («como el Δ», `:7193`).
+- **Por qué no dar intentos aparte al Δ:** la pregunta de O-337 es si la ronda llegó a medirse, y un intento con el Δ estirado tampoco mide. Con intentos aparte, una ronda podría correr hasta 6 veces y acercar el test a su tope. Agotarlo es un rojo (O-322), y sería un rojo de la prueba, no del juego.
+- **Las 7 de 8 rondas de móvil a 700 ms** son lo esperado sin mutantes: con todos los frames a 700 ms, ningún intento mide. Es el punto (4) de O-337, «NO VERIFICADO por anotación» sin rojos. Con I2 o E2, el paso 1 hace caer la ronda.
+
+### 4. Lo que hace dev en el #184, y lo que mira QA
+| Punto | Se cierra con |
+|---|---|
+| **(2) y (3)** | (a) En `round-verdict.test.ts`, con los 5 pasos de §3: 3 intentos con el Δ caído y sin ninguna condición marcada caída dan NO VERIFICADA, y no FALLA. 1 intento con el Δ caído y 2 cortos dan NO VERIFICADA. 1 con el Δ caído y después 1 que pasa con ≥ 10 frames dan OK. **1 con el Δ caído y las intenciones caídas da FALLA, sin repetir.** 1 con el Δ bien, < 10 frames y la latencia caída da FALLA, sin repetir. (b) Caen por aserción 2 mutantes: el que vuelve a FALLA (Δ) con el Δ caído en los 3, y el que pasa el Δ caído antes que las condiciones marcadas. (c) Siguen cayendo los mutantes de O-337 y O-338: el que repite una FALLA, E2 e I2, con `E2E_MIN_FRAME_MS=700` y por aserción, y `gpuVerdict` los da en rojo. (d) El log da, por ronda, sus intentos, con el Δ real y los frames de cada uno. (e) La CI sale en verde a la primera. No hace falta otro run `mac=gpu`: el cambio solo convierte una FALLA (Δ) en NO VERIFICADA, y lo prueban los unitarios |
+| **(1)** | QA-140 lo da así, sin otro run. El run de (d) del PR de la versión lee D25 con la salvaguarda y O-306 (a) |
+
+## O-333 tras QA-137 (#182): B, el #182 entero y una excepción a la regla
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-137.md`, casi completo (§1.6 sigue PENDIENTE), en esta rama: el #182, con el código medido en `497982e` y la cabeza en `31aed05`. 2 cosas son datos del lead que producto no ha comprobado: que Jonattan decidió una única 1.4.1 y que pidió que el paso a prod no tarde días. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Se elige B.** El #182 se fusiona entero como mejora parcial, con 3 condiciones (§2). La 1.4.1 sale con O-333 abierto en P2, y O-333 pasa a ser lo primero de la versión siguiente (§3).
+- **Es una excepción a «antes del PR de la versión siguiente»** (`:6730` y `:6873`), y mantiene el porqué de esa regla: `v1.3.1` sigue siendo la referencia de O-333 hasta que se cierre (§1).
+- **El CHANGELOG da las 2 medidas sin redondear a favor, y no dice que la 1.4.1 mejore.** Con este método, el arreglo no se distingue de la 1.4.0 en el p95 (§4).
+- **Corrijo 2 cosas:** mi estimación del ruido se quedó corta (4 puntos, frente a los 7,6 medidos), y el «12 de 12» de la parte 1 no mide la mejora (§5).
+
+### 1. Por qué B
+
+| | A: seguir en la 1.4.1 | **B: fusionar el #182 y seguir después (elegida)** | C: no fusionar y seguir después |
+|---|---|---|---|
+| Lo que ve el jugador | O-321, O-332, O-329 y O-339 esperan de medio día a un día más | Salen ya | Salen ya |
+| Trabajo por frame | Quizá se cierra | El #182 solo quita trabajo (QA-137 §1.2 y §1.3). Lo que suma la 1.4.1, como D147, lo mide el punto 4 | El de la 1.4.0, más lo que sume la 1.4.1 |
+| Lo que cuesta | De 2 a 4 puntos de bisección de unos 36 min cada uno con la máquina en silencio, un 2.º arreglo y 2 medidas separadas al menos 2 h. Y puede no cerrar: el ruido entre medidas (7,6 puntos) es mayor que lo que queda por encima de las cotas (1,5 puntos en el p95 y 2,2 en el p50) | Lo mismo, en la versión siguiente, sin frenar nada | Lo mismo, y además rebasar y revisar otra vez el #182 |
+
+- **El porqué de la regla se mantiene sin frenar la 1.4.1.** La regla existe para que la subida no entre en la base y nadie la vuelva a ver (`:6732`). Eso lo evita el punto 4 de O-333 (`:6740`): el PR de la 1.4.1, y el de cada versión siguiente, comparan también con `v1.3.1` hasta que O-333 se cierre.
+- **A 60 fps, el jugador no lo nota.** Son de 0,14 a 0,37 ms más en el p95, de los 16,7 ms de cada frame (QA-137 §2.3 y §3.3). En un equipo que ya va justo podría notarse (HIPÓTESIS, sin medir), y el CHANGELOG lo dice.
+- **Producto no abre una versión por su cuenta.** O-333 va a «la versión siguiente a la 1.4.1», sin decir si es una 1.4.2 o la 1.5: Jonattan decidió una única 1.4.1, y el calendario es suyo. Lo lee antes del botón (§4).
+
+### 2. El #182 entero, con 3 condiciones
+- **Entero, y no solo la parte 1.**
+  - Las 2 partes, por construcción, solo quitan trabajo, y su corrección está probada frame a frame (QA-137 §1.2 a §1.6, con 9 mutantes).
+  - Que la medida no vea la parte 2 no prueba que no haga nada, porque el ruido entre medidas es mayor que lo que la parte 2 puede quitar.
+  - Separarla costaría otra cabeza, otra CI y otra revisión, sin nada que ganar.
+- **Condiciones antes de fusionar:**
+  1. **Lo PENDIENTE de QA-137 §1.6, en APROBADO.** Son `@perf` (AC-83, AC-86 y AC-281 (b): 0 commits de React) y las capturas A a D frente a la build de antes: los halos y las balas especiales en los 3 tamaños, y las ranuras y los botones táctiles. Es lo que demuestra en el navegador que nada visible cambia. **Si alguna falla, no se fusiona.**
+  2. **La CI en verde sobre la base del momento de fusionar.** El #182 sale de `0f0eb4b` y toca el HUD en `src/`, y la base ha cambiado en `src/` desde entonces (QA-137 §1.9).
+  3. **El PR no se presenta como el arreglo de O-333.** Su título o su descripción dice «mejora parcial; O-333 sigue abierto» (QA-137 §4.3).
+- **El #182 se suma a la lista de `:6977`**, como rendimiento interno sin cambio visible.
+
+### 3. O-333 en la versión siguiente
+
+| Id | Severidad | Cuándo | Se cierra con |
+|---|---|---|---|
+| **O-333** | **P2** | **Lo primero de la versión siguiente a la 1.4.1,** antes de su PR de versión. *Excepción del 2026-12-14 a `:6730` y `:6873`* | Los 4 puntos de `:6734-6740`, con el método de `:6990-7059`, y además: (a) **antes del 1.er punto de la bisección,** dev mira en las trazas de QA-137 (`fix-m1/ac90` y `fix-m2/ac90`) qué trabajo de la 1.4 queda en el ticker del HUD (+0,021 y +0,028 ms; la HIPÓTESIS de QA es que son otros pintores). Es lo más barato. (b) La bisección empieza por el plan B de QA-137 §4.3: `99edf05` y su padre `2cdd643`, y después `338fd9c` y `2cbcdfe`. (c) **Antes de la 1.ª medida,** producto revisa el número de pares con la desviación de las 4 medidas que ya hay (C6, QA-132 y las 2 de QA-137), porque la estimación de `:7048` se quedó corta (§5) |
+
+- **El PR de la versión 1.4.1 cumple el punto 4:** hace el A/B de la CI también frente a `v1.3.1`, como dato, ya con O-321 dentro (D147 suma trabajo a 10 Hz, `:6922`).
+
+### 4. Lo que lee Jonattan antes del botón, y el CHANGELOG
+- **La línea del CHANGELOG de la 1.4.1** sustituye a la de O-333 en «Límites conocidos»: «En el equipo con tarjeta AMD en el que lo medimos, la 1.4.1 sigue dando al navegador más trabajo que la 1.3.1 en las imágenes más costosas: un 6,5 % con las 2 medidas de esta versión juntas, y un 3,1 % y un 10,7 % por separado. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse. La causa se sigue buscando».
+  - **No dice que mejore:** con este método, el 1,065 del arreglo no se distingue del 1,084 y el 1,072 de la 1.4.0.
+- **Lo que el lead le dice a Jonattan antes del botón, en 2 líneas:** «O-333 no se cierra en la 1.4.1. El arreglo quita parte del trabajo del HUD, pero la subida frente a la 1.3.1 sigue: un 6,5 %, medido 2 veces. Producto lo deja como lo primero de la versión siguiente, como excepción a su propia regla, porque a 60 fps no se nota y cerrarlo ahora retrasaría la 1.4.1 entre medio día y un día». Es un dato para decidir, no una pregunta. Si Jonattan prefiere esperar a cerrarlo (la opción A), lo dice.
+
+### 5. Correcciones
+- **El ruido entre medidas.** Producto estimó que la mediana del p95 de 6 pares se movería unos 4 puntos de una medida a otra (`:7048`, HIPÓTESIS calculada). Se movió 7,6. La regla de 2 medidas hizo su trabajo: la medida 1 sola habría dado el arreglo por bueno (QA-137 §4.1).
+- **El «12 de 12» de la parte 1 no mide la mejora.**
+  - El 6 de 6 de cada medida dice que el ticker del HUD sigue por encima de la 1.3.1 en todos los pares.
+  - La bajada frente a la 1.4.0 sale de comparar con C6 y QA-132, que son de otros días. Las 2 medidas del arreglo quedan por debajo de las 2 de la 1.4.0, en la banda del p50 y en la media de todos los frames (QA-137 §4.2).
+  - Es coherente en las 4 medidas, y es lo que el código hace por construcción, pero no es una medida por pares. Por eso el CHANGELOG no lo presenta como mejora.
+
+### 6. La Obs. 1 de QA-137 (AC-65, 1,8 ms por encima de su cota)
+Se acepta la propuesta de QA: no lleva id mientras no se repita. Si se repite, se abre con su id como flaky de tiempo.
+
+### 7. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Sigue abierto. El #182 entra como mejora parcial (§2) | P2 | Lo primero de la versión siguiente a la 1.4.1 (excepción, §1) |
+
+## QA-141 (#185: O-321 y O-336): se acepta, y O-342
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-141.md` (#185, `a98ca2f`), en esta rama, y en la descripción del #185 que da el lead. Las letras son las de AC-290 (`:7103-7106`), la alarma (`:7239`), AD-32 (`:7273` y `:7347`) y la regla de P1 (`:5825`). El id sigue a O-341. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #185 se acepta para fusionarlo en `feat/release-1-4-1`. O-321 y O-336 quedan hechos.** QA-141 da 18 de 19 criterios, 0 en FALLA, el control de la 1.4.0 cae en los 3 tamaños, AD-32 y AC-76 no se rompen y la CI 49251556079 sale en verde a la primera.
+- **Lo que ve el jugador**, en la misma partida y con la premisa: de la 1.4.0 a D147, las placas ocultas pasan del 32,5 al 1,7 % en 1440×900, del 72,8 al 2,5 % en 390×844 y del 87,6 al 0 % en 844×390 (QA-141 §4).
+- **El criterio NO VERIFICADO no frena el #185** (§2).
+- **Se ratifican las decisiones de la letra,** también las 2 que QA señala (§1).
+- **QA141-1 y QA141-2 van a O-342** (P3, sin frenar). QA141-3 lo corrige producto en su letra (§3).
+- **El dato (ii) cierra una pregunta:** no se abre un tiempo mínimo en la regla (b) (§4).
+
+### 1. Las decisiones de la letra
+| Decisión (descripción del #185) | Producto | Por qué |
+|---|---|---|
+| **Las distancias de «oculta» se miden 150 ms después de ocultarse**, en el `MutationObserver`, y no en la lectura que la confirma | **Ratificada** | A los 150 ms ya ha pasado al menos 1 pasada de 10 Hz, así que la geometría está más cerca de la que usó el juego que en la lectura que pedía la letra, que puede llegar 200 a 400 ms tarde. El desvío que queda solo puede ir en 2 sentidos. Si un sitio parece caber cuando no cabía, da un rojo de más, y eso es del lado seguro. Si parece no caber cuando cabía, ese defecto (oculta teniendo sitio) lo caza (b1) lectura a lectura, y da 0 |
+| **Con movimiento reducido, la vuelta desde otro sitio tiene una cota de 200 ms** (`RETURN_ELSEWHERE_MS_REDUCED`) | **Ratificada, sin pedir que se ejercite en el #185** | Es la misma cuenta que da los 350 ms: la pasada de 10 Hz y 100 ms de margen, sin los 150 del fundido. La vuelta sin fundido pasa por la misma pasada que ya se mide con fundido (QA-141 §6), así que lo que queda sin ejercitar es solo la falta del fundido. Hacerlo no cambiaría la aceptación |
+| N1 a N3 son los niveles del cañón, y (b) corre al zoom por defecto | Ratificada | QA-141 §7.1: las 9 combinaciones cubren lo que pedía (a) |
+| Lo que llega «desde sin dibujar» no se juzga, y un vaivén «SIN DISTANCIAS» va al log y no hace caer el test | Ratificada | No es una decisión de D147. Lo de «SIN DISTANCIAS» es lo que dice la alarma: QA vuelve a producto. En el candidato no hay ninguno |
+| AD-32: de dónde viene la vuelta se lee con `is-hud` y con el sitio de los frames anteriores, y el punto 3 sigue la regla de cadencia de la vuelta | Ratificada | Que la placa se veía en otro sitio se observa en los frames anteriores. La regla de cadencia es la de O-280 y O-157 (b), sin cifras nuevas |
+| Los títulos de los 3 tests de AD-32 no cambian | Ratificada | Así no se rompen las referencias de QA. El criterio es el del texto, no el del título |
+
+### 2. La regla de P1 de `:5825`, NO VERIFICADA: no frena el #185
+- **Lo que vigila es el panel del objetivo, no la placa.** La regla acepta que la placa del objetivo se oculte porque su panel da el nombre y la vida (§11.6, «Casos límite»), y sube O-321 a P1 si falta ese panel. El #185 no toca el panel: su diff es la elección del sitio, las cajas, el runtime, los tests y la documentación (descripción del #185, «Qué cambia»). Lo único que hace con la placa del objetivo es ocultarla menos.
+- **No hace falta buscarlo antes de aceptar.** La regla sigue en pie para la regresión de la versión: si QA ve en cualquier corrida o captura de la 1.4.1 un objetivo seleccionado con la placa oculta y sin su panel, fuera de un modal, O-321 sube a P1 y frena.
+
+### 3. Los hallazgos
+**O-342 (QA141-1 y QA141-2): el arnés de AC-290 (b) y (c).**
+- **QA141-1 tiene razón:** un cambio sin justificar es un defecto de D147, forme o no un vaivén. La alarma se escribió para los vaivenes, y producto la dejó corta: la partida real no ve M6, y solo lo ve (a). El candidato da 0 cambios sin justificar en las 9 corridas de dev y en las de QA, así que endurecerlo no rompe nada hoy.
+- **QA141-2:** una captura que no enseña la placa del log no sirve para compararla con la lámina.
+- **No frena el #185:** (a) ve M6 con 54 rojos, y en cada tamaño hay al menos 1 captura que cumple.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-342** | **P3, 1.4.1 si llega, sin frenar** | dev, en un PR pequeño de tests. QA, con una lectura corta y M6. Si no ha entrado cuando el PR de la versión esté listo, pasa a la versión siguiente | (1) AC-290 (b) cae con cualquier cambio sin justificar de la línea de tiempo, forme o no un vaivén, y el log lo da con sus distancias. (2) M6 (el lado recalculado en cada pasada) hace caer (b) por aserción en la partida de 390×844. (3) Tras cada captura de (c), el spec vuelve a leer la placa: si su caja se ha movido > 4 px, descarta la captura y la repite, hasta 3 veces. (4) El candidato sigue dando 0 cambios sin justificar, y la CI sale en verde a la primera |
+
+**QA141-3: lo corrige producto en su letra, sin id ni código.** En (c) de AC-290 (`:7106`), «y a ≥ 16 px del HUD» pasa a decir: «y a ≥ 8 px del HUD, que es lo que deja la regla (a) a una placa que se queda en su costado; en cada tamaño, al menos 1 de las capturas, a ≥ 16 px». Lo de antes no distinguía entre entrar en el costado (≥ 16 px) y quedarse en él (≥ 8 px). Con el texto nuevo, el #185 cumple: el mínimo es 11 px, y en cada tamaño hay 1 captura a ≥ 39 px (QA-141 §5).
+
+### 4. El dato (ii): no se abre un tiempo mínimo
+`:7263` dejaba esta decisión para cuando estuvieran las cifras.
+
+| Tamaño | D147, estados visibles < 0,5 s (QA local / CI) | La 1.4.0, en la misma partida (control) |
+|---|---|---|
+| 1440×900 | 3 de 30 / 2 de 8 | **9 de 27** |
+| 390×844 | 5 de 27 / 5 de 31 | 1 de 11 |
+| 844×390 | 1 de 7 / 0 de 4 | 0 de 4 |
+
+- **No se abre.** D147 tiene, en proporción, menos estancias cortas que la 1.4.0 en 1440×900 (10 % frente a 33 %), y en total son pocas: de 0 a 5 por tamaño en 110 s. En 390×844 son más que en el control, pero el control casi no enseña la placa en esa partida (11 estados visibles frente a 27-31). Un tiempo mínimo dejaría la placa más tiempo oculta o fuera de su sitio, a cambio de quitar unos pocos destellos.
+- **La nota de 8 frente a Seafight** que da QA en HUD y placas (QA-141, «Frente a Seafight») ya cuenta con esos destellos.
+
+### 5. Antes de fusionar, y el CHANGELOG
+- **La base:** la CI del #185 probó la fusión con `2c961e9` (QA-141 §1). **Si el #182 entra antes, la CI del #185 sobre la base nueva tiene que salir en verde antes de fusionar,** porque los 2 tocan el HUD: el #182 deja de montar los botones táctiles en escritorio, y D147 lee los bloques. Si el #185 entra antes, la misma condición la lleva el #182 (condición 2 de su sección, `:7471`).
+- **Entra en el CHANGELOG de la 1.4.1** la línea de `:7108`, que sustituye a la de O-321 en «Límites conocidos».
+- **El dato de AC-128 (d) «por anotación» en el `mac=gpu`** (QA-141 §7) no es del #185. Lo lee la salvaguarda en el run de (d) de la versión, con O-337 ya fusionado.
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | Hecho: QA-141, con (c) corregida (§3) | P2 | El #185 se fusiona en `feat/release-1-4-1` |
+| **O-336** | Hecho: QA-141 | P3 | El #185 |
+| **O-342** | El arnés de AC-290 (b) y (c): cambios sin justificar y capturas al día (QA141-1 y QA141-2) | P3 | 1.4.1 si llega, sin frenar |
+
+## El PR de la versión 1.4.1: la lista C
+*Lo decide producto el 2026-12-14, a pregunta del lead. Sigue a «El PR de la versión 1.4.0: la lista C en una sola tabla» (`:6304-6364`), quitando lo que solo tenía sentido con una migración o un cambio de formato de la fila. El estado de los PR (el #186 con la CI en marcha, el #182 fusionado en `6aa9309`, el #184 con QA en `af455dc`) es dato del lead. Lo de los textos públicos está leído en esta rama: `README.md:25`, `ROADMAP.md:5` y `docs/GUIA-DEL-JUGADOR.md:5`. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **9 pasos, como la 1.4.0, con 2 cabezas (H1 y H2),** porque la lista de los `@gpu` NO VERIFICADOS del CHANGELOG sale de la CI del propio PR (§1 y §2).
+- **El ensayo de la vuelta atrás en staging no hace falta, porque la 1.4.1 no cambia la fila ni migra nada.** C1 lo comprueba con un diff, y si el diff no sale como se espera, el ensayo vuelve. **La soak sí hace falta:** D147 y el #182 cambian código que corre en cada frame y a 10 Hz (C3).
+- **Los 3 textos públicos pasan a la 1.4.1.** El README y la hoja de ruta cambian 1 frase, y la guía, solo su línea de versión (§4).
+- **La vuelta atrás es a la 1.4.0** (`v1.4.0`, `2c24139`), sin riesgo para la fila (C9).
+
+### 1. Antes de abrir el PR
+- **Fusionados en `feat/release-1-4-1`:** el #186 (el #185 rebasado, con su CI completa en verde, `:4760`) y el #184, con su QA y su aceptación.
+- **O-342 entra si llega, sin frenar.** Si no ha llegado cuando lo demás esté listo, el PR se abre sin él, y O-342 pasa a la versión siguiente.
+- **O-340 pasa a la versión siguiente,** como dice su letra (`:7331`): va en el próximo PR que toque `scripts/ci/`, y en la 1.4.1 ya no queda ninguno.
+- **Los commits de docs** (las aceptaciones y QA-REPORT) van en la rama antes del commit de versión, para que la versión lleve su aceptación.
+
+### 2. Las 2 cabezas
+Son las de `:6313-6320`, sin cambios:
+- **H1** es el commit de versión, con los huecos `[[…]]` del CHANGELOG sin rellenar.
+- **H2** es H1 con los huecos rellenos con el primer run completo de H1, salga lo que salga. H2 solo cambia archivos `.md` (`git diff --name-only H1 H2`), y su CI sale en verde a la primera.
+- **Un rojo de verdad cuenta, salga en H1 o en H2.**
+- **En `main` no llega ningún hueco:** `grep -c '\[\[' CHANGELOG.md` da 0 en H2.
+
+### 3. La tabla
+
+| # | Qué, y con qué se da por hecho | Quién | Después de |
+|---|---|---|---|
+| **C1** | **H1:** `package.json` y el lock en 1.4.1, el CHANGELOG `[1.4.1]` con sus huecos (producto revisa el borrador) y los 3 textos públicos de §4. **El texto del PR lleva 4 cosas:** (1) **Los interruptores de `server/features.ts`:** no hay ninguno nuevo, y la 1.4.1 sale visible con los valores por defecto: O-321, O-332, O-329 y O-339. (2) **Lo que el jugador no ve, cada id con su motivo** (`:6977` y `:7334`). Por operación, O-326. Por ser pruebas y CI, O-281, O-306 (a) y (c), O-328, O-331, O-334, O-335, O-337, O-338, O-341 y O-342 si entra. Por ser documentación interna, O-336. Por rendimiento interno sin cambio visible, el #182 (O-333 parcial, `:7473`). **El lead lo comprueba con `git log --first-parent v1.4.0..H1`:** cada PR fusionado está en esta lista o en el CHANGELOG. Si aparece cualquier otra cosa, es una excepción nueva y va a Jonattan. (3) **Sin cambio de formato ni migración:** `git diff --stat v1.4.0 H1 -- server/progress.ts` sale vacío, y `/healthz` de staging da `schemaVersion: 1` y `migrationsApplied: []`, como prod (`:6864`). Si no sale así, vuelve a producto, y el ensayo de la vuelta atrás vuelve a la lista. (4) **El A/B de (b) frente a la 1.4.0 y frente a `v1.3.1`** (C2). **H2:** los huecos, con el primer run completo de H1 | lead; producto revisa el CHANGELOG y el texto de H2 | §1 |
+| **C2** | **La CI de cada cabeza, con la etiqueta de staging** (y con ella, `mac=gpu`). (1) `verify` y el e2e en verde a la primera. Aquí no vale la regla del rojo ajeno, porque el PR cambia todo el código (`:4904`). (2) **Las duraciones:** QA compara la de cada test con su tope, y si alguno pasa del 75 %, vuelve a producto antes de aceptar la CI (`:6218`). Mira sobre todo las partidas de AC-290 (b), que van en ≤ 50 % de su tope. (3) **(e1) en verde.** Un rojo se lee con `:4861-4867`. (4) **(b), solo como dato,** frente a la 1.4.0 y también frente a `v1.3.1` (punto 4 de O-333, `:7481`), por la vía que ya admite el job (`BASELINE`). Si esa vía comparte la entrada con la referencia de (d), ese dispatch no cuenta para la salvaguarda. Los 2 A/B van al texto del PR. (5) **(c), (d) y (e3): en verde, o NO VERIFICADO y declarado.** En (d), la salvaguarda compara con `docs/game/qa/gpu-report-1.4.0.json` y relanza 1 vez en otro runner (O-306 a). Lo que lo repita vuelve a producto con los 2 runs antes del botón: se esperan D25 y AC-128 (d) (`:7413` y QA-141 §7). Un rojo que no depende del ritmo de frames es un rojo de verdad (`:4510`; desde O-281 y O-338, lo marca `FRAME_FREE_FAIL`). Un `timedOut` se lee con `:5967-5976` | QA; lead | C1 |
+| **C3** | **La regresión del candidato,** sobre H1. (1) **`test:perf`** con los mismos presupuestos que la 1.4.0: AC-83 a AC-89, y AC-281 (a) y (b). Es la primera vez que corren juntos D147 y el #182. (2) **La soak de 10 min** (`npm run test:soak`), con poderes, como en la 1.4.0, y sin fugas de memoria, DOM, escuchas, geometrías ni commits. (3) **`qa:capture`:** (i) las láminas nuevas de la 1.4.1, D147 en los 3 tamaños, D148 (PT-14), D149 (la tarjeta «Mejora») y D150 (la portada al fondo en 390×844); (ii) la escena de la mezcla con las 6 placas en `below` (AC-277, `:7111`); (iii) AC-72, AC-115 y AC-165, cada una por su nombre, con un Python que tenga `numpy` (`REJILLA_PYTHON`, QA-141 §2). (4) **La regla de P1 de `:5825`, buscada:** al menos 1 recorrido con un objetivo seleccionado que pasa junto al HUD, en 390×844 por la zona de los botones (donde D147 todavía oculta) y en 1440×900 junto a la barra. Con la placa oculta, el panel del objetivo se ve. Si en algún momento no se ve, fuera de un modal, O-321 sube a P1 y frena. Es lo que QA-141 dejó NO VERIFICABLE. (5) **`ci.yml` sin ningún `continue-on-error`,** con el comando y su salida (`:6294`). (6) **AC-142 no se corre si `git diff --stat v1.4.0 H1 -- src/game server` solo da 2 cosas:** O-326 (`server/persistence.ts` y `/healthz`) y los escenarios del e2e que toca el #184 (`server/scenarios.ts` y su test). Los escenarios solo se aplican con el modo invitado (`server/bootstrap.ts:37`, según `server/__tests__/i2-switch.test.ts:186`), y `e2e/stress/` no los carga (`grep scenario` da 0). La 1.4.1 no toca la simulación ni el bucle del servidor. Si el diff da cualquier otra cosa, se corren la oficial y su control, con la regla de `:4211-4217` | QA | C1 (H1) |
+| **C4** | **El informe de (d) del primer run completo de H1,** en `docs/game/qa/gpu-report-1.4.1.json` (O-306 b). Es la referencia de la versión siguiente | QA | C2 de H1 |
+| **C5** | **Staging sirve el candidato:** `/healthz` de staging da el SHA de H2, y `entry-staging` (e3) acabó. Sin el ensayo de AC-285 (§5) | QA; lead | C2 de H2 |
+| **C6** | **El QA-REPORT de la versión y la aceptación de producto.** (1) **Una fila por cada id de la 1.4.1,** con el informe que lo aprobó y su aceptación: O-326 (QA-133), O-331 y O-281 (QA-135), O-332 y O-329 (QA-136), O-306 (a) y (c), O-328, O-334 y O-335 (QA-138), O-339 (QA-139), O-337, O-338 y O-341 (QA-140), O-321 y O-336 (QA-141), el #182 (QA-137, mejora parcial) y O-342 si entra. (2) **Las sha256 de las láminas nuevas** (D147 ×4, D148, D149 y D150) frente a las que dan sus specs, como AC-192 (f). (3) C2 a C5, con su evidencia | QA; producto | C2 a C5 |
+| **C7** | **`/healthz` de prod da `v1.4.0`** (`2c24139`), o un commit que lo contiene: es lo que hay en prod y adonde se vuelve. El lead lo lee justo antes de pedir el botón | lead | C6 |
+| **C8** | **Lo que lee Jonattan, en un solo mensaje** (§6) | lead | C7 |
+| **C9** | **[J] El botón de prod.** **Antes:** «Rebase and merge» da SHA nuevos en `main`, así que el lead comprueba que el árbol de la punta de `main` es el de H2 (`git rev-parse <punta>^{tree} H2^{tree}`, `:6852`). **La vuelta atrás es a la 1.4.0,** sin riesgo para la fila: la 1.4.1 la lee y la escribe igual (C1, punto 3), así que la 1.4.0 lee lo que escriba la 1.4.1. **Después:** el job acaba en verde, con el tag `v1.4.1` y la release; el lead lee en `/healthz` de prod el commit desplegado; y Jonattan entra con su cuenta y ve su partida como antes, recomendado y no puerta. Nadie más entra en prod ni lee su BD | Jonattan; lead | C8 |
+
+### 4. Los textos públicos
+Pasan a la 1.4.1 en H1. Las frases de abajo son las de producto, y se ajustan a la letra del CHANGELOG `[1.4.1]` cuando producto lo revise.
+- **`README.md:25`:** «**Versión actual: 1.4.1.** Arregla la 1.4.0: la etiqueta de un barco ya no se esconde cuando los botones tapan su sitio, y en el móvil el botón Zarpar ya no tapa el final de la portada. La 1.4.0 trajo los pertrechos: 2 poderes de 15 s y 2 municiones especiales que se compran en el puerto. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md)». *Ajustada el 2026-12-14 a la letra del CHANGELOG `[1.4.1]`.*
+- **`ROADMAP.md`** (*ajustada el 2026-12-14 a la letra del CHANGELOG `[1.4.1]`*):
+  - **`:5`:** «La versión que se juega hoy es la **1.4.1**, que arregla la 1.4.0: la etiqueta de un barco ya no se esconde cuando los botones tapan su sitio, y en el móvil el botón Zarpar ya no tapa el final de la portada». El resto de la frase, desde «Trae los pertrechos…», pasa a «La 1.4.0 trajo los pertrechos…», con el verbo en pasado.
+  - **`:12`, «Ahora»:** la línea «Que la etiqueta de un barco no desaparezca junto a los botones» se quita, porque la 1.4.1 la cumple. En su lugar va: «**Encontrar por qué la 1.4 le da más trabajo al navegador.** En el equipo con tarjeta AMD en el que lo medimos, las imágenes más costosas le cuestan un 6,5 % más que en la 1.3.1. A 60 imágenes por segundo no se nota, pero queremos saber de dónde sale». Es O-333, lo primero de la versión siguiente (`:7479`).
+  - **`:3`:** la fecha de «Última actualización» pasa a la del commit de versión.
+- **`docs/GUIA-DEL-JUGADOR.md:5`:** «Esta guía es de la versión 1.4.1». **Solo cambia esa línea,** porque la guía no describe nada de lo que cambia la 1.4.1. Antes de cambiarla, el lead lo comprueba con `grep` en la guía: no cita el texto de PT-14 (O-332) ni el de la tarjeta «Mejora» (O-329). Si cita alguno, se corrige con el texto nuevo, en el mismo commit.
+- **Si el CHANGELOG nombra otro cambio visible** (los textos de O-332 y O-329), el README y la hoja de ruta no lo suman: hablan de lo que el jugador nota, y el detalle está en el CHANGELOG.
+
+### 5. Lo que no se hace, y por qué
+
+| Paso de la 1.4.0 | En la 1.4.1 | Por qué |
+|---|---|---|
+| El ensayo de AC-285 (el puente, la 1.4, el puente y la 1.4) | **No se hace** | Probaba que la versión anterior lee la fila nueva. La 1.4.1 no cambia la fila ni migra, y C1 (3) lo comprueba. Si no sale como se espera, el ensayo vuelve |
+| La puerta del puente en prod (AC-284 e) | No aplica | No hay formato nuevo |
+| AC-142, la oficial de estrés | **Solo si el diff de C3 (6) toca algo más que O-326** | Mide el servidor bajo carga, y la 1.4.1 no cambia la simulación ni el bucle |
+| El A/B de (b) en la GPU AMD de QA (el C6 de la 1.4.0) | **No se pide** | QA-137 ya midió el arreglo frente a `v1.3.1` en la AMD (dos veces, 12 pares). O-333 sigue en la versión siguiente con su método (`:7479`) |
+| La copia de la BD de prod | No se hace | Por decisión de Jonattan (`:6128`), y la 1.4.1 no toca la fila |
+
+### 6. Lo que lee Jonattan antes del botón (C8)
+En un solo mensaje del lead, sin preguntas:
+1. **Qué cambia, para el jugador:** las líneas visibles del CHANGELOG `[1.4.1]` (O-321, O-332, O-329 y O-339).
+2. **Qué cambia por dentro:** la línea de O-326 de `:6976`, y que el resto son pruebas, CI, documentación y el #182 (lista de C1).
+3. **O-333:** las 2 líneas de `:7486`.
+4. **Lo que salga de la salvaguarda de (d):** los tests que repitan NO VERIFICADO al relanzar, con su nombre (C2, punto 5).
+5. **El riesgo y la vuelta atrás:** la 1.4.1 no cambia la fila ni migra, así que volver a la 1.4.0 (`v1.4.0`) no pierde nada. Lo que más toca es la colocación de todas las placas (D147), y AD-32 y AC-76 están verificados (QA-141).
+
+## QA-140 (#184: O-337, O-338 y O-341): se acepta
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-140.md` (#184, `af455dc`), en esta rama, y en el dato de `dev-e2e` que da el lead (`GameCanvas.tsx:17`), que producto no ha leído. Va al final del archivo, sin notas en otras líneas.*
+
+- **El #184 se acepta para fusionarlo en `feat/release-1-4-1`. O-337, O-338 y O-341 quedan hechos, y QA140-1 y QA140-2 quedan cerrados.** QA-140 da 20 de 20 en `af455dc`. Los 5 pasos de `:7421` están en el código, y los 4 mutantes caen cada uno en su test (MA, MB, MC y MD; QA-140 §8). A 700 ms por frame, la familia queda NO VERIFICADA, y E2 e I2 dan rojo (QA-140 §4). La CI 49266536031 sale en verde a la primera, sobre la fusión con `6aa9309`.
+- **El paso 1 se sostiene:** según `dev-e2e`, el único umbral de tiempo del código es el doble clic sobre un barco del lienzo, a 350 ms, y no actúa en estas rondas. Con eso, la lectura del AC de producto (las condiciones marcadas no dependen del Δ) queda respaldada por el código.
+- **El orden de fusión, como propone el lead:** el #184 y el #186 no comparten ningún archivo, así que se fusiona primero el que esté listo, sin relanzar la CI del otro. Una fusión limpia basta (`:4760`), y la CI completa del PR de la versión corre todo junto (C2).
+- **Corrección de producto a C3 (6) de la lista C, en esa misma sección, que aún no tiene commit:** el #184 toca `server/scenarios.ts`, que no cambia la simulación de prod. El diff que decide si se corre AC-142 lo admite ahora, con su porqué.
+
+## QA142-2: 2 placas visibles se solapan (AC-76) en el código de la 1.4.1. O-343, P1 provisional
+*Lo decide producto el 2026-12-14, a pregunta del lead, antes de conocer la causa. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-142.md` §5 (QA142-2) y §4 (QA142-1), en esta rama; en la letra de AC-76 (`:1137`), en ART-DIRECTION §11.2 (`:947`) y AD-11 (`:1844`), y en la regla del #185 (`:6918`). La causa la busca `dev-hud`, sin tocar código. El id sigue a O-342. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **QA142-2 es O-343, P1 provisional: frena el PR de la versión** hasta que llegue el control con la 1.4.0. Con el control, la severidad se decide sola, por la tabla de §2.
+- **AC-76 no tiene umbral de duración:** el solape es 0 en cualquier captura y en cualquier lectura (§1).
+- **O-343 se cierra con N = 5:** 5 corridas locales seguidas sin solapes, con un control en la misma sesión que reproduzca el defecto, y un unitario con la geometría de QA-142 (§3).
+- **O-342 no frena la versión:** sigue en paralelo, y si no está aceptado cuando lo esté O-343, sale de la 1.4.1 (§4).
+
+### 1. La letra: ningún umbral de duración
+- **AC-76** (`:1137`): «Dados dos barcos separados por al menos el umbral que defina `game-ux`, cuando se captura, entonces sus etiquetas de nombre y vida no se solapan. Verificación: captura».
+- **El umbral que define `game-ux` es de distancia, no de tiempo** (ART-DIRECTION §11.2, `:947`): «con los centros de dos barcos separados ≥ 26 m (escritorio, 1,0×) […] ambas placas se ven completas y sin solape. **Por debajo, el área de solape sigue siendo 0,** aunque una se desplace o se compacte». La distancia entre los barcos no excusa nada: por debajo de 26 m tampoco puede haber solape.
+- **AD-11** (`:1844`) pide un área de solape de 0 px² en cada captura, y **AC-290 (b4)** (`:7105`) pide 0 solapes entre placas visibles en cada lectura.
+- **Ninguna de las 4 da una tolerancia en ms ni en px².** Que el solape de QA-142 dure 2 lecturas (≥ 200 ms) no cambia nada. Bastaría con 1 lectura, porque una captura cae en cualquier frame.
+
+### 2. La severidad: P1 hasta el control, y después la tabla
+**Hoy, P1:** AC-76 está en prod, y `:6918` dice que, si el PR de D147 rompía AD-32 o AC-76, no se fusionaba: «Sería una regresión, no un matiz de un P2». El #185 ya está fusionado, así que la regla se aplica ahora al PR de la versión. El mecanismo que describe QA-142 pasa por una placa en un costado, y en la 1.4.0 no hay placas en los costados (HIPÓTESIS de producto: es de D147). Lo confirma o lo descarta el control.
+
+**El control de `dev-hud`:** el código de placas de la 1.4.0 (el control de (b) de AC-290, `ctl185.sh`, QA-141 §3) con el spec de hoy, 5 corridas de 1440×900 en local, en la misma sesión que 5 del código de la release.
+
+| Código de la release (5 corridas) | Control de la 1.4.0 (5 corridas) | Qué es | Severidad y qué pasa |
+|---|---|---|---|
+| ≥ 1 con solape | ≥ 1 con solape | Ya estaba en prod. (b4) lo ve ahora porque es una medida nueva | **P2, versión siguiente, sin frenar la 1.4.1.** No va al CHANGELOG, porque el jugador ya lo tenía. Si sale en la CI del PR de la versión, es un rojo de la versión y vuelve a producto (C2: allí no vale el rojo ajeno) |
+| ≥ 1 con solape | 0 | Una regresión de D147 | **Se queda en P1: la 1.4.1 espera el arreglo,** con el cierre de §3. **Si `dev-hud` estima que el arreglo es más que un cambio en el declutter** (más de medio día, o si toca la elección del sitio de §11.6), vuelve a producto con la causa y el coste **antes de empezarlo**. Producto decide entonces entre esperar o publicar con el límite en el CHANGELOG, y Jonattan lo lee antes del botón |
+| 0 | — | No se reproduce ese día | Las 5 corridas no dicen nada. Se repiten otro día, y si siguen en 0, vuelve a producto con las 2 tandas |
+
+- **Por qué no se publica ya con el límite:** con lo que se sabe hoy, sería publicar a sabiendas una regresión de un AC que está en prod, y `:6918` lo descarta. **Por qué no se quita D147:** sin D147, la placa vuelve a ocultarse en el 32-88 % de las lecturas junto al HUD (QA-141 §4), y eso es mucho peor para el jugador que 2 placas montadas 3-5 px durante 0,2-0,4 s. Por eso, si el arreglo sale caro, la alternativa que se pondera es el límite, no quitar D147.
+
+### 3. O-343 y su cierre
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-343** · 2 placas visibles se solapan cuando una placa de costado baja con su casco hacia la placa de abajo de otro barco (QA142-2) | **P1 provisional, 1.4.1** (§2) | `dev-hud`: la causa con sus 5 porqués, el control de §2 y el arreglo con su coste. QA, en local | (1) **Un unitario del declutter con la geometría de QA-142** (ship-5 y ship-6, de `lecturas.json`: la placa de costado entrando y el casco bajando en y 713, 727, 743 y 760) da 0 px² de solape en cada pasada y en cada frame entre 2 pasadas, y **cae con el código de hoy**, que es su control. (2) **N = 5:** 5 corridas locales seguidas de `plate-sides.spec.ts` en 1440×900 dan (b4) = 0, con el resto de AC-290 (b) en verde. **En la misma sesión**, el código de hoy da ≥ 1 solape en ≤ 5 corridas. Si da 0, las condiciones no reproducen el defecto, la tanda no vale y se repite otro día. (3) 390×844 y 844×390, 1 corrida cada uno, con (b4) = 0. (4) AD-32 y AC-277 no cambian, y `test:perf` sale con los mismos presupuestos. (5) La CI sale en verde a la primera |
+
+- **Por qué N = 5:** hoy, sin arreglo, el solape sale en las 3 corridas de QA de 1440×900. Si la probabilidad por corrida es de al menos 0,5, que 5 corridas den 0 sin que el defecto esté arreglado tiene una probabilidad ≤ 0,5⁵ ≈ 3 % (HIPÓTESIS calculada: QA-141 y las CI dieron 0, así que la probabilidad depende del día). Por eso el control en la misma sesión es obligatorio: sin él, 5 ceros podrían ser solo un día en el que el defecto no sale.
+- **El unitario es lo que da la causa por cerrada, y las 5 corridas lo que confirma el arreglo en la partida.** Un arreglo que solo baja la frecuencia no cierra O-343.
+
+### 4. O-342, QA142-1 y QA142-3
+- **O-342 sigue en paralelo, sin frenar.** El #188 no se fusiona con QA142-1 abierto: ese falso positivo pondría un rojo intermitente en la CI de la versión. Se aplica el criterio que propone QA (QA-142 §4): cuando `alarm()` descarta una ocultación de < 200 ms entre 2 sitios, la regla 1 de la salida se juzga con las distancias de la ocultación y la regla 2 de la entrada, con las del cambio siguiente. Va con un unitario con los números de ship-4, y M6 sigue cayendo. **QA142-3** (la línea «N capturas válidas de 2») va en el mismo commit.
+- **Si O-342 no está aceptado cuando lo estén O-343 y lo demás de la lista C, sale de la 1.4.1** y pasa a la versión siguiente. No se espera por él.
+- **Si el arreglo de O-343 y el #188 tocan el mismo spec,** se fusiona primero el que esté listo, y el otro se rebasa con la CI completa (`:4760`).
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-343** | 2 placas visibles se solapan en 1440×900 (QA142-2) | P1 provisional (§2) | 1.4.1: frena el PR de la versión hasta el control |
+| **O-342** | El arnés de AC-290 (b) y (c), con QA142-1 y QA142-3 | P3 | 1.4.1 si llega, sin frenar; si no, la versión siguiente |
+
+## O-343: el caso mixto y cómo se confirma la hipótesis de `dev-hud` (fijado antes de medir)
+*Lo decide producto el 2026-12-14, con el dato parcial de `dev-hud` que da el lead: una HIPÓTESIS sacada del código, sin medir, que producto no ha leído (`overlays.ts:429`, `:723-730` y `:774-800`). Precisa §2 y §3 de «QA142-2…» (la sección anterior). Va al final del archivo, sin notas en otras líneas.*
+
+**La hipótesis de `dev-hud`:** el declutter separa las placas a ≥ 2 px en cada pasada de 10 Hz, y entre 2 pasadas `position()` mueve cada placa con su casco sin compararla con las demás. Con una velocidad relativa de v px/s, el solape empieza 2/v s después de la pasada y crece hasta unos v · 0,1 − 2 px. **Explica también que dure ≥ 2 lecturas** (HIPÓTESIS de producto, de la misma cuenta): cada pasada deshace el solape, pero a 80 px/s vuelve a solaparse unos 25 ms después. Mientras los 2 barcos se acercan, casi todos los frames entre 2 pasadas salen solapados, así que 2 lecturas seguidas caen en ellos.
+
+**Cómo se confirma, en el mismo trabajo de `dev-hud`:** en las corridas del control de §2, el log da por cada solape la hora desde la última pasada en que empieza, su tamaño en px y la velocidad relativa de las 2 placas. **Queda confirmada si cada solape empieza a ≤ 2/v + 1 frame de una pasada y desaparece en la siguiente.** Si algún solape sobrevive a una pasada entera sin deshacerse, la hipótesis no basta, y vuelve a producto con ese caso.
+
+**El caso mixto,** cuando el solape sale con el código de la release y también con el de la 1.4.0. Se fija ahora para no decidirlo viendo las cifras:
+- **Es la fila 1 de la tabla de §2: P2, versión siguiente, sin frenar la 1.4.1.** Vale aunque D147 lo haga más frecuente, siempre que el control dé ≥ 1 corrida con un solape de ≥ 2 lecturas seguidas, como el que vio QA. El mecanismo ya está en prod, D147 no lo crea, y el arreglo será el mismo para los 2 códigos.
+- **El CHANGELOG lleva una línea solo si la release da más corridas con solape que el control** en las 5 + 5. La línea: «A veces, cuando un barco pasa junto a otro, sus 2 etiquetas se montan unos píxeles durante menos de medio segundo. Se arreglará en una próxima versión». Con las mismas corridas o menos, no hay línea, porque el jugador ya lo tenía.
+- **AC-76 vuelve a `game-ux` en la versión siguiente.** Si el mecanismo está en la 1.4.0, el 0 de §11.2 nunca se cumplió con placas que se acercan, y la regla necesita un diseño. Puede ser un margen que la pasada calcule con lo que se moverán las placas hasta la siguiente, o un tope de px y ms aceptado por producto. Lo elige `game-ux` con su coste, y producto cierra la cota. No entra en la 1.4.1: un cambio en el declutter toca todas las placas (AD-11, AD-32, AC-76 y AC-290), y no se mete al final de la versión.
+
+## O-343 baja a P2: el mecanismo ya está en la 1.4.0, y la 1.4.1 no espera
+*Lo decide producto el 2026-12-14, a pregunta del lead, antes de que acabe el 5 + 5. Las pruebas son de 3 tipos:*
+- *lo que el lead comprobó: `src/client/overlays.ts` y `art.ts` son idénticos entre `v1.4.0` y `9045e9e`, según `git diff --quiet`;*
+- *lo que el lead leyó: `overlays.ts:281-282`, `:494` y `:608` de `v1.4.0`;*
+- *lo que da `dev-hud` y producto no ha visto correr: el unitario `plate-drift.test.ts`, sin commit, y `runtime.ts:1504-1506`.*
+
+*Sustituye a la tabla de §2 de «QA142-2…» y precisa «O-343: el caso mixto…». Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **(i) O-343 baja ya a P2, para la versión siguiente, y deja de frenar el PR de la versión.** No se espera al 5 + 5, que ahora solo decide la línea del CHANGELOG.
+- **(ii) Se acepta el criterio de `dev-hud`:** g/v, con g el hueco que dejó la pasada.
+- **(iii) El cierre de la versión siguiente mide (b4) en cada frame,** con el unitario como prueba de la causa.
+
+### 1. Por qué basta sin el 5 + 5
+- **La tabla de §2 buscaba saber si el defecto ya estaba en prod,** y lo hacía con corridas e2e porque no había otra cosa. Ahora la pregunta tiene una respuesta más directa:
+  - el declutter de la 1.4.0 es el mismo código que el de antes de D147 (comprobado por el lead);
+  - el mecanismo se sigue leyendo en él: una pasada a 10 Hz con el hueco del instante, y `position()` en cada frame sin comparar placas;
+  - el unitario de `dev-hud` reproduce el solape sin D147, con 2 placas abajo, lejos del HUD, que se acercan a 78 px/s. Da los mismos 5 frames con el código de la 1.4.0 y con el de hoy.
+- **El 5 + 5 no podía contestarlo mejor.** Con lecturas a 5 Hz, el solape sale por suerte: `dev-hud` lo vio en 0 de 4 corridas y QA, en 3 de 3. Un control con 0 solapes no habría probado que la 1.4.0 no lo tiene.
+- **No es elegir el instrumento después de ver las cifras.** La pregunta es la misma, y el instrumento nuevo es determinista y lee el código de la 1.4.0. Lo único que está sin verificar es el unitario. Por eso **QA lo corre en C3 de la lista C,** con el `overlays.ts` de `v1.4.0` y con el de la release. Tiene que dar rojo en los 2 en el caso sin D147, y verde con el juego quieto. Si no sale así, O-343 vuelve a P1 y a producto antes del botón.
+- **D147 no crea el defecto, pero lo hace más visible:** con D147 se ven más placas junto al HUD, que en la 1.4.0 estaban ocultas. Lo que eso supone para el jugador lo decide la línea del CHANGELOG (abajo).
+
+### 2. Lo que queda de la 1.4.1
+- **La línea del CHANGELOG** sigue con la regla fijada antes de medir: va solo si la release da más corridas con solape que el control en el 5 + 5. El texto es el de «O-343: el caso mixto…».
+- **Si (b4) da rojo en la CI del PR de la versión,** QA mira el log. Si el solape tiene la firma de O-343 (criterio de §3, en el log o en la traza), es este P2 ya conocido: se relanza ese job 1 vez, y si lo repite, vuelve a producto antes del botón. Cualquier otro solape es un rojo de verdad. No es la regla del rojo ajeno: es un defecto con causa conocida, que ya está en prod y que (b4) mide con más rigor que la letra de AC-76 (§4).
+
+### 3. (ii) El criterio de la firma, con g
+**Se acepta el de `dev-hud`, y corrige mi «2/v»:** la pasada deja ≥ 2 px, no exactamente 2. La traza da 4 y 5 px, y el solape empieza a los 66,7 y los 83 ms. **Un solape tiene la firma de O-343 si empieza a ≤ g/v + 1 frame de una pasada, con g el hueco que dejó esa pasada y v la velocidad relativa de las 2 placas, y desaparece en la pasada siguiente.** La build de diagnóstico registra g. Que dure ≥ 2 lecturas no contradice la firma: cada pasada sube la placa un paso, y al final de cada paso queda una ventana de menos de 1 pasada. Las lecturas de 200 ms pueden caer en 2 ventanas seguidas.
+
+### 4. (iii) El cierre en la versión siguiente
+- **AC-76 vuelve a `game-ux`,** como fijó «O-343: el caso mixto…». **La letra de hoy es más laxa que (b4):** AC-76 se verifica con una «captura» (`:1137`), y la captura congela la simulación sin la deriva entre 2 pasadas (`runtime.ts:1504-1506`, dato de `dev-hud`). AC-290 (b4) mide la partida en marcha. La letra nueva dirá si la deriva entre pasadas tiene que ser 0 o tiene un tope en px y ms.
+- **El arreglo que propone `dev-hud`** (la pasada barre la caja con la velocidad relativa por el intervalo hasta la siguiente, acotado a 100-250 ms, y v = 0 con el juego quieto) es una de las 2 opciones que ya nombraba esa sección. Lo valora `game-ux` con su coste.
+  - **Su riesgo es AD-32:** la vuelta desde la barra de acciones salió en 345 ms con una cota de 350 (QA-141 §6).
+  - **Y puede dejar algún paso o alguna placa más sin dibujar en (b).** El cierre tiene que dar (b1) y (b2) dentro de sus cotas y AD-32 en verde.
+- **El cierre mide (b4) en cada frame** (`requestAnimationFrame`), no a 5 Hz. Lleva además el unitario `plate-drift.test.ts`, con commit: en rojo con el código de hoy y en verde con el arreglo. Medido en cada frame, el control sin arreglo debería ver el solape en casi todas las corridas en las que se acercan 2 placas, y el N de corridas deja de depender de la suerte. **El N y la cota los fija producto cuando `game-ux` elija el diseño,** antes de medir.
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-343** | 2 placas visibles se solapan entre 2 pasadas del declutter cuando se acercan. Ya estaba en la 1.4.0; con D147 se ve más | **P2** (antes, P1 provisional) | Versión siguiente: primero `game-ux` (AC-76), después dev. En la 1.4.1, solo el unitario en C3 y, si toca, la línea del CHANGELOG |
+
+## QA-143 (el 5 + 5 de O-343): el CHANGELOG de la 1.4.1 no lleva la línea
+*Lo decide producto el 2026-12-14, a pregunta del lead, con `docs/game/qa/QA-REPORT-2026-12-14-143.md`, en esta rama. Va al final del archivo, sin notas en otras líneas.*
+
+- **Se aplica la regla tal como se fijó antes de medir** («O-343: el caso mixto…»: la línea solo va si la release da más corridas con solape que el control). **La release da 0 de 5 y la 1.4.0, 1 de 5** (A-2: ship-5 y ship-6, 14 px² en 1 lectura). **Así que no hay línea.** No se reabre la regla con el dato de QA-142 ni con el matiz de QA-143. Lo que D147 hace con este defecto (el encuentro pasa en todas las corridas, y cuando solapa mide más: 216-380 px² frente a 14) es un dato para el diseño de AC-76 en la versión siguiente, no para el CHANGELOG de esta.
+- **A-2 confirma en el e2e lo que ya decían la identidad del código y el unitario:** el solape ya estaba en la 1.4.0. O-343 sigue en P2 para la versión siguiente, y en la 1.4.1 queda pendiente su unitario en C3.
+- **Para el diseño de AC-76:** `game-ux` y dev parten de las 2 cifras. Hay más ocasiones con D147 (17-21 lecturas a 0-4 px en cada corrida), y el solape es mayor cuando se da (QA-142 y QA-143). El cierre medido en cada frame (§4 de «O-343 baja a P2…») tiene que cubrir ese encuentro.

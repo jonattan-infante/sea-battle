@@ -1,0 +1,47 @@
+{
+ "fuente": "scripts/ux/tienda-tactil/lamina.py",
+ "base": {
+  "D142-tienda-pertrechos.png": "bcbe2410ceadbc06561d8a4a9ab827fd423a0bbc4fb5e4d8cf7de364541d3286"
+ },
+ "capturas": {
+  "dirigida-mobile-1.png": "1fdce11a4545b7bac8fbc23347e6841011baa455f125b0eb7f4d1a8e2a99c02c",
+  "landscape-danger-mark.png": "cfcaffc13777f069c8f684fe6c2fa2e6691cf536311c6ee5155c00dbfed5d2b6"
+ },
+ "medidas": {
+  "390x844 Poderes": {
+   "lineas": 1,
+   "antes": 1,
+   "texto": "· se activan con los botones Viento y Pólvora",
+   "ancho_px_css": 311.8,
+   "fin_ultima_linea_px_css": 311.8
+  },
+  "390x844 Munición especial": {
+   "lineas": 2,
+   "antes": 2,
+   "texto": "· se carga con el botón de la munición: cada toque cambia de bala. La bala rasa es infinita",
+   "ancho_px_css": 358.0,
+   "fin_ultima_linea_px_css": 282.7
+  },
+  "844x390 Poderes": {
+   "lineas": 1,
+   "antes": 1,
+   "texto": "· se activan con los botones Viento y Pólvora",
+   "ancho_px_css": 311.8,
+   "fin_ultima_linea_px_css": 311.8
+  },
+  "844x390 Munición especial": {
+   "lineas": 1,
+   "texto": "· se carga con el botón de la munición: cada toque cambia de bala. La bala rasa es infinita",
+   "fin_ultima_linea_px_css": 625.0
+  }
+ },
+ "lamina": {
+  "D148-tienda-pertrechos-tactil.png": {
+   "px": [
+    2600,
+    2150
+   ],
+   "sha256": "c327f8d00eba50cf86f3816aacdf104f540ba390e085f9617199dcfa39a98b4a"
+  }
+ }
+}

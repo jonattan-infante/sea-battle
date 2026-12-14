@@ -1,0 +1,725 @@
+{
+ "fuente": "scripts/ux/placas/geometria.py",
+ "reglas": {
+  "oculta_px": 8,
+  "vuelve_px": 16,
+  "orden": [
+   "abajo",
+   "costado-centro",
+   "costado-fuera",
+   "arriba"
+  ],
+  "paso_px": 4,
+  "rumbos_grados": [
+   0,
+   15,
+   30,
+   45,
+   60,
+   75,
+   90,
+   105,
+   120,
+   135,
+   150,
+   165
+  ]
+ },
+ "tamanos": {
+  "1440x900": {
+   "N1 · NPC": {
+    "lecturas": 2534658,
+    "ocultas_hoy_pct": 8.49,
+    "ocultas_D147_pct_entrando_16px": 1.42,
+    "ocultas_D147_pct_quedandose_8px": 1.41,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 154182,
+     "costado-fuera": 11838,
+     "arriba": 13230
+    },
+    "residuo_centro_casco_a_bloque_max_px": 46.8,
+    "dirigida": {
+     "punto": [
+      990,
+      765
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 21600,
+     "ocultas_hoy": 21270,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 50616,
+     "ocultas_hoy": 13647,
+     "ocultas_D147": 13647,
+     "ocultas_D147_pct": 26.96,
+     "casco_a_la_vista": {
+      "lecturas": 6227,
+      "ocultas_D147": 137,
+      "ocultas_D147_pct": 2.2
+     }
+    }
+   },
+   "N1 · jugador": {
+    "lecturas": 1652695,
+    "ocultas_hoy_pct": 9.6,
+    "ocultas_D147_pct_entrando_16px": 1.2,
+    "ocultas_D147_pct_quedandose_8px": 1.2,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 130011,
+     "costado-fuera": 5062,
+     "arriba": 3711
+    },
+    "residuo_centro_casco_a_bloque_max_px": 54.4,
+    "dirigida": {
+     "punto": [
+      990,
+      765
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13890,
+     "ocultas_hoy": 12600,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 33744,
+     "ocultas_hoy": 7647,
+     "ocultas_D147": 7647,
+     "ocultas_D147_pct": 22.66,
+     "casco_a_la_vista": {
+      "lecturas": 1551,
+      "ocultas_D147": 18,
+      "ocultas_D147_pct": 1.16
+     }
+    }
+   },
+   "N1 · jugador con poder": {
+    "lecturas": 1652695,
+    "ocultas_hoy_pct": 11.11,
+    "ocultas_D147_pct_entrando_16px": 1.35,
+    "ocultas_D147_pct_quedandose_8px": 1.34,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 151960,
+     "costado-fuera": 5680,
+     "arriba": 3711
+    },
+    "residuo_centro_casco_a_bloque_max_px": 69.9,
+    "dirigida": {
+     "punto": [
+      990,
+      765
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13890,
+     "ocultas_hoy": 12690,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 33744,
+     "ocultas_hoy": 8427,
+     "ocultas_D147": 8427,
+     "ocultas_D147_pct": 24.97,
+     "casco_a_la_vista": {
+      "lecturas": 1551,
+      "ocultas_D147": 34,
+      "ocultas_D147_pct": 2.19
+     }
+    }
+   },
+   "N3 · NPC": {
+    "lecturas": 2555809,
+    "ocultas_hoy_pct": 8.03,
+    "ocultas_D147_pct_entrando_16px": 1.5,
+    "ocultas_D147_pct_quedandose_8px": 1.48,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 139433,
+     "costado-fuera": 13476,
+     "arriba": 13992
+    },
+    "residuo_centro_casco_a_bloque_max_px": 46.8,
+    "dirigida": {
+     "punto": [
+      990,
+      765
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 21600,
+     "ocultas_hoy": 20910,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 50616,
+     "ocultas_hoy": 14190,
+     "ocultas_D147": 14190,
+     "ocultas_D147_pct": 28.03,
+     "casco_a_la_vista": {
+      "lecturas": 12142,
+      "ocultas_D147": 451,
+      "ocultas_D147_pct": 3.71
+     }
+    }
+   },
+   "N3 · jugador": {
+    "lecturas": 1675632,
+    "ocultas_hoy_pct": 9.29,
+    "ocultas_D147_pct_entrando_16px": 1.4,
+    "ocultas_D147_pct_quedandose_8px": 1.4,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 117889,
+     "costado-fuera": 7360,
+     "arriba": 6930
+    },
+    "residuo_centro_casco_a_bloque_max_px": 54.4,
+    "dirigida": {
+     "punto": [
+      990,
+      765
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 14400,
+     "ocultas_hoy": 13920,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 33744,
+     "ocultas_hoy": 9238,
+     "ocultas_D147": 9238,
+     "ocultas_D147_pct": 27.38,
+     "casco_a_la_vista": {
+      "lecturas": 2575,
+      "ocultas_D147": 69,
+      "ocultas_D147_pct": 2.68
+     }
+    }
+   },
+   "N3 · jugador con poder": {
+    "lecturas": 1675632,
+    "ocultas_hoy_pct": 10.89,
+    "ocultas_D147_pct_entrando_16px": 1.58,
+    "ocultas_D147_pct_quedandose_8px": 1.57,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 140714,
+     "costado-fuera": 8416,
+     "arriba": 6930
+    },
+    "residuo_centro_casco_a_bloque_max_px": 69.9,
+    "dirigida": {
+     "punto": [
+      990,
+      765
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 14400,
+     "ocultas_hoy": 14100,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      1440,
+      7,
+      27
+     ],
+     "lecturas": 33744,
+     "ocultas_hoy": 10158,
+     "ocultas_D147": 10158,
+     "ocultas_D147_pct": 30.1,
+     "casco_a_la_vista": {
+      "lecturas": 2575,
+      "ocultas_D147": 109,
+      "ocultas_D147_pct": 4.23
+     }
+    }
+   }
+  },
+  "390x844": {
+   "N1 · NPC": {
+    "lecturas": 604356,
+    "ocultas_hoy_pct": 18.06,
+    "ocultas_D147_pct_entrando_16px": 7.48,
+    "ocultas_D147_pct_quedandose_8px": 6.58,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 54906,
+     "costado-fuera": 56,
+     "arriba": 8982
+    },
+    "residuo_centro_casco_a_bloque_max_px": 44.0,
+    "dirigida": {
+     "punto": [
+      166,
+      671
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 19584,
+     "ocultas_hoy": 17964,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 38916,
+     "ocultas_hoy": 30157,
+     "ocultas_D147": 30069,
+     "ocultas_D147_pct": 77.27,
+     "casco_a_la_vista": {
+      "lecturas": 17500,
+      "ocultas_D147": 10656,
+      "ocultas_D147_pct": 60.89
+     }
+    }
+   },
+   "N1 · jugador": {
+    "lecturas": 398780,
+    "ocultas_hoy_pct": 19.79,
+    "ocultas_D147_pct_entrando_16px": 7.0,
+    "ocultas_D147_pct_quedandose_8px": 6.24,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 42231,
+     "costado-fuera": 920,
+     "arriba": 7885
+    },
+    "residuo_centro_casco_a_bloque_max_px": 54.0,
+    "dirigida": {
+     "punto": [
+      166,
+      671
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13056,
+     "ocultas_hoy": 12636,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 25573,
+     "ocultas_hoy": 19466,
+     "ocultas_D147": 18506,
+     "ocultas_D147_pct": 72.37,
+     "casco_a_la_vista": {
+      "lecturas": 7018,
+      "ocultas_D147": 3258,
+      "ocultas_D147_pct": 46.42
+     }
+    }
+   },
+   "N1 · jugador con poder": {
+    "lecturas": 398780,
+    "ocultas_hoy_pct": 22.35,
+    "ocultas_D147_pct_entrando_16px": 7.73,
+    "ocultas_D147_pct_quedandose_8px": 7.06,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 49358,
+     "costado-fuera": 850,
+     "arriba": 8094
+    },
+    "residuo_centro_casco_a_bloque_max_px": 62.0,
+    "dirigida": {
+     "punto": [
+      166,
+      671
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13056,
+     "ocultas_hoy": 13026,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 25573,
+     "ocultas_hoy": 20386,
+     "ocultas_D147": 19534,
+     "ocultas_D147_pct": 76.39,
+     "casco_a_la_vista": {
+      "lecturas": 7018,
+      "ocultas_D147": 3810,
+      "ocultas_D147_pct": 54.29
+     }
+    }
+   },
+   "N3 · NPC": {
+    "lecturas": 606910,
+    "ocultas_hoy_pct": 17.53,
+    "ocultas_D147_pct_entrando_16px": 7.73,
+    "ocultas_D147_pct_quedandose_8px": 6.8,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 51193,
+     "costado-fuera": 69,
+     "arriba": 8249
+    },
+    "residuo_centro_casco_a_bloque_max_px": 44.0,
+    "dirigida": {
+     "punto": [
+      166,
+      671
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 19584,
+     "ocultas_hoy": 16884,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 38916,
+     "ocultas_hoy": 30569,
+     "ocultas_D147": 30569,
+     "ocultas_D147_pct": 78.55,
+     "casco_a_la_vista": {
+      "lecturas": 20022,
+      "ocultas_D147": 13036,
+      "ocultas_D147_pct": 65.11
+     }
+    }
+   },
+   "N3 · jugador": {
+    "lecturas": 401292,
+    "ocultas_hoy_pct": 19.31,
+    "ocultas_D147_pct_entrando_16px": 7.75,
+    "ocultas_D147_pct_quedandose_8px": 6.93,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 39027,
+     "costado-fuera": 735,
+     "arriba": 6599
+    },
+    "residuo_centro_casco_a_bloque_max_px": 54.0,
+    "dirigida": {
+     "punto": [
+      166,
+      671
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13056,
+     "ocultas_hoy": 12426,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 25944,
+     "ocultas_hoy": 20829,
+     "ocultas_D147": 20488,
+     "ocultas_D147_pct": 78.97,
+     "casco_a_la_vista": {
+      "lecturas": 9397,
+      "ocultas_D147": 5773,
+      "ocultas_D147_pct": 61.43
+     }
+    }
+   },
+   "N3 · jugador con poder": {
+    "lecturas": 401292,
+    "ocultas_hoy_pct": 21.87,
+    "ocultas_D147_pct_entrando_16px": 8.63,
+    "ocultas_D147_pct_quedandose_8px": 7.88,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 45623,
+     "costado-fuera": 1005,
+     "arriba": 6475
+    },
+    "residuo_centro_casco_a_bloque_max_px": 62.0,
+    "dirigida": {
+     "punto": [
+      166,
+      671
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13056,
+     "ocultas_hoy": 12966,
+     "ocultas_D147": 0
+    },
+    "franja_partida": {
+     "x0_x1_y0_y1": [
+      0,
+      390,
+      719,
+      807
+     ],
+     "lecturas": 25944,
+     "ocultas_hoy": 21885,
+     "ocultas_D147": 21616,
+     "ocultas_D147_pct": 83.32,
+     "casco_a_la_vista": {
+      "lecturas": 9397,
+      "ocultas_D147": 6557,
+      "ocultas_D147_pct": 69.78
+     }
+    }
+   }
+  },
+  "844x390": {
+   "N1 · NPC": {
+    "lecturas": 607359,
+    "ocultas_hoy_pct": 22.87,
+    "ocultas_D147_pct_entrando_16px": 6.36,
+    "ocultas_D147_pct_quedandose_8px": 5.68,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 95128,
+     "costado-fuera": 0,
+     "arriba": 5118
+    },
+    "residuo_centro_casco_a_bloque_max_px": 45.6,
+    "dirigida": {
+     "punto": [
+      200,
+      296
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 20520,
+     "ocultas_hoy": 19807,
+     "ocultas_D147": 0
+    }
+   },
+   "N1 · jugador": {
+    "lecturas": 393419,
+    "ocultas_hoy_pct": 25.76,
+    "ocultas_D147_pct_entrando_16px": 4.76,
+    "ocultas_D147_pct_quedandose_8px": 4.11,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 80135,
+     "costado-fuera": 0,
+     "arriba": 2515
+    },
+    "residuo_centro_casco_a_bloque_max_px": 53.4,
+    "dirigida": {
+     "punto": [
+      200,
+      296
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13660,
+     "ocultas_hoy": 13274,
+     "ocultas_D147": 0
+    }
+   },
+   "N1 · jugador con poder": {
+    "lecturas": 393419,
+    "ocultas_hoy_pct": 29.83,
+    "ocultas_D147_pct_entrando_16px": 5.26,
+    "ocultas_D147_pct_quedandose_8px": 4.44,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 94410,
+     "costado-fuera": 0,
+     "arriba": 2254
+    },
+    "residuo_centro_casco_a_bloque_max_px": 65.1,
+    "dirigida": {
+     "punto": [
+      200,
+      296
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13660,
+     "ocultas_hoy": 13429,
+     "ocultas_D147": 0
+    }
+   },
+   "N3 · NPC": {
+    "lecturas": 613954,
+    "ocultas_hoy_pct": 22.15,
+    "ocultas_D147_pct_entrando_16px": 6.81,
+    "ocultas_D147_pct_quedandose_8px": 6.12,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 88326,
+     "costado-fuera": 0,
+     "arriba": 5846
+    },
+    "residuo_centro_casco_a_bloque_max_px": 45.6,
+    "dirigida": {
+     "punto": [
+      200,
+      296
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 20520,
+     "ocultas_hoy": 19156,
+     "ocultas_D147": 0
+    }
+   },
+   "N3 · jugador": {
+    "lecturas": 400116,
+    "ocultas_hoy_pct": 24.93,
+    "ocultas_D147_pct_entrando_16px": 6.08,
+    "ocultas_D147_pct_quedandose_8px": 5.36,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 72958,
+     "costado-fuera": 0,
+     "arriba": 2470
+    },
+    "residuo_centro_casco_a_bloque_max_px": 53.4,
+    "dirigida": {
+     "punto": [
+      200,
+      296
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13680,
+     "ocultas_hoy": 13319,
+     "ocultas_D147": 0
+    }
+   },
+   "N3 · jugador con poder": {
+    "lecturas": 400116,
+    "ocultas_hoy_pct": 29.04,
+    "ocultas_D147_pct_entrando_16px": 6.59,
+    "ocultas_D147_pct_quedandose_8px": 5.69,
+    "sitio_elegido_al_moverse": {
+     "abajo": 0,
+     "costado-centro": 87737,
+     "costado-fuera": 0,
+     "arriba": 2077
+    },
+    "residuo_centro_casco_a_bloque_max_px": 65.1,
+    "dirigida": {
+     "punto": [
+      200,
+      296
+     ],
+     "ventana_px": [
+      120,
+      80
+     ],
+     "lecturas": 13680,
+     "ocultas_hoy": 13660,
+     "ocultas_D147": 0
+    }
+   }
+  }
+ },
+ "alternativas_descartadas_2026_12_14": [
+  {
+   "tamano": "390x844",
+   "nivel": "N1",
+   "placa": "NPC",
+   "franja": [
+    0,
+    390,
+    719,
+    807
+   ],
+   "lecturas": 38916,
+   "oculta_D147_pct": 77.27,
+   "con_pasos_-18_-36_pct": 64.67,
+   "deslizando_hasta_w/2-12_pct": 68.19
+  }
+ ]
+}

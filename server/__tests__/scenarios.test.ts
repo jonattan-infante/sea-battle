@@ -577,6 +577,40 @@ describe('escenario "targets" (AC-27, AC-31)', () => {
   });
 });
 
+// O-337 (#184, opción (ii-b) del lead): con 700 ms por frame, cada ronda de input-toggle gasta sus 3 intentos y el abanico de
+// "targets" se agotaba. "targets-toggle" es el mismo abanico con 100 000 de vida, como los mercantes de "under-fire" y
+// "pertrechos", y "repair" (que solo usa input-toggle) también. "targets" sigue igual: AC-58 (loop.spec.ts) hunde su
+// mercante de 140 m y aserta la recompensa entera
+describe('escenarios "targets-toggle" y "repair" (O-337): el abanico de "targets" con 100 000 de vida', () => {
+  const fan = (name: ScenarioName) => {
+    const world = createWorld({ seed: 1, spawnNpcs: false });
+    applyScenario(world, name);
+    const dist = (p: { x: number; z: number }) => Math.hypot(p.x - TARGETS_POINT.x, p.z - TARGETS_POINT.z);
+    return { world, npcs: [...world.ships.values()].sort((a, b) => dist(a.pos) - dist(b.pos)) };
+  };
+
+  test.each<ScenarioName>(['targets-toggle', 'repair'])('"%s": 4 mercantes en las posiciones del abanico, quietos y sin IA, con hp === maxHp === 100 000', (name) => {
+    const { npcs } = fan(name);
+    expect(npcs).toHaveLength(TARGET_FAN.length);
+    TARGET_FAN.forEach((t, i) => expect(npcs[i].pos).toEqual({ x: t.x, z: t.z }));
+    expect(npcs.every((s) => s.kind === 'merchant' && s.ai === null && s.destination === null && s.path.length === 0)).toBe(true);
+    expect(npcs.map((s) => [s.hp, s.maxHp])).toEqual(TARGET_FAN.map(() => [100_000, 100_000]));
+  });
+
+  test('"targets" sigue con la vida de un mercante, para que AC-58 lo hunda y cobre la recompensa entera', () => {
+    expect(fan('targets').npcs.map((s) => [s.hp, s.maxHp])).toEqual(TARGET_FAN.map(() => [SHIP_CLASSES.merchant.maxHp, SHIP_CLASSES.merchant.maxHp]));
+  });
+
+  test('"targets-toggle" no toca el casco del jugador y "repair" lo deja al 10 %, como antes', () => {
+    expect(fan('targets-toggle').world.startingHull).toBe(fan('targets').world.startingHull);
+    expect(fan('repair').world.startingHull).toBe(REPAIR_START_HULL);
+  });
+
+  test('"targets-toggle" es un escenario de prueba (parseScenario), detrás del modo invitado como todos', () => {
+    expect(parseScenario('targets-toggle')).toBe('targets-toggle');
+  });
+});
+
 describe('escenario "repair" (AC-128)', () => {
   test('el abanico de "targets" y cada jugador entra con el casco al 10 %; sin escenario, entero', () => {
     const world = createWorld({ seed: 1, spawnNpcs: false });

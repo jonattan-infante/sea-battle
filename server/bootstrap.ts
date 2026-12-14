@@ -88,5 +88,6 @@ export async function startGame(io: Server, env: Env = process.env, log: (msg: s
 // consulta la BD, así que con la BD caída /healthz responde igual (AC-132). Lo usan server/index.ts y el proceso de los tests
 export function healthOf(stack: GameStack, startedAt: number, env: Env = process.env): () => Health {
   const boot = { startedAt, migrationsApplied: stack.migrationsApplied, schemaVersion: stack.schemaVersion };
-  return () => healthPayload(stack.game.onlinePlayers(), boot, Date.now(), env);
+  const { game } = stack;
+  return () => healthPayload({ players: game.onlinePlayers(), progressReadsRejected: game.progressReadsRejected() }, boot, Date.now(), env);
 }

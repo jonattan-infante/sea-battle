@@ -24,9 +24,13 @@ on:
         options: ['no', probe, all, entry, gpu]
         default: 'no'
       baseline:
-        description: 'AC-235 (b): el tag de la versión anterior (vacío: el último v* que no es el de package.json)'
+        description: 'AC-235 (b) y (d): el tag de la versión anterior (vacío: el último v* que no es el de package.json; en d, el último informe de docs/game/qa/ que no es de esa versión)'
         type: string
         default: ''
+      gpu_control:
+        description: 'AC-235 (d), O-306 (a): el control de la salvaguarda. La referencia va con todos los @gpu en verde, así que cada NO VERIFICADO la hace saltar y se relanza (con mac=gpu y baseline; no es el veredicto de una versión)'
+        type: boolean
+        default: false
       stress:
         description: 'AC-142 (test:stress): no, smoke (2 min medidos, sin veredicto), official (la corrida oficial) o control (la oficial en una rama con el mutante de fuga: tiene que salir RECHAZADO por memoria-externa)'
         type: choice
@@ -230,7 +234,8 @@ jobs:
         shell: bash
         run: python3 -B scripts/ci/clerk_fapi.py test-results | tee -a "$GITHUB_STEP_SUMMARY"
       # El repo es público y sus artefactos también: antes de subir nada se tapan las cookies y los tokens de sesión de
-      # Clerk (también dentro de las trazas) y se comprueba que no queda ninguno. Si queda alguno, no se sube nada
+      # Clerk (también dentro de las trazas) y se comprueba que no queda ninguno, ni ningún correo ni el diff del commit
+      # (O-334). Si queda alguno, no se sube nada
       - name: Tapar los datos de sesión de Clerk en el blob y las trazas
         if: ${{ !cancelled() }}
         run: python3 scripts/ci/redact_clerk.py redact blob-report test-results
@@ -290,7 +295,8 @@ jobs:
             jq -r '.. | objects | select(has("specs")) | .specs[] | . as $s | .tests[] | select(.status == "unexpected" or .status == "flaky") | "\(.status)\t[\(.projectName)] \($s.file):\($s.line) \($s.title)"' e2e-results.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      # Los blobs llegan tapados; se repite sobre el HTML (que lleva las trazas dentro) y el JSON antes de subirlos
+      # Los blobs llegan tapados; se repite sobre el HTML (que lleva las trazas dentro) y el JSON antes de subirlos. La
+      # comprobación cae también con un correo o con el diff del commit (O-334)
       - name: Tapar y comprobar el informe
         run: |
           python3 scripts/ci/redact_clerk.py redact playwright-report e2e-results.json
@@ -505,9 +511,12 @@ jobs:
   # de ≤ 34 ms). Si pasa, verde; con una anotación «NO VERIFICADA» (O-312), verificado en frames si es una cota en ms con su
   # regla en frames asertada, y si no, NO VERIFICADO por anotación (no tumba el job). Si no sale como se esperaba: sin
   # cadencia medida, rojo sin cadencia; con la vara, rojo de verdad; sin la vara, NO VERIFICADO por cadencia (no tumba el
-  # job) solo si es un `failed`. Si agota su tiempo o se interrumpe, rojo también sin la vara (O-322; en qué se fue el
+  # job) solo si es un `failed`, salvo que lleve FRAME_FREE_FAIL (O-281: cae en una aserción que no depende de la cadencia,
+  # y es rojo aunque no pase la vara). Si agota su tiempo o se interrumpe, rojo también sin la vara (O-322; en qué se fue el
   # tiempo lo lee QA). Los rojos tumban el job. El resumen da la 1.ª línea de cada aserción que cae en cada uno, una por
-  # línea (O-305; la salvaguarda de §5 de «Decisiones de Jonattan del 2026-11-30»). No es puerta de la
+  # línea (O-305; la salvaguarda de §5 de «Decisiones de Jonattan del 2026-11-30»). La salvaguarda 1 compara con el
+  # informe de (d) de la versión anterior, guardado en docs/game/qa/ (O-306 b), por proyecto, archivo y título (O-306 c); si
+  # salta, los tests que la hacen saltar se relanzan en gpu-tests-relaunch (O-306 a). No es puerta de la
   # versión: sin medida, (d) sigue NO VERIFICADO (AC-289, paso 5). Sin reintentos, para que cada veredicto sea el de su
   # corrida. Sin secretos: los @gpu son de invitado y el build lleva la clave de Clerk ficticia. En el PR de la versión, y
   # a mano con mac=gpu (solo este job, su run de prueba) o mac=all. Si pasa de 30 min, vuelve a producto
@@ -518,6 +527,9 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    outputs:
+      previous: ${{ steps.previous.outputs.path }}
+      relaunch: ${{ steps.verdict.outputs.relaunch }}
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -541,6 +553,28 @@ jobs:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
           CLERK_SECRET_KEY: sk_test_solo_para_compilar
         run: npm run build:e2e
+      # O-306 (b): la referencia de la salvaguarda es el informe de (d) del PR de la versión anterior, que QA guarda en
+      # docs/game/qa/ con su versión en el nombre: el de la versión más alta que no es la de package.json. Sin ninguno, el
+      # resumen dice que no hay referencia; si no se puede leer, gpu-verdict.ts lo dice y no inventa ninguna. A mano, la entrada
+      # baseline la fija, y gpu_control la convierte en el control de O-306 (a): todos los @gpu en verde
+      - name: El informe de (d) de la versión anterior (O-306 b)
+        id: previous
+        shell: bash
+        env:
+          BASELINE: ${{ inputs.baseline }}
+          CONTROL: ${{ inputs.gpu_control }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ -n "$BASELINE" ]; then
+            [[ "$BASELINE" =~ ^v?[0-9]+[.][0-9]+[.][0-9]+$ ]]
+            previous="${BASELINE#v}"
+          else
+            previous="$(ls docs/game/qa/ | sed -nE 's/^gpu-report-([0-9]+[.][0-9]+[.][0-9]+)[.]json$/\1/p' | { grep -vxF "$version" || true; } | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)"
+          fi
+          path="${previous:+docs/game/qa/gpu-report-${previous}.json}"
+          echo "La versión es ${version}; la referencia de la salvaguarda, ${path:-ninguna}"
+          if [ "$CONTROL" = true ]; then path="control:${path}"; echo "Control de O-306 (a): esa referencia, con todos los @gpu en verde"; fi
+          echo "path=${path}" >> "$GITHUB_OUTPUT"
       # El código de Playwright no decide: un rojo con la cadencia mala no tumba el job. Lo decide el paso siguiente, con el
       # informe JSON (sin informe, o sin ningún @gpu en él, también cae)
       - name: Los @gpu (AC-235 d)
@@ -549,18 +583,133 @@ jobs:
           CLERK_SECRET_KEY: sk_live_dummy
           PLAYWRIGHT_JSON_OUTPUT_FILE: gpu-report.json
         run: npx playwright test --grep @gpu --retries=0 --reporter=list,json || echo "Playwright salió con $?; el veredicto, en el paso siguiente"
+      # Con la referencia, la salvaguarda. Si salta, gpu-verdict.ts deja en la salida relaunch los tests que hay que relanzar
       - name: Veredicto por test (AC-235 d)
+        id: verdict
         shell: bash
-        run: npx tsx scripts/ci/gpu-verdict.ts gpu-report.json | tee -a "$GITHUB_STEP_SUMMARY"
-      # Sin datos de Clerk: invitado y clave ficticia. Las trazas y capturas son las de los que caen (retain-on-failure)
-      - name: Informe y trazas
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.path }}
+        run: npx tsx scripts/ci/gpu-verdict.ts gpu-report.json "$PREVIOUS" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Sin datos de Clerk: invitado y clave ficticia. Las trazas y capturas son las de los que caen (retain-on-failure). O-334:
+      # el repo es público y sus artefactos también; antes de subir nada se comprueba que no llevan ningún correo ni el diff
+      # del commit (playwright.config.ts ya no los captura). Lo que lleva alguno no se sube. O-335: el informe y las trazas van
+      # en 2 artefactos, cada uno tras su comprobación, para que el informe, que gpu-tests-relaunch necesita, no dependa de las
+      # trazas
+      - name: Comprobar el informe (O-334)
+        id: clean-report
         if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py check gpu-report.json
+      - name: Comprobar las trazas (O-334)
+        id: clean
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py check test-results
+      - name: El informe
+        if: ${{ !cancelled() && steps.clean-report.outcome == 'success' }}
         uses: actions/upload-artifact@v6.0.0
         with:
           name: gpu-tests-macos-15
-          path: |
-            gpu-report.json
-            test-results
+          path: gpu-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Las trazas
+        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: gpu-tests-traces-macos-15
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # O-306 (a): si la salvaguarda de (d) salta, se relanza el job de (d) una vez, y vuelve a producto solo el test que repite
+  # NO VERIFICADO. En otro macos-15, porque la causa más probable del cambio de estado es el runner (QA-106 §4.18), y en la
+  # misma máquina se repetiría. Solo los tests que la hacen saltar (archivo:línea del mismo commit; cada proyecto toma los
+  # suyos), con el mismo build, los mismos flags y la misma vara que gpu-tests. El veredicto, con el informe del 1.er
+  # intento: un rojo de verdad tumba el job, como en gpu-tests; uno que repite NO VERIFICADO no lo tumba, y su lista va al
+  # resumen para producto. Corre aunque gpu-tests caiga por otro test
+  gpu-tests-relaunch:
+    needs: gpu-tests
+    if: ${{ !cancelled() && needs.gpu-tests.outputs.relaunch != '' }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Hora de inicio
+        run: echo "GPU_T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Chrome, flags de Metal y WebGL del runner
+        shell: bash
+        run: |
+          npx tsx scripts/ci/webgl-renderer.ts | tee "$RUNNER_TEMP/webgl.txt"
+          for flag in --use-angle=metal --enable-gpu-rasterization --ignore-gpu-blocklist; do grep -q -- "$flag" "$RUNNER_TEMP/webgl.txt"; done
+          { echo '### WebGL del runner'; echo; cat "$RUNNER_TEMP/webgl.txt"; echo; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build de e2e
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
+          CLERK_SECRET_KEY: sk_test_solo_para_compilar
+        run: npm run build:e2e
+      - name: El informe del 1.er intento
+        id: first
+        uses: actions/download-artifact@v7.0.0
+        with:
+          name: gpu-tests-macos-15
+          path: first
+      # O-335: sin el informe del 1.er intento (no se subió: su comprobación de O-334 cayó, o gpu-tests no llegó a subirlo), no
+      # se sabe quién repite. Lo dice en el resumen, los que hicieron saltar la salvaguarda vuelven a producto sin relanzar, y
+      # el job cae
+      - name: Sin el informe del 1.er intento (O-335)
+        if: ${{ failure() && steps.first.outcome == 'failure' }}
+        shell: bash
+        env:
+          RELAUNCH: ${{ needs.gpu-tests.outputs.relaunch }}
+        run: |
+          { echo '### AC-235 (d), O-306 (a): sin relanzamiento'; echo; echo "**No está el informe del 1.er intento (el artefacto gpu-tests-macos-15 no se subió), así que no se sabe quién repite. Vuelven a producto, sin relanzar, los que hicieron saltar la salvaguarda:** ${RELAUNCH}"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
+      # Solo archivo:línea de e2e/: la lista sale del informe, pero se comprueba antes de pasarla a la línea de comandos
+      - name: Los @gpu que hacen saltar la salvaguarda, otra vez (O-306 a)
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: sk_live_dummy
+          PLAYWRIGHT_JSON_OUTPUT_FILE: gpu-report.json
+          RELAUNCH: ${{ needs.gpu-tests.outputs.relaunch }}
+        run: |
+          [[ "$RELAUNCH" =~ ^e2e/[A-Za-z0-9._-]+:[0-9]+( e2e/[A-Za-z0-9._-]+:[0-9]+)*$ ]]
+          echo "Se relanzan: ${RELAUNCH}"
+          npx playwright test $RELAUNCH --grep @gpu --retries=0 --reporter=list,json || echo "Playwright salió con $?; el veredicto, en el paso siguiente"
+      - name: Veredicto tras relanzar (O-306 a)
+        shell: bash
+        env:
+          PREVIOUS: ${{ needs.gpu-tests.outputs.previous }}
+        run: npx tsx scripts/ci/gpu-verdict.ts gpu-report.json "$PREVIOUS" first/gpu-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Comprobar el informe (O-334)
+        id: clean-report
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py check gpu-report.json
+      - name: Comprobar las trazas (O-334)
+        id: clean
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/redact_clerk.py check test-results
+      - name: El informe
+        if: ${{ !cancelled() && steps.clean-report.outcome == 'success' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: gpu-tests-relaunch-macos-15
+          path: gpu-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Las trazas
+        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: gpu-tests-relaunch-traces-macos-15
+          path: test-results
           if-no-files-found: ignore
           retention-days: 7
 
