@@ -7269,3 +7269,33 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 | Id | Qué | Severidad | Cuándo |
 |---|---|---|---|
 | **O-321** | AC-290 con el texto de `:7103-7106` y la alarma de esta sección (§2) | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
+
+## AD-32 con D147: la vuelta abajo desde otro sitio (O-321)
+*Lo decide producto el 2026-12-14, a pregunta del lead. Las cifras son de dev y las da el lead: en 1440×900, 283 ms con la barra de acciones y 266 con «Zona segura»; en corridas anteriores, ≤ 216 ms. Producto no las ha comprobado. La causa (`overlays.ts:797-801`, en la rama de O-321) también es de dev, y producto no ha leído ese código, porque en esta rama `overlays.ts` tiene 778 líneas. Se apoya además en ART-DIRECTION AD-32 (`:1822`) y §11.6 (`:1088-1089` y `:1166`), en esta rama. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Se elige A.** AD-32 se escribió para una placa oculta. Con D147, en su recorrido la placa no se oculta: pasa a un costado, a la vista, y vuelve abajo en la pasada de 10 Hz de la regla (b). El objetivo de AD-32 era que el jugador recupere la placa en cuanto hay sitio, y se cumple mejor que en la 1.4.0, porque la placa no llega a perderse.
+- **B se descarta.** Añade trabajo por frame y por placa justo cuando O-333 intenta quitarlo, y lo único que gana son ≤ 100 ms en la vuelta de una placa que ya se ve.
+- **Hay que corregir `:1822` y `:1166` de ART-DIRECTION con el texto de §1.** Lo hace el lead, citando esta sección, y `game-ux` lo revisa sin frenar a dev ni a QA.
+
+### 1. El texto de AD-32 que cambia
+*En el criterio de `:1822`, sustituye a «Al alejarse a ≥ 16 px, la placa vuelve con opacidad 1 en ≤ 250 ms» y a «y la placa vuelve en ≤ 250 ms cuando el aviso sale». Lo demás no cambia.*
+
+> **La vuelta (desde la 1.4.1, D147).** El tiempo se mide desde el primer paso en que la caja de abajo (el sitio de siempre) queda a ≥ 17 px de todo bloque (16 + 1 de redondeo). Con el aviso que entra, se mide desde el primer frame en que el aviso ya no se pinta.
+> 1. **Si la placa estaba oculta,** vuelve abajo con opacidad 1 en ≤ 250 ms, como antes.
+> 2. **Si estaba a la vista en otro sitio de §11.6** (`data-plate-side` distinto de `below`), vuelve abajo (`below`) con opacidad 1 en ≤ 350 ms.
+> 3. **Cuando la placa sale de abajo y aparece después en otro sitio,** entre el último paso en que se ve abajo y el primero en que se ve en el otro sitio (opacidad efectiva > 0) pasan ≤ 250 ms.
+>
+> El log da, por cada vuelta, de qué sitio venía y los ms, y, por cada salida, los ms sin la placa a la vista.
+
+- **Por qué 350 ms.** La vuelta desde otro sitio suma 3 cosas: la espera hasta la siguiente pasada de 10 Hz (≤ 100 ms), el fundido (150 ms) y los frames. Dev mide 283 y 266 ms. La 1.4.0 dejaba 100 ms de margen sobre los 150 del fundido, y 350 deja el mismo margen sobre los 250 de pasada y fundido. Sigue cazando una regresión: con (b) evaluada solo cada 2 pasadas, la vuelta sería de 200 + 150 + frames, ≥ 350 ms; y sin (b), la placa no vuelve nunca.
+- **Por qué el punto 3.** A se apoya en que la placa no se pierde, y el punto 3 lo comprueba en el mismo recorrido. §11.6 da ≤ 100 ms más el frame entre que se oculta y la pasada siguiente (`:1089`). Que se quede oculta teniendo sitio lo cubre AC-290 (b1), no AD-32.
+- **Lo que ve el jugador:** la placa se queda hasta 100 ms más en el costado antes de volver abajo, y se ve todo el rato, salvo el paso de ≤ 100 ms al salir de abajo. En la 1.4.0, en ese mismo recorrido, estaba oculta hasta que la caja quedaba a 16 px.
+- **`:1166`** («El recorrido de AD-32 sigue igual») gana: «salvo la vuelta, que tiene los 2 plazos de AD-32 y el punto 3».
+
+### 2. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-321** | AC-290 con el texto de `:7103-7106` y la alarma de `:7239`, y AD-32 con la vuelta de §1 | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
