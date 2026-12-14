@@ -7365,3 +7365,29 @@ La lista de `:6977` suma O-335 y O-340, porque son pruebas y CI. **Suma también
 - **Los 250 ms no cambian:** con sitio, §11.6 da ≤ 100 ms más el frame hasta que la placa empieza a verse (ART-DIRECTION `:1089`).
 
 **ART-DIRECTION `:1822`:** el lead sustituye el punto 3 de AD-32 por este texto, citando esta sección.
+
+## QA-139 (#183: O-339): se acepta, y O-341
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-139.md` (#183, `ec0c997`), en esta rama, y en `e2e/gameplay.spec.ts:93-116` de la carpeta `sea-battle-1-4-1-o339`, que producto toma por la del #183 sin haber comprobado su cabeza. El criterio es O-339 en `:7195`. El id sigue a O-340. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #183 se acepta para fusionarlo en `feat/release-1-4-1`, y O-339 queda hecho.** QA-139 da 8 de 8. La CI 49225407742 sale en verde en el intento 1. Con el CSS de antes, el control cae (−91 y −23 px), y en 1440×900 hay 0 píxeles distintos frente a la build anterior (QA-139 §2 y §3).
+- **Lo que pasa con la base:** desde la CI, la base avanzó con el #178 y el #181. El PR solo comparte `ART-DIRECTION.md` con ellos, y la fusión sale limpia (QA-139 §1). Para producto basta la CI del PR de la versión, como en `:7161`.
+- **Entra en el CHANGELOG de la 1.4.1** la línea de `:7197`: «En el móvil, el botón Zarpar ya no tapa el final de la última tarjeta de la portada». O-339 lo ve el jugador, así que no va en la lista de `:6977`.
+- **QA139-1 va a O-341 (P3), pero no como la propone QA:** el test pasa a decir lo que de verdad comprueba, y no se fijan en él las cifras de la 1.4.0.
+
+**QA139-1, el triaje:**
+- **QA tiene razón en el hueco.** El test de 1440×900 se compara consigo mismo, así que solo ve el `padding-bottom` de la franja. Sin embargo, su título dice «la portada no cambia» (`gameplay.spec.ts:95`), y promete más de lo que mira.
+- **No se fijan las cifras de la 1.4.0:** la portada es provisional (D14), y la altura de las tarjetas depende de su texto, que O-329 acaba de cambiar. Fijarlas haría caer el test con cualquier cambio legítimo de la portada, que es justo lo que (3) de O-339 no pedía. (3) pedía que este PR no cambiara el escritorio, y QA-139 §3 lo comprobó al píxel.
+- **Lo que vale para la regla de D150** es lo que el test ya hace, y su mutante cae (+116 px).
+- **Para que la portada de escritorio no cambie sin que nadie lo vea,** un PR que toque la portada lleva la comparación al píxel de QA en 1440×900, con y sin invitado, frente a la build de antes, como QA-139 §3. Va en el informe de QA, sin test nuevo.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-341** | **P3, 1.4.1 si llega, sin frenar** | dev, en el PR de O-337 y O-338, que es solo de tests, sin PR ni CI propios. Si no ha entrado cuando el PR de la versión esté listo, pasa a la versión siguiente | (1) El título y el comentario del test de 1440×900 de O-339 (`gameplay.spec.ts:93-95`) dicen lo que comprueba: que la regla de D150 no actúa en ≥ 700 px. No dicen que la portada no cambie. (2) El test sigue igual en lo demás, y el mutante de QA-139 §2 (la regla fuera del `@media`) sigue cayendo por aserción. (3) La CI sale en verde a la primera |
+
+**O-341 se suma a la lista de `:6977`:** es una prueba, y el jugador no la ve.
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-339** | Hecho: QA-139 | P3 | El #183 se fusiona en `feat/release-1-4-1` |
+| **O-341** | El título del test de 1440×900 de O-339 (QA139-1) | P3 | 1.4.1 si llega, con O-337 y O-338, sin frenar |
