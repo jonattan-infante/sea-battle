@@ -7299,3 +7299,47 @@ La soak de 10 min sobre el árbol de H1 sale en verde (`c3/soak.log`), con la ca
 | Id | Qué | Severidad | Cuándo |
 |---|---|---|---|
 | **O-321** | AC-290 con el texto de `:7103-7106` y la alarma de `:7239`, y AD-32 con la vuelta de §1 | P2 | 1.4.1, en su propio PR. El PR de la versión lo espera |
+
+## QA-138 (#178: O-306 a y c, O-334, O-328 y O-335): se acepta, y O-340
+*Lo decide producto el 2026-12-14, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-14-138.md` (#178, `3642e3c`) y `-134.md` (el rechazo de `a76943b`), en esta rama, y en la descripción del #178 que da el lead. Producto ha leído además 2 cosas:*
+- *en esta rama, `e2e/cadence.ts:117` y `:129`;*
+- *en la carpeta `sea-battle-1-4-1-ci`, `e2e/gpu-verdict.ts:217-218` y `.github/workflows/ci.yml:514`. Producto toma esa carpeta por la del #178, sin haber comprobado su cabeza.*
+
+*El id sigue a O-339. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #178 se acepta para fusionarlo en `feat/release-1-4-1`.** O-306 (a) y (c), O-334, O-328 y O-335 quedan hechos, con los 2 comentarios de QA-135 §6 que `:7160` sumaba al cierre de O-306. El PR toca `ci.yml`, así que la fusión necesita el permiso `workflow`.
+- **Se ratifican las 3 decisiones de la letra** (§1).
+- **De las 3 observaciones de QA-138,** la 1.ª y la 2.ª van a O-340 (P3, sin frenar), y la 3.ª queda resuelta (§2).
+- **La lista de lo que el jugador no ve (`:6977`) suma 5 ids** (§3).
+
+### 1. Las decisiones de la letra
+
+| Decisión | Producto | Por qué |
+|---|---|---|
+| **O-306 (a):** relanzar en otro `macos-15` solo los tests que hicieron saltar la salvaguarda, y mandar a producto el que repite NO VERIFICADO, el que cae y el que no corrió | **Ratificada, con las 2 desviaciones de QA-134 §6** | (1) La regla solo juzga los tests que saltaron. Relanzar el job entero solo añadiría tests que nadie juzga, y en un runner de macOS. El runner es otro de verdad (`1000003976` frente a `1000003942`, QA-138 criterio 4), y eso es lo que separa el azar de la máquina de una regresión. (2) «Solo el que repita» no pretendía dejar pasar un test que cae o que no corre. El rojo ya volvía a producto por la regla general, y un test que no corrió tampoco sale verificado. La desviación es más prudente que la letra, y no la contradice |
+| **La referencia:** el `gpu-report-<versión>.json` de la versión más alta que no es la de `package.json`, como 2.º argumento. En un dispatch, la fija `baseline`. Si no hay ninguno, no se inventa | **Ratificada** | Es el cierre de (b) de `:4858`: «el job de la versión siguiente lo recibe como 2.º argumento». No inventar ninguna es lo que dice `:5108`, porque una referencia que no es de una versión va contra la salvaguarda. Mientras las versiones salgan en línea, como hasta hoy, «la más alta que no es la propia» es la anterior: con la 1.4.1, elige la 1.4.0 (QA-134 §4). Si un día sale una versión de una línea anterior a la última publicada, su referencia sería una versión posterior. Ese caso vuelve a producto |
+| **O-334, qué es un correo:** todo `local@dominio.tld`, salvo los dominios reservados de las RFC 2606 y 6761, que tienen que coincidir enteros. Solo cuenta en texto (sin NUL en los primeros 8 000 bytes) y sin los fotogramas `page@<32 hex>-<marca>.jpeg`. Las trazas de `ac90-relative` quedan fuera | **Ratificada** | Los dominios reservados son los de los fixtures, y que tengan que coincidir enteros cierra p5: `x@testing.io` cuenta. «Solo en texto» es la regla de git, y los zips y el zip en base64 se abren. La excepción del screencast es la forma exacta que pone Playwright (QA-138 criterio 2), y falla del lado seguro: con 31 hex, con `frame@` o con `.png`, cuenta. Si Playwright cambia el nombre, `check` da rojo en vez de dejar pasar nada. Los 3 mutantes vivos que aflojan la forma (s5 a s7) solo eximen nombres que acaban en `.jpeg`, que no es el dominio de nadie (QA-138 §3). `ac90-relative` se queda fuera por la lectura de dev: 0 `gitCommit` y 0 `gitDiff` en sus 32 archivos. QA no la repitió, por el tamaño del artefacto (QA-134 §8) |
+
+### 2. Las 3 observaciones de QA-138 §5
+1. **«(sin 2.º argumento)» con el 2.º argumento puesto: va a O-340.** El texto engaña justo en el caso raro que cubre O-335, y el job cae igual, así que no frena.
+2. **R6 vivo: va a O-340.** Con `continue-on-error` en la descarga, el job sigue en rojo, pero el resumen deja de listar los tests que vuelven a producto. Lo tapa una aserción, como la de `stress`.
+3. **Los comentarios de `FRAME_FREE_FAIL`: resuelta.** En esta rama, que ya lleva el #179, `FRAME_FREE_FAIL` existe (`e2e/cadence.ts:117`) y da rojo (`:129`). Los comentarios del #178 lo dicen así (`e2e/gpu-verdict.ts:217-218` y `ci.yml:514`, en `sea-battle-1-4-1-ci`). Con eso quedan hechos también los 2 comentarios de QA-135 §6.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-340** | **P3, 1.4.1 si llega, sin frenar** | dev, en el próximo PR de la 1.4.1 que toque `scripts/ci/` o `ci-workflow.test.ts`, sin PR ni CI propios. Si no ha entrado cuando el PR de la versión esté listo, pasa a la versión siguiente | (1) Con la referencia puesta y sin el informe del 1.er intento, `scripts/ci/gpu-verdict.ts` dice que falta el informe del 1.er intento, y no dice «sin 2.º argumento». Un unitario lo aserta, y cae el mutante que vuelve al texto de hoy. (2) `ci-workflow.test.ts` aserta que `gpu-tests-relaunch` no lleva `continue-on-error`, ni en el job ni en sus pasos, y R6 cae por aserción. (3) La CI sale en verde a la primera |
+
+### 3. Lo que el jugador no ve, en el PR de la versión
+La lista de `:6977` suma O-335 y O-340, porque son pruebas y CI. **Suma también O-337 y O-338** (pruebas, `:7193-7194`) **y O-336** (documentación interna, `:7130`). Producto los abrió sin sumarlos, y se corrige aquí. Sin esto, el PR de la versión los tomaría por una excepción nueva y los mandaría a Jonattan. O-339 no entra en esta lista: el jugador lo ve, y va al CHANGELOG (`:7197`).
+
+### 4. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-306 (a) y (c)** | Hecho: QA-138, con los comentarios de QA-135 §6 (§1 y §2) | P3 | El #178 se fusiona en `feat/release-1-4-1` |
+| **O-334** | Hecho: QA-138 (§1) | P3 | El #178 |
+| **O-328** | Hecho: QA-138 | P3 | El #178 |
+| **O-335** | Hecho: QA-138 | P1 del #178 | El #178 |
+| **O-340** | El texto «sin 2.º argumento» y R6 (§2) | P3 | 1.4.1 si llega, sin frenar |
