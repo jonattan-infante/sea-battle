@@ -23,6 +23,7 @@ import placa as P
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
 SRC = {k: Path(os.environ[f'UX_D147_{k}']) for k in ('DESK', 'MOB', 'LAND')}
 BG, INK, DIM, GOLD, OK, BAD, GREY, LINE = '#07121b', '#f5f1e6', '#a9b8c2', '#f2c14e', '#3ddc97', '#ff7a7a', '#8a9aa6', '#24384a'
+FRANJA, SEA, BARFILL = '#ff8c42', '#1a5f86', '#0d1b26'
 
 # Los 3 casos: tamaño, escala del dispositivo, ppm (N1, §6.2), barco, rumbo, centro del casco (px CSS) y la placa
 CASES = {
@@ -169,12 +170,90 @@ def para(d, x, y, s, px, width, color=INK, weight='Medium', lh=1.4):
     return y
 
 
+def side_box(sx, sy, w, h, ship, psi, ppm, right):
+    """Caja de un costado con el lado dado (§11.6, «Caja costado»), en px CSS."""
+    ex = abs(ship['pick'][2] * math.sin(psi)) + abs(ship['pick'][0] * math.cos(psi))
+    off = (ex + G.ANCHOR_M) * ppm
+    x0 = sx + off if right else sx - off - w
+    return (x0, sy - h, x0 + w, sy)
+
+
+def lateral(im, d, y, Wd):
+    """3b · El lado del costado se queda al cruzar el centro (revisión del 2026-12-14). Esquema a escala de 1440×900, N1: el mercante
+    con rumbo 90° navega hacia la derecha por encima de la barra de acciones."""
+    key, ppm, psi, sy = '1440x900', 6.20, math.radians(90), 770
+    ship = G.SHIPS['mercante']
+    W = G.HUD[key]['W']
+    bar = G.HUD[key]['blocks']['action-bar']
+    blocks = list(G.HUD[key]['blocks'].values())
+    pim, w, h = P.plate('Mercante', 'merchant', ['coins'], s=3, mobile=False)
+    Z = 1.5
+    pim = pim.resize((int(round(w * Z)), int(round(h * Z))), Image.LANCZOS)
+    text(d, (40, y), '3b · El lado del costado se queda al cruzar el centro de la pantalla (revisión del 2026-12-14)', 28, GOLD, 'SemiBold')
+    y += 50
+    cases = [(640, 'Entra', 'Abajo choca con la barra: va al costado del centro, el derecho, porque el casco está en la mitad izquierda.'),
+             (723, 'Cruza el centro', 'El casco, 3 px a la derecha del centro: la placa se queda a la derecha. En rojo, adonde saltaba con el lado recalculado a 10 Hz.'),
+             (1080, 'Pasa la barra', 'Abajo queda a ≥ 16 px de la barra: vuelve abajo (regla b). En todo el cruce, la placa no ha cambiado de lado.')]
+    x = 40
+    pw, ph = 440, 210
+    jump = None
+    for sx, title, note in cases:
+        crop = (sx - pw / 2, 690)
+        T = lambda X, Y: ((X - crop[0]) * Z, (Y - crop[1]) * Z)
+        panel = Image.new('RGBA', (int(pw * Z), int(ph * Z)), SEA)
+        dp = ImageDraw.Draw(panel)
+        b0, b1 = T(bar[0], bar[1]), T(bar[0] + bar[2], bar[1] + bar[3])
+        dp.rectangle([b0, b1], fill=BARFILL, outline=LINE, width=2)
+        if b1[0] - b0[0] > 200 or b0[0] > 0:
+            dp.text((max(b0[0], 0) + 12, b0[1] + 12), 'barra de acciones', font=f('Barlow-Medium', 20), fill=DIM)
+        cx = T(W / 2, 0)[0]
+        if 0 <= cx <= panel.width:
+            for yy in range(0, panel.height, 16):
+                dp.line([(cx, yy), (cx, yy + 8)], fill=GOLD, width=2)
+            dp.text((cx + 6, 6), 'centro (x 720)', font=f('Barlow-SemiBold', 18), fill=GOLD)
+        # El barco: casco visto desde arriba (rumbo 90°: la proa a la derecha), con el palo y la vela hacia arriba en pantalla
+        hl, hb = ship['L'] * ppm / 2 * Z, ship['B'] * ppm * G.SIN / 2 * Z
+        hx, hy = T(sx, sy)
+        dp.polygon([(hx - hl, hy - hb * .8), (hx + hl * .6, hy - hb), (hx + hl, hy), (hx + hl * .6, hy + hb), (hx - hl, hy + hb * .8)], fill='#6b4a2b', outline='#2b1a0e')
+        mast = ship['mast'] * ppm * G.COS * Z
+        for mx in (hx - hl * .35, hx + hl * .25):
+            dp.line([(mx, hy), (mx, hy - mast)], fill='#2b1a0e', width=3)
+            dp.polygon([(mx - 4, hy - mast * .92), (mx + 26, hy - mast * .78), (mx + 26, hy - mast * .25), (mx - 4, hy - mast * .2)], fill='#e9e2cf', outline='#9c9483')
+        dp.line([(hx - 10, hy), (hx + 10, hy)], fill=GOLD, width=3)
+        dp.line([(hx, hy - 10), (hx, hy + 10)], fill=GOLD, width=3)
+        ez = abs(ship['L'] / 2 * math.cos(psi)) + abs(ship['B'] / 2 * math.sin(psi))
+        below = (sx - w / 2, sy + (ez + G.ANCHOR_M) * ppm * G.SIN)
+        below_box = (below[0], below[1], below[0] + w, below[1] + h)
+        sep_below = min(sep(below_box, b_) for b_ in blocks)
+        if sep_below >= G.SHOW:
+            pos = below
+        else:
+            right_box = side_box(sx, sy, w, h, ship, psi, ppm, True)
+            pos = right_box[:2]
+            if title == 'Cruza el centro':
+                old = side_box(sx, sy, w, h, ship, psi, ppm, False)
+                o0, o1 = T(old[0], old[1]), T(old[2], old[3])
+                dashed_rect(dp, (*o0, *o1), BAD, 3, 8)
+                dp.text((o0[0], o0[1] - 26), 'antes: saltaba aquí', font=f('Barlow-SemiBold', 18), fill=BAD)
+                jump = right_box[0] - old[0]
+        panel.alpha_composite(pim, tuple(int(round(v)) for v in T(*pos)))
+        im.alpha_composite(panel, (int(x), int(y) + 84))
+        text(d, (x, y), title, 22, INK, 'SemiBold')
+        para(d, x, y + 28, note, 18, panel.width, DIM, lh=1.3)
+        x += panel.width + 40
+    y += 84 + int(ph * Z) + 20
+    y = para(d, 40, y, f'El lado se fija al entrar en el costado (el del centro primero, como manda el orden) y se queda mientras su caja esté a ≥ 8 px de todo bloque y entera en la pantalla, la regla (a). '
+             f'Solo si tiene que moverse se vuelve a mirar cuál da al centro. Sin esto, un casco que cruza el centro hace saltar la placa {jump:.0f} px de un lado al otro (aquí, rumbo 90°), y con el casco temblando en el centro, en cada pasada de 10 Hz. '
+             'Un cambio de lado es un cambio de sitio: entra con el fundido de 150 ms y cuenta en el log. Esquema a escala de 1440×900, N1; no es una captura.', 20, Wd - 80, DIM)
+    return int(y) + 30
+
+
 def sheet(meta, res):
     Wd = 2400
-    im = Image.new('RGBA', (Wd, 4200), BG)
+    im = Image.new('RGBA', (Wd, 5000), BG)
     d = ImageDraw.Draw(im)
     text(d, (40, 30), 'Lámina D147 · La placa cambia de sitio cuando el HUD tapa el suyo (O-321, AC-290)', 40, INK, 'SemiBold')
-    text(d, (40, 84), 'ART-DIRECTION §11.6 · game-ux, 2026-12-13, aprobada por game-ux con la delegación de Jonattan del 2026-12-13 · fuente: scripts/ux/placas/ (geometria.py, placa.py, lamina.py)', 20, DIM)
+    text(d, (40, 84), 'ART-DIRECTION §11.6 · game-ux, 2026-12-13, revisada el 2026-12-14 (el lado del costado se queda; las franjas de la partida) · aprobada por game-ux con la delegación de Jonattan · fuente: scripts/ux/placas/', 20, DIM)
     y = 140
 
     # ---- 1 · Los 4 sitios, en orden (escritorio, ×2) ----
@@ -218,7 +297,7 @@ def sheet(meta, res):
     ty = y
     rules = [
         ('Cuándo', 'Solo cuando la placa en su sitio de siempre (abajo, §11.1) queda a < 8 px de un bloque del HUD. Lejos del HUD nada cambia.'),
-        ('Orden', '1 abajo · 2 el costado hacia el centro de la pantalla (derecha si el casco está en la mitad izquierda) · 3 el otro costado · 4 encima del aparejo.'),
+        ('Orden', '1 abajo · 2 el costado hacia el centro de la pantalla (derecha si el casco está en la mitad izquierda) · 3 el otro costado · 4 encima del aparejo. El lado se fija al entrar en el costado (§3b).'),
         ('Costado', 'El borde cercano de la placa a (media caja de selección sb_pick a lo ancho + 1,5 m) del centro del casco; su borde de abajo, a la altura del centro del casco.'),
         ('Arriba', 'Su borde de abajo en socket_label (el palo más alto + 1,5 m) o en el extremo −Z del casco + 1,5 m, lo que quede más arriba. Es el último: ahí suben los números de daño.'),
         ('Entra / sale', 'Entra en un sitio a ≥ 16 px de todo bloque y, si no es abajo, con la caja entera en la pantalla; se queda mientras esté a ≥ 8 px. Vuelve abajo en cuanto abajo está a ≥ 16.'),
@@ -292,12 +371,14 @@ def sheet(meta, res):
     for n in notes:
         ny = para(d, nx, ny, '· ' + n, 20, Wd - nx - 40, INK) + 8
     y = max(band + 90, ny) + 30
+    y = lateral(im, d, y, Wd)
 
     # ---- 4 · Dónde sigue oculta ----
     text(d, (40, y), '4 · Dónde sigue oculta: el casco a la vista y ningún sitio cabe (NPC, N1, 12 rumbos; geometria.py)', 28, GOLD, 'SemiBold')
     y += 50
     x = 40
-    leg = [('#1a3d5c', 'nunca oculta'), ('#c2337a', 'oculta hoy, visible con D147'), ('#ffd400', 'sigue oculta con D147'), ('#ffffff', 'bloque del HUD')]
+    leg = [('#1a3d5c', 'nunca oculta'), ('#c2337a', 'oculta hoy, visible con D147'), ('#ffd400', 'sigue oculta con D147'), ('#ffffff', 'bloque del HUD'),
+           (OK, 'adonde apunta la partida (±60 × ±40)'), (FRANJA, 'por donde pasó el casco oculto (dev, 2026-12-14)')]
     for col, lab in leg:
         d.rectangle([x, y, x + 24, y + 24], fill=col)
         text(d, (x + 32, y), lab, 19, INK)
@@ -309,11 +390,24 @@ def sheet(meta, res):
         im.alpha_composite(mp, (x, y))
         r = res['cifras'][key]
         text(d, (x, y + mp.height + 8), key, 22, INK, 'SemiBold')
-        para(d, x, y + mp.height + 38, f"oculta con el casco a la vista: hoy {r['hoy']:.1f} % → D147 {r['d147']:.1f} % · ventana de la partida dirigida: {r['dir_hoy']} → {r['dir_d147']}", 19, max(mp.width, 420), DIM)
+        line = f"oculta con el casco a la vista: hoy {r['hoy']:.1f} % → D147 {r['d147']:.1f} % · ventana de la partida dirigida: {r['dir_hoy']} → {r['dir_d147']}"
+        if r.get('franja'):
+            fr = r['franja']
+            line += (f" · franja de la partida (y {fr['x0_x1_y0_y1'][2]}-{fr['x0_x1_y0_y1'][3]}): {fr['ocultas_D147_pct']:.1f} % oculta, "
+                     f"{fr['casco_a_la_vista']['ocultas_D147_pct']:.1f} % con menos del 25 % del casco tapado")
+        else:
+            line += ' · la partida no dejó ninguna oculta'
+        para(d, x, y + mp.height + 38, line, 19, max(mp.width, 420), DIM)
         x += max(mp.width, 420) + 50
-    y += max(m_.height for m_ in res['mapas'].values()) + 120
-    para(d, 40, y, 'Lo amarillo son franjas pegadas al borde de la pantalla junto a un bloque y los huecos entre botones: el barco ahí ya queda casi entero bajo el HUD. Es lo único que AC-290 deja fuera, y lo mide con el mismo criterio: «ningún sitio cabe».', 20, Wd - 80, DIM)
-    y += 70
+    y += max(m_.height for m_ in res['mapas'].values()) + 150
+    alt = res['alternativas']
+    y = int(para(d, 40, y, 'Lo amarillo son franjas pegadas al borde de la pantalla junto a un bloque y la zona de los botones de 390×844. En el borde, el barco queda casi entero fuera o bajo el HUD. '
+             'En la zona de los botones, no siempre: justo bajo la fila de Opciones o junto a Puerto se ve casi entero, pero ningún sitio pegado a él queda a 16 px de los botones '
+             '(los huecos miden de 8 a 70 px y la placa, 73 + 2 × 16). Ahí manda la lectura de los botones (AD-32), y la placa se oculta, como en la 1.4.0. '
+             f"Se probaron 2 alternativas en esa franja (NPC, N1): elegir el sitio con los pasos −18 y −36 deja oculto el {alt['con_pasos_-18_-36_pct']:.0f} %, y correr la placa en x hasta w/2 − 12 px, "
+             f"el {alt['deslizando_hasta_w/2-12_pct']:.0f} %, frente al {alt['oculta_D147_pct']:.0f} % de D147: no compensan un 5.º sitio ni placas entre los botones. "
+             'La ventana verde es adonde apunta la partida dirigida; el casco pasa también por la franja naranja, que la ventana no veía: por eso el modelo prometía 0.', 20, Wd - 80, DIM))
+    y += 30
 
     # ---- 5 · Placa de 35 y de 49 px ----
     text(d, (40, y), '5 · La placa con un poder mide 49 px (D134): mismo sitio, con el borde de abajo en el centro del casco', 28, GOLD, 'SemiBold')
@@ -373,10 +467,14 @@ def residual_maps():
             dm.rectangle([bx_ / scale, by / scale, (bx_ + bw) / scale, (by + bh) / scale], outline='#ffffff', width=1)
         tx, ty = G.DIRIGIDA[key]
         dm.rectangle([(tx - 60) / scale, (ty - 40) / scale, (tx + 60) / scale, (ty + 40) / scale], outline=OK, width=2)
+        if key in G.FRANJA:
+            fx0, fx1, fy0, fy1 = G.FRANJA[key]
+            dm.rectangle([fx0 / scale + 1, fy0 / scale, fx1 / scale - 1, fy1 / scale], outline=FRANJA, width=2)
         maps[key] = mp
         r = data['tamanos'][key]['N1 · NPC']
-        nums[key] = {'hoy': r['ocultas_hoy_pct'], 'd147': r['ocultas_D147_pct_entrando_16px'], 'dir_hoy': r['dirigida']['ocultas_hoy'], 'dir_d147': r['dirigida']['ocultas_D147']}
-    return {'mapas': maps, 'cifras': nums}, data
+        nums[key] = {'hoy': r['ocultas_hoy_pct'], 'd147': r['ocultas_D147_pct_entrando_16px'], 'dir_hoy': r['dirigida']['ocultas_hoy'], 'dir_d147': r['dirigida']['ocultas_D147'],
+                     'franja': r.get('franja_partida')}
+    return {'mapas': maps, 'cifras': nums, 'alternativas': data['alternativas_descartadas_2026_12_14'][0]}, data
 
 
 if __name__ == '__main__':
