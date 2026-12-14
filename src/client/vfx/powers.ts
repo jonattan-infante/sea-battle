@@ -103,16 +103,21 @@ export interface HaloSpec {
   veil: boolean;
 }
 
-export function halosOf(wind: number, powder: number): HaloSpec[] {
-  if (wind > 0 && powder > 0) {
-    return [
-      { power: 'wind', margin: POWER_FX.haloMarginBoth.wind, veil: false },
-      { power: 'powder', margin: POWER_FX.haloMarginBoth.powder, veil: true }
-    ];
-  }
-  if (wind > 0) return [{ power: 'wind', margin: POWER_FX.haloMargin, veil: true }];
-  if (powder > 0) return [{ power: 'powder', margin: POWER_FX.haloMargin, veil: true }];
-  return [];
+// O-333: el runtime los pide por barco y frame, aunque nadie lleve un poder. Son siempre los mismos 4 casos, así que se
+// devuelven arrays fijos y congelados: 0 asignaciones por frame
+const NO_HALOS: readonly HaloSpec[] = Object.freeze([]);
+const WIND_HALO: readonly HaloSpec[] = Object.freeze([Object.freeze<HaloSpec>({ power: 'wind', margin: POWER_FX.haloMargin, veil: true })]);
+const POWDER_HALO: readonly HaloSpec[] = Object.freeze([Object.freeze<HaloSpec>({ power: 'powder', margin: POWER_FX.haloMargin, veil: true })]);
+const BOTH_HALOS: readonly HaloSpec[] = Object.freeze([
+  Object.freeze<HaloSpec>({ power: 'wind', margin: POWER_FX.haloMarginBoth.wind, veil: false }),
+  Object.freeze<HaloSpec>({ power: 'powder', margin: POWER_FX.haloMarginBoth.powder, veil: true })
+]);
+
+export function halosOf(wind: number, powder: number): readonly HaloSpec[] {
+  if (wind > 0 && powder > 0) return BOTH_HALOS;
+  if (wind > 0) return WIND_HALO;
+  if (powder > 0) return POWDER_HALO;
+  return NO_HALOS;
 }
 
 // La bala de la Bala ligera vuela más alta: h = clamp(0,08 · d; 2; 7) m; la de siempre, clamp(0,06 · d; 1,5; 5) (§3)
