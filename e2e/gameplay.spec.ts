@@ -36,6 +36,24 @@ test.describe('Landing', () => {
     await page.waitForLoadState('networkidle');
     expect(external).toEqual([]);
   });
+
+  // O-329 (D149, ART-DIRECTION §16.1): el texto de la tarjeta «Mejora», literal, en 2 líneas como «Navega» (el alto de su
+  // .feature__text, ±1 px), con la Barlow ya cargada
+  const checkUpgradeCard = async (page: Page, label: string) => {
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const card = page.locator('.feature', { hasText: 'Mejora' }).locator('.feature__text');
+    await expect(card).toContainText('Invierte el botín en cañones, casco y velas, y pasa de la Balandra al Navío de línea.');
+    const [sail, upgrade] = await Promise.all(['Navega', 'Mejora'].map((t) => page.locator('.feature', { hasText: t }).locator('.feature__text').evaluate((e) => e.getBoundingClientRect().height)));
+    console.log(`O-329 (${label}): alto de «Mejora» ${upgrade.toFixed(1)} px, de «Navega» ${sail.toFixed(1)} px`);
+    expect(Math.abs(upgrade - sail), `${label}: «Mejora» en las mismas líneas que «Navega»`).toBeLessThanOrEqual(1);
+  };
+  test('O-329: la tarjeta «Mejora» nombra la Balandra y el Navío de línea, en 2 líneas (1440×900)', async ({ page }) => {
+    await checkUpgradeCard(page, '1440×900');
+  });
+  test('O-329: la tarjeta «Mejora» nombra la Balandra y el Navío de línea, en 2 líneas (390×844) @mobile', async ({ page }) => {
+    await checkUpgradeCard(page, '390×844');
+  });
 });
 
 test.describe('Partida como invitado', () => {

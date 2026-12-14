@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const FEATURES = [
   { title: "Navega", text: "Haz clic en el mar y tu barco pone rumbo solo, esquivando las islas." },
   { title: "Combate", text: "Fija un objetivo: tus cañones disparan andanadas mientras esté a tiro." },
-  { title: "Mejora", text: "Invierte el botín en cañones, casco y velas, y pasa a Bergantín y Fragata." },
+  { title: "Mejora", text: "Invierte el botín en cañones, casco y velas, y pasa de la Balandra al Navío de línea." },
 ];
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
