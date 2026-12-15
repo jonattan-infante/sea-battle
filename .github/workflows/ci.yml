@@ -36,6 +36,11 @@ on:
         type: choice
         options: ['no', smoke, official, control]
         default: 'no'
+      # RAMA DESECHABLE del A/B de T (O-333, QA-148 §3.5). No se fusiona: se borra al acabar
+      t_ab_repeat:
+        description: 'A/B de T (QA-148 §3.5): --repeat-each de AC-290 (b) en móvil (vacío: no corre)'
+        type: string
+        default: ''
 
 # Por defecto solo lectura; el job de prod pide contents: write para el tag y la release
 permissions:
@@ -1024,4 +1029,60 @@ jobs:
           name: stress-${{ inputs.stress }}
           path: qa-artifacts/stress/
           if-no-files-found: warn
+          retention-days: 7
+
+  # RAMA DESECHABLE del A/B de T (O-333, QA-148 §3.5): AC-290 (b) en móvil, en 4 runners a la vez, con --retries=0.
+  # El log da el SHA y el árbol; la variante A es c369f60 y la B, c369f60 con 14f3e12 fusionado (árbol de 6e785ff)
+  t-ab:
+    if: github.event_name == 'workflow_dispatch' && inputs.t_ab_repeat != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [1, 2, 3, 4]
+    permissions:
+      contents: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      EGL_PLATFORM: surfaceless
+    steps:
+      - uses: actions/checkout@v5.1.0
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: OpenGL por software de Mesa (llvmpipe)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri
+      - name: Chrome, WebGL y Postgres del runner
+        run: |
+          google-chrome --version
+          pg_bin="$(printf '%s\n' /usr/lib/postgresql/*/bin | sort -V | tail -1)"
+          echo "PG_BIN=${pg_bin}" >> "$GITHUB_ENV"
+          npx tsx scripts/ci/webgl-renderer.ts | tee "$RUNNER_TEMP/webgl.txt"
+          grep -q llvmpipe "$RUNNER_TEMP/webgl.txt"
+      - name: Build de e2e
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuZ2hhLWUyZS5zZWEtYmF0dGxlLmludmFsaWQk
+          CLERK_SECRET_KEY: sk_test_solo_para_compilar
+        run: npm run build:e2e
+      - name: La pasada
+        shell: bash
+        env:
+          CLERK_SECRET_KEY: sk_live_dummy
+          REPEAT: ${{ inputs.t_ab_repeat }}
+        run: |
+          set -o pipefail
+          echo "A/B de T · SHA ${GITHUB_SHA} · árbol $(git rev-parse HEAD^{tree}) · ${GITHUB_REF_NAME} · job ${{ matrix.job }} · --repeat-each ${REPEAT} · --retries=0" | tee -a "$GITHUB_STEP_SUMMARY"
+          npx playwright test e2e/plate-sides.spec.ts --project=mobile -g "AC-290 \(b\)" --repeat-each="$REPEAT" --retries=0 --reporter=list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
+      - name: Resultados
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: t-ab-${{ github.ref_name }}-${{ matrix.job }}
+          path: test-results/
+          if-no-files-found: ignore
           retention-days: 7
