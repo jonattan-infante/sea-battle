@@ -8513,3 +8513,154 @@ Sustituye a la de «O-343 con D151…» §2 (`:8131-8152`) desde la 1.4.2. **N, 
 | **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. El punto (a) está hecho. La bisección empieza por `338fd9c` y `2cbcdfe` (= `2f9d8d2`), con la regla de «O-333 antes del 1.er punto…» §3 y los pares de §3 de esta sección | P2 | **1.4.2, lo primero.** Frena el PR de la versión |
 | **O-340** | Hecho: QA-147 (`b7ea921`) | P3 | El #191 se fusiona en `feat/release-1-4-2` (§1) |
 | **O-344** | Hecho: QA-147 (`b7ea921`) | P3 | El #191 se fusiona en `feat/release-1-4-2` (§1) |
+
+## O-343 antes de medir: el solape por lectura sale de `judge()`, y O-347 (la placa reutilizada del pool)
+*Lo decide producto el 2026-12-15, a pregunta del lead, antes de que QA mida. Se basa en los datos de dev que trae el lead (con las líneas de `d33cc53`), que producto no ha visto, y en lo que producto ha leído hoy, sin correr nada:*
+- *`e2e/plate-sides.spec.ts` de `b7edc08` (en el clon `sea-battle-1-4-1-o342`): el (b4) por lectura de `judge()` (`:267-277`), su aserción (`:424`) y la de M6 (`:426`). Son las líneas que da el lead para `d33cc53`;*
+- *la copia de trabajo de dev, sin commit (clon `sea-battle-1-4-2-o343`): `e2e/plate-sides.spec.ts:180-198`, `:205-217`, `:300-310`, `:484`, `:486` y `:488`; y `src/client/overlays.ts`: `createPlate()` (`:402-441`), `sync()` (`:444-476`), `release()` (`:478-487`), `frame()` (`:489-496`), `declutter()` (`:716-734`), `refreshBlocks()` (`:807-813`), `position()` (`:835-872`), `guard()` (`:879-901`) y `visibleRects()` (`:1000-1019`);*
+- *AC-290 (b4) (`:7105`), «QA-146…» §2 (`:8068-8076`), «O-343 con D151…» §5 y «O-343, el hueco 2…» §3, §5 y §6.*
+
+*Corrige 2 viñetas de (c) de la letra de AC-76 de «O-343, el hueco 2…» §3 (`:8397-8398`). Lo demás de esa letra no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Decisión 1: (B).** El solape entre placas sale de la aserción por lectura (`:424`) y queda en el log como dato. La parte de < 7 px de un bloque sigue igual. El solape lo juzga solo AC-76 (b), en cada frame y con sus 2 excepciones (§1).
+- **(B) no pide M6 en vivo:** `judge()` no es ninguna de las 4 piezas de `:8075`, que son el camino de M6. Corrijo mi letra, que decía «el juicio de (b)» (§1.3).
+- **Decisión 2: se abre O-347 (P3), con AC-292.** Entra en el PR de O-343, antes de que QA mida, si dev lo arregla en `sync()` en ≤ 1 h y con los 5 «no» de §5 de «O-343 con D151…». Si no, va a la 1.5 en un PR aparte (§2).
+- **La cota de 24 h no cambia,** y O-347 no la mueve (§2.4).
+- **2 datos nuevos de dev, del mismo día, no cambian nada** (§5). El defecto de O-347 viene del primer commit de la capa. (a) (7) da solape solo antes de la 2.ª pasada, y la firma no le quita al control los solapes de O-343.
+
+### 1. Decisión 1: (B)
+
+| | (A) `judge()` sin tocar | **(B) El solape por lectura, al log (la elegida)** |
+|---|---|---|
+| Lo que ve y la medida por frame no | Nada (§1.1) | — |
+| Rojos falsos | Los que la letra excluye: un solape con la firma de O-346, o de la propia con el objetivo, que caiga en una lectura | Ninguno por esa vía |
+| Quién juzga ese rojo | QA, a mano, con el log. Va contra «la firma la aplica el e2e, no se juzga a ojo» («O-343, el hueco 2…» §6). En la CI rompe «en verde a la primera», y C2 (2) (`:8012`) lo lee como un rojo de verdad | El e2e, con una sola regla |
+| Coste | 0 | 1 lista nueva en `judge()` y 1 línea de log. No toca `sampleInPage`, `toChange`, `alarm()` ni `:426` |
+| M6 en vivo | No | Tampoco (§1.3) |
+
+**Por qué (B):**
+- **El rojo falso de (A) no tiene cota.** Un tramo de O-346 de 100 ms con solape cae en alguna lectura de 200 ms con una probabilidad de hasta 1/2 (HIPÓTESIS calculada, con las lecturas a fase aleatoria). Cuántos tramos así da una corrida no se sabe todavía. Cada uno puede tirar una corrida del candidato, y con ella la tanda de 5 (unos 25 min de Playwright, «O-343 con D151…» §3).
+- **(A) deja 2 juicios del mismo solape con 2 respuestas:** el de la letra y el de `:424`.
+- **La letra ya iba por ahí:** (c) nombra (b1), (b2) y (b3), no (b4). Pero no escribí qué pasaba con (b4), y lo corrijo en §1.2.
+
+#### 1.1 Por qué la lectura no ve nada más (HIPÓTESIS de producto, leída en el código)
+- La lectura de 200 ms mide el DOM tal como lo dejó el último frame (`plate-sides.spec.ts:180-198`, copia de dev).
+- Lo que dibuja o mueve una placa solo se escribe dentro del frame: `position()` y la guarda (`overlays.ts:843-871`). Fuera del frame, `release()` (`:478-487`) y `refreshBlocks()` (`:807-813`) solo ocultan.
+- El escáner corre en cada frame (`plate-sides.spec.ts:205-217`), así que cada estado que ve una lectura ya lo ha juzgado él.
+- **La regla que lo comprueba (QA):** si una lectura da un solape que el log por frame no tiene en la misma pareja, ni contado, ni de la propia con el objetivo, ni con la firma de O-346, es un defecto del arnés. La corrida no vale, y vuelve a dev antes de seguir con la tanda.
+
+#### 1.2 (b4) de AC-290 desde la 1.4.2, y la corrección de mi letra
+(b4) de AC-290 (`:7105`) tiene 2 partes, y la letra de AC-76 (`:8395-8399`) no decía qué pasaba con ninguna. Desde la 1.4.2:
+
+| Parte de (b4) | Cómo se juzga | Aserción |
+|---|---|---|
+| 0 placas visibles a < 7 px de un bloque, en cada lectura | **Sin cambios** | La de `:424`, con el mensaje «(b4) placas a < 7 px de un bloque» |
+| 0 solapes entre visibles | **Por AC-76 (b):** en cada frame, con el juicio y las 2 excepciones de «O-343, el hueco 2…» §3 | La del escáner (`:486` en la copia de dev). El solape por lectura va al log, con la pareja, la hora y el área |
+
+Las 2 viñetas de (c) de la letra de AC-76 (`:8397-8398`) quedan así:
+> - AC-290 (b1), (b2) y (b3), y la parte de (b4) de < 7 px de un bloque, con sus cotas, y su alarma con 0 cambios sin justificar. El solape de (b4) lo juzga (b) de esta letra.
+> - Si el PR cambia `sampleInPage`, `toChange`, `alarm()` o la aserción de los cambios sin justificar (`plate-sides.spec.ts:426` en `b7edc08`), M6 en vivo en 390×844 tiene que caer por esa aserción («QA-146…» §2, `:8075`).
+
+**C2 (2) de la 1.4.2 (`:8012`), con O-343 fusionado:** un rojo de (b4) es un rojo de la parte de < 7 px por lectura o de AC-76 (b) por frame. Los 2 son rojos de verdad.
+
+#### 1.3 M6
+- **M6 cae por la aserción de los cambios sin justificar** (`:426` en `b7edc08`; `:488` en la copia de dev). Su camino es `sampleInPage`, `cambios.json`, `toChange` y `alarm()`, y no pasa por `judge()` («QA-146…» §2, `:8070` y `:8074`).
+- **«El juicio de (b)» de mi letra era más ancho que la regla de `:8075`,** que nombra esas 4 piezas. Manda `:8075`, que es la que sostiene el argumento de M6.
+- **Lo que producto ha leído, sin md5:** en la copia de dev, la línea de `sampleInPage` que lee las placas es la misma (`:196`, frente a `:188` de `b7edc08`), y `x`, `y`, `w` y `h` de `plateRects()` siguen siendo la caja dibujada (`overlays.ts:1016`). La comprobación la hace QA (§3).
+
+### 2. Decisión 2: O-347 (P3) y AC-292
+
+#### 2.1 El defecto
+- **El dato de dev (jsdom):** antes de su pasada, la placa reutilizada enseña «Barco x», `pirate` y una barra de 16 px. Tras la pasada, «Barco n», `merchant` y 64 px. Dura hasta la pasada siguiente, < 100 ms.
+- **Producto lo lee igual en el código (copia de dev):**
+  - `release()` oculta la placa, pero deja su `mode` y su `onScreen` (`:478-487`);
+  - `sync()` reinicia las claves del contenido, pero no el DOM, ni `mode`, ni `onScreen` (`:455-468`), y pone `sx` a `NaN` (`:466`);
+  - `position()` la dibuja si `mode` no es `hidden` y `onScreen` es verdadero (`:843-844`), en la posición del barco nuevo (`:850-853`);
+  - el contenido solo se refresca en la pasada (`:490-494`).
+- **Cuándo pasa (HIPÓTESIS de producto, leída):** solo si el barco anterior estaba dibujado en su última pasada. Si salió de la pantalla o acabó de hundirse antes, la pasada lo marcó `hidden` (`:727-733`) y la placa no se dibuja. Cuánto pasa en una partida no se sabe.
+
+#### 2.2 La severidad: P3
+- **Es información falsa,** y choca con el pilar de legibilidad: un pirata con el nombre y el color de un mercante. Pero dura < 100 ms (≤ 6 frames a 60 fps), y la pasada siguiente lo corrige.
+- **Es de la misma clase que O-346** (P3): pasajero, en la aparición de una placa, y sin efecto en lo que el jugador puede hacer.
+- **Ya estaba en prod, desde la primera versión con placas** (dato de dev y lectura de producto, §5). No es una regresión de la 1.4. La identidad de `overlays.ts` entre `v1.4.0` y la 1.4.1 no sirve de prueba (§5).
+
+#### 2.3 Entra en el PR de O-343, con condiciones
+**Por qué en O-343 y no aparte:**
+- **Es la raíz del hueco 1** («O-343, el hueco 2…» §5). La guarda de dev lo tapa con una 2.ª vuelta, que mira la placa reutilizada la última (`overlays.ts:889-901`), pero no arregla su contenido. Si la placa no se dibuja hasta su pasada, como una recién creada (`createPlate()`, `:437`: `onScreen: false`), desaparecen las 2 cosas.
+- **El arreglo es corto (HIPÓTESIS de producto):** reiniciar `onScreen` (y `mode`) en `sync()`, como en `createPlate()`. En la pasada, `refreshContent()` corre antes de `declutter()` (`:490-494`), así que el 1.er frame en que se dibuja ya enseña lo de su barco.
+- **No sería un «sí» de §5 (HIPÓTESIS de producto):** no toca `choosePlateSide()`, `plateAnchor()`, la regla del HUD de `position()` ni `declutter()`, no lee el DOM y no pone transiciones. `sync()` solo corre con las altas y las bajas de barcos.
+- **Sale gratis en la QA:** la tanda de AC-76 (b), AD-32 y `test:perf` de (c) se miden sobre el mismo commit, sin más Playwright. Aparte, pediría otro ciclo de QA y llegar antes del cierre de O-333 (§3.4, punto 5).
+- **Lo que deja:** la placa reutilizada se sigue dibujando con el ancho del barco anterior hasta que se mide. Es O-346, con la excepción 2 de AC-76, y no cambia.
+
+**Las condiciones, fijadas ahora:**
+1. Dev lo hace en ≤ 1 h, con AC-292 (a) incluido, y con los 5 «no» de §5 de «O-343 con D151…», con archivo:línea, en el texto del PR.
+2. Entra en el PR antes de que QA empiece la tanda de AC-76 (b). Si QA ya ha empezado, no entra: la tanda no se repite por un P3.
+3. **Si falla alguna, O-347 va a la 1.5, en un PR aparte, y no a la 1.4.2.** Es el criterio de O-346: P3, pasajero y ya en prod. Otro ciclo de QA competiría con las ventanas de O-333.
+
+**Lo que dev pone en el texto del PR:** la causa, que responde a mi pregunta 2 del hueco 1. Si la 2.ª vuelta de la guarda (`:889-901`) se queda, por qué, y que en el caso del hueco 1 ya no actúa.
+
+#### 2.4 La cota de 24 h
+- **No cambia, y O-347 no la mueve.** La cota corre desde que el arreglo de O-333 esté aceptado (`:8211`), y la bisección va por el punto 2 (`:8486-8494`; dato del backlog, que el lead confirma).
+- Las condiciones 1 (≤ 1 h) y 2 (antes de la tanda) acotan lo que O-347 puede retrasar a O-343.
+
+#### 2.5 AC-292
+> **AC-292** — Dada una placa del pool que se libera con su barco dibujado en pantalla, cuando `sync()` la asigna a otro barco, entonces no se dibuja con el contenido de otro barco: en ningún frame se ve con un nombre, una relación (`data-relation`) o un ancho de barra que no sean los de su barco. Si su barco está en pantalla y la pasada le da sitio, se dibuja en la 1.ª pasada tras `sync()` (≤ 100 ms). Verificación:
+> **(a) Jest, con jsdom, sin navegador.** El caso de dev (de «Barco x», `pirate` y 16 px a «Barco n», `merchant` y 64 px), con sitio libre, frame a frame a 60 fps durante 300 ms desde `sync()`:
+> - (1) 0 frames con la placa dibujada (`display: block`) y un nombre, una relación o un ancho de barra que no sean los de su barco;
+> - (2) en el frame de la 1.ª pasada tras `sync()`, la placa está dibujada y enseña los 3 de su barco.
+>
+> **Caen 2 mutantes, cada uno por aserción:** sin el arreglo, que es el código de `<1.4.1>`, por (1); y el que no la dibuja en su 1.ª pasada, por (2).
+> **(b) Lo que no cambia, sobre el mismo commit:** AC-76 con su letra (la tanda de (b) ya mide este commit), AD-32 y `test:perf`.
+
+- **Por qué sin e2e:** dura < 100 ms y pasa cuando se reutiliza una placa, algo que la partida dirigida no fuerza. jsdom lo reproduce de forma determinista, que es como lo midió dev.
+- **El CHANGELOG:** si entra, va en la línea de O-343, sin línea propia. La frase la fija producto con §5.4 de «La 1.4.2…».
+
+### 3. Lo que hacen dev y QA
+**Dev, antes de que QA mida:**
+1. **(B) en `judge()`:** el solape por lectura va a una lista propia y al log (pareja, hora y área), no a `v.b4`. La aserción de `:424` pasa a «(b4) placas a < 7 px de un bloque». Nada más cambia. Si el PR ya está abierto, va como un commit más.
+2. **O-347:** si cumple las condiciones de §2.3, el arreglo y AC-292 (a) en el mismo PR, con los 5 «no» y la causa en el texto. Si no, lo dice en el texto del PR, y O-347 queda en la 1.5.
+
+**QA, en la QA del PR:**
+1. **Las 4 piezas de M6:** el md5 de `sampleInPage`, `toChange`, `alarm()` y la aserción de los cambios sin justificar, frente a `b7edc08`, como en QA-146 §1. Si alguna cambia, M6 en vivo en 390×844 entra en la QA. Si no, no entra.
+2. **La tanda de AC-76 (b),** con la letra de «O-343, el hueco 2…» §3 y las 2 viñetas de §1.2. Por corrida, al informe, los solapes por lectura como dato, y la regla de §1.1: un solape por lectura que el log por frame no tenga invalida la corrida.
+3. **Si O-347 entró:** AC-292 (a) con sus 2 mutantes. La tanda de AC-76 va sobre ese mismo commit.
+4. **(a) (7) de AC-76, con las cifras de dev de §5.**
+
+### 4. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-343** | 2 placas visibles se solapan entre 2 pasadas del declutter. Diseño: D151, aceptado. AC-76 con la letra de «O-343, el hueco 2…» §3 y las 2 viñetas de (c) de §1.2 de esta sección. El solape por lectura de (b4) va al log (§1) | P2 | **1.4.2.** Frena el PR de la versión, con la cota de espera de «O-343 con D151…» §5 |
+| **O-347** | La placa reutilizada del pool se dibuja < 100 ms con el nombre, el color y la barra del barco anterior, hasta su pasada. AC-292 | **P3** | **1.4.2, dentro del PR de O-343,** si cumple las 3 condiciones de §2.3. Si no, 1.5, en un PR aparte |
+
+### 5. Los 2 datos nuevos de dev (el mismo día, después de §1 a §4)
+*Los trae el lead. Producto no ha visto la salida de dev. Cambian 2 líneas de esta sección: la última viñeta de §2.2 y el punto 4 de QA en §3. Las 2 decisiones no cambian.*
+
+**Dato 1: no hay razón escrita para que `sync()` no reinicie `mode` ni `onScreen`.**
+- **Según dev,** es así desde `e9fe80a` (2026-10-12), el primer commit de la capa, que solo reinicia las claves del contenido. Responde a mi pregunta 2 del hueco 1.
+- **Producto lo lee igual en un árbol anterior a la 1.4.0:** el clon principal, en `38660c4` (rama `docs/qa-107`, la de QA-130). Allí:
+  - `sync()` no reinicia `mode` ni `onScreen` (`src/client/overlays.ts:244-259`);
+  - la placa se dibuja con `onScreen` (`:589`);
+  - el contenido solo se refresca en la pasada (`:282`).
+- **No cambia la decisión 2.** O-347 sigue en P3, con el criterio de O-346: ya estaba en prod. Como no es una regresión de la 1.4, tampoco hay razón para que frene nada.
+- **La identidad de `overlays.ts` entre `v1.4.0` y la 1.4.1 no sirve de prueba:**
+  - ese mismo árbol no tiene ninguna línea con «D147» en `overlays.ts`, y el del clon `sea-battle-1-4-1-release` tiene 13;
+  - así que `overlays.ts` cambió entre la 1.4.0 y la 1.4.1. Es una HIPÓTESIS de producto, que se apoya en que `38660c4` es anterior a `v1.4.0` y D147, posterior (`:6859` y `:6884`);
+  - la prueba de «ya en prod» es el dato de dev más esta lectura. **El punto 4 de QA de §3, `git show v1.4.0`, sobra y se quita.**
+- **Corrección del lead, el mismo día, con git:** su comparación de ayer era con `9045e9e`, un commit de la 1.4.1 anterior a D147 (`git diff --quiet v1.4.0 9045e9e -- src/client/overlays.ts`: idénticos), no con la 1.4.1 final (`git diff v1.4.0 fab52c4`: +213/−21, D147). En `v1.4.0`, `sync()` (`:236-267`) no reinicia `mode` ni `onScreen`, así que el mecanismo ya estaba en la 1.4.0. Que el jugador viera allí los datos del barco anterior no está comprobado, y el punto 4 de QA sigue quitado: ninguna de las 2 decisiones depende de eso.
+- **Segundo dato del lead, que sustituye mi HIPÓTESIS sobre `38660c4`:** no es ancestro de `v1.4.0` (`git merge-base --is-ancestor 38660c4 v1.4.0`: no; es una rama de docs anterior a la fusión por rebase). Su `overlays.ts` difiere del de `v1.4.0` solo en 3 líneas de `FloatingTextLayer` (`numberJitter`, O-311), ninguna en `sync()` ni en `position()`. Con eso y con `sync()` leído en `v1.4.0`, «el mecanismo ya estaba en la 1.4.0» queda comprobado sobre el código de `v1.4.0`. Sigue sin medirse que el jugador lo viera en prod.
+
+**Dato 2: (a) (7), E3 sin el frame previo, medido por dev en Jest.**
+
+| | Frames con área > 0 | Cajas de la capa |
+|---|---|---|
+| Con la guarda | 6, de 0 a 83 ms (de 585,9 a 642,6 px²). **0 desde la 2.ª pasada** | 0 px² en los 6 |
+| Sin la guarda | Esos 6, y 3 más: a 783, 800 y 817 ms | Solapadas en los 3 |
+
+- **(a) (7) sale por la rama «con solape antes de la 2.ª pasada, y 0 después»** («O-343, el hueco 2…» §3). Los 642 px² dejan de ser una HIPÓTESIS de dev y pasan a ser un dato de dev.
+- **En C3 (3), (a) (7) se lee con estas cifras.** El unitario es determinista, así que QA tiene que ver las mismas sobre el mismo commit. Si salen otras, se lo pregunta a dev antes de aceptar. No es un rojo, porque la letra afirma el mecanismo, no la cuenta.
+- **La firma no le quita solapes de O-343 al control en este caso:** los 3 frames que solo salen sin la guarda tienen las cajas de la capa solapadas, así que no cumplen (ii) («O-343, el hueco 2…» §4). Es 1 caso del modelo, no la partida. Lo de la partida lo da el log del control.
+- **El tramo, de 83 ms, queda por debajo de los 120 ms de (iii),** con 37 ms de margen.
+- **Refuerza (B) de §1.** Un tramo así cae en alguna lectura de 200 ms con una probabilidad de unos 83/200 ≈ 0,4 (HIPÓTESIS calculada, con las lecturas a fase aleatoria). Con (A), cerca de 2 de cada 5 apariciones así darían un rojo de `:424` de unos 600 px², que la letra excluye.
