@@ -1,0 +1,341 @@
+{
+ "png": "D151-placas-en-marcha.png",
+ "size": [
+  2400,
+  2959
+ ],
+ "sha256": "b7cabaf427358a29f3b1b419ca6db0e9c36b155d82619bd88f879504ab65fb0e",
+ "scenes": {
+  "E1": "Sin D147: una placa de abajo sube hacia otra a 78 px/s (plate-drift.test.ts, 2.º caso)",
+  "E2": "Con D147: la placa de costado baja hacia otra de abajo (QA-142 §5; plate-drift.test.ts, 1.er caso)",
+  "E3": "Giro por el través: la placa de la Cañonera sube y, de golpe, baja (e_z en ψ = 90°), a 1,0× N1",
+  "E4": "Zoom de 1,0× a 1,5×: 2 placas quietas se juntan un 33 % en 180 ms",
+  "E5": "Paso en horizontal a 133 px/s (Goleta a 15 m/s, 0,7×), a la misma altura",
+  "E6": "Cruce a 266 px/s (2 barcos a 15 m/s en sentidos opuestos, 0,7×; el peor caso de D39)",
+  "C": "Control: las 2 placas quietas, a 25 px (plate-drift.test.ts, 3.er caso)"
+ },
+ "results": {
+  "E1": {
+   "hoy": {
+    "frames": 55,
+    "overlap_frames": 5,
+    "overlap_ms": [
+     567,
+     583,
+     600,
+     800,
+     817
+    ],
+    "max_area": 196.0,
+    "max_depth": 4,
+    "moved_frames": 32,
+    "compact_frames": 0,
+    "hidden_frames": 5,
+    "escalations": 0
+   },
+   "barrido": {
+    "frames": 55,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 31,
+    "compact_frames": 0,
+    "hidden_frames": 12,
+    "escalations": 0
+   },
+   "guarda": {
+    "frames": 55,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 29,
+    "compact_frames": 0,
+    "hidden_frames": 8,
+    "escalations": 2
+   }
+  },
+  "E2": {
+   "hoy": {
+    "frames": 55,
+    "overlap_frames": 5,
+    "overlap_ms": [
+     567,
+     583,
+     600,
+     800,
+     817
+    ],
+    "max_area": 292.0,
+    "max_depth": 4,
+    "moved_frames": 32,
+    "compact_frames": 0,
+    "hidden_frames": 5,
+    "escalations": 0
+   },
+   "barrido": {
+    "frames": 55,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 31,
+    "compact_frames": 0,
+    "hidden_frames": 12,
+    "escalations": 0
+   },
+   "guarda": {
+    "frames": 55,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 29,
+    "compact_frames": 0,
+    "hidden_frames": 8,
+    "escalations": 2
+   }
+  },
+  "E3": {
+   "hoy": {
+    "frames": 84,
+    "overlap_frames": 3,
+    "overlap_ms": [
+     783,
+     800,
+     817
+    ],
+    "max_area": 55.5,
+    "max_depth": 3,
+    "moved_frames": 71,
+    "compact_frames": 0,
+    "hidden_frames": 6,
+    "escalations": 0
+   },
+   "barrido": {
+    "frames": 84,
+    "overlap_frames": 3,
+    "overlap_ms": [
+     783,
+     800,
+     817
+    ],
+    "max_area": 55.5,
+    "max_depth": 3,
+    "moved_frames": 68,
+    "compact_frames": 0,
+    "hidden_frames": 9,
+    "escalations": 0
+   },
+   "guarda": {
+    "frames": 84,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 75,
+    "compact_frames": 0,
+    "hidden_frames": 6,
+    "escalations": 1
+   }
+  },
+  "E4": {
+   "hoy": {
+    "frames": 37,
+    "overlap_frames": 3,
+    "overlap_ms": [
+     150,
+     167,
+     183
+    ],
+    "max_area": 228.0,
+    "max_depth": 4,
+    "moved_frames": 25,
+    "compact_frames": 0,
+    "hidden_frames": 0,
+    "escalations": 0
+   },
+   "barrido": {
+    "frames": 37,
+    "overlap_frames": 3,
+    "overlap_ms": [
+     150,
+     167,
+     183
+    ],
+    "max_area": 228.0,
+    "max_depth": 4,
+    "moved_frames": 25,
+    "compact_frames": 0,
+    "hidden_frames": 0,
+    "escalations": 0
+   },
+   "guarda": {
+    "frames": 37,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 28,
+    "compact_frames": 0,
+    "hidden_frames": 0,
+    "escalations": 1
+   }
+  },
+  "E5": {
+   "hoy": {
+    "frames": 163,
+    "overlap_frames": 4,
+    "overlap_ms": [
+     767,
+     783,
+     800,
+     817
+    ],
+    "max_area": 315.0,
+    "max_depth": 9.0,
+    "moved_frames": 0,
+    "compact_frames": 6,
+    "hidden_frames": 67,
+    "escalations": 0
+   },
+   "barrido": {
+    "frames": 163,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 0,
+    "compact_frames": 6,
+    "hidden_frames": 74,
+    "escalations": 0
+   },
+   "guarda": {
+    "frames": 163,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 0,
+    "compact_frames": 9,
+    "hidden_frames": 69,
+    "escalations": 2
+   }
+  },
+  "E6": {
+   "hoy": {
+    "frames": 81,
+    "overlap_frames": 1,
+    "overlap_ms": [
+     383
+    ],
+    "max_area": 70.0,
+    "max_depth": 2.0,
+    "moved_frames": 0,
+    "compact_frames": 0,
+    "hidden_frames": 39,
+    "escalations": 0
+   },
+   "barrido": {
+    "frames": 81,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 0,
+    "compact_frames": 0,
+    "hidden_frames": 45,
+    "escalations": 0
+   },
+   "guarda": {
+    "frames": 81,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 0,
+    "compact_frames": 1,
+    "hidden_frames": 39,
+    "escalations": 1
+   }
+  },
+  "C": {
+   "hoy": {
+    "frames": 37,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 0,
+    "compact_frames": 0,
+    "hidden_frames": 0,
+    "escalations": 0
+   },
+   "barrido": {
+    "frames": 37,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 0,
+    "compact_frames": 0,
+    "hidden_frames": 0,
+    "escalations": 0
+   },
+   "guarda": {
+    "frames": 37,
+    "overlap_frames": 0,
+    "overlap_ms": [],
+    "max_area": 0.0,
+    "max_depth": 0.0,
+    "moved_frames": 0,
+    "compact_frames": 0,
+    "hidden_frames": 0,
+    "escalations": 0
+   }
+  }
+ },
+ "phases": {
+  "E3": {
+   "hoy": {
+    "cases": 100,
+    "with_overlap": 49,
+    "overlap_frames": 168,
+    "max_depth": 4
+   },
+   "barrido": {
+    "cases": 100,
+    "with_overlap": 35,
+    "overlap_frames": 92,
+    "max_depth": 4
+   },
+   "guarda": {
+    "cases": 100,
+    "with_overlap": 0,
+    "overlap_frames": 0,
+    "max_depth": 0.0
+   }
+  },
+  "E4": {
+   "hoy": {
+    "cases": 20,
+    "with_overlap": 13,
+    "overlap_frames": 33,
+    "max_depth": 6
+   },
+   "barrido": {
+    "cases": 20,
+    "with_overlap": 10,
+    "overlap_frames": 21,
+    "max_depth": 5
+   },
+   "guarda": {
+    "cases": 20,
+    "with_overlap": 0,
+    "overlap_frames": 0,
+    "max_depth": 0.0
+   }
+  }
+ }
+}
