@@ -460,6 +460,10 @@ export class LabelLayer {
       free.ammoKey = '';
       free.sx = NaN;
       free.sizeDirty = true;
+      // O-347 (AC-292): sin dibujar hasta su 1.ª pasada, como una placa recién creada (createPlate). Si no, position() la dibujaría ya
+      // con el onScreen, el modo y el contenido del barco anterior, hasta que la pasada los rehaga (refreshContent va antes que
+      // declutter). El modo no se toca: la pasada lo rehace, y con él la clase is-compact
+      free.onScreen = false;
       this.setSide(free, 'below', true);
       this.byId.set(t.ship.id, free);
     }
@@ -871,6 +875,7 @@ export class LabelLayer {
   // visible a < 1 px de otra ya dibujada en este frame avanza ya lo que le daría la pasada siguiente: un paso, la compacta u
   // ocultarse. Solo hacia delante: volver atrás solo lo hace la pasada. Nunca mueve a la de más prioridad, no cambia el sitio (§11.6)
   // ni la regla del HUD (§11.4) y no lee el DOM; solo escribe el transform, is-compact o display cuando actúa
+  // Toda placa dibujada está en ese orden con su barco: la que sync() asigna entre 2 pasadas no se dibuja hasta la suya (O-347)
   private guard(): void {
     this.drawn.length = 0;
     for (const plate of this.order) this.guardPlate(plate, plate.priority >= 2);
