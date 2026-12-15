@@ -25,8 +25,9 @@ import {
   zoneSlotOf
 } from '../../client/hud-logic';
 import { dismissPwWelcome, MeHud, openPwWelcome, Relation, startPwWelcomeTimer, TargetHud, useHud } from '../../client/hud-store';
-import { AmmoButtonViewer, AmmoSlotViewer, PowerSlotViewer, PW_KEYS, SlotView } from '../../client/pertrechos';
-import { PW_SHORT, PwKind } from '../../game/pertrechos-texts';
+import { PW_KEYS } from '../../client/pertrechos';
+import { AMMO_ICONS, mountAmmoButtonPainter, mountPwPainter, PwRefs } from '../../client/pw-painter';
+import { PW_SHORT } from '../../game/pertrechos-texts';
 import { isArrowCode } from '../../client/key-bindings';
 import { useOptions } from '../../client/options-store';
 import { HUD_BLOCKS_EVENT } from '../../client/overlays';
@@ -419,91 +420,12 @@ function Feed() {
 
 // ---------- Pertrechos (1.4; ART-DIRECTION «Pertrechos (1.4)», D136, D137 y D141) ----------
 // Las ranuras de la barra y los botones táctiles. React pinta lo fijo (icono, tecla y nombre); el estado, las cargas, los
-// segundos y el barrido los escribe por ref el ticker del HUD, solo cuando cambian: 0 commits de React por segundo con un
-// poder activo (AC-281 b). Los atributos son los de la tabla «Atributos para el e2e»
+// segundos y el barrido los escribe por ref el pintor de cada uno (src/client/pw-painter.ts)
 const POWERS: readonly PowerId[] = ['wind', 'powder'];
 const AMMOS: readonly SpecialAmmoId[] = ['calibrated', 'light'];
 
-function setAttr(el: HTMLElement, name: string, value: string | null) {
-  if (value === null) el.removeAttribute(name);
-  else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
-}
-
-// La vista de un pertrecho ahora mismo: las cargas y el enfriamiento de la vista privada, el fin del poder del último estado
-// del barco propio (sin el retraso de interpolación) y la munición con la intención pendiente. null si no cambió desde el
-// frame anterior: el ticker la pide en cada frame y, sin un temporizador en marcha, no se construye nada (O-333)
-type SlotViewer = PowerSlotViewer | AmmoSlotViewer;
-
-function newSlotViewer(kind: StockId): SlotViewer {
-  return kind === 'wind' || kind === 'powder' ? new PowerSlotViewer(kind) : new AmmoSlotViewer(kind);
-}
-
-function pwView(viewer: SlotViewer, client: GameClient, now: number): SlotView | null {
-  const s = useHud.getState();
-  if (viewer instanceof PowerSlotViewer) return viewer.view(s.player, s.me?.state === 'alive', client.ownPowers(), client.serverTime(now));
-  return viewer.view(s.player, client.myAmmo(now));
-}
-
-interface PwRefs {
-  root: React.RefObject<HTMLButtonElement | null>;
-  stock: React.RefObject<HTMLSpanElement | null>;
-  count: React.RefObject<HTMLSpanElement | null>;
-  sweep?: React.RefObject<HTMLSpanElement | null>;
-}
-
 function usePwPainter(kind: StockId, client: GameClient, refs: PwRefs) {
-  useLayoutEffect(() => {
-    const power = kind === 'wind' || kind === 'powder';
-    const viewer = newSlotViewer(kind);
-    let key = '';
-    let sweep = -1;
-    const paint = (now: number) => {
-      const el = refs.root.current;
-      if (!el) return;
-      const v = pwView(viewer, client, now);
-      if (!v) return;
-      const timed = v.state === 'active' || v.state === 'cooldown';
-      const sw = refs.sweep?.current;
-      if (sw && timed && Math.abs(v.sweep - sweep) > 0.004) {
-        sweep = v.sweep;
-        sw.style.setProperty('--p', v.sweep.toFixed(3));
-      }
-      const k = `${v.state}|${v.seconds}|${v.ending}|${v.stock}|${v.title}`;
-      if (k === key) return;
-      key = k;
-      el.classList.toggle('is-power-active', v.state === 'active');
-      el.classList.toggle('is-ending', v.ending);
-      el.classList.toggle('is-loaded', v.state === 'loaded');
-      el.dataset.stock = String(v.stock);
-      setAttr(el, 'data-power-state', v.state === 'active' ? 'active' : null);
-      setAttr(el, 'data-power-seconds', timed ? String(v.seconds) : null);
-      setAttr(el, 'data-power-ending', v.ending ? '' : null);
-      const blocked = v.state === 'cooldown' || v.state === 'empty';
-      setAttr(el, 'aria-disabled', blocked ? 'true' : null);
-      setAttr(el, 'data-power-block', blocked ? v.state : null);
-      if (!power) {
-        setAttr(el, 'aria-pressed', v.state === 'loaded' ? 'true' : 'false');
-        setAttr(el, 'data-ammo-loaded', v.state === 'loaded' ? '' : null);
-      }
-      el.title = v.title;
-      const stock = refs.stock.current;
-      if (stock) {
-        stock.textContent = power ? `×${v.stock}` : String(v.stock);
-        stock.classList.toggle('is-zero', v.stock === 0);
-      }
-      const count = refs.count.current;
-      if (count) {
-        count.textContent = timed ? String(v.seconds) : '';
-        count.hidden = !timed;
-      }
-      if (!timed && sw) {
-        sweep = -1;
-        sw.style.removeProperty('--p');
-      }
-    };
-    paint(performance.now());
-    return addTicker(paint);
-  }, [kind, client, refs]);
+  useLayoutEffect(() => mountPwPainter(kind, client, refs), [kind, client, refs]);
 }
 
 // D143: mientras se ve la bienvenida, las ranuras (o los botones) nuevas llevan el anillo de oro. Por ref, como el resto de
@@ -566,40 +488,12 @@ function MobilePower({ client, power, alive, onPress }: { client: GameClient; po
 
 // El botón Munición (D141; AC-274 c): enseña la cargada (icono, nombre corto y andanadas) y un toque pasa a la siguiente con
 // cargas. Los 3 iconos están montados y se enseña uno: cambiar de munición no pasa por React
-const AMMO_ICONS: readonly PwKind[] = ['normal', 'calibrated', 'light'];
-
 function MobileAmmo({ client, alive, onPress }: { client: GameClient; alive: boolean; onPress: () => void }) {
   const root = useRef<HTMLButtonElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const stock = useRef<HTMLSpanElement>(null);
   useNewRing(root);
-  useLayoutEffect(() => {
-    const viewer = new AmmoButtonViewer(); // O-333: la vista, solo si cambia la cargada o sus cargas
-    let key = '';
-    const paint = (now: number) => {
-      const el = root.current;
-      if (!el) return;
-      const v = viewer.view(useHud.getState().player, client.myAmmo(now));
-      if (!v) return;
-      const k = `${v.ammo}|${v.stock}`;
-      if (k === key) return;
-      key = k;
-      for (const kind of AMMO_ICONS) el.classList.toggle(`pw-${kind}`, kind === v.ammo);
-      el.classList.toggle('is-loaded', v.ammo !== 'normal');
-      el.dataset.ammo = v.ammo;
-      el.setAttribute('aria-label', v.aria);
-      el.querySelectorAll<SVGElement>('[data-ammo-icon]').forEach((svg) => {
-        svg.style.display = svg.dataset.ammoIcon === v.ammo ? '' : 'none';
-      });
-      if (label.current) label.current.textContent = v.label;
-      if (stock.current) {
-        stock.current.textContent = String(v.stock);
-        stock.current.hidden = v.ammo === 'normal';
-      }
-    };
-    paint(performance.now());
-    return addTicker(paint);
-  }, [client]);
+  useLayoutEffect(() => mountAmmoButtonPainter(client, { root, label, stock }), [client]);
   return (
     <button
       type="button"
