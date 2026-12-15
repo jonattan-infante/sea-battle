@@ -8328,3 +8328,188 @@ Si el cierre cumple el p95 pero da el p50 > 1,02 (`:7055`), es una de las causas
 | Id | Qué | Severidad | Cuándo |
 |---|---|---|---|
 | **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. El punto (a) está hecho (§1). La bisección empieza por `338fd9c` y su padre, con la regla de §3, y el arreglo T entra (§4) | P2 | **1.4.2, lo primero.** Frena el PR de la versión |
+
+## O-343, el hueco 2 de dev (el ancho de la 1.ª pasada): excepción con firma en AC-76, y O-346
+*Lo decide producto el 2026-12-15, a pregunta del lead, antes de que QA mida. Se basa en el mensaje de dev al lead (2 huecos anteriores a D151, con las líneas de `src/client/overlays.ts` en `d33cc53`, la cabeza de `fix/O-343-plate-guard`). Producto ha leído, sin correr nada: `overlays.ts` de esta rama, donde las líneas de dev cuadran (`:372`, `:392-426` y `:655-662`); la copia de trabajo de dev, sin commit (`overlays.ts:880-965`, `plate-drift.test.ts:253-255` y `e2e/plate-sides.spec.ts:200-256`); «O-343 con D151…» (`:8103-8222`) y ART-DIRECTION §11.7. **Corrección del lead, el mismo día:** los 642 px² de E3 con la guarda (de 0 a 83 ms) no son una medida. Son una HIPÓTESIS de dev, que la comprueba con una corrida del unitario antes del PR. La decisión no depende de esa cifra: la firma solo excluye un frame si el mecanismo está presente, y (a) (7) se escribe para las 2 salidas (§3). **Sustituye a la letra de §2 de «O-343 con D151…» (`:8131-8152`).** Lo demás de esa sección no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El hueco 2 queda como excepción de AC-76, con una firma del mecanismo y no de tiempo, y abre O-346 (P3, 1.5)** (§2). Es la opción (a) del lead, con la firma cambiada.
+- **La firma:** la placa dibujada sobresale > 1 px de la caja con la que decide la capa, las 2 cajas de la capa no se solapan, y ese tramo dura ≤ 120 ms (§3).
+- **No es la ventana de «los primeros 100 ms de una placa recién dibujada»:** esa ventana taparía la vuelta de una placa que la guarda ocultó, justo donde D151 tiene que volver a actuar (§2).
+- **El control no pierde los solapes de O-343:** en la deriva, las cajas de la capa también se solapan (§4).
+- **N, k, las cotas y la cota de espera de 24 h no cambian.** Dev suma la caja de la capa a `plateRects()` y el caso (7) del unitario, y QA aplica el juicio de §3 (§6).
+
+### 1. El hueco 2, en el código
+- **La caja estimada:** una placa recién creada en el pool mide 78 × 35 hasta su 1.ª medida (`overlays.ts:370-377`: 64 + 2·6 + 2).
+- **Cuándo mide la capa:** solo en la pasada, y solo las placas dibujadas y completas que están marcadas para medir (`:655-662`). Al volver a dibujarse, la placa se marca (`setDisplay`, `:583`), así que se mide en la pasada siguiente.
+- **La consecuencia:** la pasada que hace aparecer una placa la coloca con el último ancho que tenía. Puede ser el estimado, el del barco anterior del pool (`sync()` no lo toca, `:392-407`) o el suyo, si vuelve sin cambios. Se dibuja así hasta la pasada siguiente, < 100 ms (`:428-435`). La guarda decide con esa misma caja (copia de dev, `:909-912`), así que no ve el solape.
+- **La e2e sí lo ve:** `plateRects()` mide el DOM (`visibleRects()`, `:837-854`).
+- **Un matiz (HIPÓTESIS de producto, leída en el código):** la guarda puede compactar u ocultar esa placa antes de la pasada siguiente (copia de dev, `:941-962`). En ese caso, la pasada no la mide, porque solo mide las completas y dibujadas, y la placa puede volver a salir con la caja vieja durante otra pasada. Entra en O-346.
+
+### 2. La decisión
+| | (a) La ventana: los primeros ≤ 100 ms de una placa recién dibujada | (b) Cubrirlo en la 1.4.2 | **(c) La firma del mecanismo (la elegida)** |
+|---|---|---|---|
+| Qué excluye | Todo solape en los primeros 100 ms de una placa que pasa de `display: none` a dibujada | Nada | Solo los frames en que una placa se dibuja fuera de la caja con la que decide la capa y las 2 cajas de la capa no se solapan |
+| Lo que puede tapar | **La vuelta de una placa que la guarda ocultó:** reaparece en una pasada, y en sus 100 ms siguientes es donde la guarda tiene que volver a actuar (E1 y E2). También un fallo de la guarda con una placa que entra por el borde, y los solapes del control en esos tramos | — | **Un fallo de la guarda, no:** con la deriva, las cajas de la capa también se solapan, y la condición (ii) no se cumple |
+| Coste y plazo | Ninguno | Un «sí» de §5 de «O-343 con D151…» (medir antes de dibujar, o leer el DOM fuera de la pasada): vuelve a `game-ux`. Y el coste cae en los frames de la pasada, donde está el p95 de O-333 (`:7931`). Pone en riesgo la cota de 24 h de O-343 y el cierre de O-333 | 1 caja más en `plateRects()`, que solo llama el e2e, y la cuenta en el bucle por frame. 1 caso más en el unitario, que dev ya tiene |
+
+**Por qué la excepción y no (b):**
+- **Lo que ve el jugador es un salto de aparición, no un solape sostenido.** Cuando un barco entra en pantalla, o reaparece junto a otro, su placa puede montarse sobre la vecina durante < 100 ms (hasta 6 frames a 60 fps), y después la pasada la pone en su sitio. O-343 era un encuentro que salía en todas las corridas, con 17-21 lecturas a 0-4 px (`:7747`).
+- **Ya estaba en la 1.4.0** (dato de dev; producto no ha leído el código de `v1.4.0`).
+- **Pareto:** D151 cierra el caso frecuente con 5 «no» de §5. Cerrar el raro ahora pide un «sí», y su coste cae en el frame que más pesa en O-333.
+
+**Por qué no la ventana de tiempo:** la ventana define la excepción por cuándo pasa, y no por por qué pasa. Las placas que más vuelven a dibujarse en la partida son las que la guarda acaba de ocultar, y es en su vuelta donde se prueba D151. La firma de §3 solo excluye lo que la capa no puede ver, que es una caja que no corresponde a la placa dibujada.
+
+**O-346 es P3, para la 1.5, como O-345:** es pasajero, no frena nada y ya estaba en prod. Su arreglo empieza por `game-ux`, porque es un «sí» de §5. Si toca la fase de lectura de la pasada, su coste se mide en los frames de la pasada.
+
+### 3. La letra de AC-76
+Sustituye a la de «O-343 con D151…» §2 (`:8131-8152`) desde la 1.4.2. **N, k y las cotas, fijados antes de medir.** Solo cambian la excepción 2, (a) (7) y el juicio de (b).
+
+> **AC-76** — Dados 2 barcos con su placa visible, en 1440×900, 390×844 y 844×390, en los 3 niveles de zoom, y con los barcos quietos o en marcha, girando o con el zoom cambiando, cuando se dibuja cualquier frame, entonces sus 2 placas no se solapan: área 0 px², sin tolerancia. Hay 2 excepciones, y las 2 van al log como dato. (1) La pareja de la propia y la del objetivo, que nunca se ocultan ni se compactan (ART-DIRECTION §11.2, paso 4; O-345). (2) Una placa que se dibuja con una caja que la capa todavía no ha medido, hasta la pasada siguiente, con la firma de (b) (O-346). Cuando 2 placas se tocan, la de menos prioridad baja un paso, se compacta o se oculta hasta la pasada siguiente (§11.7), y la de más prioridad no se mueve por la otra. Verificación:
+> **(a) Jest, sin navegador.** `plate-drift.test.ts`, con commit, con los 3 casos de `dev-hud` y E3 a E6 de `docs/game/art/D151-modelo.py`, frame a frame a 60 fps. En (1) a (6), las placas llegan a T0 con su ancho ya medido, con un frame previo, como el modelo:
+> - (1) 0 frames con área > 0 entre placas visibles, en todos los casos;
+> - (2) en cada frame, la placa de más prioridad está donde estaría sin la guarda;
+> - (3) entre 2 pasadas, el estado de cada placa solo avanza (0, ±18, ±36, compacta, oculta);
+> - (4) en el 2.º caso, en el frame de los 550 ms, la placa que cede ya está en el paso siguiente (la tira 1 de la lámina D151);
+> - (5) en el control quieto (3.er caso), la guarda no actúa;
+> - (6) si la del objetivo toca a la propia sin un paso libre, sigue visible y completa;
+> - (7) **O-346, E3 sin el frame previo:** la placa de la Cañonera (119 px) se coloca en T0 con la caja estimada de `createPlate` (78 px). Antes de la 2.ª pasada (t < 100 ms), su caja de la capa mide 78 px y la dibujada 119. Si hay frames con área > 0, caen solo antes de la 2.ª pasada, y en cada uno las cajas con las que decide la capa no se solapan. Desde la 2.ª pasada, 0 frames con área > 0, y la caja de la Cañonera ya tiene su ancho medido. El test da al log los frames con área > 0 antes de la 2.ª pasada, y su área máxima.
+>
+> **Caen 5 mutantes, cada uno por aserción:** sin la guarda, que es el código de `<1.4.1>` y su control; la guarda en el orden inverso; la que devuelve una placa a un paso anterior entre pasadas; el umbral de 0 px en vez de 1; y la que compacta u oculta la del objetivo. (7) no lleva mutante: describe un defecto que se queda, y su mutante será el del arreglo de O-346.
+> **(b) e2e.** La partida dirigida de AC-290 (b) (`plate-sides.spec.ts`), con (b4) medido **en cada frame** (`requestAnimationFrame`) sobre todas las placas visibles, también la propia. `plateRects()` da 2 cajas por placa en las mismas coordenadas: la dibujada (la del DOM, con la recarga si se ve, como hoy) y la caja con la que decide la capa en ese frame (la de la guarda).
+> - **El juicio de cada frame.** Un frame cuenta como solapado si 2 placas visibles se solapan en sus cajas dibujadas (área > 0). Hay 2 salvedades: que la pareja sea la propia y la del objetivo, o que el solape tenga la **firma de O-346**. La firma pide las 3 condiciones en ese frame:
+>   - (i) al menos una de las 2 se dibuja fuera de su caja de la capa en > 1 px por algún lado;
+>   - (ii) las 2 cajas de la capa no se solapan (área 0);
+>   - (iii) la placa que sobresale lleva ≤ 120 ms seguidos fuera de su caja, contados desde el 1.er frame del tramo con el tiempo de `requestAnimationFrame`.
+> - **El candidato, en local (QA):** 5 corridas seguidas de 1440×900, 1 de 390×844 y 1 de 844×390, todas con 0 frames solapados. En ≥ 4 de las 5 de 1440×900, la guarda actúa al menos 1 vez (`runtime.plateGuard()` > 0).
+> - **El control, en la misma sesión y alternado con el candidato:** el mismo commit con la llamada a la guarda quitada (un mutante de 1 línea que aplica QA), en 5 corridas de 1440×900. Con el mismo juicio, tiene que dar ≥ 1 frame solapado en ≥ 4 de las 5.
+> - **Si el control o la guarda del candidato no llegan a 4 de 5,** la tanda no vale. QA la repite 1 vez en otra sesión, y si vuelve a pasar, vuelve a producto con las 2 tandas. N y k no cambian a la vista de las cifras.
+> - **La CI:** los 3 tamaños, 1 corrida cada uno, con 0 frames solapados. Sale en verde a la primera, y el test sigue en ≤ 50 % de su tope (C2 (2), `:7595`).
+> - **Al log, por corrida, en el candidato y en el control:**
+>   - los actos de la guarda por tipo (paso, compacta, oculta) y por minuto;
+>   - los frames medidos, con la mediana y el p95 del intervalo entre ellos;
+>   - los frames con la propia y el objetivo montadas;
+>   - los frames con la firma de O-346, sus tramos por placa y el más largo;
+>   - las placas que pasan > 120 ms seguidos fuera de su caja, se solapen o no.
+>
+> **(c) Lo que no cambia, sobre el mismo commit:**
+> - AD-32 con sus cotas. Al log, el contador de la guarda durante sus recorridos, como dato.
+> - AC-290 (b1), (b2) y (b3) con sus cotas, y su alarma con 0 cambios sin justificar.
+> - Si el arnés cambia el muestreo o el juicio de (b), M6 en vivo en 390×844 tiene que caer por su aserción («QA-146…» §2).
+> - `test:perf` con los mismos presupuestos.
+
+**Por qué estas cifras:**
+- **> 1 px en (i):** es el mismo margen que la guarda (ART-DIRECTION `:1213`). `offsetWidth` redondea y `getBoundingClientRect()` no, así que entre las 2 cajas hay ±0,5 px. Lo que sobresale ≤ 1 px es redondeo, y no abre la excepción.
+- **Área 0 en (ii):** la guarda deja las cajas de la capa a ≥ 1 px. Si se solapan, ha fallado la guarda o la pasada, y es un rojo.
+- **≤ 120 ms en (iii):**
+  - por el código, la caja vieja dura hasta la pasada siguiente, < 100 ms del reloj del juego (`:428-435`, `:583` y `:655-662`);
+  - los 20 ms de más, cerca de 1 frame a 60 fps, cubren la diferencia entre el tiempo de `requestAnimationFrame` del e2e y el `performance.now()` de la capa (ART-DIRECTION `:1195`);
+  - un tramo más largo ya no es O-346 tal como lo conocemos, así que su solape cuenta, y si una placa sobresale > 120 ms sin solaparse, QA lo da como hallazgo.
+- **(7) en Jest:** el frame previo de (1) a (6) es correcto, porque así es el modelo, pero tapa el hueco. (7) lo deja escrito en un test determinista, y el arreglo de la 1.5 parte de él.
+  - **Vale con las 2 salidas de la corrida de dev.** Afirma el mecanismo, la caja de 78 frente a la de 119, y no que haya solape. Si la corrida da solape con la guarda, (7) lo acota. Si da 0, la excepción 2 sigue, porque el mecanismo existe aunque E3 no lo monte, y el log de (b) dirá si se da en la partida.
+  - **Si la corrida da solape después de la 2.ª pasada** (el matiz de §1), (7) cae. En ese caso vuelve a producto antes del PR, con la cifra.
+
+### 4. El control
+- **La excepción no quita al control ningún solape de O-343, por construcción.** Con la deriva, la capa mueve sus cajas con el `transform` (`overlays.ts:786-791` y `:797`), así que el solape de 2 placas que se acercan sale también en las cajas de la capa, y no cumple (ii).
+- **Solo quita los del hueco 2,** que la guarda tampoco ve. Contarlos daría al control ocasiones que no prueban D151.
+- **El caso mixto,** una placa con la caja vieja que además se acerca a otra, quita del control los frames anteriores al contacto de las cajas de la capa. Se espera que sea raro (HIPÓTESIS de producto). El log da aparte los frames del control con la firma de O-346.
+- **Si el control no llega a 4 de 5** y habría llegado contando esos frames, se aplica la regla de la letra: la tanda no vale, y vuelve a producto con ese dato.
+- **La ventana de (a) sí podía quitarlos:** en el control, una placa que la pasada vuelve a dibujar y se acerca a otra en sus 100 ms siguientes es un solape de O-343.
+
+### 5. El hueco 1 (el pool)
+- **Se juzga en el PR, como dijo el lead,** con su caso del unitario y la explicación de dev. Producto no lo decide ahora.
+- **Sus solapes cuentan.** Según la lectura de producto, en esa ventana la placa conserva la caja y el contenido del barco anterior, así que no sobresale de su caja y tiene que dar 0. Si en algún frame sobresale, es O-346 y se juzga con la firma.
+- **2 preguntas para el texto del PR, sin frenar:**
+  - En esa ventana, ¿la placa enseña el nombre, el color y la barra del barco anterior? (Sí o no, con archivo:línea.) `sync()` reinicia las claves (`:397-404`), pero no el DOM, y `refreshContent()` solo corre en la pasada (`:428-435`). Es una HIPÓTESIS de producto, sacada de la lectura. Si dev la confirma, producto la triagea al aceptar el PR.
+  - ¿Por qué no se reinician `mode` y `onScreen` en `sync()`, como en una placa recién creada, que no se dibuja hasta su 1.ª pasada (`:376-378`)?
+
+### 6. Lo que hacen dev y QA
+**Dev, dentro de (iii) de §5 de «O-343 con D151…»:**
+1. Suma a `plateRects()` la caja con la que decide la capa, en las coordenadas de la caja dibujada.
+2. Pone el juicio de §3 en el bucle por frame de `plate-sides.spec.ts`, con su log.
+3. Suma (7) a `plate-drift.test.ts`, con el caso de E3 sin el frame previo, que ya tiene.
+
+**No es un «sí» de §5:** `visibleRects()` solo corre cuando el e2e llama a `runtime.plateRects()` (`runtime.ts:1385-1386`), y el juego no la llama en ningún frame. El coste es menor que el de la guarda (HIPÓTESIS de producto). Como (ii) y (iii), no dispara la salida de §5, pero entra en la estimación. La cota de espera de 24 h no cambia.
+
+**QA:**
+- **Corre la tanda con la letra de §3.** La firma la aplica el e2e, no se juzga a ojo.
+- **En el informe, por corrida:**
+  - los frames solapados, los de la pareja y los de O-346, cada uno aparte;
+  - el tramo más largo fuera de la caja;
+  - en el control, los frames con la firma de O-346.
+- **Abre un hallazgo** por cualquier placa que pase > 120 ms seguidos fuera de su caja.
+- **En C3 (3) de la 1.4.2 (`:8013`),** (a) (7) se lee con la cifra medida de dev: con solape o sin él antes de la 2.ª pasada, y 0 después.
+
+### 7. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-343** | 2 placas visibles se solapan entre 2 pasadas del declutter. Diseño: D151, aceptado. AC-76 con la letra de «O-343, el hueco 2…» §3 | P2 | **1.4.2.** Frena el PR de la versión, con la cota de espera de «O-343 con D151…» §5 |
+| **O-346** | Una placa que aparece se coloca y se dibuja con la caja de antes (la estimada de 78 × 35, la del barco anterior del pool o la suya sin medir) hasta la pasada siguiente, < 100 ms. Puede montarse sobre la vecina sin que la guarda lo vea. Incluye el matiz de §1, la placa que la guarda compacta u oculta antes de medirse | **P3** | **1.5.** Primero `game-ux` (es un «sí» de §5: medir antes de dibujar), después dev y QA. Se cierra cuando (a) (7) da 0 frames con área > 0 y la excepción 2 sale de AC-76. Hasta entonces, el log de (b) lo da como dato |
+
+## QA-147 (#191: O-340 y O-344): se acepta. El punto 2 de la bisección de O-333 es `2cbcdfe`
+*Lo decide producto el 2026-12-15, a pregunta del lead. Se basa en:*
+- *`docs/game/qa/QA-REPORT-2026-12-15-147.md` (#191, `b7ea921`), en esta rama;*
+- *`qa-artifacts/release-1-4/o333/biseccion-1-4-2/lista-primer-padre.md` del clon principal (QA, sin medir);*
+- *`scripts/ci/ac90-relative.ts:84`, `src/client/runtime.ts:1417` y `server/scenarios.ts:350`, de esta rama, y `qa-artifacts/release-1-4/o333/fix-m2/m2.sh:70` del clon principal.*
+
+*Producto no ha corrido ningún comando: las listas, los `diff` y el run son de QA. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #191 se acepta para su cabeza `b7ea9214ce74a92931022f598ed915be93b48785`, y el lead puede fusionarlo ya en `feat/release-1-4-2`.** Con su fusión, O-340 y O-344 quedan hechos (§1).
+- **Las 4 decisiones de dev se aceptan,** y las 3 observaciones no abren id (§2).
+- **El punto 2 de la bisección es `2cbcdfe`,** como propone QA, y el informe del punto dice que equivale a `2f9d8d2`. Con esto corrijo `:8256`: el padre directo de `338fd9c` no está en la lista (§3).
+- **`e2fa621` no cambia la regla:** la escena de la medida es la sintética del cliente, y no usa `server/scenarios.ts` (§4).
+
+### 1. QA-147: el #191
+- **Cumple los 3 puntos de cada uno** (`:7331`, `:7805` y la fila 4 de `:7838`). QA-147 da 8 APROBADOS, 0 en FALLA y 0 NO VERIFICABLES, y ninguno de sus 20 mutantes sobrevive (QA-147 §2 y §4).
+- **La CI, en verde a la primera:** run 49638362411, intento 1, `success`, sobre la fusión con la base de hoy, `d33cc53` («HEAD is now at f90a2fd Merge b7ea9214… into d33cc535…», QA-147 §1).
+- **La base avanzó solo por O-342,** que toca `e2e/plate-*`, y QA da 0 archivos en común con el #191. La CI ya probó esa combinación.
+- **Si la base vuelve a avanzar antes de fusionar:**
+  - si ningún commit nuevo comparte archivo con el #191, se fusiona con esta CI, como en `:5585-5586`;
+  - si alguno comparte archivo, vuelve a QA con `merge-tree` antes de fusionar;
+  - un rojo posterior se lee con la regla del rojo ajeno (`:5179-5185`).
+- **Encaja con la 1.4.2:** solo cambia pruebas y CI (fila 4 de `:7838`), así que se puede fusionar antes o después del cierre de O-333 (§3.4, punto 5). No toca `ci.yml` (QA-147 §1), así que la fusión no pide el permiso `workflow` (`:7859`).
+
+### 2. Las decisiones de dev y las observaciones
+| | Qué | Producto |
+|---|---|---|
+| Decisión 1 | Con varias rondas NO VERIFICADAS, el encabezado suma los intentos de todas, y cada ronda da los suyos | **Se acepta.** Cumple «el encabezado da las 2 cuentas» (`:7801`) y el motivo por ronda (`:7805` (1)). Además, la suma deja comprobar que no falta ningún intento (3 por ronda) |
+| Decisión 2 | «corto: < 10 frames en 500 ms» en el encabezado | **Se acepta.** Define la palabra sin volver al motivo fijo |
+| Decisión 3 | AC-128 (c) dice siempre «0 con el Δ fuera» | **Se acepta.** QA comprueba que (c) no mide ningún Δ (`input-toggle.spec.ts:463` y `:478`), así que el texto es verdad, y una sola forma se lee y se asierta mejor |
+| Decisión 4 | Un intento que acaba en FALLA no cuenta | **Se acepta.** Una FALLA tumba la ronda, que nunca llega a NO VERIFICADA |
+| Obs. 1 | «1 cortos de frames» | **Sin id, menos que P3.** Va al siguiente PR que toque `repeatsText`: «corto» o «cortos» según k. No se abre PR para esto |
+| Obs. 2 | En (c), el motivo siempre es «3·n cortos» | **Sin acción.** Es la decisión 3 |
+| Obs. 3 | El texto del PR cita «`:513`» sin carpeta | **Se corrige en el texto del PR, sin commit,** con la ruta de QA: `c2-h2/gpu-tests.log:513` |
+
+### 3. El punto 2 de la bisección: `2cbcdfe`
+- **Corrijo mi texto.** La fila 2 de `:8252` y `:8256` decían «su padre en la línea de primer padre (según dev, `2cbcdfe`)» y «el padre directo de `338fd9c` en esa lista». Según la lista de QA (§1 y §4.1), el padre directo es `2f9d8d2`, que está fuera de la lista de 42, porque solo cambia 1 línea de `e2e/pertrechos.spec.ts`. `2cbcdfe` es el anterior en la lista.
+- **Se mide `2cbcdfe`.** Da el mismo build que `2f9d8d2`: `git diff --name-only 2cbcdfe 2f9d8d2 -- src server public package.json package-lock.json next.config.ts` sale vacío (QA, §1). Se mide el que está en la lista para que la lista y el informe nombren el mismo SHA.
+- **El informe del punto** dice «X = `2cbcdfe`, el mismo build que el padre directo de `338fd9c`, `2f9d8d2`», con ese comando y su salida vacía.
+- **La regla, para todos los pares** (los de «Después» de `:8253`): el padre de un par es el anterior a X en la lista de 42, si `git diff --name-only <anterior> <X>^1 -- <rutas>` sale vacío. Si no sale vacío, se mide `<X>^1`. Con la lista de QA (§4.1):
+  - de `338fd9c`, el padre es `2cbcdfe`;
+  - de `0b9080a`, `8d22ad3`, con el `diff` vacío frente a `9c73075`;
+  - de `99edf05`, `2cdd643`, que es su padre directo.
+- **No cambian** lo que se espera del punto 2 (f de R3F ≤ 0,33 y f del ticker ≥ 0,67, `:8252`), la regla de §3 ni el tope de 8.
+
+### 4. `e2fa621`: no cambia la regla
+- **La escena de la medida no pasa por `server/scenarios.ts`.**
+  - La medida usa la escena de C6 (`:7015`), y el arnés de C6 es `scripts/ci/ac90-relative.ts` (`fix-m2/m2.sh:70`).
+  - Esa escena es la sintética del cliente, `rt.startScene('standard', { cannonLevel: 3, families: true })` (`ac90-relative.ts:84`; `runtime.ts:1417`).
+  - Los escenarios de `e2fa621` solo corren si se piden por su nombre (`server/scenarios.ts:350`, en esta rama).
+- **`e2fa621` no toca el cliente.** Su único archivo con código que corre es `server/scenarios.ts` (QA, fila 16 y §4.2).
+- **El ticker sigue esperando ≈ 1 en `2cbcdfe`:** los pintores de `99edf05` (`Hud.tsx`) ya están ahí, y `e2fa621` no los toca.
+- **Lo que producto no ha comprobado:**
+  - la línea que quita `e2fa621` (+28/−1). QA dice, por `git show`, que no toca los escenarios que había;
+  - que la bisección use el mismo arnés de C6. Si usa otro, QA lo dice antes del punto, con la escena que pide.
+- **Si aun así el ticker sale ≤ 0,33,** ya lo cubre la regla: el punto queda NO VERIFICADO y se repite 1 vez (§3, punto 2, de «O-333 antes del 1.er punto…»).
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. El punto (a) está hecho. La bisección empieza por `338fd9c` y `2cbcdfe` (= `2f9d8d2`), con la regla de «O-333 antes del 1.er punto…» §3 y los pares de §3 de esta sección | P2 | **1.4.2, lo primero.** Frena el PR de la versión |
+| **O-340** | Hecho: QA-147 (`b7ea921`) | P3 | El #191 se fusiona en `feat/release-1-4-2` (§1) |
+| **O-344** | Hecho: QA-147 (`b7ea921`) | P3 | El #191 se fusiona en `feat/release-1-4-2` (§1) |
