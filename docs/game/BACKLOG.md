@@ -7805,3 +7805,238 @@ En un solo mensaje del lead, sin preguntas:
 | **O-344** | **P3, versión siguiente, sin frenar** | dev, en el primer PR de la versión siguiente que toque `e2e/frame-rule.ts`. QA, con una lectura corta | (1) La anotación de una ronda NO VERIFICADA da su motivo con las cuentas de sus intentos: «k cortos de frames y m con el Δ fuera de ±40 ms», en vez del «menos de 10 frames» fijo de `frame-rule.ts:142`. (2) En `round-verdict.test.ts`, la ronda de QA-145 (3 intentos con el Δ fuera, de 12, 11 y 13 frames) da «0 cortos y 3 con el Δ fuera», y una ronda mixta da sus 2 cuentas. (3) La CI sale en verde a la primera |
 
 **Después del botón:** esta sección, QA-144 y QA-145 van con la primera rama de la versión siguiente, no en un PR suelto a `main`. La versión siguiente empieza por O-333 (`:7479`) y por el diseño de AC-76 de `game-ux` (O-343).
+
+## La 1.4.2: la decisión de Jonattan, el alcance, el N de O-333, el reposo y la lista C
+*Lo decide producto el 2026-12-15, a pregunta del lead. Son datos del lead, que producto no ha comprobado, la decisión de Jonattan, el estado de las ramas y de los PR (#189 y #190) y el de la máquina. Las cifras de §3 las calcula producto a mano, sin script, con las tablas por par de 4 informes: `qa-artifacts/release-1-4/c6/informe.md:6-52` (C6, en el clon principal), `docs/game/qa/QA-REPORT-2026-12-13-132.md:45-64` (QA-132) y `QA-REPORT-2026-12-14-137.md:122-143` y `:194-215` (las 2 medidas de QA-137). El plan de la bisección es el de `qa-artifacts/release-1-4/o333/analisis/CAUSA.md` §6.3. Por O-200, producto ha leído `src/game/__map11__/ac287-sink.test.ts` en esta rama. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La versión siguiente a la 1.4.1 es la 1.4.2, y la lleva el equipo** (§1). Responde a `:7462`.
+- **O-333 y O-343 (P2) entran y frenan el PR de la versión,** cada uno con su salida fijada ahora. **Si llegan, sin frenar:** O-342, O-340 con O-344 en 1 PR, y O-200, que se quedó fuera de la 1.4.1 aunque su letra pedía «como tarde, la 1.4.x siguiente» (§2).
+- **El N de O-333:**
+  - la bisección sigue con **12 rondas por punto**;
+  - el A/B del arreglo pasa a **24 pares A/B en 4 medidas de 6** (antes, 12 en 2).
+  - Mi cifra de `:7048` se quedó corta por la cuenta, no por el ruido: era el error de 1 mediana, y lo que se mueve entre 2 medidas es √2 veces más (§3).
+- **El reposo se comprueba con un guion** que da «REPOSO: sí» con ≥ 6 000 MB disponibles, carga a 1 min ≤ 1,5, 0 Playwright, 0 Jest y ningún proceso por encima del 20 % de una CPU. Si da «no», se espera: ni se mide a medias ni se baja ningún umbral (§4).
+- **La lista C es la de la 1.4.1 con 3 cambios** (§5):
+  - el PR no se abre hasta que la 1.4.1 esté en `main`;
+  - el botón no se pide hasta que prod sirva la 1.4.1;
+  - el cierre de O-333 se mide sobre el código que se publica.
+
+### 1. La decisión de Jonattan (2026-12-15, hacia las 19:45Z)
+- **La pregunta del lead:** «¿lo que queda (O-333 primero, luego O-343, O-342, O-340 y O-344) va en una 1.4.2 que lleve yo o entra en tu 1.5?».
+- **La respuesta, textual:** «Va en  1.4.2», con la opción «1.4.2, la llevas tú».
+- **Qué supone:** el mismo trato que la 1.4.1. El equipo la lleva sin preguntarle nada intermedio, y Jonattan solo fusiona el PR de la versión y pulsa «Review deployments».
+- **Responde a `:7462`.** Donde la letra dice «la versión siguiente» a la 1.4.1 (`:7479`, `:7740`, `:7794`, `:7805` y `:7807`), se lee «la 1.4.2».
+
+### 2. El alcance y el orden
+
+| Orden | Id | Sev. | ¿Entra? | Quién | Se cierra con |
+|---|---|---|---|---|---|
+| 1 | **O-333** (`:7479`) | P2 | **Entra y frena el PR de la versión** | dev: el punto (a), que lee las trazas de QA-137 (en marcha), el arreglo y, para el punto 3, el arnés (`ac90-relative.ts` no pasa los poderes, `:6726`). QA: la bisección, el cierre y la medida del punto 3, en la AMD y en ventanas de reposo (§4). Producto acepta | Los 4 puntos de `:6734-6740` con el método de `:6990-7059`, los puntos (a) a (c) de `:7479` y el N de §3. **Sale de 1 de estas 2 maneras:** el cierre de §3.4 da p95 ≤ 1,05 con los 24 pares, o producto acepta la causa con su coste (punto 2, `:6738`). El cierre se mide al final, sobre la cabeza de la rama con todo lo que cambia código por frame o a 10 Hz (§3.4, punto 5) |
+| 2 | **O-343 y AC-76** (`:7700` y `:7731-7740`) | P2 | **Entra y frena, con una salida por coste** | `game-ux`: el diseño de AC-76, con su lámina (en marcha). Producto: el N y la cota, antes de medir (`:7736`). Después, dev y QA | `:7731-7736`, que pide 5 cosas: (1) la letra nueva de AC-76; (2) `plate-drift.test.ts` con commit, en rojo con el código de la 1.4.1 y en verde con el arreglo; (3) (b4) medido en cada frame, = 0 con el N de producto; (4) (b1) y (b2) dentro de sus cotas; (5) AD-32 en verde. **Su coste por frame lo mide el cierre de O-333,** que va después. **La salida:** si dev estima más de medio día, o si el arreglo toca la elección del sitio de §11.6, vuelve a producto con la causa y el coste antes de empezar, como en `:7663`. Producto decide entonces si la 1.4.2 lo espera o si pasa a la 1.5 |
+| 3 | **O-342** (#190) | P3 | Si llega, sin frenar | QA revisa `f832aff` (= `b7edc08`), y producto acepta | `:7538` y `:7678`: QA142-1 con el unitario de ship-4, M6 cayendo por aserción, y QA142-3 |
+| 4 | **O-340 y O-344** (`:7331` y `:7805`) | P3 | Si llegan, sin frenar | dev, en **1 PR propio para los 2**, solo de pruebas y CI. QA, con una lectura corta | Los 3 puntos de cada uno. La CI, en verde a la primera |
+| 5 | **O-200** (`:3464`) | P3 | Si llega, sin frenar | dev; QA | La decisión 5 (`:3544`): las parejas de la Bala ligera contra la Cañonera usan el bot de la fila 3 de AC-286, y AC-287 (a) aserta que en cada pareja llega al tope sin hundir ≤ 1 % de los 1 000 combates de cada brazo. Si no, la pareja cae por medida inválida, y nunca pasa. Además: un mutante que impida hundir en una pareja la hace caer por esa aserción, `verify` sigue por debajo de los 28 min que vigila O-196 (`:3460`), y la CI sale en verde a la primera |
+
+```
+dev, punto (a), sin máquina ──► bisección (QA, ventanas de §4) ──► arreglo de O-333 (dev) ──┐
+game-ux, AC-76 ──► N y cota (producto) ──► arreglo de O-343 (dev) ──► QA ──────────────────┤
+#190, O-342 (lo revisa QA) ──► fusión                                                       ▼
+O-340 + O-344 y O-200 (si llegan)           cierre de O-333: 4 medidas sobre la cabeza (§3.4)
+                                                                  │
+#189 en main (Jonattan) ──► rebase de la rama ──► PR de la 1.4.2 (§5) ──► C7: prod en la 1.4.1 ──► [J]
+```
+
+**Por qué este orden:**
+- **O-333 va primero** porque gasta máquina en reposo, que es lo escaso (§4). Su punto (a) no la usa.
+- **O-343 va en paralelo:** `game-ux` ya diseña, y su arreglo no necesita la AMD hasta el cierre de O-333.
+- **O-342 solo espera a QA.** Si se fusiona antes que O-343, el arreglo de O-343 parte del arnés de AC-290 ya corregido (`:7680`).
+- **Los P3 van al final,** y ninguno espera a otro.
+
+**O-340: dónde va.**
+- **Su letra** pedía el próximo PR que toque `scripts/ci/` (`:7331` y `:7580`). En la 1.4.2 lo puede tocar el arnés de O-333, por el punto 3. Pero mezclar el texto de la salvaguarda con el arnés de una medida de rendimiento complica la revisión de los 2.
+- **Va con O-344,** que también es del veredicto de los `@gpu`. Ningún otro PR de la 1.4.2 toca `e2e/frame-rule.ts` (HIPÓTESIS de producto, por el alcance de esta tabla), así que O-344 tampoco tiene otro PR en el que ir.
+- **Son 1 PR y 1 CI para los 2,** y sustituye a «sin PR ni CI propios» de `:7331`. Si el PR no toca `ci.yml`, la fusión no necesita el permiso `workflow`.
+
+**O-200: lo que se suma.**
+- **Su letra decía** «el siguiente cambio de `ac287-sink.test.ts` o de las cifras de la Bala ligera; como tarde, la 1.4.x siguiente» (`:3464`).
+- **No está en la lista de la 1.4.1** (C6 (1), `:7599`). En esta rama, el test no tiene la condición de validez: el combate se corta a los 120 s sin contar cuántos llegan al tope (`ac287-sink.test.ts:91`), y la aserción solo mira el cociente (`:160-163`). El error es de seguimiento, de producto.
+- **Si no llega a la 1.4.2,** pasa a la 1.5, con un límite: antes de cualquier cambio de la economía o de las cifras de la Bala ligera.
+
+**Lo demás de la 1.4.x no entra.** La Obs. 1 de QA-137 (AC-65, `:7496`) y AC-206 en móvil (`:6062`) siguen en vigilancia, sin id.
+
+### 3. O-333 (c): el N, fijado antes de la 1.ª medida
+
+#### 3.1 La desviación de las 4 medidas
+La tabla da, en %, la desviación típica (con n − 1) del logaritmo de los cocientes por par. Cada medida tiene 6 pares. La conjunta es la raíz de la media de las varianzas.
+
+| Medida | p95 A/B | p95 A/A | p50 A/B | p50 A/A |
+|---|---|---|---|---|
+| C6 (H1 frente a `v1.3.1`) | 5,0 | 2,7 | 3,0 | 1,2 |
+| QA-132 (lo mismo) | 11,5 | 5,0 | 1,7 | — (el informe no lo da) |
+| QA-137, medida 1 (el #182 frente a `v1.3.1`) | 6,3 | 3,0 | 2,4 | 2,1 |
+| QA-137, medida 2 (lo mismo) | 2,6 | 7,5 | 1,9 | 2,6 |
+| **Conjunta** | **7,1** (24 pares) | 4,9 (24) | 2,3 (24) | 2,0 (18) |
+
+- **La cuenta se comprueba sola:** las 4 cifras de C6 y QA-132 que daba `:7006` (5,0, 11,5, 5,0 y 1,7) salen iguales.
+- **Para el p95 se usa el A/B, 7,1 %,** porque es lo que lee la decisión. Que salga mayor que el A/A (4,9 %) encaja con el efecto de orden que sospecha QA-132 §4, que sigue siendo una HIPÓTESIS.
+- **Para el p50 se usa el 2,2 %** de las 7 columnas juntas (42 pares), frente al 1,7 % de `:7006`.
+
+#### 3.2 Por qué se quedó corta `:7048`
+- **Lo que dije:** con un 8 % por par, la mediana de 6 pares «se mueve unos 4 puntos de una medida a otra» (1,25 × 8 / √6 = 4,1).
+- **El error:** 4,1 es el error de 1 mediana. Lo que se mueve de una medida a otra es la diferencia entre 2 medianas, que es √2 veces mayor: 5,8 puntos con el 8 %, y 5,1 con el 7,1 % medido.
+- **Con la cuenta bien hecha, las 2 parejas de medidas caben en el ruido de dentro de cada medida.** Las 2 del #182 se separan 7,6 puntos (7,1 en logaritmo), que son 1,4 veces esa desviación. C6 y QA-132 se separan 1,1 puntos, 0,2 veces.
+- **Lo que no se puede descartar es un efecto del día,** que ninguna medida sola ve. Con solo 2 parejas, la del #182 lo deja en hasta 3,5 puntos: (7,1² − 5,1²) / 2 = 12, y √12 = 3,5 (HIPÓTESIS calculada). §3.4 hace la cuenta con 0 y con 3,5.
+- **Corrige `:7048` y el punto 1 de §5 de «O-333 tras QA-137» (`:7489`):** allí dije que el ruido había salido mayor que el estimado, y lo que estaba mal era mi cuenta.
+
+#### 3.3 La bisección: se queda en 12 rondas por punto
+Con σ = 2,2 % por ronda en el p50, el error de la mediana de 12 rondas es de 1,25 × 2,2 / √12 = 0,79 puntos. La subida que busca, B/A en el p50, midió δ = 4,5 puntos en C6 y 3,0 en QA-132, que son los logaritmos de 1,046 y 1,030.
+
+| Qué puede pasar en un punto | δ = 4,5 | δ = 3,0 | En el suelo del control (1,02, δ = 2,0) |
+|---|---|---|---|
+| **Que caiga al lado contrario:** f ≥ 0,67 con un X como la 1.3.1, o al revés. Hace falta desviarse 0,67 δ | ≈ 0 % | 0,6 % | 4,6 % |
+| **Que caiga en medio,** y se repita con 12 rondas más (`:7021`) | 3 % | 10 % | 16 % |
+
+- **12 rondas bastan.** El error que importa, caer al lado contrario, se queda por debajo del 5 % incluso en el suelo del control. Con el σ medido, lo que sube es la probabilidad de repetir, y eso lo cubren la regla de en medio y la confirmación. **Sustituye a la cifra de `:7023`** («de un 2 a un 7 %»).
+- **El control y el tope no cambian:** B/A ≥ 1,02 con ≥ 10 de 12 rondas por encima de 1 (`:7022`), y 8 puntos (`:7026`).
+- **Lo esperable, con el plan B de `:7479` (b)** (`99edf05`, `2cdd643`, `338fd9c` y `2cbcdfe`), son 4 puntos y la confirmación: unas 3 h de máquina en reposo, en ventanas de unos 40 min.
+- **Dev espera que `99edf05` caiga en medio,** porque la subida estaría repartida entre 2 commits (CAUSA §6.3, HIPÓTESIS). Si pasa, `:7021` manda parar y volver a producto con las f.
+
+#### 3.4 El A/B del arreglo: 24 pares A/B, en 4 medidas de 6
+**La pregunta:** con qué probabilidad el cierre da por bueno un arreglo que no arregla, o deja abierto uno que sí.
+- **Los 2 casos:** la subida intacta (1,078, la media en logaritmo de 1,084 y 1,072) y un arreglo de verdad (1,01). La cota es p95 ≤ 1,05.
+- **La cuenta:** el error de la mediana de N pares repartidos en m medidas es √((1,25 × 7,1)² / N + τ² / m), con τ el efecto del día de §3.2.
+
+| Opción | Pares A/B | Máquina en reposo | Cierra con la subida intacta (τ = 0 / 3,5) | Deja abierto un arreglo de verdad (τ = 0 / 3,5) |
+|---|---|---|---|---|
+| La de hoy: 2 medidas de 6 | 12 | ~55 min, en 1 día | 15 % / 23 % | 6 % / 14 % |
+| **4 medidas de 6 (la elegida)** | **24** | **~1 h 50 min, en unas 8 h** | **7 % / 15 %** | **2 % / 6 %** |
+| 6 medidas de 6 | 36 | ~2 h 40 min, en ≥ 13 h (2 días) | 4 % / 10 % | 0,4 % / 3 % |
+
+*Cada medida son ~27 min de arnés (de 01:33:20 a 02:00:10 en la 1 de QA-137, y lo mismo en la 2), con ≥ 2 h entre una y la siguiente.*
+
+- **Se eligen 4 medidas de 6.** El riesgo de cerrar con la subida intacta baja a la mitad, sin tocar el arnés (`ac90-relative.ts` da 6 pares A/A y 6 A/B, QA-132 §1) y en 1 día. Con 6 medidas baja poco más, y hacen falta 2 días de ventanas en una máquina compartida.
+- **No se pasa a 12 pares por medida.** Con la misma máquina, 3 medidas de 12 darían casi lo mismo (algo peor si hay efecto del día), y piden cambiar el arnés.
+- **Lo que ningún N practicable separa:** un arreglo que deje la subida en 1,065, como el #182 (QA-137 §4.1). Con 24 pares, se cierra 1 de cada 5 veces (22 %, sin efecto del día). Se acepta: son unos 0,25 ms de los 16,7 de cada frame.
+
+**Lo que cambia en `:7035-7048`, y lo que no:**
+1. **Van 4 medidas, no 2,** cada una con las 5 condiciones de `:7037-7041`.
+   - La condición 1 (≥ 2 h) vale entre cada 2 medidas seguidas.
+   - La 4 (la máquina en silencio) pasa a ser la de §4, más el turno de `cola.sh`.
+   - La 5 (el registro) suma la salida del guion de §4.
+2. **Decide la mediana de los 24 pares A/B juntos: p95 ≤ 1,05.** El p50 ≤ 1,02 sigue como dato de cierre, con la tabla de `:7050-7059`.
+3. **Se miden las 4 salga lo que salga. Solo se puede parar para dejar O-333 abierto:** si, tras la 2.ª medida válida, la mediana de sus 12 pares da > 1,10 en el p95, se para y vuelve a producto con las 2. Con un arreglo de verdad, eso pasa menos de 1 vez de cada 100. Para cerrar, nunca se para antes.
+4. **Una medida NO VERIFICADA se repite con builds y perfil nuevos, y no cuenta.** No se mide una 5.ª para mejorar el resultado (`:7044`).
+5. **B es la cabeza de `feat/release-1-4-2` con todo lo que cambia código por frame o a 10 Hz:** el arreglo de O-333 y, si entra, el de O-343.
+   - **Por qué:** así el cierre mide lo que se publica. El coste de O-343 cae en los frames del refresco de las placas, que es donde cae el p95 (CAUSA §2.2), y queda dentro de la medida.
+   - **El arreglo de O-333 se puede fusionar antes del cierre,** como el #182, si QA da por buena su corrección: los tests, `@perf` y que nada visible cambie.
+   - **Después del cierre** solo se fusionan pruebas, documentación o la versión (C3 (8) de §5.3).
+6. **QA pasa `frames.py` y `p50.py` por las trazas de las 4 medidas,** como dato (CAUSA §6.3). Si el cierre no cumple, el desglose dice si lo que queda es del HUD, de R3F o del refresco de las placas.
+7. **El punto 3 de O-333** (`:6739`, la escena con los poderes) es 1 medida de 6 + 6 sobre el mismo B, en una ventana de §4. Es un dato, y no decide el cierre.
+
+### 4. La máquina en reposo
+**Antes de cada medida** (cada punto de la bisección, cada medida del cierre y la del punto 3), el lead corre este guion. Se mide solo si da «REPOSO: sí» y QA tiene el turno de `cola.sh`.
+
+```bash
+#!/usr/bin/env bash
+# O-333: ¿la máquina está en reposo para medir? Sale con 0 si lo está, y con 1 si no.
+export LC_ALL=C
+ram=$(free -m | awk '/^Mem/ {print $7}')
+carga=$(cut -d' ' -f1 /proc/loadavg)
+pw=$(pgrep -fc '^(/[^ ]*/)?node .*(playwright test|jest)')
+cr=$(ps -eo comm=,args= -ww | awk '$1 ~ /^(chrome|chromium|headless_shell)/ && $1 !~ /crashpad/ && /ms-playwright/' | wc -l)
+cpu=$(top -b -d 10 -n 2 -w 512 | awk '
+  /^top -/ { f++ }
+  f == 2 && $1 == "PID" { for (i = 1; i <= NF; i++) { if ($i == "%CPU") c = i; if ($i == "COMMAND") n = i }; next }
+  f == 2 && c && $1 ~ /^[0-9]+$/ && $c + 0 > 20 { printf "%s %s %s%%; ", $1, $n, $c }')
+echo "RAM disponible: $ram MB (mínimo 6000)"
+echo "carga a 1 min: $carga (máximo 1.5)"
+echo "playwright test o jest: $pw (máximo 0)"
+echo "Chromium de Playwright: $cr (máximo 0)"
+echo "procesos por encima del 20 % de una CPU en 10 s: ${cpu:-ninguno}"
+if [ "$ram" -ge 6000 ] && awk -v x="$carga" 'BEGIN { exit !(x <= 1.5) }' \
+   && [ "$pw" -eq 0 ] && [ "$cr" -eq 0 ] && [ -z "$cpu" ]; then
+  echo "REPOSO: sí"; exit 0
+fi
+echo "REPOSO: no"; exit 1
+```
+
+| Umbral | Valor | Por qué |
+|---|---|---|
+| RAM disponible (`free -m`, columna 7) | ≥ 6 000 MB | La medida gasta ~1,2 GB. En la medida 1 de QA-137 la RAM bajó de 10 667 a 9 489 MB (§2.1-2.2), en la 2, de 11 342 a 10 397 (§3.1-3.2), y en QA-132, de 12 489 a 11 512 (§5.2). Con 6 000 MB, durante la medida quedan ≥ 4,5 GB, y el kernel no tiene que reclamar memoria. La GPU es la integrada del Ryzen 5 5600G (QA-132 §5.1), y usa la misma RAM |
+| Carga a 1 min | ≤ 1,5 | La de `:7040`, sin cambios |
+| `playwright test` o Jest | 0 | Los patrones del monitor de QA-137 (`fix-m2/lanzar.sh:24`), que no cuentan los bash que solo los nombran |
+| Chromium de Playwright | 0 | Sin contar los `chrome_crashpad_handler` que quedan sueltos (QA-137 §2.2) |
+| Procesos por encima del 20 % de una CPU, en 10 s | Ninguno | Vale para cualquier proceso, también los de esta sesión. Un `java` quieto de la otra sesión no debería pasar del 20 %, y uno que compila, sí (HIPÓTESIS) |
+
+**Durante la medida,** el monitor de QA toma una muestra cada 30 s. En los bloques que cuentan:
+- **0 `playwright test`, 0 Jest y 0 Chromium ajenos,** como en QA-137 §3.2.
+- **La RAM disponible no baja de 4 000 MB.**
+- **La carga a 1 min no pasa de 2,0 en 2 muestras seguidas.** La propia medida suma carga: el máximo de las 3 medidas válidas con monitor fue de 1,39 (QA-132), 1,79 y 1,30 (QA-137).
+
+Si se incumple alguna, la medida queda NO VERIFICADA y se repite entera. Con estos umbrales, ninguna de las 3 medidas válidas habría caído (QA-132 §5.2 y QA-137 §2.2 y §3.2, con los `crashpad` contados aparte).
+
+**Si no hay reposo:**
+- **No se empieza.** El lead vuelve a correr el guion cada 10 min. No se mide a medias, no se quitan rondas y no se baja ningún umbral.
+- **Durante una ventana, ningún agente de esta sesión corre Playwright, Jest, `npm ci` ni un build.** Los builds de cada X y del cierre se hacen fuera de la ventana (`:7030`), y los agentes en reposo se detienen para liberar RAM.
+- **Si en 24 h no hay ninguna ventana,** vuelve a producto con el registro de las comprobaciones. Producto puede cambiar el orden del trabajo, pero no rebaja el reposo.
+- **Producto no ha corrido el guion.** El lead lo corre 1 vez en vacío antes del 1.er punto. Si alguna línea falla por la sintaxis, la corrige sin tocar los umbrales, y lo dice el informe de ese punto.
+
+### 5. El PR de la versión 1.4.2: la lista C
+Sigue a «El PR de la versión 1.4.1: la lista C» (`:7568-7630`), con C3 (6) corregido en `:7749-7759`. Aquí solo se escribe lo que cambia. En esta lista, **`<1.4.1>`** es `v1.4.1` si el tag ya existe, y si no, el commit de `main` con el árbol de `fab52c4`.
+
+#### 5.1 Antes de abrir el PR
+- **La 1.4.1 tiene que estar en `main`.** Jonattan fusiona el #189 cuando quiera, y nadie se lo pide.
+  - **Después, el lead rebasa la rama:** `git rebase --onto origin/main fab52c4` sobre `feat/release-1-4-2`.
+  - **Y comprueba los árboles:** `git rev-parse <1.4.1>^{tree} fab52c4^{tree}` da 2 líneas iguales.
+  - **Los PR abiertos contra la rama** se rebasan después, con la CI completa si tocan código (`:4760`).
+- **Si la 1.4.2 está lista y el #189 sigue sin fusionar:**
+  - el PR de la 1.4.2 no se abre, y nada de la 1.4.2 va a `main` ni a staging, que sigue con la 1.4.1;
+  - la rama espera tal como está;
+  - el lead se lo dice a Jonattan como un dato, sin pregunta: «La 1.4.2 está lista en `feat/release-1-4-2` y espera al #189: su PR se abre cuando la 1.4.1 esté en `main`»;
+  - si Jonattan prefiere otra cosa (por ejemplo, publicar las 2 juntas), lo dice, y vuelve a producto, porque la aceptación de la 1.4.1 vale solo para el contenido de H2 (`:7797`).
+- **Fusionados en `feat/release-1-4-2`:**
+  - O-333: cerrado por §3.4, o aceptado con su coste;
+  - O-343, salvo que haya salido por la salida de §2;
+  - los P3 aceptados. Los que no lo estén salen y pasan a la 1.5.
+- **Los commits de docs van antes del commit de versión,** como en `:7581`.
+
+#### 5.2 Las 2 cabezas
+Como en `:7583-7588`. H1 es el commit de versión, con los huecos. H2 es H1 con los huecos rellenos con el primer run completo de H1, y solo cambia archivos `.md` y `gpu-report-1.4.2.json`.
+
+#### 5.3 La tabla
+
+| # | Qué, y con qué se da por hecho | Quién | Después de |
+|---|---|---|---|
+| **C1** | **H1:** `package.json` y el lock en 1.4.2, el CHANGELOG `[1.4.2]` con sus huecos (producto revisa el borrador) y los textos públicos de §5.4. **El texto del PR lleva 4 cosas:** (1) **Los interruptores de `server/features.ts`:** ninguno nuevo, y lo visible sale con los valores por defecto (O-343, si entra). (2) **Lo que el jugador no ve, cada id con su motivo.** Por ser pruebas y CI, los que entren de O-342, O-340, O-344 y O-200. Por rendimiento sin cambio visible, el arreglo de O-333 y su arnés. El lead lo comprueba con `git log --first-parent <1.4.1>..H1`: cada PR está en esta lista o en el CHANGELOG. Cualquier otra cosa es una excepción nueva y va a Jonattan. (3) **Sin cambio de formato ni migración:** `git diff --stat <1.4.1> H1 -- server/progress.ts` sale vacío, y `/healthz` de staging da `schemaVersion: 1` y `migrationsApplied: []`. Si no, vuelve a producto, y el ensayo de la vuelta atrás vuelve a la lista. (4) **El cierre de O-333** (las 4 medidas de §3.4, en la AMD) y el A/B de (b) frente a la 1.4.1 y frente a `v1.3.1` (C2) | lead; producto revisa el CHANGELOG y el texto de H2 | §5.1 |
+| **C2** | **La CI de cada cabeza, con la etiqueta de staging,** como C2 de la 1.4.1 (`:7595`), con 2 cambios. (1) En (d), la salvaguarda compara con `docs/game/qa/gpu-report-1.4.1.json`, por la regla de `:7321`. (2) **(b4) de AC-290:** si O-343 entró, un rojo de (b4) es un rojo de verdad, porque la firma de `:7726` ya no lo explica; si no entró, se lee con `:7726` | QA; lead | C1 |
+| **C3** | **La regresión, sobre H1,** como C3 de la 1.4.1 (`:7596`, con (6) según `:7754`), con 3 cambios y 2 puntos nuevos. (2) **La soak se hace,** porque los arreglos de O-333 y O-343 cambian código que corre en cada frame y a 10 Hz. (3) **`qa:capture` suma las láminas nuevas de AC-76** y D147 en los 3 tamaños, porque el declutter cambia todas las placas. (4) **La regla de P1 de `:5825`, buscada,** como en la 1.4.1. (7) **`plate-drift.test.ts`:** si O-343 entró, da verde con H1 y rojo con el `overlays.ts` de `<1.4.1>`; si no, sale como en la 1.4.1 (`:7779`). (8) **El cierre de O-333 vale para H1:** `git diff --name-only <B del cierre> H1 -- src server public package.json package-lock.json next.config.ts` solo da tests (`__tests__/`, `__map11__/`, `*.test.ts` y `*.spec.ts`) y la versión de `package.json` y del lock. Si da otra cosa, vuelve a producto | QA | C1 (H1) |
+| **C4** | `gpu-report-1.4.2.json`, sacado del primer run completo de H1. Es la referencia de la versión siguiente | QA | C2 de H1 |
+| **C5** | **Staging sirve H2,** y `entry-staging` (e3) acabó. Sin el ensayo de AC-285 | QA; lead | C2 de H2 |
+| **C6** | **El QA-REPORT de la versión y la aceptación de producto.** (1) Una fila por id con su informe y su aceptación: O-333 (los informes de la bisección y del cierre), O-343, y los que entren de O-342, O-340, O-344 y O-200. (2) Las sha256 de las láminas nuevas de AC-76, frente a las que da su spec. (3) C2 a C5, con su evidencia | QA; producto | C2 a C5 |
+| **C7** | **`/healthz` de prod da `<1.4.1>`:** es lo que hay en prod, y adonde se vuelve. **Si prod sigue en la 1.4.0,** porque el botón de la 1.4.1 sigue sin pulsar, no se pide el de la 1.4.2. El lead se lo dice a Jonattan como un dato: la 1.4.2 espera a que la 1.4.1 esté en prod, para que cada versión tenga su despliegue y su vuelta atrás | lead | C6 |
+| **C8** | **Lo que lee Jonattan, en un solo mensaje** (§5.5) | lead | C7 |
+| **C9** | **[J] La fusión y el botón.** **Antes,** el lead comprueba que el árbol de la punta de `main` es el de H2 (`:6852`). Si H2 cambia, o si `main` deja de estar en `<1.4.1>` antes de fusionar, vuelve a producto, como en `:7797`. **La vuelta atrás es a la 1.4.1,** sin riesgo para la fila (C1 (3)). **Después:** el tag `v1.4.2` y la release, y `/healthz` de prod con el commit desplegado | Jonattan; lead | C8 |
+
+#### 5.4 Los textos públicos
+- **Producto fija las frases** cuando se sepa cómo salen O-333 y O-343, antes de H1. Se sigue la regla de `:7604-7612`: el README y la hoja de ruta dan 1 frase de lo que nota el jugador, y la guía solo cambia su línea de versión, salvo que cite algo que cambie.
+- **La línea de O-333 en `ROADMAP.md:12`** se quita si O-333 se cierra. Si se acepta con su coste, pasa a decir la causa.
+
+#### 5.5 Lo que no se hace, y lo que lee Jonattan
+**No se hace** lo mismo que en la 1.4.1 (`:7614-7622`), con un cambio: **el A/B de (b) en la AMD no se pide como paso aparte,** porque ya lo hace el cierre de O-333 sobre el código de H1 (C3 (8)).
+
+**Lo que lee Jonattan (C8)** es lo de `:7624-7630`, con 2 cambios:
+- **En el punto 3, O-333:** 2 líneas con el resultado. Si se cierra, la mediana de los 24 pares. Si producto acepta la causa, la causa y su coste.
+- **En el punto 5, la vuelta atrás:** es a la 1.4.1.
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD, con la mejora parcial del #182. Bisección con 12 rondas por punto (§3.3), y cierre con 24 pares en 4 medidas (§3.4) | P2 | **1.4.2, lo primero.** Frena el PR de la versión |
+| **O-343** | 2 placas visibles se solapan entre 2 pasadas del declutter. AC-76, con el diseño de `game-ux` | P2 | **1.4.2.** Frena el PR de la versión, con una salida por coste (§2) |
+| **O-342** | El arnés de AC-290 (b) y (c), en el #190 | P3 | 1.4.2 si llega, sin frenar |
+| **O-340** | El texto «sin 2.º argumento» y R6 | P3 | 1.4.2 si llega, en 1 PR con O-344 (§2) |
+| **O-344** | El motivo de una ronda NO VERIFICADA | P3 | 1.4.2 si llega, en 1 PR con O-340 |
+| **O-200** | La condición de validez de AC-287 (a) | P3 | 1.4.2 si llega; si no, la 1.5, antes de tocar la economía (§2) |
