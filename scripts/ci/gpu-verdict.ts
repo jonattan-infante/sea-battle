@@ -17,9 +17,16 @@ if (!file || !fs.existsSync(file)) {
 }
 const read = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8')) as JsonReport;
 const previous = referenceArg === undefined ? undefined : readReference(referenceArg, (f) => fs.readFileSync(f, 'utf8'));
-// Un relanzamiento sin el 1.er intento o sin la referencia no puede decir quién repite
-if (firstFile && (typeof previous !== 'object' || !fs.existsSync(firstFile))) {
-  console.log(`AC-235 (d), O-306 (a): falta el informe del 1.er intento (${firstFile}) o la referencia (${typeof previous === 'string' ? previous : 'sin 2.º argumento'}): no se sabe quién repite`);
+// Un relanzamiento sin el 1.er intento o sin la referencia no puede decir quién repite. O-340 (QA-138 §5.1): el motivo nombra
+// solo lo que falta
+const missing = !firstFile
+  ? []
+  : [
+      ...(fs.existsSync(firstFile) ? [] : [`falta el informe del 1.er intento (${firstFile})`]),
+      ...(typeof previous === 'object' ? [] : [`falta la referencia (${previous ?? 'sin 2.º argumento'})`])
+    ];
+if (missing.length) {
+  console.log(`AC-235 (d), O-306 (a): ${missing.join(' y ')}: no se sabe quién repite`);
   process.exit(1);
 }
 if (referenceArg?.startsWith(CONTROL_PREFIX) && typeof previous === 'object')

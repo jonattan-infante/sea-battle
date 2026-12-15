@@ -360,3 +360,39 @@ describe('O-306: la salvaguarda frente a la versión anterior', () => {
     expect(relaunchLocations(gpuRows(report([nv('A 0 ms @gpu', 562), nv('A 100 ms @gpu', 562), nv('B @gpu', 647)])))).toEqual(['e2e/camera.spec.ts:562', 'e2e/camera.spec.ts:647']);
   });
 });
+
+// O-340 (QA-138 §5.1): un relanzamiento sin el informe del 1.er intento o sin la referencia no puede decir quién repite, y
+// scripts/ci/gpu-verdict.ts sale con 1. El motivo nombra solo lo que falta: con la referencia puesta, no habla del 2.º argumento
+describe('O-340: el motivo de un relanzamiento que no sabe quién repite', () => {
+  const REF = 'docs/game/qa/gpu-report-1.4.0.json';
+  const verdict = (...args: string[]) => {
+    const { spawnSync } = jest.requireActual('child_process') as typeof import('child_process');
+    const env = { ...process.env };
+    delete env.GITHUB_OUTPUT; // el del job de la CI: este run no escribe en él
+    const out = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/ci/gpu-verdict.ts', ...args], {
+      cwd: path.join(__dirname, '..', '..'),
+      env,
+      encoding: 'utf8',
+      timeout: 60_000,
+      killSignal: 'SIGKILL'
+    });
+    return { status: out.status, stdout: out.stdout.trim() };
+  };
+
+  test('con la referencia puesta y sin el informe del 1.er intento, dice que falta ese informe, y no «sin 2.º argumento»', () => {
+    expect(verdict(REF, REF, 'first/no-existe.json')).toEqual({ status: 1, stdout: 'AC-235 (d), O-306 (a): falta el informe del 1.er intento (first/no-existe.json): no se sabe quién repite' });
+  }, 70_000);
+
+  test('con el informe del 1.er intento y una referencia que no se lee, dice que falta la referencia, con su motivo', () => {
+    const out = verdict(REF, 'docs/game/qa/gpu-report-0.0.0.json', REF);
+    expect(out.status).toBe(1);
+    expect(out.stdout).toMatch(/^AC-235 \(d\), O-306 \(a\): falta la referencia \(no se puede leer docs\/game\/qa\/gpu-report-0\.0\.0\.json: ENOENT[^\n]*\): no se sabe quién repite$/);
+  }, 70_000);
+
+  test('sin los 2, dice que faltan los 2', () => {
+    expect(verdict(REF, '', 'first/no-existe.json')).toEqual({
+      status: 1,
+      stdout: 'AC-235 (d), O-306 (a): falta el informe del 1.er intento (first/no-existe.json) y falta la referencia (no hay ningún informe de (d) de otra versión en docs/game/qa/): no se sabe quién repite'
+    });
+  }, 70_000);
+});
