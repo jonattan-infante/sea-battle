@@ -1,7 +1,7 @@
 // O-281 (QA-101 §9; BACKLOG, fila de O-281): cada ronda de input-toggle.spec.ts sale OK, FALLA o NO VERIFICADA. Una ronda con
 // menos de 10 frames en su ventana es NO VERIFICADA, y sus condiciones funcionales se siguen asertando: si alguna cae, es FALLA
 // con los frames que sean. Las NO VERIFICADAS del test van a 1 anotación NOT_VERIFIED (O-312, caso ii), que el veredicto de (d)
-// lee como NO VERIFICADO por anotación
+// lee como NO VERIFICADO por anotación. Desde O-344, su motivo da las cuentas de sus intentos: cortos y con el Δ fuera
 import { CADENCE_NOT_VERIFIED, cadenceStats, FRAME_FREE_FAIL, gpuVerdict, NOT_VERIFIED, NOTE_NOT_VERIFIED, notVerifiedNotes } from '../cadence';
 import { failedChecks, FRAME_FREE_CHECKS, frameFreeFailNote, GAP_CHECK, ROUND_FAILED, ROUND_NOT_VERIFIED, ROUND_OK, roundVerdict, unverifiedRoundsNote, withAttempts } from '../frame-rule';
 
@@ -34,9 +34,9 @@ describe('O-281 (a): las condiciones que caen, por su nombre', () => {
 
 describe('O-281 (b): la anotación del test y lo que lee el veredicto de (d)', () => {
   const rounds = [
-    { verdict: ROUND_OK, line: 'retardo 0 ms · Δ 80 · 30 frames' },
-    { verdict: ROUND_NOT_VERIFIED, line: 'retardo 0 ms · Δ 120 · 7 frames' },
-    { verdict: ROUND_NOT_VERIFIED, line: 'retardo 100 ms · Δ 300 · 1 frames' }
+    { verdict: ROUND_OK, line: 'retardo 0 ms · Δ 80 · 30 frames', repeats: { short: 0, gapOff: 0 } },
+    { verdict: ROUND_NOT_VERIFIED, line: 'retardo 0 ms · Δ 120 · 7 frames', repeats: { short: 3, gapOff: 0 } },
+    { verdict: ROUND_NOT_VERIFIED, line: 'retardo 100 ms · Δ 300 · 1 frames', repeats: { short: 2, gapOff: 1 } }
   ] as const;
 
   test('sin rondas NO VERIFICADAS, ninguna anotación', () => {
@@ -47,7 +47,7 @@ describe('O-281 (b): la anotación del test y lo que lee el veredicto de (d)', (
     const note = unverifiedRoundsNote('AC-125 (Espacio ×2)', rounds, MIN, 500)!;
     expect(note.type).toBe(NOT_VERIFIED);
     expect(note.description).toContain('AC-125 (Espacio ×2): 2 de 3 rondas NO VERIFICADAS');
-    expect(note.description).toContain(`menos de ${MIN} frames en 500 ms`);
+    expect(note.description).toContain(`corto: < ${MIN} frames en 500 ms`);
     expect(note.description).toContain('retardo 0 ms · Δ 120 · 7 frames');
     expect(note.description).toContain('retardo 100 ms · Δ 300 · 1 frames');
     expect(note.description).not.toContain('Δ 80');
@@ -111,7 +111,7 @@ describe('O-281 (b): las aserciones que no dependen de los frames, marcadas para
   });
 
   test('la marca no cambia nada si el test pasa, ni tapa una anotación de NO VERIFICADA', () => {
-    const nv = unverifiedRoundsNote('AC-128 (a)', [{ verdict: ROUND_NOT_VERIFIED, line: 'x' }], MIN, 500)!;
+    const nv = unverifiedRoundsNote('AC-128 (a)', [{ verdict: ROUND_NOT_VERIFIED, line: 'x', repeats: { short: 3, gapOff: 0 } }], MIN, 500)!;
     expect(gpuVerdict('passed', 'passed', BAD, [nv])).toBe(NOTE_NOT_VERIFIED);
   });
 });
@@ -255,3 +255,56 @@ describe('O-337: los intentos de una ronda', () => {
   });
 });
 
+
+// O-344 (QA145-1; BACKLOG, «O-344 (QA145-1): el motivo de una ronda NO VERIFICADA»): la anotación daba siempre «menos de 10 frames»
+// como motivo, también en la ronda de QA-145, de 13 frames y con el Δ fuera en sus 3 intentos. Ahora da las cuentas de sus
+// intentos, «k cortos de frames y m con el Δ fuera de ±40 ms», que dicen también el motivo de una ronda mixta. Con varias rondas
+// NO VERIFICADAS, el encabezado suma sus intentos y cada ronda da los suyos
+describe('O-344: el motivo de una ronda NO VERIFICADA, con las cuentas de sus intentos', () => {
+  type T = { failed: string[]; frames: number; realGap: number };
+  const gapOff = (realGap: number, frames: number): T => ({ failed: [GAP_CHECK], frames, realGap });
+  const short = (realGap: number, frames: number): T => ({ failed: [], frames, realGap });
+  const ok = (realGap: number): T => ({ failed: [], frames: 30, realGap });
+  // Una ronda con sus intentos, y su línea como la da input-toggle.spec.ts (fmtRound)
+  const round = async (seq: T[], delay: number, gap: number) => {
+    let used = 0;
+    const r = await withAttempts(async () => seq[used++], MIN, 3, (a) => `Δ real ${a.realGap} ms, ${a.frames} frames`);
+    return { verdict: r.verdict, repeats: r.repeats, line: `retardo ${delay} ms, Δ ${gap} ms: ${r.last.frames} frames${r.tries.length > 1 ? ` (intentos: ${r.tries.join('; ')})` : ''}` };
+  };
+  // La de QA-145 (c2/gpu-tests-intento-2.log:511): AC-125 con el botón Atacar ×2 en 390×844, retardo 100 ms y Δ 200 ms
+  const qa145 = () => round([gapOff(141, 12), gapOff(135, 11), gapOff(296, 13)], 100, 200);
+  const mixed = () => round([gapOff(131, 30), short(84, 7), short(82, 3)], 0, 80);
+  const okRound = async (gap: number) => round([ok(gap)], 0, gap);
+  const HEAD = 'corto: < 10 frames en 500 ms, y sus condiciones funcionales sí se asertan';
+
+  test('withAttempts cuenta los intentos que se repiten: los cortos y los del Δ fuera', async () => {
+    expect((await qa145()).repeats).toEqual({ short: 0, gapOff: 3 });
+    expect((await mixed()).repeats).toEqual({ short: 2, gapOff: 1 });
+    expect((await round([short(80, 7), gapOff(150, 30), ok(82)], 0, 80)).repeats).toEqual({ short: 1, gapOff: 1 }); // OK al 3.º
+    expect((await round([{ failed: [GAP_CHECK, 'intenciones'], frames: 30, realGap: 150 }], 0, 80)).repeats).toEqual({ short: 0, gapOff: 0 }); // una FALLA no cuenta
+  });
+
+  test('la ronda de QA-145 (3 intentos con el Δ fuera, de 12, 11 y 13 frames) da «0 cortos y 3 con el Δ fuera», y no «menos de 10 frames»', async () => {
+    const rounds = [await qa145(), ...(await Promise.all([80, 120, 200, 300, 80, 120, 300].map(okRound)))];
+    const note = unverifiedRoundsNote('AC-125 (botón Atacar ×2, 390×844)', rounds, MIN, 500)!;
+    expect(note.description).toBe(
+      `AC-125 (botón Atacar ×2, 390×844): 1 de 8 rondas NO VERIFICADAS (en sus intentos, 0 cortos de frames y 3 con el Δ fuera de ±40 ms; ${HEAD}): ` +
+        'retardo 100 ms, Δ 200 ms: 13 frames (intentos: Δ real 141 ms, 12 frames → Δ fuera; Δ real 135 ms, 11 frames → Δ fuera; Δ real 296 ms, 13 frames → Δ fuera)'
+    );
+    expect(note.description).not.toContain('menos de');
+  });
+
+  test('una ronda mixta da sus 2 cuentas', async () => {
+    const note = unverifiedRoundsNote('AC-128 (d)', [await mixed(), await okRound(120)], MIN, 500)!;
+    expect(note.description).toContain(`1 de 2 rondas NO VERIFICADAS (en sus intentos, 2 cortos de frames y 1 con el Δ fuera de ±40 ms; ${HEAD}): retardo 0 ms, Δ 80 ms: 3 frames (intentos: `);
+  });
+
+  test('con varias, el encabezado suma los intentos de todas y cada ronda da los suyos', async () => {
+    const note = unverifiedRoundsNote('AC-125 (Esc ×2)', [await qa145(), await okRound(120), await mixed()], MIN, 500)!;
+    expect(note.description).toContain(`2 de 3 rondas NO VERIFICADAS (en sus intentos, 2 cortos de frames y 4 con el Δ fuera de ±40 ms; ${HEAD}): `);
+    const parts = note.description.split(' | ');
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toMatch(/: retardo 100 ms, Δ 200 ms: 13 frames \(intentos: [^)]*\) → 0 cortos de frames y 3 con el Δ fuera de ±40 ms$/);
+    expect(parts[1]).toMatch(/^retardo 0 ms, Δ 80 ms: 3 frames \(intentos: [^)]*\) → 2 cortos de frames y 1 con el Δ fuera de ±40 ms$/);
+  });
+});
