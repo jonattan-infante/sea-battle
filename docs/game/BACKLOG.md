@@ -8040,3 +8040,291 @@ Como en `:7583-7588`. H1 es el commit de versión, con los huecos. H2 es H1 con 
 | **O-340** | El texto «sin 2.º argumento» y R6 | P3 | 1.4.2 si llega, en 1 PR con O-344 (§2) |
 | **O-344** | El motivo de una ronda NO VERIFICADA | P3 | 1.4.2 si llega, en 1 PR con O-340 |
 | **O-200** | La condición de validez de AC-287 (a) | P3 | 1.4.2 si llega; si no, la 1.5, antes de tocar la economía (§2) |
+
+## QA-146 (#190: O-342): se acepta, y la fusión en `feat/release-1-4-2` puede ir ya
+*Lo decide producto el 2026-12-15, a pregunta del lead. Se basa en `docs/game/qa/QA-REPORT-2026-12-15-146.md` (#190, `b7edc08`) y en `QA-REPORT-2026-12-14-142.md` §2, §4 y §6 bis, en esta rama. Es dato del lead, que producto no ha comprobado, el texto corregido del #190 (QA146-1). La base de la rama la ha leído producto en las referencias locales del clon principal, de la última vez que se trajeron (`.git/FETCH_HEAD:106` y `:170`), no en GitHub. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El #190 se acepta para fusionarlo en `feat/release-1-4-2`, en la cabeza `b7edc08e6d8fc6d83ab43d6b8874bff35a289f4d`. O-342 queda hecho, y QA142-1 y QA142-3 quedan cerrados.** QA-146 da 10 de 10, 0 en FALLA y 0 NO VERIFICABLE, y la CI 49631313423 sale en verde a la primera (QA-146 §2 y §3, fila 7).
+- **M6, juzgado por reproducción, cumple el punto (2) de `:7538`** (§2). Deja 1 regla: M6 vuelve a correrse en vivo en el primer PR que cambie el muestreo o el juicio de (b).
+- **La fusión puede ir ya,** con las condiciones de §3.
+- **QA146-1 se cierra con el dato del lead,** sin id. Producto ratifica la nota de QA sobre AC-290 (c) para el PR de la versión (§4).
+
+### 1. La letra, punto por punto
+
+| Letra | Dónde | QA-146 §3 | Producto |
+|---|---|---|---|
+| (1) (b) cae con cualquier cambio sin justificar, y el log lo da con sus distancias | `:7538` | Filas 2 y 3. Control C4: 2 failed, 19 passed | Cumple |
+| (2) M6 hace caer (b) por aserción en la partida de 390×844 | `:7538` | Fila 4, por reproducción (QA-146 §5) | Cumple (§2) |
+| (3) Tras cada captura relee la placa; si se movió > 4 px, descarta y repite hasta 3 veces | `:7538` | Fila 5: 27 descartes en la CI, con la secuencia completa hasta «intento 4 de 4» | Cumple |
+| (4) El candidato da 0 cambios sin justificar, y la CI sale en verde a la primera | `:7538` | Filas 6 y 7: 0 en los 3 tamaños de la CI y en las 13 partidas reales con D147 | Cumple |
+| QA142-1: la salida se juzga con las distancias de la ocultación, y la entrada con las del cambio siguiente | `:7678` | Fila 8 | Cumple |
+| QA142-1: un unitario con los números de ship-4 que cae sin el arreglo | `:7678` | Fila 9: los 3 controles (C1 a C3) en rojo | Cumple |
+| QA142-3: 1 línea por tamaño, «N capturas válidas de 2 (M descartes)», también con N = 0, en el mismo commit | `:7678` | Fila 10: las 3 líneas de la CI, y M cuadra con el log | Cumple |
+| El #190 son los 2 commits del #188, sin cambios | `:7837` | Fila 1: `range-diff` con `=` en los 2 | Cumple |
+
+**La regla nueva no afloja la alarma más que en el caso que la motivó.** En las 96 entradas tras una ocultación corta de las 13 partidas con D147, 95 quedan justificadas de las 2 maneras, 1 solo con las distancias de la ocultación (ship-4, el falso positivo) y 0 solo con las del cambio (QA-146 §4).
+
+### 2. M6 sin corrida en vivo: cumple el punto (2)
+- **Lo que pide la letra** es que M6 haga caer (b) por la aserción de los cambios sin justificar, no por otra cosa. **Eso ya se vio en vivo** en QA-142, sobre `967a711`: «1 failed, solo por la aserción nueva» (QA-142, `:35`).
+- **De `967a711` a `b7edc08`, en el camino de M6 solo cambia el juicio de la salida tras una ocultación de < 200 ms.** No cambian la aserción (`plate-sides.spec.ts:426`) ni la función que graba `cambios.json` (`sampleInPage`, el mismo md5 en los 4 commits). El código del juego tampoco (QA-146 §1 y §4).
+- **La reproducción juzga los datos reales de la corrida M6 de QA-142 con el `toChange` y la `alarm()` de `b7edc08`:** 2 cambios sin justificar, los mismos que con `967a711`, y ninguno lleva una ocultación antes (QA-146 §3, fila 4). **Y se valida sola:** con la alarma de `967a711` da las cifras que QA vio en vivo, 1, 0, 0 y 2 (QA-146 §4).
+- **Lo que no da es otra trayectoria.** No cambia el veredicto: la regla nueva solo justifica una salida si su costado estaba a < 9 px al ocultarse, y el defecto de M6 es dejar un costado libre (QA-146 §5). Producto acepta ese riesgo, que es residual.
+
+**La regla que deja:** el argumento se apoya en que el muestreo, `toChange`, `alarm()` y la aserción de `plate-sides.spec.ts:426` son los de la corrida en vivo de QA-142.
+- **El primer PR que cambie cualquiera de los 4 lleva en su QA 1 corrida en vivo de M6 en 390×844,** que tiene que caer solo por esa aserción. Si no cae, ese PR no se fusiona.
+- **El previsible es el arnés del arreglo de O-343,** que mide (b4) en cada frame (`:7736`) y, con eso, casi seguro cambia el muestreo (HIPÓTESIS de producto).
+- **QA la corre fuera de las ventanas de O-333** (`:7981`).
+
+### 3. La fusión: puede ir ya
+- **La base no se ha movido,** según QA-146 §1: la base y la merge-base son `dda68bf`, y el #190 está `MERGEABLE`. En las referencias locales del clon principal, `feat/release-1-4-2` está en `dda68bf` y `test/O-342-ac290-harness-v2`, en `b7edc08` (`.git/FETCH_HEAD:106` y `:170`). Es la última vez que se trajeron, no GitHub ahora: el lead lo comprueba antes de fusionar.
+- **Las condiciones:**
+  1. **La cabeza es `b7edc08e6d8fc6d83ab43d6b8874bff35a289f4d`.** Si cambia por algo que no sea un rebase sin diff, vuelve a QA.
+  2. **Si la base se ha movido desde `dda68bf`,** basta con que la fusión salga limpia. Si GitHub obliga a rebasar, basta con la CI completa en verde (`:4760`). Si lo que entró toca `e2e/plate-swings.ts` o `e2e/plate-sides.spec.ts`, se aplica `:7680`: el #190 se rebasa con la CI completa.
+- **Nada más espera por él.** O-343 está en diseño (`:7836`). Con el #190 dentro, su arreglo parte del arnés ya corregido (`:7853`).
+- **En el PR de la versión,** O-342 va en C1 (2), como pruebas, y en C6 (1), con QA-146 y esta aceptación (`:8011` y `:8016`). No va en el CHANGELOG como cambio visible.
+
+### 4. QA146-1 y las notas de método
+- **QA146-1 (P3, el texto del PR):** se cierra con el dato del lead, que dice que el texto del #190 ya pone «2 failed, 19 passed» en el comando 2. Producto no lo ha leído. QA pedía también nombrar los 2 tests, el del cambio suelto de M6 y el de ship-4 (QA-146 §6). Si el texto no los nombra, el lead los añade. No frena la fusión ni abre id.
+- **AC-290 (c) sin capturas en la CI de 1440×900 y 844×390 (0 y 0):** se ratifica la nota de QA. Es el riesgo «medio» de QA-142 §6 bis, y no lo trae el #190.
+  - En el PR de la 1.4.2 (C3, `:8013`), (c) sale de la corrida local de QA.
+  - Si un tamaño da 0 capturas válidas, QA lo repite 1 vez fuera de las ventanas de O-333. Si sigue en 0, ese tamaño queda NO VERIFICABLE y se declara en C6.
+  - **No frena la versión:** la colocación la asertan (b1), (b3) y (b4) en cada lectura (QA-142 §6 bis), y la lámina de D147 la compara `qa:capture` en los 3 tamaños (C3 (3)).
+  - El arreglo de raíz, pausar la vista durante la captura (opción A de QA-142 §6 bis), no entra en la 1.4.2. Si (c) sale NO VERIFICABLE en la versión, producto le abre id.
+- **Que la CI de 1440×900 no ejercite la regla nueva** no pide nada. La ejercitan 390×844 y 844×390 en la CI (QA-146 §3, fila 3) y las 96 entradas de QA-146 §4.
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-342** | Hecho: QA-146 (`b7edc08`), con QA142-1 y QA142-3 cerrados | P3 | El #190 se fusiona en `feat/release-1-4-2` (§3) |
+
+## O-343 con D151: se acepta el diseño, la letra de AC-76 con su N y su cota, y lo que trae dev antes de empezar
+*Lo decide producto el 2026-12-15, a pregunta del lead, antes de medir. Se basa en ART-DIRECTION §11.7 (`:1177-1262`), `:946`, `:948` y AD-11 (`:1931`), en esta rama, en `59a739d` (`refs/heads/docs/qa-1-4-2`); en la lámina `docs/game/art/D151-placas-en-marcha.png`, que producto ha visto, y en su JSON, cuyas cifras de E1 a E6 cuadran con la tabla de §11.7; en QA-143 §2 y §3; en QA-144 por `:7779`; y en `src/client/overlays.ts:428-435`, leído en esta rama. Producto no ha corrido el modelo en Python, y las cifras de `dev-hud` (`LEEME.md`) las conoce por §11.7. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **D151, la guarda en cada frame, se acepta como diseño de O-343.** Supera a las 2 opciones de `:7700`: da 0 en las 6 escenas del modelo, también al girar y con el zoom, donde el margen predicho no llega. Además oculta menos que ese margen y no toca §11.4 (AD-32) ni §11.6 (§1).
+- **AC-76 tiene letra nueva desde la 1.4.2: 0 px² en cada frame, sin tolerancia,** con 1 excepción, la pareja de la propia y la del objetivo (§2).
+- **El N:** 5 corridas de 1440×900 del candidato, alternadas con 5 de un control sin la guarda en la misma sesión. El control tiene que solapar en ≥ 4 de 5, y la guarda tiene que actuar en ≥ 4 de las 5 del candidato. Hay además 1 corrida de cada uno de los otros 2 tamaños, y la CI (§3).
+- **La pareja de la propia y la del objetivo queda como excepción, y abre O-345 (P3, 1.5)** (§4).
+- **Antes de escribir código, dev trae 4 cosas** (§5). El cierre de O-333 espera a O-343 como mucho 24 h.
+
+### 1. D151 frente a las 2 opciones de `:7700`: se acepta
+
+| | Margen predicho en la pasada | Tope de px y ms | **D151: la guarda en cada frame** |
+|---|---|---|---|
+| Solape en el modelo (ART-DIRECTION `:1225-1235`) | 0 en E1, E2, E5 y E6. **Como hoy en E3 (giro) y E4 (zoom)**, y en 35 de 100 y 10 de 20 variantes | El de hoy: hasta 9 px en E5, y unos 25 px en el peor caso de D39 | **0 en las 6 y en todas las variantes** |
+| La placa que cede, oculta (E1 y E2) | 12 frames | 5 | **8 frames** (50 ms antes que hoy, en vez de montarse) |
+| AD-32 y §11.6 | Riesgo para AD-32 si la caja alargada llega a la prueba del HUD (345 de 350 ms, QA-141 §6) | Ninguno | **No toca ni §11.4 ni §11.6** (ART-DIRECTION `:1216`) |
+| La letra de AC-76 | Necesitaría un tope igualmente, por los giros y el zoom | Un tope que crece con la velocidad | **0 px², sin tolerancia** |
+
+**Por qué:**
+- **El pilar de legibilidad pide el nombre y la vida de cada barco de un vistazo.** Un tope de hasta 25 px no lo cumple, y en Seafight no hay 2 etiquetas montadas (QA-142, «Frente a Seafight»).
+- **El margen falla justo en combate:** predice con la velocidad de la pasada anterior, y al girar o con el zoom esa velocidad cambia de golpe (ART-DIRECTION `:1195`).
+- **La guarda no predice.** Compara las cajas que se dibujan en ese frame y da el mismo salto que la pasada, solo que antes. **Entre 2 pasadas, cada placa solo avanza.** La que tiene más prioridad no se mueve, así que no aparece ningún vaivén nuevo.
+- **Lo que no se sabe todavía:** las cifras son de un modelo, no del juego. Lo prueban (a) y (b) de la letra. El coste por frame (≤ n · (n − 1) / 2 pruebas de cajas, sin leer el DOM) lo mide el cierre de O-333 sobre la cabeza que lleva O-343 (§3.4, punto 5, de la sección de la 1.4.2).
+
+### 2. La letra de AC-76
+Sustituye a la de `:1137` desde la 1.4.2. **N y cota fijados antes de medir.**
+
+> **AC-76** — Dados 2 barcos con su placa visible, en 1440×900, 390×844 y 844×390, en los 3 niveles de zoom, y con los barcos quietos o en marcha, girando o con el zoom cambiando, cuando se dibuja cualquier frame, entonces sus 2 placas no se solapan: área 0 px², sin tolerancia. La única excepción es la pareja de la propia y la del objetivo, que nunca se ocultan ni se compactan (ART-DIRECTION §11.2, paso 4); su solape va al log como dato. Cuando 2 placas se tocan, la de menos prioridad baja un paso, se compacta o se oculta hasta la pasada siguiente (§11.7), y la de más prioridad no se mueve por la otra. Verificación:
+> **(a) Jest, sin navegador.** `plate-drift.test.ts`, con commit, con los 3 casos de `dev-hud` y E3 a E6 de `docs/game/art/D151-modelo.py`, frame a frame a 60 fps:
+> - (1) 0 frames con área > 0 entre placas visibles, en todos los casos;
+> - (2) en cada frame, la placa de más prioridad está donde estaría sin la guarda;
+> - (3) entre 2 pasadas, el estado de cada placa solo avanza (0, ±18, ±36, compacta, oculta);
+> - (4) en el 2.º caso, en el frame de los 550 ms, la placa que cede ya está en el paso siguiente (la tira 1 de la lámina D151);
+> - (5) en el control quieto (3.er caso), la guarda no actúa;
+> - (6) si la del objetivo toca a la propia sin un paso libre, sigue visible y completa.
+>
+> **Caen 5 mutantes, cada uno por aserción:** sin la guarda, que es el código de `<1.4.1>` y su control; la guarda en el orden inverso; la que devuelve una placa a un paso anterior entre pasadas; el umbral de 0 px en vez de 1; y la que compacta u oculta la del objetivo.
+> **(b) e2e.** La partida dirigida de AC-290 (b) (`plate-sides.spec.ts`), con (b4) medido **en cada frame** (`requestAnimationFrame`) sobre todas las placas visibles, también la propia: 0 frames con 2 placas visibles solapadas (área > 0).
+> - **El candidato, en local (QA):** 5 corridas seguidas de 1440×900, 1 de 390×844 y 1 de 844×390, todas con 0 frames solapados. En ≥ 4 de las 5 de 1440×900, la guarda actúa al menos 1 vez (`runtime.plateGuard()` > 0).
+> - **El control, en la misma sesión y alternado con el candidato:** el mismo commit con la llamada a la guarda quitada (un mutante de 1 línea que aplica QA), en 5 corridas de 1440×900. Tiene que dar ≥ 1 frame solapado en ≥ 4 de las 5.
+> - **Si el control o la guarda del candidato no llegan a 4 de 5,** la tanda no vale. QA la repite 1 vez en otra sesión, y si vuelve a pasar, vuelve a producto con las 2 tandas. N y k no cambian a la vista de las cifras.
+> - **La CI:** los 3 tamaños, 1 corrida cada uno, con 0 frames solapados. Sale en verde a la primera, y el test sigue en ≤ 50 % de su tope (C2 (2), `:7595`).
+> - **Al log, por corrida:** los actos de la guarda por tipo (paso, compacta, oculta) y por minuto; los frames medidos, con la mediana y el p95 del intervalo entre ellos; y los frames con la propia y el objetivo montadas.
+>
+> **(c) Lo que no cambia, sobre el mismo commit:**
+> - AD-32 con sus cotas. Al log, el contador de la guarda durante sus recorridos, como dato.
+> - AC-290 (b1), (b2) y (b3) con sus cotas, y su alarma con 0 cambios sin justificar.
+> - Si el arnés cambia el muestreo o el juicio de (b), M6 en vivo en 390×844 tiene que caer por su aserción («QA-146…» §2).
+> - `test:perf` con los mismos presupuestos.
+
+**Lo que sale de la letra de `game-ux`, y por qué:**
+- **La frase «a ≥ 26 m (escritorio) o a ≥ 52 m (390×844) las 2 se ven completas» sale de la letra.** Con 0 px² en cada frame a cualquier distancia, el umbral ya no decide si hay solape. Lo que promete, que a esa distancia ninguna se compacte ni se oculte, no tiene prueba, y O-343 no la pide. Sigue en ART-DIRECTION §11.2 (`:948`) como referencia del diseño.
+  - **Nota para `game-ux`, sin id:** la derivación de ART-DIRECTION `:948` solo mira el ancho de la placa (128 px / 5,04 ppm). En diagonal, con anclas de cascos distintos y una placa de 49 px, podría no bastar. Es una HIPÓTESIS de producto, sin medir.
+- **El contador de la guarda en los recorridos de AD-32 pasa de condición a dato.** Lo que importa al jugador son las cotas de AD-32. Que la guarda no actúe allí es una HIPÓTESIS de `game-ux` (ART-DIRECTION `:1217`): si actúa y AD-32 sigue en verde, no hay defecto.
+- **Se suman (6) y su mutante,** porque §11.7 cambia la colocación de la placa del objetivo. Que la propia y la del objetivo se vean siempre es la regla de AD-11.
+
+### 3. Por qué esta cota y este N
+- **0 px², sin tolerancia, es alcanzable.** La guarda actúa a < 1 px. Entre las 2 placas, `offsetWidth`, que redondea, y `getBoundingClientRect()`, con decimales, se separan ≤ 0,5 px (ART-DIRECTION `:1213`). Un área > 0 en la medida no sale del redondeo: es un defecto.
+- **En la e2e, el riesgo no es la suerte de la guarda, sino la ocasión.** La partida tiene que poner 2 placas en contacto, y el ritmo de frames tiene que dejar que haya deriva:
+  - si los frames van a ≥ 100 ms, cada uno hace la pasada antes de `position()` (`overlays.ts:428-435`), y no hay deriva ni con la guarda ni sin ella;
+  - por eso el control va en la misma sesión, la guarda tiene que actuar en el candidato, y el log da el intervalo entre frames.
+- **Por qué 5 y 4 de 5:**
+  - El encuentro de ship-5 y ship-6 se dio en las 5 de 5 corridas de la release (QA-143 §3).
+  - El unitario, con el código del juego, da 5 frames solapados en E1 (QA-144, `:7779`).
+  - Medido en cada frame, el control debería solapar en casi todas las corridas (HIPÓTESIS de `game-ux`, ART-DIRECTION `:1259`).
+  - **La cuenta** (HIPÓTESIS calculada, con corridas independientes):
+    - si la guarda no actuara en el juego y la probabilidad de solape por corrida fuera p ≥ 0,8, las 5 corridas del candidato darían 0 con una probabilidad ≤ 0,2⁵ = 0,03 %;
+    - con p = 0,5 sería un 3 %, pero con ese p el control da ≥ 4 de 5 solo un 19 % de las veces (6/32);
+    - juntas, menos del 1 %.
+- **1 corrida de cada uno de los otros 2 tamaños, más la CI.** La regla es la misma en px (ART-DIRECTION `:1220`): esas corridas son de regresión del tamaño, no de exposición.
+- **Coste:** unos 2 min por corrida (QA-142 §6 bis), unos 25 min de Playwright para toda la tanda, fuera de las ventanas de O-333 (`:7981`).
+- **D151 no tiene escena del juego que capturar.** Su lámina se compara con números: la tira 1 con (a) (4), y la tabla con (a) (1). En C3 (3) de la 1.4.2 (`:8013`), «las láminas nuevas de AC-76» son eso, y no hace falta ninguna captura nueva. La sha256 de la lámina, `b7cabaf4…`, va en C6 (2), frente a la de ART-DIRECTION `:1202`.
+- **La firma de O-343 en la CI (`:7726`) deja de valer con D151 fusionado:** un rojo de (b4) es un rojo de verdad, como ya dice C2 (2) (`:8012`).
+
+### 4. La pareja de la propia y la del objetivo: excepción, y O-345
+- **No es O-343:** pasa en la pasada, no entre 2 pasadas, y ninguna de las 2 placas puede ceder (ART-DIRECTION `:1241-1242`). Según la lectura que hace `game-ux` del código (`overlays.ts:712-715`), ya pasa hoy. Producto no lo ha comprobado.
+- **No entra en la 1.4.2:**
+  - pide que los cascos estén a unos 15 m, casi tocándose;
+  - el nombre y la vida del objetivo están en su panel (`:7527`);
+  - la salida que propone `game-ux` cambia (b3) de AC-290 y la pasada, y la 1.4.2 ya cambia el declutter.
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-345** · la placa del objetivo puede quedar montada sobre la propia en la pasada (ART-DIRECTION §11.7, «Caso límite») | **P3, 1.5** | `game-ux` y producto fijan la letra; después, dev y QA | La letra que fijen en la 1.5. Se parte de la propuesta de ART-DIRECTION `:1243`: el objetivo prueba los pasos del otro sentido antes de quedarse en el último. Incluye el caso de la propia de 49 px y el cambio en (b3) de AC-290. Hasta entonces, el log de (b) lo da como dato |
+
+### 5. Antes de empezar: lo que trae dev (la salida por coste)
+**Dev lo pasa al lead antes de escribir código:**
+1. **Las horas, por separado:**
+   - (i) la guarda en `overlays.ts`: la función pura, la 2.ª vuelta al final de `position()` y `plateGuard()`;
+   - (ii) `plate-drift.test.ts`, con (a) entero y sus 5 mutantes;
+   - (iii) (b4) en cada frame, con el log de (b), en `plate-sides.spec.ts`.
+2. **Sí o no, con archivo:línea, a 5 preguntas:**
+   - ¿Cambia `choosePlateSide()`, `plateAnchor()` o el orden de los sitios (§11.6)?
+   - ¿Cambia la regla del HUD de `position()` (§11.4: ocultar a < 8 px y volver a ≥ 16)?
+   - ¿Cambia `declutter()`, la pasada de §11.2?
+   - ¿Lee el DOM en cada frame?
+   - ¿Pone una transición de CSS en el paso, la compacta o la ocultación?
+3. **Si (iii) cambia `sampleInPage`, `toChange`, `alarm()` o la aserción de `plate-sides.spec.ts:426`.** Si cambia alguna, M6 en vivo entra en la QA del PR («QA-146…» §2).
+4. **Cuándo espera abrir el PR.**
+
+| Lo que trae | Qué pasa |
+|---|---|
+| (i) ≤ 4 h (medio día, como `:7663`) y los 5 «no» | **Empieza sin volver a producto.** El lead lo anota en el texto del PR |
+| (i) > 4 h, con los 5 «no» | Vuelve a producto con la causa del coste, antes de empezar. Producto decide con la cota de espera (abajo) |
+| Algún «sí» en el punto 2 | Ya no es D151: vuelve a `game-ux` y a producto antes de empezar. Producto decide con la cota de espera y con el riesgo de AD-32 (345 de 350 ms, QA-141 §6) |
+
+- **(ii) y (iii) no disparan la salida,** pero van en la estimación, porque el cierre de O-333 espera al PR entero.
+- **La cota de espera, fijada ahora:** el cierre de O-333 espera a O-343 como mucho 24 h desde que el arreglo de O-333 esté aceptado.
+  - **Si pasado ese plazo O-343 no está aceptado por QA,** O-343 pasa a la 1.5, y el cierre se mide sin él sobre la cabeza que haya.
+  - **Si O-343 llega después del cierre, no entra en la 1.4.2,** porque después del cierre solo se fusionan pruebas, documentación o la versión (§3.4, punto 5).
+  - **Por qué:** O-343 ya estaba en la 1.4.0, y O-333 es lo primero de la versión. Esperar sin límite retrasaría el arreglo que más pesa.
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-343** | 2 placas visibles se solapan entre 2 pasadas del declutter. Diseño: D151, aceptado. AC-76 con la letra de §2 | P2 | **1.4.2.** Dev trae lo de §5 antes de empezar. Frena el PR de la versión, con la cota de espera de §5 |
+| **O-345** | La placa del objetivo puede quedar montada sobre la propia en la pasada | P3 | 1.5 (§4) |
+
+## O-333 antes del 1.er punto: el punto (a), el orden de dev, la regla por fases y el arreglo del ticker
+*Lo decide producto el 2026-12-15, a pregunta del lead, antes del 1.er punto de la bisección. Se basa en `qa-artifacts/release-1-4/o333/analisis-a-1-4-2/LEEME.md` del clon principal (§1 a §9), que producto ha leído sin correr sus scripts; en el método de `:6990-7059`, en `:7479`, y en §3 de «La 1.4.2…» (`:7868-7935`). Las cifras son de dev, sacadas de las trazas de QA-137, sin medir nada nuevo. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **El punto (a) de `:7479` queda hecho** (§1).
+- **El orden, por el punto 7 del método (`:7025`):** primero `338fd9c`, después su padre `2cbcdfe`, y luego lo que diga la regla. Sustituye a (b) de `:7479` (§2).
+- **La regla:**
+  - decide la f de la parte uniforme de R3F, no la del frame entero;
+  - el frame entero sigue siendo el control del día, y el ticker es un control interno;
+  - un commit puede llevar solo una parte, y ya no se para por «en medio» (§3).
+- **El arreglo T (los pintores fuera del bucle por frame) entra en la 1.4.2, sin medida propia:** lo mide el cierre. El de `hintObstacles` no entra (§4).
+- **El aviso para el A/B final ya lo cubre §3.4, punto 5.** Se fija ahora que D147 y D151 no se quitan para cerrar O-333 (§5).
+
+### 1. El punto (a): hecho
+
+| Parte | B − A por frame (medida 1 / medida 2) | De dónde sale | Solidez (LEEME) |
+|---|---|---|---|
+| Ticker, en todos los frames | +0,0112 / +0,0135 ms, 6 de 6 | Los 4 pintores de `99edf05` (`Hud.tsx:454-506`) | Verificados la cifra y que no escriben en el DOM. Que la cifra sea de esos 4 es una inferencia fuerte (§3) |
+| Ticker, 1 de cada 6 frames | +0,0065 / +0,0068 ms | `placeHint` sobre un documento con +196 nodos. El código es igual que en la 1.3.1 | La cifra está verificada. La causa es una HIPÓTESIS (§4) |
+| R3F, en todos los frames | +0,0148 (4 de 6) / +0,0517 (6 de 6) | Código por frame de `338fd9c`, `0b9080a` o `99edf05` | En la medida 2, 6 de 6. En la 1, no se distingue del A/A. Cuál de los 3 cuesta es una HIPÓTESIS (§9) |
+
+- **Lo que importa para la puerta:** en los frames del p95, el ticker sube +0,011 / +0,025 ms, frente a los +0,117 / +0,400 del p95 (LEEME §5). **Arreglar el ticker no acerca la cota de ≤ 1,05.** Lo que queda del p95 está en R3F, en Layerize y en el resto, y para eso sigue haciendo falta la bisección.
+
+### 2. El orden
+
+| Punto | X | Por qué | Lo que se espera (HIPÓTESIS de dev) |
+|---|---|---|---|
+| 1 | **`338fd9c`** | Es el commit que más trabajo por frame suma a R3F (LEEME §9.4) | f de R3F ≥ 0,67 |
+| 2 | **Su padre en la línea de primer padre** (según dev, `2cbcdfe`) | Para el frame, es `99edf05` más la tienda, que no trabaja con la tienda cerrada | f de R3F ≤ 0,33, y f del ticker ≥ 0,67 |
+| Después | Según §3: la confirmación de `338fd9c`, el par de `0b9080a` y su padre si la parte va después, o el de `99edf05` y `2cdd643` si va antes | | |
+
+- **Se acepta por el punto 7 (`:7025`):** las trazas ponen lo que queda en código que corre en cada frame, y el código apunta a un commit. La parte del ticker ya está atribuida a `99edf05` en el código (`git show`, LEEME §6), así que no hace falta su par para encontrarla.
+- **Antes del 1.er punto, QA da la lista de primer padre con su orden** (punto 1 del método, `:7014`), con el sitio de `0b9080a` y de su padre. El punto 2 es el padre directo de `338fd9c` en esa lista.
+- **Lo esperable:** si `338fd9c` lleva la parte, son 3 puntos (2 y la confirmación), unas 1 h 50 min de máquina en reposo. El plan B pedía unas 3 h (`:7902`). El tope de 8 puntos no cambia.
+
+### 3. La regla de decisión
+**Sustituye a los puntos 3 y 5 del método (`:7018-7023`) en esta bisección.** Lo demás del método no cambia: el control del punto 4, el p95 como dato, el tope de 8, que no se relanza nada por su resultado y los puntos sueltos (`:7022`, `:7024`, `:7026-7033`).
+
+1. **Validez del punto, sin cambios:** el control positivo del frame entero (`:7022`).
+   - B/A en el p50 da ≥ 1,02 de mediana y sale por encima de 1 en ≥ 10 de 12 rondas, y A es estable.
+   - Si no se cumple, el punto queda NO VERIFICADO y se repite 1 vez.
+2. **Control interno, nuevo: el ticker** (`trace_hud.py`, la media de todos los frames).
+   - Antes de cada punto, dev da por el código qué f del ticker espera: ≈ 1 si X tiene los pintores de `518abbf`, y ≈ 0 si no los tiene (como `2cdd643`).
+   - Si la medida no cae en su lado (≥ 0,67 o ≤ 0,33), el punto está mal medido: queda NO VERIFICADO y se repite 1 vez.
+3. **Lo que decide: la f de la parte uniforme de R3F** (`trace_r3f.py`: el JS por llamada de R3F en los frames normales sin pista).
+   - **La cuenta, en ms y por ronda:** f = mediana de (X − A) / mediana de (B − A).
+   - **Se lee la parte uniforme y no la media de R3F,** porque B (`518abbf`) lleva el exceso de 10 Hz que el #182 ya quitó (LEEME §9.1).
+   - **La señal de la fase:** (B − A) > 0 en ≥ 10 de las 12 rondas. Si no la hay, el punto no decide por R3F: se repite 1 vez, y si vuelve a faltar, se aplica la salida del punto 6.
+   - **Los umbrales:** con f ≤ 0,33, la parte va después de X. Con f ≥ 0,67, X la tiene o va antes. En medio, se miden 12 rondas más, como en `:7021`, y se decide con las 24.
+4. **Por pares, sin parar por «en medio».** Con X y su padre medidos, la parte de X es f(X) − f(padre).
+   - **X es la causa** si f(X) ≥ 0,67, f(padre) ≤ 0,33, y la confirmación de X vuelve a dar f(X) ≥ 0,67. La confirmación va en otra ventana, con builds y perfil nuevos (`:7032`). Con eso, la búsqueda acaba.
+   - **X lleva una parte** si f(X) − f(padre) queda entre 0,33 y 0,67, y la confirmación da ≥ 0,33. La búsqueda sigue por el lado que falte: antes de X si f(padre) > 0,33, y después si f(X) < 0,67.
+   - **La búsqueda acaba** cuando las partes confirmadas suman ≥ 0,67, o cuando ya se han medido los 3 candidatos de R3F (`338fd9c`, `0b9080a` y `99edf05`).
+5. **Datos, sin decidir, en el informe de cada punto:**
+   - la f del frame entero, que ya no decide: con la subida repartida, y con el ticker y el exceso de 10 Hz en B, cae en medio por construcción;
+   - el p95 (`:7024`);
+   - Layerize (`frames.py` y `p50.py`).
+6. **La salida, fijada ahora.** Si la señal de R3F falta 2 veces en el mismo punto, o si se llega al tope de 8, la bisección se para.
+   - Dev saca 1 perfil de CPU de la cabeza de `feat/release-1-4-2` y otro de `v1.3.1`, en la misma escena y en una ventana de §4.
+   - Con eso, atribuye por función lo que R3F tiene de más: es el 3.er nivel del punto 1 de `:6734`.
+   - Vuelve a producto, que sigue con el arreglo o acepta la causa con su coste (punto 2 de `:6738`).
+
+**Por qué cambia la regla:**
+- **Ya se sabe que la subida tiene al menos 2 fuentes en commits distintos:** el ticker de `99edf05`, verificado en el código, y la parte uniforme de R3F, de otro commit.
+- **Con la f del frame entero,** `2cbcdfe` caería en medio, ningún padre daría f ≤ 0,33, y `:7021` pararía la búsqueda después de gastar los puntos. Es lo que `:7903` dejaba previsto.
+- **El riesgo de la regla nueva es el ruido de R3F.** El A/A por par va de −0,09 a +0,07 ms (LEEME §9.3), frente a una señal de +0,015 a +0,052.
+  - Con unos 0,06 ms de desviación por ronda, el error de la mediana de 12 rondas sería de unos 0,02 ms, del orden de la señal en un mal día (HIPÓTESIS calculada: producto no tiene la desviación por ronda).
+  - Por eso la fase lleva su propio control de señal, y la salida del punto 6 está fijada antes de medir.
+
+### 4. Los arreglos que propone dev
+**El arreglo T, sacar los pintores del bucle por frame cuando no hay ningún temporizador: entra en la 1.4.2, dentro de O-333, y sin medida propia.**
+- **Por qué:**
+  - es la única parte de la subida con la causa verificada y un arreglo directo;
+  - quita trabajo que la 1.4 añadió en cada frame sin que sirva de nada;
+  - su efecto (de −0,011 a −0,013 ms por frame, HIPÓTESIS) entra en el cierre, que mide la cabeza con todo lo que cambia código por frame (§3.4, punto 5). Así no gasta otra medida doble.
+- **No cierra O-333 por sí solo,** porque no mueve el p95 (LEEME §5). El PR lo dice: «mejora parcial; O-333 sigue abierto», como el #182 (`:7472`).
+- **Alcance:** todos los `usePwPainter`, en escritorio y en móvil, no solo las 4 ranuras de escritorio. Si en móvil no aplica, dev dice por qué en el PR.
+- **Se fusiona con 5 condiciones:**
+  1. **Un unitario, escrito antes del arreglo.** Con las entradas quietas, 0 llamadas a los pintores después del 1.er frame. Con un poder activo o en enfriamiento, 1 por frame. Si cambia el `player` del store, el `pw` propio o la munición, se repinta como tarde en el frame siguiente. **Caen 2 mutantes:** el que deja los pintores en el bucle y el que no repinta al cambiar una entrada.
+  2. **Los e2e de AC-273, AC-274 y AC-276,** en escritorio y en móvil, en verde.
+  3. **`@perf`** (AC-83, AC-86 y AC-281 (b)) en verde, con 0 commits de React.
+  4. **Las capturas de las ranuras, antes y después,** en 1440×900 y en 390×844, en reposo, con un poder activo y en enfriamiento: iguales. Nada visible cambia.
+  5. **La CI en verde a la primera.**
+- **Plazo:** el de O-343 («O-343 con D151…», §5). Si QA no lo ha aceptado cuando el arreglo de O-333 lo esté y el cierre pueda empezar, el cierre no lo espera, y T pasa a la 1.5.
+- **No gasta ventanas de reposo:** sus tests van fuera de ellas (`:7981`).
+
+**El arreglo de `hintObstacles` (limitar la búsqueda a sus contenedores) no entra en la 1.4.2,** y no abre id:
+- su código es el mismo que en la 1.3.1;
+- su causa es una HIPÓTESIS (LEEME §4);
+- no mueve el p95;
+- y cambiaría la escena en mitad de la bisección.
+
+Si el cierre cumple el p95 pero da el p50 > 1,02 (`:7055`), es una de las causas que producto pesa entonces.
+
+### 5. El aviso para el A/B final
+- **Ya está cubierto.** El B del cierre es la cabeza de la rama con todo lo que cambia código por frame o a 10 Hz (§3.4, punto 5, `:7930`): D147 (`83df2ca`, `:6922`), que ya está en la rama, y D151 si entra. El cierre mide lo que se publica, con su coste.
+- **Que las trazas de QA-137 no tengan D147 está bien.** El punto (a) y la bisección buscan la subida de la 1.4.0 frente a la 1.3.1, y D147 es de la 1.4.1.
+- **Lo que se fija ahora:** si el cierre no cumple y el desglose de §3.4, punto 6, pone el exceso en el refresco de las placas o en la guarda, O-333 no se cierra por el p95.
+  - Vuelve a producto, que decide con el punto 2 de `:6738`: la causa y su coste, frente a lo que D147 y D151 dan al jugador.
+  - **No se quitan D147 ni D151 para cerrar O-333,** por la razón de `:7666`: sin D147, la placa vuelve a ocultarse en el 32-88 % de las lecturas junto al HUD.
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. El punto (a) está hecho (§1). La bisección empieza por `338fd9c` y su padre, con la regla de §3, y el arreglo T entra (§4) | P2 | **1.4.2, lo primero.** Frena el PR de la versión |
