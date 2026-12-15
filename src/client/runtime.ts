@@ -1386,6 +1386,11 @@ export class GameRuntime implements OverlayHost, ChipHost {
     return this.labels?.visibleRects() ?? [];
   }
 
+  // QA (AC-76 (b) y (c), D151): los actos de la guarda de las placas por tipo, desde que se creó la capa
+  plateGuard(): ReturnType<LabelLayer['plateGuard']> {
+    return this.labels?.plateGuard() ?? { step: 0, compact: 0, hide: 0, held: 0 };
+  }
+
   chipRects(): ReturnType<EdgeChipLayer['visibleRects']> {
     return this.chips?.visibleRects() ?? [];
   }

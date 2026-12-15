@@ -217,6 +217,52 @@ export function choosePlateSide(boxes: ArrayLike<number>, cur: PlatePlace, hidde
   return 'hidden';
 }
 
+// ---- D151 (§11.7; O-343, AC-76): la guarda de cada frame ----
+// Lo que hace con una placa: nada (no toca a ninguna ya dibujada), el paso siguiente de su sitio que quede libre, la compacta,
+// ocultarla hasta la pasada siguiente, o dejarla donde está (la propia y la del objetivo sin paso libre: §11.2, paso 4)
+export type PlateGuardAct = 'none' | 'step' | 'compact' | 'hide' | 'held';
+
+// La separación entre la caja (x, y, w, h) y la más cercana de `boxes` (x, y, w, h seguidos): por pareja, la mayor de las 2 holguras,
+// en x y en y; < 0 es solape con área (§11.7, «La separación»). Infinity sin cajas
+export function minBoxSep(x: number, y: number, w: number, h: number, boxes: ArrayLike<number>): number {
+  let min = Infinity;
+  for (let i = 0; i < boxes.length; i += 4) {
+    const s = Math.max(boxes[i] - (x + w), x - (boxes[i] + boxes[i + 2]), boxes[i + 1] - (y + h), y - (boxes[i + 1] + boxes[i + 3]));
+    if (s < min) min = s;
+  }
+  return min;
+}
+
+// ¿Vale la caja `i` de `boxes` para ceder? Como en la pasada: a ≥ 8 px de todo bloque del HUD (§11.6, «Con otras placas») y a ≥ 2 px
+// de las ya dibujadas
+function guardFits(boxes: ArrayLike<number>, i: number, drawn: ArrayLike<number>, blocks: ArrayLike<number>): boolean {
+  const x = boxes[i], y = boxes[i + 1], w = boxes[i + 2], h = boxes[i + 3];
+  return !nearBlock(x, y, w, h, LABEL.hudHidePx, blocks) && minBoxSep(x, y, w, h, drawn) >= LABEL.gapPx;
+}
+
+// La decisión de la guarda para una placa (§11.7, «La regla»), sin DOM. `box` es su caja dibujada en este frame (x, y, w, h);
+// `steps`, las cajas de los pasos que le quedan en su sitio, en orden y solo hacia delante; `compact`, la de la compacta en dy 0 de su
+// sitio, o null si ya no puede compactarse; `drawn`, las cajas de las placas dibujadas antes que ella en este frame (x, y, w, h
+// seguidos); `canYield`, false en la propia y la del objetivo, que nunca se compactan ni se ocultan. Con 'step', `out.step` es el
+// índice del paso en `steps`
+export function plateGuardAct(box: ArrayLike<number>, steps: ArrayLike<number>, compact: ArrayLike<number> | null, drawn: ArrayLike<number>, blocks: ArrayLike<number>, canYield: boolean, out: { step: number }): PlateGuardAct {
+  if (minBoxSep(box[0], box[1], box[2], box[3], drawn) >= LABEL.guardPx) return 'none';
+  for (let i = 0; i < steps.length; i += 4) {
+    if (!guardFits(steps, i, drawn, blocks)) continue;
+    out.step = i / 4;
+    return 'step';
+  }
+  if (!canYield) return 'held';
+  return compact && guardFits(compact, 0, drawn, blocks) ? 'compact' : 'hide';
+}
+
+export interface PlateGuardCount {
+  step: number;
+  compact: number;
+  hide: number;
+  held: number; // frames en que la propia o la del objetivo tocan a otra sin paso libre (la excepción de AC-76; O-345)
+}
+
 export interface ReloadState {
   visible: boolean;
   progress: number; // 0..1, monótono dentro del ciclo
@@ -308,6 +354,8 @@ interface Plate {
   priority: number;
   dist: number;
   onScreen: boolean;
+  // D151 (§11.7): la y del ancla sin redondear de este frame (sin dy), para el paso de la guarda
+  ay: number;
   reloadP: number;
   reloadVisible: boolean;
   reloadReady: boolean;
@@ -331,6 +379,14 @@ export class LabelLayer {
   private readonly onResize = () => this.readBlocks();
   private readonly onBlocksChanged = () => this.refreshBlocks();
   private lastTick = 0;
+  // D151 (§11.7): la guarda. Las cajas dibujadas en este frame (x, y, w, h), las de la placa que se mira, sus pasos y su compacta, y
+  // los actos por tipo (QA). Arrays reutilizados: sin memoria nueva por frame
+  private readonly drawn: number[] = [];
+  private readonly guardBox: number[] = [0, 0, 0, 0];
+  private readonly guardSteps: number[] = [];
+  private readonly guardCompact: number[] = [0, 0, 0, 0];
+  private readonly guardOut = { step: 0 };
+  private readonly guardCount: PlateGuardCount = { step: 0, compact: 0, hide: 0, held: 0 };
 
   constructor(private readonly container: HTMLElement, private readonly host: OverlayHost) {
     for (let i = 0; i < LABEL.pool; i++) this.plates.push(this.createPlate());
@@ -375,7 +431,7 @@ export class LabelLayer {
       relation: null, rank: -1, iconKey: '', nameText: '', statusKey: '', fillPx: -1, low: false, attacker: false,
       mode: 'full', display: false, dy: 0, sx: NaN, sy: NaN, opacity: 1, w, h: 35, sizeDirty: true,
       bx: -w / 2, bw: w, bh: 35, slot: -1, side: 'below', right: true, box: { w, h: 35, lead: 0, trail: 0 }, hud: false, entering: false, enterUntil: 0,
-      priority: 4, dist: 0, onScreen: false, reloadP: -1, reloadVisible: false, reloadReady: false, reloadFlash: false
+      priority: 4, dist: 0, onScreen: false, ay: 0, reloadP: -1, reloadVisible: false, reloadReady: false, reloadFlash: false
     };
   }
 
@@ -783,6 +839,7 @@ export class LabelLayer {
       this.setDisplay(plate, show);
       if (!show) continue;
       this.anchor(plate);
+      plate.ay = pt.sy;
       const sx = Math.round(pt.sx);
       const sy = Math.round(pt.sy + plate.dy);
       if (sx !== plate.sx || sy !== plate.sy) {
@@ -806,6 +863,84 @@ export class LabelLayer {
       }
       if (plate.reload && plate.id === myId) this.updateReload(plate);
     }
+    this.guard();
+  }
+
+  // ---- Por frame: la guarda de D151 (§11.7) ----
+  // Después de colocar todas las placas y de la regla del HUD, en el orden de la última pasada (de más a menos prioridad), la placa
+  // visible a < 1 px de otra ya dibujada en este frame avanza ya lo que le daría la pasada siguiente: un paso, la compacta u
+  // ocultarse. Solo hacia delante: volver atrás solo lo hace la pasada. Nunca mueve a la de más prioridad, no cambia el sitio (§11.6)
+  // ni la regla del HUD (§11.4) y no lee el DOM; solo escribe el transform, is-compact o display cuando actúa
+  private guard(): void {
+    this.drawn.length = 0;
+    for (const plate of this.order) this.guardPlate(plate, plate.priority >= 2);
+  }
+
+  private guardPlate(plate: Plate, canYield: boolean): void {
+    if (!plate.display || plate.hud) return; // sin dibujar u oculta por el HUD: no ocupa sitio
+    const drawn = this.drawn;
+    const box = this.guardBox;
+    box[0] = plate.sx + plate.bx;
+    box[1] = plate.sy;
+    box[2] = plate.bw;
+    box[3] = plate.bh;
+    if (minBoxSep(box[0], box[1], box[2], box[3], drawn) >= LABEL.guardPx) {
+      drawn.push(box[0], box[1], box[2], box[3]);
+      return;
+    }
+    // Lo que le queda hasta la pasada siguiente: los pasos de su sitio después del suyo y, si está completa, la compacta en dy 0. La y,
+    // la redondeada que se escribiría en el transform
+    const ladder = plate.side === 'below' ? DY_STEPS : DY_STEPS_UP;
+    const from = plate.mode === 'full' ? ladder.indexOf(plate.dy) + 1 : ladder.length;
+    const steps = this.guardSteps;
+    steps.length = 0;
+    for (let i = from; i < ladder.length; i++) steps.push(box[0], Math.round(plate.ay + ladder[i]), box[2], box[3]);
+    const barW = (this.host.mobile ? LABEL.barWMobile : LABEL.barW) + 4;
+    const barH = (this.host.mobile ? LABEL.barHMobile : LABEL.barH) + 4;
+    let compact: number[] | null = null;
+    if (plate.mode === 'full') {
+      compact = this.guardCompact;
+      compact[0] = plate.sx - barW / 2;
+      compact[1] = Math.round(plate.ay);
+      compact[2] = barW;
+      compact[3] = barH;
+    }
+    const act = plateGuardAct(box, steps, compact, drawn, this.blocks, canYield, this.guardOut);
+    if (act === 'none' || act === 'held') {
+      if (act === 'held') this.guardCount.held++;
+      drawn.push(box[0], box[1], box[2], box[3]);
+      return;
+    }
+    this.guardCount[act]++;
+    if (act === 'hide') {
+      // Como el declutter: display none, sin is-hud, hasta la pasada siguiente
+      plate.mode = 'hidden';
+      this.setDisplay(plate, false);
+      return;
+    }
+    let sy: number;
+    if (act === 'step') {
+      const k = this.guardOut.step;
+      plate.dy = ladder[from + k];
+      sy = steps[k * 4 + 1];
+      drawn.push(steps[k * 4], sy, steps[k * 4 + 2], steps[k * 4 + 3]);
+    } else {
+      if (plate.mode !== 'compact') plate.root.classList.add('is-compact');
+      plate.mode = 'compact';
+      plate.dy = 0;
+      plate.bx = -barW / 2;
+      plate.bw = barW;
+      plate.bh = barH;
+      sy = compact![1];
+      drawn.push(compact![0], sy, barW, barH);
+    }
+    plate.sy = sy;
+    plate.root.style.transform = `translate3d(${plate.sx}px, ${sy}px, 0) translateX(-50%)`;
+  }
+
+  // QA (AC-76 (b) y (c), D151): los actos de la guarda desde que se creó la capa, por tipo
+  plateGuard(): PlateGuardCount {
+    return { ...this.guardCount };
   }
 
   private updateReload(plate: Plate): void {
@@ -833,11 +968,15 @@ export class LabelLayer {
     }
   }
 
-  // Rectángulos visibles (depuración/QA de AD-11). La propia incluye el indicador de recarga si se ve (AC-107)
-  visibleRects(): { id: string; x: number; y: number; w: number; h: number; mode: PlateMode; reload: boolean }[] {
-    const out: { id: string; x: number; y: number; w: number; h: number; mode: PlateMode; reload: boolean }[] = [];
+  // Rectángulos visibles (depuración/QA de AD-11). La propia incluye el indicador de recarga si se ve (AC-107). `layer` (AC-76 (b),
+  // O-346): la caja con la que decide la capa en este frame, la de la pasada y la guarda (completa o compacta, con su paso, y en la
+  // propia con la recarga y la munición), en las mismas coordenadas de la ventana que la dibujada. Solo la llama el e2e
+  visibleRects(): { id: string; x: number; y: number; w: number; h: number; mode: PlateMode; reload: boolean; layer: { x: number; y: number; w: number; h: number } }[] {
+    const out: { id: string; x: number; y: number; w: number; h: number; mode: PlateMode; reload: boolean; layer: { x: number; y: number; w: number; h: number } }[] = [];
+    let c: DOMRect | null = null;
     for (const plate of this.byId.values()) {
       if (!plate.display || plate.hud) continue;
+      c ??= this.container.getBoundingClientRect();
       const r = plate.body.getBoundingClientRect();
       let x0 = r.left, y0 = r.top, x1 = r.right, y1 = r.bottom;
       const reload = !!plate.reload && plate.reloadVisible;
@@ -848,7 +987,7 @@ export class LabelLayer {
         x1 = Math.max(x1, q.right);
         y1 = Math.max(y1, q.bottom);
       }
-      out.push({ id: plate.id, x: x0, y: y0, w: x1 - x0, h: y1 - y0, mode: plate.mode, reload });
+      out.push({ id: plate.id, x: x0, y: y0, w: x1 - x0, h: y1 - y0, mode: plate.mode, reload, layer: { x: c.left + plate.sx + plate.bx, y: c.top + plate.sy, w: plate.bw, h: plate.bh } });
     }
     return out;
   }
