@@ -5,12 +5,14 @@
 //   barrido) y el --p del barrido.
 // - Con O333T_BASE=<otra etiqueta>, compara con aquella: el HTML igual, los bytes de cada PNG iguales y el --p a ≤ 0,02
 //   (la ranura se congela en el frame del cambio de segundo o en el siguiente: hasta 1 frame de diferencia).
-// - Para que la captura dependa solo de la ranura, el lienzo WebGL y las capas de placas, números e indicadores se ocultan, y
-//   el barrido se tapa (su --p se compara aparte).
+// - Para que la captura dependa solo de la ranura, el lienzo WebGL y las capas de placas, números e indicadores se ocultan. El
+//   barrido cubre la ranura entera (inset: 0): durante la captura su --p se fija al valor nominal del estado (12/15 activo,
+//   1 − 28/45 en enfriamiento) y después se restaura; el --p real se compara aparte.
 // Uso: QA-T de la descripción del PR (build:e2e del SHA de antes y del de después, con este spec en los 2)
 import fs from 'node:fs';
 import path from 'node:path';
 import { Browser, expect, Page, test } from '@playwright/test';
+import { POWER_COOLDOWN, POWER_DURATION } from '../src/game/constants';
 import { closePwWelcome, enterGame } from './helpers';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -64,20 +66,23 @@ const freezeWhen = (page: Page, id: string, want: Record<string, string | null> 
   );
 const thaw = (page: Page) => page.evaluate(() => (window as unknown as { __thaw: () => void }).__thaw());
 
-async function capture(page: Page, vp: Size, state: string, states: States): Promise<void> {
+// nominalP: el --p con el que se captura un barrido en marcha (el valor nominal del estado)
+async function capture(page: Page, vp: Size, state: string, states: States, nominalP = ''): Promise<void> {
   for (const id of vp.ids) {
     const slot = page.getByTestId(id);
     await expect(slot).toBeVisible();
-    const sweep = slot.locator('.slot__sweep');
-    const mask = (await sweep.count()) > 0 ? [sweep] : [];
-    await slot.screenshot({ path: path.join(OUT, `${vp.name}-${state}-${id}.png`), animations: 'disabled', mask });
-    states[`${vp.name}-${state}-${id}`] = await slot.evaluate((el) => {
+    const key = `${vp.name}-${state}-${id}`;
+    states[key] = await slot.evaluate((el, nominal) => {
       const sw = el.querySelector<HTMLElement>('.slot__sweep');
       const p = sw?.style.getPropertyValue('--p') ?? '';
       const clone = el.cloneNode(true) as HTMLElement;
       clone.querySelector<HTMLElement>('.slot__sweep')?.style.removeProperty('--p');
+      if (sw && p !== '' && nominal !== '') sw.style.setProperty('--p', nominal);
       return { html: clone.outerHTML, p };
-    });
+    }, nominalP);
+    await slot.screenshot({ path: path.join(OUT, `${key}.png`), animations: 'disabled' });
+    const p = states[key].p;
+    if (p !== '') await slot.evaluate((el, real) => el.querySelector<HTMLElement>('.slot__sweep')?.style.setProperty('--p', real), p);
   }
 }
 
@@ -107,10 +112,10 @@ test.describe('O-333 (arreglo T): las ranuras de los pertrechos, antes y despué
         await thaw(page);
         await page.keyboard.press('1');
         await freezeWhen(page, vp.wind, { 'data-power-state': 'active', 'data-power-seconds': '12' });
-        await capture(page, vp, 'activo', states);
+        await capture(page, vp, 'activo', states, (12 / POWER_DURATION).toFixed(3));
         await thaw(page);
         await freezeWhen(page, vp.wind, { 'data-power-block': 'cooldown', 'data-power-seconds': '28' });
-        await capture(page, vp, 'enfriamiento', states);
+        await capture(page, vp, 'enfriamiento', states, (1 - 28 / POWER_COOLDOWN).toFixed(3));
         await thaw(page);
       } finally {
         await page.context().close();
