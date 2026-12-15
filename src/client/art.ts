@@ -233,6 +233,9 @@ export const LABEL = {
   declutterHz: 10,
   steps: [18, 36],
   gapPx: 2,
+  // §11.7 (D151): la guarda de cada frame actúa cuando una placa queda a < 1 px de otra ya dibujada (la pasada deja 2 px). Con 1 y no
+  // 0, el solape que mide QA con getBoundingClientRect() es 0: la pasada mide con offsetWidth, que redondea (±0,5 px por pareja)
+  guardPx: 1,
   lowHp: 0.3,
   fadeMs: 300,
   reloadPx: 18,
