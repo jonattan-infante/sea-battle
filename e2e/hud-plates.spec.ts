@@ -610,14 +610,28 @@ function expectAd32(results: PathResult[], commitDelta: number, desktop: boolean
   expect.soft(commitDelta, 'AD-20: 0 commits de React durante el recorrido').toBe(0);
 }
 
+// AC-76 (c) (1.4.2; D151): los actos de la guarda de las placas durante el recorrido, como dato. Que no actúe en AD-32 es una
+// HIPÓTESIS de game-ux (ART-DIRECTION §11.7, «Lo que no cambia»); si actúa y AD-32 sigue en verde, no es un defecto
+async function plateGuard(page: Page) {
+  return page.evaluate(() => window.__SEA_BATTLE__!.runtime().plateGuard());
+}
+
+async function reportGuard(page: Page, label: string, before: Awaited<ReturnType<typeof plateGuard>>) {
+  const after = await plateGuard(page);
+  const d = (k: keyof typeof after) => after[k] - before[k];
+  console.log(`AD-32 ${label}: la guarda de las placas (D151) durante el recorrido, paso ${d('step')} · compacta ${d('compact')} · oculta ${d('hide')} · propia u objetivo sin paso ${d('held')} frames (dato, AC-76 (c))`);
+}
+
 test.describe('Placas y HUD', () => {
   test('AD-32 (1440×900): ninguna placa se cruza con el minimapa, su pie del sector, la barra de acciones ni los avisos (también uno que entra); vuelve en ≤ 250 ms @gpu', async ({ page }) => {
     test.setTimeout(budget(150_000));
     await setup(page);
     const c0 = await commitsSinceClerk(page, '1440×900');
+    const g0 = await plateGuard(page);
     const results = await trajectory(page, [{ block: 'minimap', dir: [0, 1] }, { block: 'action-bar', dir: [0, -1] }, { block: 'safe-zone', dir: [0, 1] }]);
     const delta = (await commits(page)) - c0;
     const entering = await enteringToast(page, '1440×900', 3);
+    await reportGuard(page, '1440×900', g0);
     await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stopScene());
     report('1440×900', results, delta);
     expectAd32(results, delta, true);
@@ -630,8 +644,10 @@ test.describe('Placas y HUD', () => {
     await setup(page);
     // O-282 (d): mide sus commits como los otros 2, en vez de escribir un 0 fijo
     const c0 = await commitsSinceClerk(page, '1440×900, movimiento reducido');
+    const g0 = await plateGuard(page);
     const [r] = await trajectory(page, [{ block: 'minimap', dir: [0, 1] }], true);
     const delta = (await commits(page)) - c0;
+    await reportGuard(page, '1440×900, movimiento reducido', g0);
     await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stopScene());
     report('1440×900, movimiento reducido', [r], delta);
     expect.soft(r.hiddenInside).toBe(true);
@@ -647,9 +663,11 @@ test.describe('Placas y HUD', () => {
     test.setTimeout(budget(150_000));
     await setup(page);
     const c0 = await commitsSinceClerk(page, '390×844');
+    const g0 = await plateGuard(page);
     const results = await trajectory(page, [{ block: 'minimap', dir: [0, 1] }, { block: 'm-attack', dir: [-1, -1] }, { block: 'safe-zone', dir: [0, 1] }]);
     const delta = (await commits(page)) - c0;
     const entering = await enteringToast(page, '390×844', 3);
+    await reportGuard(page, '390×844', g0);
     await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stopScene());
     report('390×844', results, delta);
     expectAd32(results, delta, false);

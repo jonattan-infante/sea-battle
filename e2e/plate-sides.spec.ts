@@ -19,7 +19,8 @@
 //      que una placa entra en un costado o cambia de lado, side-in está en el lado que da al centro de la pantalla y side-out en el
 //      otro, salvo si el centro del casco cruzó el centro de la pantalla desde la lectura anterior.
 // (b4) En las mismas lecturas, y en todas las placas (también la propia y las de cascos fuera de la pantalla): 0 visibles a < 7 px
-//      de un bloque y 0 solapes entre visibles.
+//      de un bloque. Desde la 1.4.2 (BACKLOG, «O-343 antes de medir…», §1), el solape entre visibles lo juzga AC-76 (b) en cada frame,
+//      con sus 2 excepciones (abajo); el de las lecturas va al log como dato, con la pareja, la hora y el área.
 // Alarma (BACKLOG, «AC-290: la alarma con el log de dev, y A con una regla medible (O-321)», §2; la regla, en plate-swings.ts): una
 // placa que vuelve a un estado que dejó hace < 2 s hace un vaivén. Los estados son 5: abajo, costado izquierdo, costado derecho,
 // arriba (por data-plate-side y data-plate-right) y oculta (por el HUD, is-hud durante ≥ 200 ms, el equivalente de 2 lecturas). Se
@@ -36,6 +37,13 @@
 // O-342 (QA141-1 y QA141-2): (b) cae también con cualquier cambio sin justificar de la línea de tiempo, forme o no un vaivén, y el log
 // lo da con sus distancias; y tras cada captura de (c) se vuelve a leer la placa: si su caja se movió > 4 px, la captura se descarta
 // y se repite, hasta 3 veces.
+// AC-76 (b) (1.4.2; BACKLOG, «O-343, el hueco 2…», §3; ART-DIRECTION §11.7): (b4) también en cada frame. Un bucle de
+// requestAnimationFrame, aparte de las lecturas de 200 ms (que no cambian), lee plateRects() en todas las placas visibles, también la
+// propia: 0 frames con 2 placas visibles solapadas (área > 0). Las 2 excepciones de AC-76 van al log como dato: la pareja de la propia
+// y la del objetivo (O-345; en esta partida no hay objetivo) y la firma de O-346 (framesInPage). Al log, por corrida: los actos de la
+// guarda por tipo y por minuto (runtime.plateGuard()), los frames medidos con la mediana y el p95 del intervalo entre ellos (con frames
+// de ≥ 100 ms, cada frame lleva su pasada y no hay deriva que medir), los frames de cada excepción, los tramos fuera de la caja de la
+// capa (el más largo y los de > 120 ms) y su detalle en frames-ac76.json.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Browser, expect, Page, test } from '@playwright/test';
@@ -43,6 +51,7 @@ import { closePwWelcome, enterGame, me, ships } from './helpers';
 import { sailTo } from './net';
 import { startOwnServer } from './own-server';
 import { alarm, Box, Change, describeEntry, distances, inside, minSep, overlap, Screen, SiteGeometry, sites, State } from './plate-swings';
+import { FrameScan, newScan, OUT_MS, OUT_PX, OutRun, scanFrame } from './plate-frames';
 
 const SECONDS = Number(process.env.AC290_SECONDS ?? 110);
 const READ_MS = 200;
@@ -191,6 +200,31 @@ async function sampleInPage(page: Page): Promise<void> {
   }, [READ_MS, HIDDEN_CONFIRM_MS] as const);
 }
 
+// AC-76 (b): (b4) en cada frame, en la página, con el juicio de «O-343, el hueco 2…» §3 (e2e/plate-frames.ts, con su test de Jest). Un
+// bucle de requestAnimationFrame pasa runtime.plateRects() (la caja dibujada y la de la capa de cada placa visible) a scanFrame(), que
+// corre en la página tal cual, con su texto
+async function framesInPage(page: Page): Promise<void> {
+  await page.evaluate(`(() => {
+    const scanFrame = (${scanFrame.toString()});
+    const scan = (${newScan.toString()})();
+    window.__AC76 = scan;
+    const rt = window.__SEA_BATTLE__.runtime();
+    const tick = (now) => {
+      scanFrame(scan, rt.plateRects(), now, rt.myShipId(), rt.focusId(), ${OUT_PX}, ${OUT_MS});
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })()`);
+}
+
+const quantile = (xs: number[], q: number) => {
+  if (!xs.length) return NaN;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(q * s.length))];
+};
+type GuardCount = { step: number; compact: number; hide: number; held: number };
+const plateGuard = (page: Page) => page.evaluate(() => (window.__SEA_BATTLE__!.runtime() as unknown as { plateGuard(): GuardCount }).plateGuard());
+
 // ---- Las premisas y (b1) a (b4), con los sitios de plate-swings.ts (ART-DIRECTION §11.6, «La regla») ----
 const hullFree = (p: PlateRead, blocks: Box[]) => blocks.every((b) => !(p.hull[0] >= b[0] && p.hull[0] <= b[0] + b[2] && p.hull[1] >= b[1] && p.hull[1] <= b[1] + b[3]));
 const hullOnScreen = (p: PlateRead, r: Reading) => p.hull[0] >= 0 && p.hull[0] <= r.W && p.hull[1] >= 0 && p.hull[1] <= r.H;
@@ -211,11 +245,13 @@ interface Verdict {
   b3Checked: number;
   b3Entries: number;
   b4: string[];
+  b4Overlaps: string[]; // el solape entre visibles en las lecturas: dato desde la 1.4.2 (lo juzga AC-76 (b), en cada frame)
+  b4OverlapCount: number;
   sides: Record<string, number>;
 }
 
 function judge(readings: Reading[]): Verdict {
-  const v: Verdict = { readings: readings.length, counted: 0, hidden: 0, countedAll: 0, hiddenAll: 0, b1: [], b1All: 0, hiddenOnce: 0, hiddenDetail: [], b3: [], b3Checked: 0, b3Entries: 0, b4: [], sides: {} };
+  const v: Verdict = { readings: readings.length, counted: 0, hidden: 0, countedAll: 0, hiddenAll: 0, b1: [], b1All: 0, hiddenOnce: 0, hiddenDetail: [], b3: [], b3Checked: 0, b3Entries: 0, b4: [], b4Overlaps: [], b4OverlapCount: 0, sides: {} };
   readings.forEach((r, i) => {
     const before = i > 0 ? readings[i - 1] : null;
     const prev = new Map((before?.plates ?? []).map((p) => [p.id, p]));
@@ -272,7 +308,9 @@ function judge(readings: Reading[]): Verdict {
     for (let j = 0; j < r.visible.length; j++) {
       for (let k = j + 1; k < r.visible.length; k++) {
         const o = overlap(r.visible[j].box, r.visible[k].box);
-        if (o > 0 && v.b4.length < 20) v.b4.push(`${r.visible[j].id} y ${r.visible[k].id} a ${at(r)}: solape de ${o.toFixed(1)} px²`);
+        if (o <= 0) continue;
+        v.b4OverlapCount++;
+        if (v.b4Overlaps.length < 20) v.b4Overlaps.push(`${r.visible[j].id} y ${r.visible[k].id} a ${at(r)}: solape de ${o.toFixed(1)} px²`);
       }
     }
   });
@@ -331,7 +369,7 @@ async function sideShot(page: Page, file: string, first: NonNullable<Awaited<Ret
   }
 }
 
-async function directedMatch(browser: Browser, size: (typeof SIZES)[number]): Promise<{ readings: Reading[]; changes: StateChange[] }> {
+async function directedMatch(browser: Browser, size: (typeof SIZES)[number]): Promise<{ readings: Reading[]; changes: StateChange[]; scan: FrameScan; guard: GuardCount }> {
   const server = await startOwnServer({});
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: size.mobile ? 2 : 1 });
   const page = await ctx.newPage();
@@ -340,6 +378,8 @@ async function directedMatch(browser: Browser, size: (typeof SIZES)[number]): Pr
     await enterGame(page, server.url);
     await closePwWelcome(page);
     await sampleInPage(page);
+    const guard0 = await plateGuard(page);
+    await framesInPage(page);
     fs.mkdirSync(SHOTS, { recursive: true });
     let shots = 0;
     const shotStats = { discards: 0 };
@@ -374,10 +414,15 @@ async function directedMatch(browser: Browser, size: (typeof SIZES)[number]): Pr
     }
     // QA142-3: cuántas capturas válidas quedaron, también cuando son 0 (en la CI, con WebGL por software, puede pasar)
     console.log(`AC-290 (c) ${size.name}: ${shots} capturas válidas de ${SHOTS_PER_SIZE} (${shotStats.discards} descartes)`);
-    return await page.evaluate(() => {
-      const w = window as unknown as { __AC290: Reading[]; __AC290_CHANGES: StateChange[] };
-      return { readings: w.__AC290, changes: w.__AC290_CHANGES };
-    });
+    const guard1 = await plateGuard(page);
+    const guard = { step: guard1.step - guard0.step, compact: guard1.compact - guard0.compact, hide: guard1.hide - guard0.hide, held: guard1.held - guard0.held };
+    return {
+      ...(await page.evaluate(() => {
+        const w = window as unknown as { __AC290: Reading[]; __AC290_CHANGES: StateChange[]; __AC76: FrameScan };
+        return { readings: w.__AC290, changes: w.__AC290_CHANGES, scan: w.__AC76 };
+      })),
+      guard
+    };
   } finally {
     await ctx.close();
     await server.kill();
@@ -390,7 +435,7 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
   for (const size of SIZES) {
     test(`${size.name}: ninguna placa oculta teniendo sitio, ≤ ${size.b2} % ocultas, cada una en su sitio y su lado, sin cruces ni solapes${size.mobile ? ' @mobile' : ''}`, async ({ browser }) => {
       test.setTimeout(TIMEOUT_MS);
-      const { readings, changes } = await directedMatch(browser, size);
+      const { readings, changes, scan, guard } = await directedMatch(browser, size);
       fs.writeFileSync(test.info().outputPath('lecturas.json'), JSON.stringify(readings));
       fs.writeFileSync(test.info().outputPath('cambios.json'), JSON.stringify(changes));
       const v = judge(readings);
@@ -402,14 +447,14 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
       const tag = `AC-290 (b) ${size.name}`;
       console.log(
         `${tag}: ${SECONDS} s, ${v.readings} lecturas · (b2) ${v.hidden} de ${v.counted} (${pct.toFixed(2)} %, cota ${size.b2} %) · sin la premisa ${v.hiddenAll} de ${v.countedAll} (${pctAll.toFixed(2)} %) · ` +
-          `ocultas en una sola lectura ${v.hiddenOnce} · (b1) ${v.b1.length}, con el casco fuera de la pantalla ${v.b1All} · (b3) ${v.b3.length} de ${v.b3Checked} (${v.b3Entries} entradas en un costado) · (b4) ${v.b4.length} · ` +
+          `ocultas en una sola lectura ${v.hiddenOnce} · (b1) ${v.b1.length}, con el casco fuera de la pantalla ${v.b1All} · (b3) ${v.b3.length} de ${v.b3Checked} (${v.b3Entries} entradas en un costado) · (b4) a < 7 px ${v.b4.length} · solapes en las lecturas (dato) ${v.b4OverlapCount} · ` +
           `sitios ${JSON.stringify(v.sides)} · ${a.changes} cambios de estado (sin ${a.shortHides} ocultaciones de < 200 ms), máx. ${a.maxIn10s.n} en 10 s (${a.maxIn10s.id || '—'}) · ` +
           `vaivenes ${a.swings.length}: ${a.swings.length - bad.length - unjudged.length} legítimos, ${bad.length} no legítimos y ${unjudged.length} sin distancias · cambios sin justificar ${a.unjustified.length} · ` +
           `(ii) estados visibles ${a.visible.n}, de < 0,5 s ${a.visible.short}`
       );
       // Cada cambio de estado, con su hora, el casco y las distancias de las 4 cajas en su momento
       for (const [id, list] of a.timelines) if (list.length > 1) for (const e of list) console.log(`${tag} · ${id} · ${describeEntry(e)}`);
-      for (const line of [...v.hiddenDetail.map((l) => `oculta ${l}`), ...v.b1.map((l) => `b1 ${l}`), ...v.b3.map((l) => `b3 ${l}`), ...v.b4.map((l) => `b4 ${l}`), ...a.visible.shortList.map((l) => `(ii) visible < 0,5 s: ${l}`)]) console.log(`${tag} · ${line}`);
+      for (const line of [...v.hiddenDetail.map((l) => `oculta ${l}`), ...v.b1.map((l) => `b1 ${l}`), ...v.b3.map((l) => `b3 ${l}`), ...v.b4.map((l) => `b4 ${l}`), ...v.b4Overlaps.map((l) => `b4, solape en la lectura (dato; lo juzga AC-76 (b) en cada frame) ${l}`), ...a.visible.shortList.map((l) => `(ii) visible < 0,5 s: ${l}`)]) console.log(`${tag} · ${line}`);
       // La alarma: un vaivén legítimo es un dato para QA; uno no legítimo es un defecto de O-321; uno sin distancias vuelve a producto
       for (const x of a.swings) {
         const kind = x.legit ? 'legítimo' : x.legit === false ? 'NO LEGÍTIMO (defecto de O-321)' : 'SIN DISTANCIAS (vuelve a producto con el log)';
@@ -417,11 +462,33 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
       }
       // O-342 (QA141-1): cada cambio sin justificar, forme o no un vaivén, con sus distancias; es un defecto de O-321
       for (const u of a.unjustified) console.log(`${tag} · CAMBIO SIN JUSTIFICAR (defecto de O-321): ${u.id} · ${describeEntry(u.entry)}`);
+      // AC-76 (b): (b4) en cada frame, con los actos de la guarda y el ritmo de frames
+      const min = scan.ms / 60_000;
+      const perMin = (n: number) => (min > 0 ? (n / min).toFixed(1) : '—');
+      // Los tramos fuera de la caja de la capa, cerrados y abiertos: el más largo, los de > 120 ms y los que tuvieron la firma de O-346
+      const runs = [...scan.runs, ...Object.values(scan.open)];
+      const longest = runs.reduce<OutRun | null>((m, x) => (!m || x.ms > m.ms ? x : m), null);
+      const descRun = (x: OutRun) => `${x.id} desde ${(x.start / 1000).toFixed(2)} s, ${x.ms.toFixed(0)} ms, hasta ${x.px.toFixed(1)} px fuera, ${x.o346} frames con la firma`;
+      console.log(
+        `AC-76 (b) ${size.name}: ${scan.frames} frames medidos en ${(scan.ms / 1000).toFixed(0)} s, intervalo mediana ${quantile(scan.dts, 0.5).toFixed(1)} ms y p95 ${quantile(scan.dts, 0.95).toFixed(1)} ms · ` +
+          `frames solapados (cuentan) ${scan.overlapFrames} · con la propia y el objetivo montadas (O-345) ${scan.pairFrames} · con la firma de O-346 ${scan.o346Frames} · ` +
+          `tramos fuera de la caja de la capa ${scan.runCount + Object.keys(scan.open).length}, el más largo ${longest ? descRun(longest) : '—'}, de > ${OUT_MS} ms ${runs.filter((x) => x.ms > OUT_MS).length} · ` +
+          `guarda: paso ${guard.step} (${perMin(guard.step)}/min), compacta ${guard.compact} (${perMin(guard.compact)}/min), oculta ${guard.hide} (${perMin(guard.hide)}/min), propia u objetivo sin paso ${guard.held} frames`
+      );
+      fs.writeFileSync(test.info().outputPath('frames-ac76.json'), JSON.stringify({ ...scan, guard }));
+      for (const line of scan.overlaps) console.log(`${tag} · b4 por frame: ${line}`);
+      for (const line of scan.pair) console.log(`${tag} · la propia y el objetivo montadas (dato, O-345): ${line}`);
+      for (const line of scan.o346) console.log(`${tag} · con la firma de O-346 (dato): ${line}`);
+      for (const x of runs.filter((y) => y.o346 > 0)) console.log(`${tag} · tramo de O-346: ${descRun(x)}`);
+      // Hallazgo para QA (§6): una placa que pasa > 120 ms seguidos fuera de su caja, se solape o no
+      for (const x of runs.filter((y) => y.ms > OUT_MS)) console.log(`${tag} · FUERA DE SU CAJA > ${OUT_MS} ms (hallazgo para QA): ${descRun(x)}`);
       expect(v.counted, `${size.name}: la partida dirigida tiene que dejar placas ajenas junto al HUD`).toBeGreaterThan(0);
       expect.soft(v.b1, `${size.name}: (b1) placas ocultas por el HUD teniendo sitio`).toEqual([]);
       expect.soft(pct, `${size.name}: (b2) ocultas por el HUD, en % de las lecturas`).toBeLessThanOrEqual(size.b2);
       expect.soft(v.b3, `${size.name}: (b3) placas fuera de la caja de su sitio o de su lado`).toEqual([]);
-      expect.soft(v.b4, `${size.name}: (b4) placas a < 7 px de un bloque o solapadas`).toEqual([]);
+      expect.soft(v.b4, `${size.name}: (b4) placas a < 7 px de un bloque`).toEqual([]);
+      expect.soft(scan.frames, `${size.name}: AC-76 (b), frames medidos`).toBeGreaterThan(0);
+      expect.soft(scan.overlaps, `${size.name}: AC-76 (b), (b4) en cada frame: ${scan.overlapFrames} frames con 2 placas visibles solapadas`).toEqual([]);
       expect.soft(bad.map((x) => `${x.id} vuelve a ${x.state} a ${(x.t / 1000).toFixed(2)} s: ${x.leave.why ?? x.back.why}`), `${size.name}: la alarma, vaivenes con un cambio sin justificar (defecto de O-321)`).toEqual([]);
       expect.soft(a.unjustified.map((u) => `${u.id} a ${(u.entry.t / 1000).toFixed(2)} s, a ${u.entry.state}: ${u.entry.why}`), `${size.name}: cambios sin justificar en la línea de tiempo, formen o no un vaivén (O-342, defecto de O-321)`).toEqual([]);
     });
