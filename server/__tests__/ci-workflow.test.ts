@@ -468,6 +468,13 @@ describe('AC-235: lo que medía el Mac, en la CI', () => {
     expect(rs[run + 1]).toContain('shell: bash'); // pipefail: el tee no tapa el código de salida
   });
 
+  // O-340 (QA-138 §3, R6): con continue-on-error en la descarga del 1.er intento, «Sin el informe» no correría y el resumen no
+  // daría los tests que vuelven a producto. Como en stress: ni en el job ni en ninguno de sus pasos
+  test('O-340: gpu-tests-relaunch no lleva continue-on-error, ni en el job ni en sus pasos', () => {
+    const code = job('gpu-tests-relaunch').split('\n').filter((l) => !l.trim().startsWith('#'));
+    expect(code.filter((l) => l.includes('continue-on-error'))).toEqual([]);
+  });
+
   // O-306 (a), del lead: el relanzamiento no frena ni cambia ningún deploy. Ningún needs: lo nombra, y los deploys no miran (d)
   test('ningún job depende de gpu-tests-relaunch, y los deploys no dependen de (d)', () => {
     const needs = [...CI.matchAll(/^ {4}needs:.*(?:\n(?! {0,4}[A-Za-z_][\w-]*:).*)*/gm)].map((m) => m[0].replace(/(^|\s)#.*$/gm, '').trim());
