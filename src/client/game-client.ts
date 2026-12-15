@@ -110,6 +110,7 @@ export class GameClient {
   private wreckListeners = new Set<Listener<WreckView[]>>();
   private welcomeListeners = new Set<Listener<Welcome>>();
   private frameListeners = new Set<Listener<ServerFrame>>();
+  private ammoIntentListeners = new Set<() => void>();
 
   constructor(private readonly options: GameClientOptions) {
     this.socket = io(options.url, {
@@ -214,6 +215,7 @@ export class GameClient {
     this.wreckListeners.clear();
     this.welcomeListeners.clear();
     this.frameListeners.clear();
+    this.ammoIntentListeners.clear();
   }
 
   // ---- Intenciones (GDD §13) ----
@@ -279,9 +281,21 @@ export class GameClient {
   selectAmmo(ammo: AmmoId): void {
     push(this.ammoIntents, ammo);
     this.socket.emit(C2S.selectAmmo, { ammo });
+    this.ammoIntentListeners.forEach((l) => l());
   }
   myAmmo(nowMs = performance.now()): AmmoId {
     return settle(this.ammoIntents, this.player?.am ?? NORMAL_AMMO, nowMs);
+  }
+  // Queda una intención de munición sin confirmar: myAmmo puede cambiar sola, al vencer su plazo. Mientras tanto, los pintores
+  // de los pertrechos siguen en el ticker del HUD (O-333)
+  ammoPending(nowMs = performance.now()): boolean {
+    this.myAmmo(nowMs);
+    return this.ammoIntents.length > 0;
+  }
+  // Una intención de munición nueva (selectAmmo): los pintores de los pertrechos repintan en el frame siguiente (O-333)
+  onAmmoIntent(l: () => void): () => void {
+    this.ammoIntentListeners.add(l);
+    return () => this.ammoIntentListeners.delete(l);
   }
   // Los poderes del barco propio en el último estado recibido, sin el retraso de interpolación: el HUD cuenta los segundos
   // con el reloj del servidor (AC-276) desde el primer frame que trae `pw`
