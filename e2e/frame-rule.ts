@@ -133,18 +133,30 @@ export function roundVerdict(failed: readonly string[], frames: number, minFrame
   return frames >= minFrames ? ROUND_OK : ROUND_NOT_VERIFIED;
 }
 
-// La anotación de un test con sus rondas NO VERIFICADAS, todas en 1, con la línea del log de cada una; null si no hay ninguna
-export function unverifiedRoundsNote(label: string, rounds: readonly { verdict: RoundVerdict; line: string }[], minFrames: number, windowMs: number): Required<Note> | null {
+// La anotación de un test con sus rondas NO VERIFICADAS, todas en 1, con la línea del log de cada una; null si no hay ninguna.
+// O-344 (QA145-1; BACKLOG, «O-344 (QA145-1): el motivo de una ronda NO VERIFICADA»): el motivo son las cuentas de sus intentos
+// (withAttempts, repeats), «k cortos de frames y m con el Δ fuera de ±40 ms», y no un «menos de 10 frames» fijo, que no vale
+// para una ronda con el Δ fuera ni dice nada de una mixta. El encabezado suma los intentos de las rondas NO VERIFICADAS, y si
+// son varias, cada una da también los suyos
+export interface UnverifiedRound {
+  verdict: RoundVerdict;
+  line: string;
+  repeats: Repeats;
+}
+export const repeatsText = (r: Repeats) => `${r.short} cortos de frames y ${r.gapOff} con el Δ fuera de ±${GAP_TOLERANCE_MS} ms`;
+export function unverifiedRoundsNote(label: string, rounds: readonly UnverifiedRound[], minFrames: number, windowMs: number): Required<Note> | null {
   const nv = rounds.filter((r) => r.verdict === ROUND_NOT_VERIFIED);
   if (!nv.length) return null;
+  const sum = nv.reduce((s, r) => ({ short: s.short + r.repeats.short, gapOff: s.gapOff + r.repeats.gapOff }), { short: 0, gapOff: 0 });
+  const each = (r: UnverifiedRound) => (nv.length > 1 ? `${r.line} → ${repeatsText(r.repeats)}` : r.line);
   return {
     type: NOT_VERIFIED,
-    description: `${label}: ${nv.length} de ${rounds.length} rondas NO VERIFICADAS (menos de ${minFrames} frames en ${windowMs} ms; sus condiciones funcionales sí se asertan): ${nv.map((r) => r.line).join(' | ')}`
+    description: `${label}: ${nv.length} de ${rounds.length} rondas NO VERIFICADAS (en sus intentos, ${repeatsText(sum)}; corto: < ${minFrames} frames en ${windowMs} ms, y sus condiciones funcionales sí se asertan): ${nv.map(each).join(' | ')}`
   };
 }
 
 // La anota en el test y la escribe en el log, si la hay
-export function noteUnverifiedRounds(label: string, rounds: readonly { verdict: RoundVerdict; line: string }[], minFrames: number, windowMs: number): void {
+export function noteUnverifiedRounds(label: string, rounds: readonly UnverifiedRound[], minFrames: number, windowMs: number): void {
   const note = unverifiedRoundsNote(label, rounds, minFrames, windowMs);
   if (!note) return;
   console.log(note.description);
@@ -189,19 +201,27 @@ export function noteFrameFreeFails(label: string, rounds: readonly { failed: rea
 // 5. si no, OK.
 // Una FALLA no se repite: el test cae. Si ningún intento acaba en OK ni en FALLA, la ronda queda NO VERIFICADA, sin condiciones
 // caídas, también con el Δ caído en los 3 (antes de QA-140, FALLA por el Δ). `tries` da cada intento para el log: su medida
-// (`describe`: en el spec, el Δ real y los frames) y su estado («Δ fuera», «corto», «FALLA (…)» u «OK»)
+// (`describe`: en el spec, el Δ real y los frames) y su estado («Δ fuera», «corto», «FALLA (…)» u «OK»). `repeats` cuenta los
+// intentos que se repitieron, cortos o con el Δ fuera (O-344): en una ronda NO VERIFICADA, son todos, y dan su motivo
 export const GAP_CHECK = 'Δ';
+// El Δ real entre las 2 pulsaciones, medido en la página, es el pedido ± GAP_TOLERANCE_MS (input-toggle.spec.ts)
+export const GAP_TOLERANCE_MS = 40;
 export interface Attempt {
   failed: string[];
   frames: number;
+}
+export interface Repeats {
+  short: number;
+  gapOff: number;
 }
 export async function withAttempts<T extends Attempt>(
   run: (attempt: number) => Promise<T>,
   minFrames: number,
   maxAttempts: number,
   describe: (a: T) => string | undefined = () => undefined
-): Promise<{ last: T; verdict: RoundVerdict; failed: string[]; tries: string[] }> {
+): Promise<{ last: T; verdict: RoundVerdict; failed: string[]; tries: string[]; repeats: Repeats }> {
   const tries: string[] = [];
+  const repeats: Repeats = { short: 0, gapOff: 0 };
   for (let attempt = 1; ; attempt++) {
     const last = await run(attempt);
     const gapOff = last.failed.includes(GAP_CHECK);
@@ -212,6 +232,7 @@ export async function withAttempts<T extends Attempt>(
     const status =
       verdict === ROUND_FAILED ? `${ROUND_FAILED} (${failed.join(', ')})${gapOff ? ', con el Δ fuera' : ''}` : gapOff ? 'Δ fuera' : verdict === ROUND_NOT_VERIFIED ? 'corto' : ROUND_OK;
     tries.push(`${describe(last) ?? `${last.frames} frames`} → ${status}`);
-    if (verdict !== ROUND_NOT_VERIFIED || attempt >= maxAttempts) return { last, verdict, failed, tries };
+    if (verdict === ROUND_NOT_VERIFIED) repeats[gapOff ? 'gapOff' : 'short']++;
+    if (verdict !== ROUND_NOT_VERIFIED || attempt >= maxAttempts) return { last, verdict, failed, tries, repeats };
   }
 }
