@@ -8835,3 +8835,104 @@ Las 2 viñetas de (c) de la letra de AC-76 (`:8397-8398`) quedan así:
 | **O-348** | AC-290 (b) en 390×844 cae por el suceso de ship-2 junto al aviso, entre los 43 y los 49 s: 3 de 16 ejecuciones en el A/B de QA-148 (QA148-1) | **P2 de proceso** (P3 en el juego) | **1.4.2:** la firma en C2, desde ya (§2.3); el diagnóstico, sin frenar; el arreglo, según §2.4 (si es de la capa, por defecto 1.5) |
 | **O-349** | Un tramo de 167 ms fuera de la caja en la CI, sin solape; (iii) supone 60 fps (QA149-1) | P3 | 1.4.2 si llega antes del cierre de O-333; si no, 1.5. Mientras tanto, la regla de §4 |
 | **O-350** | (7) de AC-76 (a) no da sus cifras al log (QA149-2) | P3 | El 1.er PR de la 1.4.2 que toque `plate-drift.test.ts`; si no, 1.5 |
+
+## QA-149 §9 y §10: el A/B del #193 se lee por la letra, O-351 para la forma de B, y la fusión del #193
+*Lo decide producto el 2026-12-16 (UTC), a pregunta del lead, sin correr nada. Se basa en `docs/game/qa/QA-REPORT-2026-12-15-149.md` §9 y §10 (`:172-255`) y en `QA-REPORT-2026-12-15-148.md` §3.5 y §3.6 (`:149-223`), en esta rama. Producto rehace a mano, con la hipergeométrica, las 4 p de Fisher de QA-149 §10, y coinciden: 0,217; 0,113; 0,086 y 0,242. Son datos del lead, que producto no ha comprobado, que el #192 se fusionó en `2dac975` a las 01:39Z y que no comparte archivos con el #193 (`comm -12` vacío). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **§10.5: se aplica la letra.** La regla 3 del A/B no salta, el A/B no salta por ninguna regla, y los criterios 8 y 14 de QA-149 quedan APROBADOS por la regla 4, como dice QA (§1).
+- **La forma de B no cambia el veredicto, pero se prueba aparte:** se abre **O-351 (P3), con AC-293,** y un A/B de confirmación con corridas nuevas y la regla fijada ahora, en los runners de GitHub, con 0 MB de la máquina local. **No frena la fusión del #193;** solo puede revertirla, con su fase 2 (§2).
+- **Corrijo mi letra:** la regla 3 nombraba ship-18 y era más estrecha que lo que quería medir. No la ensancho a la vista de las cifras (§1).
+- **El #193 entra en `feat/release-1-4-2` en `ad8e38e` en cuanto QA dé el criterio 16 (`test:perf`) APROBADO sobre `ad8e38e`, sin volver a preguntar a producto,** con la cabeza y la base comprobadas al fusionar (§3).
+
+### 1. §10.5: se aplica la letra
+
+| | (A) Solo la letra | (B) Leer la regla 3 como «ese tipo de suceso» | (C) Frenar la fusión hasta saber más | **(D) La letra, y O-351 con corridas nuevas (la elegida)** |
+|---|---|---|---|---|
+| La fusión | Sigue §3 (`:8773-8777`) | Salta la regla 3: vuelve a producto antes de fusionar | Espera a un dato que no estaba pedido | **Sigue §3** |
+| La forma de B | Se queda sin mirar | Se juzga con los mismos datos que la sugirieron | Sin regla para juzgarla | Se juzga con una regla fijada ahora, sobre corridas nuevas |
+| En contra | Si la forma es real, la paga C2 (abajo) | Es elegir la regla con las cifras delante | Es endurecer §3 con las cifras delante | Unos 240 min de runner, y una reversión si sale del juego |
+
+**Por qué la letra:**
+- **Las reglas no cambian a la vista de las cifras, ni para ablandar ni para endurecer** (`:6788`, y `:8386` para la tanda). (B) y (C) son las 2 caras de eso.
+- **La regla 3, como está escrita, no salta:** 0 sucesos de ship-18 en A y en B (QA-149 `:225`). Es la lectura que aplica QA (`:247`), y es la correcta.
+- **Las cifras a posteriori no bajan de 0,05** (QA-149 `:249-252`): 0,113 con la regla 3 y 0,086 sin la firma de O-348. Y son 3 cortes elegidos después de ver los datos.
+- **El A/B no dice si lo ve el jugador.** B lleva el código del juego del #193, pero también su arnés: el escáner por frame (`:8550`), que llama a `getBoundingClientRect()` en cada frame y fuerza un layout (QA-149 `:138`). El jugador no lo tiene.
+  - En la CI, B va de 33,3 a 100 ms de mediana entre frames (QA-149 `:224`), y A no tiene escáner (`:254`).
+  - La guarda hizo 0 actos en las 5 ejecuciones de la forma nueva (`:253`).
+  - En local, a 60 fps, el candidato da 0 cambios sin justificar en las 4 corridas de 1440×900 (`:93-99`) y en M390 y M844 (`:178-180`).
+
+**Corrijo mi letra.** La regla 3 quería medir «lo que no explica O-348» (`:8728-8731`), y la escribí con el único caso visto: ship-18, de 43 a 46 s (`:8740`). Era más estrecha que su intención. No la ensancho ahora, por lo de arriba. Lo que hago es medir la intención con corridas nuevas y una regla fijada antes (§2).
+
+**Por qué merece probarse, aunque no decide nada** (cuentas a posteriori, solo para dimensionar):
+- **La regla 3 no ha salido sin el #193 en ningún A/B: 0 de 48 ejecuciones.**
+  - QA-148 §3.6: las 27 que pasan no tienen ningún cambio sin justificar, porque el arnés ya era estricto (`QA-REPORT-2026-12-15-148.md:98`), y ninguna de las 5 que caen la lista (`:203-207`).
+  - QA-149, A: 0 de 16 (`:243`).
+  - Con el #193: 3 de 16 en B (`:244`), y ship-18 en su CI (`:132`).
+- **Si las tasas de B fueran las reales, C2 lo pagaría.** Sin la firma de O-348, B cae en 4 de 8 en 390×844 y en 1 de 8 en 844×390, y A en 1 de 8 y 0 de 8 (QA-149 `:205-213`).
+  - Una corrida de la CI saldría sin ninguna caída que cuente en C2 (`:8754-8756`) un 44 % de las veces con B y un 88 % con A. Las 2 cabezas, H1 y H2, un 19 % frente a un 77 % (HIPÓTESIS calculada: (1 − 4/8) · (1 − 1/8) y 7/8, y sus cuadrados).
+  - Con 8 ejecuciones por tamaño, estas tasas son muy inciertas.
+
+**Lo demás de §10, ratificado:**
+- **El job 2 de B, relanzado y no a la vez que A, no cambia nada** (QA-149 `:229-232`): sin él, la regla 1 da p = 0,090 o 0,200, y las reglas 2 y 3 no cambian.
+- **Los criterios 8 y 14 de QA-149, APROBADOS por la regla 4** (`:8741`; QA-149 `:236`).
+
+### 2. O-351 (P3): la forma de B, con un A/B de confirmación
+**El hallazgo:** en el A/B del #193, B cae en 5 de 16 ejecuciones sin la firma de O-348 y A en 1 de 16; con la regla 3, 3 en B y 0 en A (QA-149 `:228` y `:243-244`). Sin confirmar, y sin causa: puede ser el escáner por frame (el arnés) o el código del juego del #193 (HIPÓTESIS sin datos, QA-149 `:253`).
+- **Severidad: P3,** mientras no se confirme. **Pasa a P2 de proceso si la fase 1 confirma,** como O-348 (`:8719`): amenaza el «verde a la primera» de C2 y de la CI de los PR de la 1.4.2.
+- **No frena la fusión del #193 en ninguna fase.** Lo único que puede hacer es revertirla, con la fase 2.
+- **Lo que no cambia:** la firma de O-348 en C2 (`:8748-8757`), `:4056`, la tanda de AC-76 (b) y O-349.
+
+> **AC-293** — Dada la partida dirigida de AC-290 (b) en la CI, en 390×844 y 844×390, cuando corre con el #193 (`ad8e38e`) fusionado, entonces no cae más veces por aserciones de AC-290 (b) sin la firma de O-348 que sin él. Verificación: el A/B de la fase 1, con Fisher unilateral para B > A ≥ 0,05; si no se cumple, la fase 2 dice de quién es.
+
+**Lo que se cuenta, y por qué esto:** las ejecuciones que caen por alguna aserción de AC-290 (b) de la lista de `:8736` **sin la firma de O-348**, es decir, con alguna entrada de las aserciones que caen que no cumple los 3 puntos de `:8748-8751`.
+- Es lo que cuenta en C2 (`:8754-8756`) y lo que la regla 3 quería medir (`:8728-8731`).
+- No lo elijo por su p. La regla 3 sola y (b2) van al informe como dato.
+
+**Fase 1, fijada ahora (lead y QA, sin dev, 0 MB de la máquina local):**
+1. **Solo cuentan las corridas nuevas.** Las de QA-149 §10 sugirieron la hipótesis, y no cuentan.
+2. **El job de §2.2** (`:8733-8735`), con el código de A = `e8e902d` y B = `d452961` (QA-149 `:193-195`); solo puede cambiar `ci.yml`. **8 jobs por variante, 32 ejecuciones** (16 de cada tamaño), con A y B lanzados a la vez. Vale con la matriz en 8 o con 2 tandas de los 4 jobs, con A y B a la vez en cada una.
+   - Un job que cae por infraestructura antes de jugar, como el 2 de B (QA-149 `:198`), se relanza, y QA dice si corrió a la vez que el otro brazo.
+3. **La regla:** si B > A con Fisher unilateral < 0,05, O-351 se confirma, pasa a P2 de proceso y va a la fase 2. Si no, O-351 se cierra como «no confirmado», y no se repite.
+4. **Un frame solapado contado de AC-76 (b) en B es un rojo de verdad, salvo O-349,** como la regla 2 de §2.2 (`:8739`).
+5. **Al informe, como dato, por variante:** las caídas con la firma de O-348, las ejecuciones con la regla 3 y con (b2) sobre su cota, y en B la mediana del intervalo entre frames.
+- **QA lo juzga con los logs,** con `grep` y `awk`, como en QA-149 §10 (`:190`).
+- **La potencia:** si las tasas reales fueran 5/16 y 1/16, cerca de 0,8 con 32 ejecuciones por variante, frente a 0,3-0,4 con 16 (HIPÓTESIS calculada, con la aproximación normal).
+- **Coste:** unos 240 min de runner (16 jobs de unos 15 min; QA-148 `:168`), y de 15 a 20 min de reloj si caben los 16 a la vez (HIPÓTESIS: no he mirado el límite de jobs simultáneos). Con 2 tandas, el doble de reloj. `verify` caerá por AC-235, como en QA-148 (`:187`), y no forma parte.
+- **Cuándo:** en cuanto el lead pueda lanzarlo. No depende del reposo de O-333 ni de la fusión.
+
+**Fase 2, fijada ahora (solo si la fase 1 confirma; dev, lead y QA, 0 MB de la máquina local):**
+1. **La variante C es B con el escáner por frame apagado,** en una rama desechable que no se fusiona. Lo demás de B no cambia: la guarda, O-347 y `judge()`. En C no se juzga AC-76 (b).
+2. **A y C, a la vez,** con el job y el recuento de la fase 1, y 8 jobs por variante.
+3. **Si C > A con Fisher unilateral < 0,05, sale del juego:** es una regresión de AC-290 (b) que trae el #193. El #193 se revierte de la rama antes del cierre de O-333 y vuelve a dev con las lecturas, y AC-293 entra en su QA cuando vuelva. El plazo de O-343 sigue siendo el de `:8789`.
+4. **Si no, se lee como del arnés:** el #193 se queda, y O-351 sigue en P2 de proceso. Dev propone el arreglo en `e2e/`, sin tocar `src/`, y puede entrar después del cierre de O-333 (C3 (8), `:8013`). Se cierra con AC-293 sobre el arreglo: el recuento de la fase 1, con el arreglo frente a A.
+- **Coste:** el cambio de dev en la rama desechable (sin estimar) y otros 240 min de runner.
+- **Cuándo:** antes del cierre de O-333. Si no ha acabado cuando el cierre vaya a empezar, el cierre la espera.
+
+**Los artefactos:** el lead baja ya `lecturas.json`, `cambios.json` y las trazas de las 5 ejecuciones de B con la regla 3 o con (b2) alto, y de las 3 de A que caen (QA-149 `:255`), antes de que caduquen. Si el job copia la retención de `ci.yml`, son 7 días (`ci.yml:252`; HIPÓTESIS, no he leído el job de las ramas desechables). Solo se miran en la fase 2, para la causa, y no deciden nada.
+
+### 3. La fusión del #193: sí, en `ad8e38e`, en cuanto QA dé el criterio 16 APROBADO
+
+| # | Condición de §3 (`:8773-8777`) | Hoy | Evidencia |
+|---|---|---|---|
+| 1 | El A/B de §2.2 no salta | **Cumplida** | QA-149 §10.3 (`:221-226`), leída por la letra (§1) |
+| 2 | AD-32 y `test:perf`, APROBADOS sobre `ad8e38e` | **AD-32, cumplida. `test:perf`, pendiente** | AD-32, 3 de 3 (QA-149 `:181-185`). El criterio 16, parado por la ventana de O-333 antes de empezar (`:186`) |
+| 3 | La cabeza es `ad8e38e` | Se comprueba al fusionar | — |
+| 4 | La base, sin choques | **Cumplida con la base en `2dac975`** | B del A/B es `2dac975` con `ad8e38e` fusionado, con el mismo patch-id que `d33cc53..ad8e38e` (QA-149 `:193-195`). Que no comparten archivos es dato del lead (`comm -12` vacío) |
+
+**Producto acepta la fusión sin volver a preguntar, en cuanto se cumplan las 3:**
+1. **QA da el criterio 16 de QA-149 APROBADO sobre `ad8e38e`,** con su log, en el orden de la máquina de «QA-148 y QA-149…» §6 (`:8817-8820`): después de O-333 si el guion da «sí», y antes de la tanda.
+2. **Al fusionar, la cabeza del #193 es `ad8e38ea5a866e1ecf5abdc6b2b5a40bce8f7ec2`.**
+3. **Al fusionar, la base sigue en `2dac975`,** o lo que haya entrado después no comparte ningún archivo con el #193. Si comparte alguno, QA lo mira con `merge-tree` antes de fusionar (`:8777`).
+- **Si el criterio 16 cae,** el #193 vuelve a dev con el log, sin pasar por producto, como el #192 (`:8723`).
+- **O-351 no es condición** (§2). Hacerla condición sería endurecer §3 con las cifras delante (`:6788`).
+- **Con el #193 dentro, sigue «Con el #193 dentro»** (`:8785-8789`), y se suma la fase 2 de O-351.
+
+### 4. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-343** | D151 en el #193. El A/B de §2.2 no salta, y AD-32 está APROBADO. El #193 entra en la rama con el criterio 16 de QA-149 (§3). La tanda de AC-76 (b) sigue con la regla de «QA-148 y QA-149…» §1 | P2 | **1.4.2.** Frena el PR de la versión, con la cota de espera de «O-343 con D151…» §5 |
+| **O-347** | AC-292 (a) APROBADO en QA-149, y AD-32 también (QA-149 §9). De (b) faltan la tanda y `test:perf` | P3 | 1.4.2, dentro del #193 |
+| **O-351** | En el A/B del #193, B cae en 5 de 16 sin la firma de O-348 y A en 1 de 16; con la regla 3, 3 en B y 0 en A (QA-149 §10.5). Sin confirmar | **P3;** P2 de proceso si la fase 1 confirma | **1.4.2:** la fase 1, ya, en los runners; la fase 2, si hace falta, antes del cierre de O-333. No frena la fusión del #193 (§2) |
