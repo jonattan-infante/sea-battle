@@ -1,7 +1,7 @@
 // AC-290 (b), la alarma de vaivenes (BACKLOG, «AC-290: la alarma con el log de dev, y A con una regla medible (O-321)», §2): los
 // 4 sitios, el cambio justificado y el vaivén legítimo de e2e/plate-swings.ts, con casos escritos a mano. Las distancias de ship-1
 // son las del log de dev del 2026-12-13 en 390×844 (BACKLOG, misma sección, §1)
-import { alarm, Change, Distances, distances, dueFrame, exitTimings, freeElsewhere, sites, Site, State, timed, timedVerdict, unjustified } from '../plate-swings';
+import { alarm, b1Verdict, Box, Change, Distances, distances, dueFrame, exitTimings, freeElsewhere, hadPass, HiddenSample, PassPlate, PassReading, PASS_WAIT_MS, SiteGeometry, sites, Site, State, StateChange, timed, timedVerdict, toChange, unjustified } from '../plate-swings';
 
 // Unas distancias de los 4 sitios (px; 'fuera' si la caja no cabe en la pantalla), con el costado del centro
 function dist(d: Partial<Record<Site, number | 'fuera'>>, centre: 'izquierda' | 'derecha' = 'derecha'): Distances {
@@ -224,5 +224,86 @@ describe('AD-32: la vara de un retraso en frames y en ms (la vuelta y el punto 3
     expect(dueFrame(every(100, 12), 2, 250)).toBe(5);
     expect(dueFrame(every(100, 4), 0, 250)).toBe(3);
     expect(dueFrame(every(100, 3), 0, 250)).toBe(3);
+  });
+});
+
+// ---- AC-295 (BACKLOG, «O-333 tras QA-153…», §3): (b1) y la regla 3 juzgadas por las pasadas de la capa ----
+// Los 2 casos instrumentados de QA-152 §2 (qa-artifacts/release-1-4/o348/ci del clon principal), en 390×844, con las cajas y los
+// bloques del log de la capa. La geometría de cada placa sale de sus 4 cajas en la pasada: abajo, arriba y el borde cercano de los
+// costados, a una distancia fija del centro del casco. El contador de pasadas no está en el log: P es el de la última pasada antes de
+// ocultarse (cualquier valor sirve; solo cuenta si sube)
+const TOP_BAR: Box = [0, 0, 390, 52];
+const HUD_390: Box[] = [TOP_BAR, [323.4, 6, 58.6, 40], [16, 704, 52, 52], [286, 60, 88, 88], [302, 756, 72, 72], [234, 776, 52, 52], [322, 684, 52, 52], [16, 776, 52, 52], [80, 704, 52, 52], [140, 704, 52, 52], [200, 704, 52, 52]];
+const AVISO: Box = [117, 156, 156, 36];
+const P = 441;
+// ship-2 (run-49713122150-job1.log:492-497): placa de 68 × 35; abajo, 27,1 px por debajo del casco; arriba acaba 30,7 px por encima; los
+// costados, a 24,8 px. ship-13 (run-49711565612-job1.log:553-570): 73 × 35; 19,4, 30,7 y 37,9 px
+const geo2 = (x: number, y: number): SiteGeometry => ({ body: [0, 0, 68, 35], hull: [x, y], belowTop: y + 27.1, aboveBottom: y - 30.7, off: 24.8 });
+const geo13 = (x: number, y: number): SiteGeometry => ({ body: [0, 0, 73, 35], hull: [x, y], belowTop: y + 19.4, aboveBottom: y - 30.7, off: 37.9 });
+const screen = (blocks: Box[]) => ({ W: 390, H: 844, blocks });
+const reading = (t: number, passes: number, blocks: Box[]): PassReading => ({ t, passes, ...screen(blocks) });
+const plateAt = (g: SiteGeometry, hud: boolean, since: PassPlate['since'] = null): PassPlate => ({ ...g, hud, since });
+
+describe('AC-295: (b1) y la regla 3, juzgadas por las pasadas de la capa', () => {
+  test('hadPass: ≥ 1 pasada desde que se ocultó, o ≥ 1 000 ms sin ninguna', () => {
+    const since = { t: 5000, passes: P };
+    expect([hadPass(since, 5100, P), hadPass(since, 5100, P + 1), hadPass(since, 5000 + PASS_WAIT_MS - 1, P), hadPass(since, 5000 + PASS_WAIT_MS, P)]).toEqual([false, true, false, true]);
+  });
+
+  test('(1) ship-2, (b1) de la firma: oculta por D41 a los 44,177 s, con 2 lecturas antes de la pasada de los 44,367 s, que la saca a un costado a 28,8 px', () => {
+    const blocks = [...HUD_390, AVISO];
+    // El casco de la lectura que cayó (b1 a los 44,241 s: «casco (166, 111) … abajo -17 px · izquierda 24 px · derecha 24 px · arriba -7 px»)
+    // y el de la anterior, que cayó entre la ocultación y esa (a ≤ 64 ms, QA-152 §2), sin ninguna pasada en medio
+    const since = { t: 44177, passes: P };
+    const r1 = reading(44210, P, blocks);
+    const r2 = reading(44241, P, blocks);
+    const q = plateAt(geo2(167, 110), true, since);
+    const p = plateAt(geo2(166, 111), true, since);
+    // La premisa: es el (b1) que cae con el juicio en ms (oculta en las 2 lecturas, con los 2 costados a ≥ 17 px y dentro)
+    const d = distances(p, r2);
+    expect([d.sites.abajo.d, d.sites.izquierda.d, d.sites.derecha.d, d.sites.arriba.d].map(Math.round)).toEqual([-17, 24, 24, -7]);
+    expect(b1Verdict(p, r2, q, r1)).toBe('sin pasada');
+    // La pasada de los 44,367 s la saca a la derecha, a 28,8 px. Si no la hubiera sacado, la lectura siguiente, ya con la pasada, cuenta
+    const after = plateAt(geo2(161.9, 115.8), true, since);
+    expect(distances(after, reading(44367, P + 1, blocks)).sites.derecha.d).toBeCloseTo(28.8, 1);
+    expect(b1Verdict(after, reading(44441, P + 1, blocks), p, r2)).toBe('cuenta');
+  });
+
+  test('(1) ship-13, la regla 3: oculta a los 33,013 s a 7,0 px, y la pasada de los 33,227 s la lleva arriba, a 30,5 px', () => {
+    const m = (x: number, y: number) => ({ geo: geo13(x, y), screen: screen(HUD_390) });
+    // La muestra de los 150 ms (33,163 s), antes de la pasada: el casco entre el de la pasada de los 32,926 s y el de la de 33,227 s
+    const at150: HiddenSample = { t: 33163, passes: P, kind: '150 ms', ...m(253.4, 699.0) };
+    const changes: StateChange[] = [
+      { t: 30000, id: 'ship-13', state: 'izquierda', hull: [236, 689], passes: P - 20, at: m(236.1, 688.8) },
+      { t: 33013, id: 'ship-13', state: 'oculta', hull: [250, 697], passes: P, at: m(249.4, 697), samples: [at150], firstPassMs: 214 },
+      { t: 33227, id: 'ship-13', state: 'arriba', hull: [255, 700], passes: P + 1, at: m(254.9, 699.9) }
+    ];
+    // La premisa: la caja de la izquierda a 7,0 px al ocultarse, y arriba a 30,6 px en la pasada; con la muestra de los 150 ms (el juicio
+    // en ms), «oculta» no está justificada: arriba ya cabía
+    expect(distances(changes[1].at!.geo, changes[1].at!.screen).sites.izquierda.d).toBeCloseTo(7.0, 0);
+    expect(distances(changes[2].at!.geo, changes[2].at!.screen).sites.arriba.d).toBeCloseTo(30.6, 0);
+    expect(unjustified('izquierda', 'oculta', distances(at150.geo, at150.screen))).toMatch(/^pasa a oculta con arriba a/);
+    // Con el juicio por pasadas: la 1.ª pasada la sacó, así que «oculta» no se juzga, y la entrada en arriba está justificada
+    const a = alarm(changes.map(toChange));
+    expect(a.unjustified.map((u) => `${u.entry.state}: ${u.entry.why}`)).toEqual([]);
+    expect(a.timelines.get('ship-13')!.map((e) => e.state)).toEqual(['izquierda', 'oculta', 'arriba']);
+  });
+
+  test('(2) la capa que no pasa: con el contador quieto, una placa oculta con un costado libre da (b1) desde los 1 000 ms', () => {
+    const blocks = [...HUD_390, AVISO];
+    const since = { t: 0, passes: P };
+    const p = plateAt(geo2(166, 111), true, since);
+    const verdicts = [200, 400, 600, 800, 1000, 1200].map((t) => b1Verdict(p, reading(t, P, blocks), p, reading(t - 200, P, blocks)));
+    expect(verdicts).toEqual(['sin pasada', 'sin pasada', 'sin pasada', 'sin pasada', 'cuenta', 'cuenta']);
+  });
+
+  test('la regla 3 con la pasada: si la placa sigue oculta tras ella, se juzga con esa muestra; a los 1 000 ms, si no llega ninguna', () => {
+    const m = (x: number, y: number) => ({ geo: geo13(x, y), screen: screen(HUD_390) });
+    const hide = (samples: HiddenSample[]): StateChange => ({ t: 0, id: 'ship-13', state: 'oculta', hull: [250, 697], passes: P, at: m(249.4, 697), samples });
+    // Arriba libre en la muestra de la pasada: «oculta» no está justificada (la capa tuvo su pasada y no la sacó)
+    expect(toChange(hide([{ t: 150, passes: P, kind: '150 ms', ...m(253.4, 699) }, { t: 120, passes: P + 1, kind: 'pasada', ...m(253.4, 699) }])).dist?.sites.arriba.d).toBeGreaterThan(17);
+    // Sin pasada, la de los 1 000 ms; con solo la de 150 ms, ninguna
+    expect(toChange(hide([{ t: 150, passes: P, kind: '150 ms', ...m(250, 697) }, { t: 1000, passes: P, kind: '1000 ms', ...m(260, 700) }])).dist?.sites.arriba.d).toBeCloseTo(distances(geo13(260, 700), screen(HUD_390)).sites.arriba.d, 6);
+    expect(toChange(hide([{ t: 150, passes: P, kind: '150 ms', ...m(250, 697) }])).dist).toBeNull();
   });
 });

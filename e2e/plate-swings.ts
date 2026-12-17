@@ -4,7 +4,8 @@
 //
 // La alarma: una placa que vuelve a un estado que dejó hace < 2 s hace un vaivén. Los estados son 5: abajo, costado izquierdo,
 // costado derecho, arriba y oculta (por el HUD, ≥ 200 ms). Un cambio de estado está justificado si cumple §11.6 con 1 px de
-// redondeo, con las distancias de las 4 cajas medidas en el momento del cambio (para «oculta», en la lectura que la confirma):
+// redondeo, con las distancias de las 4 cajas medidas en el momento del cambio (para «oculta», en la muestra de después de la 1.ª
+// pasada de la capa desde que se ocultó, o de los 1 000 ms si no llega ninguna: AC-295, hiddenSample):
 // 1. Deja un sitio visible porque su caja quedó a < 9 px de un bloque o, si no es abajo, fuera de la pantalla; o vuelve abajo con
 //    abajo a ≥ 15 px (regla b).
 // 2. Entra en el primer sitio del orden (abajo, el costado del centro en ese momento, el otro costado y arriba) cuya caja queda a
@@ -105,8 +106,8 @@ export const describeDistances = (d: Distances) =>
 
 // ---- La alarma ----
 // Un cambio registrado por el MutationObserver: el estado nuevo de la placa, o «fuera» si deja de dibujarse. `dist`: las
-// distancias en el momento del cambio, y para «oculta», en la lectura que la confirma (null si no las hay). `distAt`, en
-// «oculta»: las del momento en que se oculta (QA142-1)
+// distancias en el momento del cambio, y para «oculta», en su muestra de AC-295 (null si no las hay). `distAt`, en «oculta»: las
+// del momento en que se oculta (QA142-1)
 export interface Change {
   t: number; // ms
   id: string;
@@ -223,6 +224,76 @@ export const describeEntry = (e: Entry) =>
   (e.dist ? ` · ${describeDistances(e.dist)}` : e.first ? '' : ' · sin distancias') +
   (e.leave ? ` · al ocultarse < 200 ms antes: ${describeDistances(e.leave)}` : '') +
   (e.first ? ' · estado de partida' : e.viaOff ? '' : e.why ? ` · NO JUSTIFICADO: ${e.why}` : e.dist ? ' · justificado' : '');
+
+// ---- AC-295 (O-348 y O-349; BACKLOG, «O-333 tras QA-153…», §3): lo que pide una pasada, juzgado por las pasadas de la capa ----
+// (b1) y la regla 3 suponían que entre 2 lecturas, o en los 150 ms de la confirmación de «oculta», corre al menos 1 pasada de 10 Hz,
+// como ART-DIRECTION a 60 fps (`:1090`). En la CI la pasada llegó a los 197, 214 y 264 ms de ocultarse (QA-152 §2). Ahora se juzga por
+// el contador de la capa (runtime.platePasses(), que sube 1 en cada pasada de declutter()): desde que la placa se ocultó, ≥ 1 pasada,
+// o ≥ 1 000 ms sin ninguna. El límite es 2,4 veces el hueco más largo visto entre 2 pasadas en la CI (417 ms): sin él, una capa que
+// dejara de pasar escondería sus placas sin que (b1) lo viera
+export const PASS_WAIT_MS = 1000;
+export interface HiddenSince {
+  t: number; // ms: cuándo se ocultó la placa (is-hud)
+  passes: number; // el contador de pasadas de la capa en ese momento
+}
+export const hadPass = (since: HiddenSince, t: number, passes: number): boolean => passes > since.passes || t - since.t >= PASS_WAIT_MS;
+
+// (b1) de AC-290 (b): una lectura de una placa oculta por el HUD (is-hud en ella y en la anterior), con algún sitio a ≥ 17 px de todo
+// bloque y dentro de la pantalla en las 2, cuenta si, además, la capa ha tenido ocasión de sacarla (hadPass); si no, es «sin pasada»,
+// que va al log. Sin `since` (oculta desde antes de empezar a mirar), cuenta. null: no es (b1)
+export const B1_ROOM_PX = 17;
+export const anyFits = (g: SiteGeometry, s: Screen, margin: number) => Object.values(sites(g)).some((b) => minSep(b, s.blocks) >= margin && inside(b, s.W, s.H));
+export interface PassPlate extends SiteGeometry {
+  hud: boolean;
+  since: HiddenSince | null;
+}
+export interface PassReading extends Screen {
+  t: number;
+  passes: number; // el contador de pasadas de la capa en la lectura
+}
+export function b1Verdict(p: PassPlate, r: PassReading, q: PassPlate | undefined, before: PassReading | null): 'cuenta' | 'sin pasada' | null {
+  if (!p.hud || !q?.hud || !before) return null;
+  if (!anyFits(p, r, B1_ROOM_PX) || !anyFits(q, before, B1_ROOM_PX)) return null;
+  return !p.since || hadPass(p.since, r.t, r.passes) ? 'cuenta' : 'sin pasada';
+}
+
+// La regla 3 y los cambios que graba la página (sampleInPage, en e2e/plate-sides.spec.ts)
+export interface Measured {
+  geo: SiteGeometry;
+  screen: Screen;
+}
+// Una muestra de una placa oculta, tomada solo si sigue oculta: a los 150 ms (la confirmación de antes de AC-295, como dato), en el
+// 1.er frame después de la 1.ª pasada desde que se ocultó, y a los 1 000 ms si no ha llegado ninguna
+export interface HiddenSample extends Measured {
+  t: number;
+  passes: number;
+  kind: '150 ms' | 'pasada' | '1000 ms';
+}
+// Un cambio de estado de una placa, del MutationObserver: con la geometría y los bloques de ese momento (en el mismo callback), y el
+// contador de pasadas. En «oculta», sus muestras y, si llegó mientras se miraba, cuándo llegó la 1.ª pasada (ms desde que se ocultó)
+export interface StateChange {
+  t: number;
+  id: string;
+  state: State | 'fuera';
+  hull: [number, number];
+  passes: number;
+  at: Measured | null;
+  samples?: HiddenSample[];
+  firstPassMs?: number;
+}
+// La muestra con que se juzga «oculta» (AC-295): la 1.ª, por hora, tomada después de ≥ 1 pasada desde que se ocultó, o a ≥ 1 000 ms
+// sin ninguna. Si no la hay, la placa dejó de estar oculta antes: la 1.ª pasada la sacó (la capa reaccionó en su 1.ª ocasión) o dejó de
+// dibujarse, y la ocultación no se juzga, como hasta ahora la que no llegaba a su confirmación
+export function hiddenSample(c: StateChange): HiddenSample | null {
+  const since = { t: c.t, passes: c.passes };
+  return [...(c.samples ?? [])].sort((a, b) => a.t - b.t).find((x) => hadPass(since, x.t, x.passes)) ?? null;
+}
+// Cada cambio, con las distancias de las 4 cajas en su momento, y para «oculta», con las de su muestra (hiddenSample)
+export function toChange(c: StateChange): Change {
+  const m = c.state === 'oculta' ? hiddenSample(c) : c.at;
+  const at = c.state === 'oculta' && c.at ? distances(c.at.geo, c.at.screen) : null; // QA142-1: las del momento en que se oculta
+  return { t: c.t, id: c.id, state: c.state, hull: c.hull, dist: m ? distances(m.geo, m.screen) : null, distAt: at };
+}
 
 // ---- AD-32 con D147, punto 3 (BACKLOG, «AD-32 con D147, punto 3: desde cuándo se mide (O-321)»; ART-DIRECTION `:1822`) ----
 // Cuando la placa sale de abajo y aparece después en otro sitio, el tiempo empieza en el más tardío de 2 pasos: (i) el último en
