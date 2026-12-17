@@ -8936,3 +8936,320 @@ Las 2 viñetas de (c) de la letra de AC-76 (`:8397-8398`) quedan así:
 | **O-343** | D151 en el #193. El A/B de §2.2 no salta, y AD-32 está APROBADO. El #193 entra en la rama con el criterio 16 de QA-149 (§3). La tanda de AC-76 (b) sigue con la regla de «QA-148 y QA-149…» §1 | P2 | **1.4.2.** Frena el PR de la versión, con la cota de espera de «O-343 con D151…» §5 |
 | **O-347** | AC-292 (a) APROBADO en QA-149, y AD-32 también (QA-149 §9). De (b) faltan la tanda y `test:perf` | P3 | 1.4.2, dentro del #193 |
 | **O-351** | En el A/B del #193, B cae en 5 de 16 sin la firma de O-348 y A en 1 de 16; con la regla 3, 3 en B y 0 en A (QA-149 §10.5). Sin confirmar | **P3;** P2 de proceso si la fase 1 confirma | **1.4.2:** la fase 1, ya, en los runners; la fase 2, si hace falta, antes del cierre de O-333. No frena la fusión del #193 (§2) |
+
+## O-333 tras QA-153: la confirmación de `338fd9c`, R y las salidas del cierre; O-348 y el arnés de las placas entran en la 1.4.2; el orden de la máquina
+*Lo decide producto el 2026-12-17, hacia las 22:00Z, a pregunta del lead, sin medir ni correr nada. Se basa en `docs/game/qa/QA-REPORT-2026-12-17-153.md` (§3 a §5), `QA-REPORT-2026-12-16-150.md` (§4.3, §5 y §6), `QA-REPORT-2026-12-16-152.md` y `QA-REPORT-2026-12-16-151.md` (§4 y §5), en esta rama; y en 3 lecturas del clon principal: `qa-artifacts/release-1-4/o348/LEEME.md` (§3 a §8), `qa-artifacts/release-1-4/o333/analisis-a-1-4-2/LEEME.md` (§5 y §9.4) y `qa-artifacts/release-1-4/o333/biseccion-1-4-2/lista-primer-padre.md` (§1 y §4.1). Son datos del lead, que producto no ha comprobado, la cabeza de esta rama (`d48eb92`), la fusión del #193 en `feat/release-1-4-2` (`de2c9ea`, 2026-12-16 a las 03:23:59Z) y que QA ya construye los 3 builds de la confirmación. Las cuentas marcadas como HIPÓTESIS calculada son de producto, a mano. **Sustituye a la salida por defecto de O-348 (`:8766`), al punto 2 de su cierre (`:8769`) y al orden de la máquina de `:8817-8820`. Concreta lo que `:7055` y `:8321-8322` dejaban para «vuelve a producto».** Suma AC-294 y AC-295. Lo demás no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La confirmación de `338fd9c` rehace los 3 builds:** A, B y X (§1.1).
+- **Si la confirmación cae en medio,** se miden 12 rondas más de la confirmación y se decide con sus 24. Después se aplica la regla por pares. Con < 0,33 no cuadra, y la búsqueda sigue por `0b9080a` y su padre. Corrijo en parte la lectura de QA (§1.2).
+- **El tope:** las 12 rondas más cuentan como 1 punto. Van 4 de 8, y la confirmación es el 5.º (§1.3).
+- **QA150-1 no cambia la regla ni abre id.** Es el riesgo que la regla ya declaraba (`:8289-8291`), y lo cubren la señal, la confirmación y el tope (§1.4).
+- **El 2b está bien leído:** decide con las 24 rondas, con señal ≥ 20 de 24. Ese umbral queda como letra para toda decisión con 24 rondas (§1.5).
+- **Si `338fd9c` se confirma, la búsqueda acaba,** y dev hace **R**: que el código por frame de `338fd9c` no trabaje sin poderes activos. Va sin medida propia, como T, y lo mide el cierre (§1.6).
+- **Las salidas del cierre se fijan ahora** (§1.6):
+  - p95 ≤ 1,05: se cierra;
+  - de 1,05 a 1,10: producto acepta la causa con su coste sin volver a preguntar, y lo que queda del p95 abre un id para la 1.5;
+  - más de 1,10: vuelve a producto.
+  - Quedan unas 2 h 55 min de máquina en reposo, en 6 ventanas.
+- **O-348 entra en la 1.4.2** (AC-294), con el arnés de (b1) y la regla 3 juzgando por pasadas (AC-295), el contador de O-349 y el log de O-350, todo en 1 PR de las placas. El PR no frena el cierre (§2 y §3).
+- **El orden de la máquina es el que propone el lead, con 2 ajustes** (§4):
+  - la tanda solo se pausa si hay una medida de O-333 lista para empezar;
+  - en el turno de `cola.sh` van, por este orden, la tanda, la QA de R y la del PR de las placas.
+
+### 1. O-333: la confirmación de `338fd9c`
+
+#### 1.1 Se rehacen los 3 builds
+**Sí, A y B también, como lee QA.** Los 3 builds salen de copias `git archive` limpias de `v1.3.1`, `518abbf` y `338fd9c`, en carpetas nuevas. Se usan el mismo Node (24.22.3), `npm ci` y `build:e2e`, con `nice -n 19` y fuera de la ventana (`:7030`, `:7981`).
+- **La letra:** la confirmación va «con builds y perfil nuevos (las condiciones 2 y 3 del A/B del arreglo)» (`:7032`), y la condición 2 dice «los 2 builds se rehacen» (`:7038`).
+  - En el A/B del arreglo, «los 2» son todos los builds de la medida.
+  - En un punto de la bisección son 3.
+- **Por qué importa:** f = (X − A) / (B − A) (`:8269`), así que un build raro de A o de B mueve el numerador y el denominador.
+  - Los 4 puntos medidos (1, 2, 1b y 2b) comparten los mismos builds de A y de B (QA-150 §1.1; QA-153 `:35-38`). Un sesgo de esos 2 builds no lo ve ningún punto.
+  - La confirmación es la única medida que puede verlo.
+- **B sale de una copia, no del worktree `sea-battle-e2e`:** la condición pide «una carpeta limpia».
+- **Antes de la ventana, QA comprueba lo siguiente y lo escribe en el `REGLA.md` de la confirmación:**
+  - los 3 `BUILD_ID`, distintos de los de QA-150 §1.1;
+  - que `src/` y `server/` de cada copia son los de `git archive` de su commit (`diff -rq`), como en QA-150 §1.1;
+  - que el chunk que `trace_hud.py` reconoce como R3F (`/chunks/376-`) está en los 3 builds. Si el nombre cambia, QA ajusta el reconocedor y lo dice en el `REGLA.md` antes de medir. No es un cambio de la regla.
+- **Los builds viejos no se borran** hasta cerrar O-333: son la evidencia de los 4 puntos.
+
+#### 1.2 Si la confirmación no da ≥ 0,67
+**La confirmación es un punto más, y se decide como cualquier otro antes de aplicar los pares.** El orden es validez → ticker → señal → f, con «en medio → 12 rondas más» (`:8262-8272`). Después, su f entra en la regla por pares (`:8273-8276`).
+
+| f de la confirmación | Qué se hace | Lectura | Lo siguiente |
+|---|---|---|---|
+| **≥ 0,67,** con 12 o con 24 rondas | — | **`338fd9c` es la causa** de la parte uniforme de R3F: f(X) = 1,235, f(padre) = −0,058, y la confirmación (`:8274`) | La búsqueda acaba (§1.6) |
+| **De 0,33 a 0,67, con 12 rondas** | 12 rondas más de la confirmación, con sus mismos builds y en la ventana siguiente. Se decide con sus 24 (§1.5) | — | La fila que toque con las 24 |
+| **De 0,33 a 0,67, con 24 rondas** | — | **`338fd9c` lleva una parte** (`:8275`): la confirmación da ≥ 0,33 y el padre, ≤ 0,33. Para la suma de `:8276`, su parte es f(confirmación) + 0,058 | La búsqueda sigue después de `338fd9c` (`:8275`, «después si f(X) < 0,67»): primero `0b9080a` y después su padre, `9c73075`, que da el mismo build que `2f42925` (lista §4.1; orden de `:7025`) |
+| **< 0,33,** con 12 o con 24 rondas | — | **No cuadra** (`:7023`): la confirmación contradice al 1b. `338fd9c` no queda ni como causa ni como parte | Lo mismo: `0b9080a` y su padre. Si `338fd9c` sí llevaba la parte, ese par lo dirá: con f ≥ 0,67 en los 2, la parte va antes de `9c73075` (`:8275`). Entonces se para y vuelve a producto con las f |
+
+- **Corrijo en parte la lectura de QA (QA-153 §4).** QA pasaba de «en medio» directamente a «lleva una parte». La letra de «en medio» (`:8272`) vale para todo punto, y la confirmación lo es: cuenta para el tope (`:7026`).
+- **Además de ser la letra, es lo que menos máquina gasta.** Con QA150-1 (§1.4), una confirmación en medio encaja tanto con f ≈ 1 como con f ≈ 0,3.
+  - Si `338fd9c` lleva toda la parte, ir directamente al par de `0b9080a` gasta 2 puntos (unos 74 min) en ver f ≥ 0,67 en los 2, para volver al mismo sitio.
+  - Las 12 rondas más cuestan 1 punto (unos 37 min) y deciden con el doble de datos.
+- **Las rondas del 1b no se mezclan con las de la confirmación.** La confirmación existe para ser una medida independiente, con builds nuevos (`:7023`, `:7032`). Las 36 rondas de `338fd9c` (las del 1, el 1b y la confirmación) van al informe como dato, como las 24 de QA-153 §3.3.
+- **Si a la confirmación le falta la señal de R3F, se repite 1 vez, como lee QA** (`:8271`). La repetición usa los mismos builds de la confirmación y va en otra ventana. Si la señal vuelve a faltar, se aplica la salida del punto 6 (`:8281-8284`).
+  - **Por qué no cuenta la falta del punto 1:** la señal es una propiedad de A y B en esa sesión, (B − A) > 0 (`:8271`), y no de X. Además, el punto 1 ya se resolvió con su repetición: el 1b dio 10 de 12. La confirmación es otro punto (`:7026`).
+- **Si falla un control (la validez o el ticker),** la confirmación queda NO VERIFICADA y se repite 1 vez (`:8264`, `:8267`). Esa repetición cuenta para el tope. Si la corta un Playwright ajeno o la falta de RAM, no cuenta (`:7031`).
+
+#### 1.3 El tope de 8: las 12 rondas más cuentan como 1 punto
+**Sí, como lee QA (QA-150 §5).**
+- **La letra:** «se repite el punto con 12 rondas más» (`:7021`), y el tope cuenta «las repeticiones y la confirmación» (`:7026`).
+- **Y gasta lo mismo que un punto:** una ventana de unos 37 min. Es justo lo que el tope limita: unas 5 h de máquina (`:7033`).
+
+| N.º | Commit | Para qué |
+|---|---|---|
+| 1 | `338fd9c` | 1.ª medida; sin señal |
+| 2 | `2cbcdfe` | El padre; en medio |
+| 3 (1b) | `338fd9c` | La repetición por falta de señal |
+| 4 (2b) | `2cbcdfe` | Las 12 rondas más |
+| **5** | `338fd9c` | **La confirmación** (§1.2) |
+| 6 a 8 | — | Lo que pida §1.2, y las repeticiones que pidan sus controles |
+
+- **El camino más largo de §1.2 llega justo al tope:** la confirmación en medio (5 y 6) y el par de `0b9080a` (7 y 8).
+- **Si hace falta un 9.º,** por ejemplo la confirmación de `0b9080a`, la bisección se para con la salida del punto 6 (`:8281-8284`), como dice la letra.
+
+#### 1.4 QA150-1: no cambia la regla ni abre id
+**Queda como límite conocido del método, cubierto por la regla.** No abre id ni frena, como QA146-1 (`:8088`).
+- **Lo que dice QA-153 §5:**
+  - con los mismos builds, la señal de B − A dio 8, 11, 10 y 12 de 12 en 4 medidas;
+  - X − A de `338fd9c` dio +0,006 ms y +0,038 ms en 2 medidas;
+  - el ruido por ronda de R3F va de 0,021 a 0,044 ms (QA-150 §4.3), del orden de la señal (de +0,018 a +0,034 ms).
+- **Es el riesgo que la regla declaró antes de medir:** «del orden de la señal en un mal día», y «por eso la fase lleva su propio control de señal, y la salida del punto 6 está fijada antes de medir» (`:8289-8291`).
+- **La diferencia entre las 2 medidas de `338fd9c` cabe en el ruido de dentro de cada medida:** 0,032 ms son unas 1,5 veces el error de la diferencia de 2 medianas de 12 rondas, con 0,04 ms por ronda (HIPÓTESIS calculada: 1,25 × 0,04 / √12 × √2 = 0,020 ms). No hace falta un efecto del día para explicarla.
+- **Por qué no se cambia la regla:**
+  - sería a mitad de la bisección y con las cifras delante, que es lo que no se hace (`:8857`);
+  - lo que pide QA150-1, más datos por decisión, ya lo dan la confirmación, «en medio → 24 rondas» (§1.2) y el tope.
+- **Lo que deja para otra bisección por R3F con este arnés:** empezar con 24 rondas por punto. No se aplica a esta.
+- **Lo que cabe esperar:** con 1 falta de señal en 4 medidas, que la confirmación necesite una repetición por señal es plausible (HIPÓTESIS, con 4 datos). Cabe en el tope (§1.3).
+
+#### 1.5 El 2b está bien leído, y la señal con 24 rondas queda en ≥ 20 de 24
+**Se confirma la lectura de QA.** El 2b pide su validez y su ticker con sus propias 12 rondas, porque son controles de cada medida (`:7022`, `:8262-8267`). Y decide con las 24 rondas de `2cbcdfe` (`:8272`).
+- **El resultado:** señal en 23 de 24 y f = −0,058 ≤ 0,33. **La parte va después de `2cbcdfe`.**
+- **El umbral de 20 de 24 no estaba en la letra:** lo fijó QA en `punto-2b/REGLA.md` antes de medir (QA-153 `:32-34`). Es el de 10 de 12 a escala.
+- **Es más estricto que el de 12 rondas.** Sin señal (la mitad de las rondas por encima de 0), ≥ 20 de 24 saldría un 0,08 % de las veces, frente al 1,9 % de ≥ 10 de 12 (HIPÓTESIS calculada, binomial con p = 0,5: 12 951 / 2²⁴ y 79 / 2¹²).
+- **No cambia nada aquí:** 23 de 24 pasa con cualquier umbral razonable.
+- **Queda como letra para toda decisión con 24 rondas de esta bisección,** también para las 12 rondas más de la confirmación (§1.2).
+
+#### 1.6 Si `338fd9c` se confirma: lo que pide el cierre de O-333
+**La búsqueda de la parte uniforme de R3F acaba en 5 puntos.** O-333 queda así (`:8241-8243` y QA-153 §3.3):
+
+| Parte | De dónde sale | Estado | Arreglo en la 1.4.2 |
+|---|---|---|---|
+| Ticker, en todos los frames | `99edf05`, verificado en el código | Atribuida | **T,** ya en la rama (#192, `2dac975`) |
+| Ticker, 1 de cada 6 frames (`placeHint`) | El código de la 1.3.1, sobre un documento más grande | Causa HIPÓTESIS | No (`:8310-8314`) |
+| R3F, la parte uniforme | **`338fd9c`** | Bisecada y confirmada | **R** (abajo) |
+| Layerize | Ya está en `2cbcdfe` (f 0,90 en 24 rondas) | HIPÓTESIS: el documento más grande de `99edf05` | No: no hay arreglo propuesto, y la causa no está verificada |
+| El resto del p95 | — | Sin atribuir: `2cbcdfe` ya da p95 X/A 1,061 en 24 rondas (QA-153 §3.3) | No |
+
+**R, el arreglo de la parte de `338fd9c`, entra en la 1.4.2 dentro de O-333, sin medida propia, como T** (`:8294-8299`).
+- **Qué es:** que el código por frame de `338fd9c` no trabaje cuando no hay nada que pintar.
+  - **Los candidatos, por la lectura de dev (LEEME §9.4):** `halosOf`, que crea un array por barco y por frame; las partículas de los poderes; 2 uniforms más por material; y los pools, que pasan de 384 a 512 y de 64 a 96.
+  - **La escena del cierre no tiene ningún poder activo** (`:6726`).
+- **Por qué entra:** por la misma razón que T. Es trabajo que la 1.4 añadió en cada frame, que no sirve sin poderes activos, y que la bisección ha localizado.
+- **Lo que no hace:** mover el p95 de forma apreciable. Son unos +0,03 ms por frame de los ~0,33 que sube el p95 (HIPÓTESIS, con X − A = +0,038 ms en el 1b y la subida de `:6715`).
+- **Antes de empezar, dev da su estimación** y responde sí o no, con archivo:línea, a 2 preguntas: ¿cambia algo de lo que se dibuja, con poderes o sin ellos? ¿Lee el DOM en cada frame?
+  - **≤ 4 h y 2 «no»:** empieza sin volver a producto. Puede estimar ya, leyendo el código. Implementa cuando la confirmación dé ≥ 0,33.
+  - **En otro caso:** R pasa a la 1.5 sin volver a producto, y el cierre no lo espera.
+- **Se fusiona con 5 condiciones, las de T adaptadas** (`:8301-8306`):
+  1. **Un unitario, escrito antes del arreglo.**
+     - Con 41 barcos y ningún poder activo, después del 1.er frame: 0 arrays nuevos de halos y 0 escrituras de uniforms de los poderes por frame.
+     - Con un poder activo o en su fundido, el efecto se actualiza en cada frame.
+     - Dev fija los contadores en el PR.
+     - Caen 2 mutantes: el que deja el trabajo en el bucle y el que no actualiza al activarse un poder.
+  2. **En verde:** el e2e de AC-277 (c) con 2 contextos y el Jest+socket de AC-278 (`:3152-3153`).
+  3. **`@perf`** (AC-83, AC-86 y AC-281 (b)) en verde, con 0 commits de React.
+  4. **Las capturas, antes y después, iguales:** las escenas de AC-277 con poderes (las del #164, `6c1fe36`) y los 4 tipos de andanada de AC-278, en 1440×900 y en 390×844. Nada visible cambia.
+  5. **La CI en verde a la primera,** con la firma de O-348 mientras siga abierto (`:8757`).
+- **El plazo:** QA lo acepta en ≤ 24 h desde que acaba la bisección. Si no, R pasa a la 1.5, y el cierre no lo espera.
+- **Sus tests van fuera de las ventanas** (`:7981`).
+
+**El cierre: su forma no cambia** (§3.4 de «La 1.4.2…», `:7905-7935`).
+- **Lo que mide:** 4 medidas de 6 pares A/B, con ≥ 2 h entre cada 2. B es la cabeza de la rama con todo lo que cambia código por frame o a 10 Hz (`:7930`): T, R si entra, D147, D151 si entra O-343, y el PR de las placas (§2) si entra.
+- **Empieza cuando se cumplen las 3 condiciones:**
+  1. la bisección ha acabado;
+  2. R está aceptado por QA, o ha salido;
+  3. O-343 está aceptado por QA, o han pasado 24 h desde (2).
+  - (3) es la cota de `:8211`: «el arreglo de O-333» es R, y si R sale, la cota corre desde que sale.
+- **Lo que no lo frena:** el PR de las placas, el arnés del punto 3 y los P3. Lo que no esté aceptado cuando el cierre empiece pasa a la 1.5, salvo lo que solo cambia pruebas (C3 (8), `:8013`).
+- **Se suma 1 dato, sin medir más:** QA pasa también `trace_r3f.py` y `trace_hud.py` por las trazas de las 4 medidas, como ya hace con `frames.py` y `p50.py` (`:7934`).
+  - Dicen si T y R quitaron lo suyo: el B − A del ticker y el de la parte uniforme de R3F, frente al A/A.
+  - Es la prueba por intervención de esas 2 causas. Para ellas, sustituye al perfil de CPU de `:6737`.
+
+**Las salidas del cierre, fijadas ahora.** Sustituyen al «vuelve a producto» de `:7055` y de `:8321-8322`. La cota y la parada de `:7927-7928` no cambian.
+
+| Mediana de los 24 pares A/B en el p95 | O-333 | Lo que se escribe |
+|---|---|---|
+| **≤ 1,05** | **Se cierra por el arreglo** (`:7835`). Si el p50 da > 1,02, se cierra igual: ningún AC le pone cota al p50 (`:7055`) | El p50 y el desglose, como dato, en el informe y en C8 |
+| **De 1,05 a 1,10** | **Producto acepta la causa con su coste** (punto 2 de `:6738`), sin volver a preguntar, si el informe trae el desglose de las 4 medidas por parte: ticker, R3F uniforme, refresco de las placas, Layerize y el resto | Lo que queda del p95 abre un id nuevo, P3, para la 1.5, con el método de `:7056`: las trazas de los frames largos y el perfil de CPU. El CHANGELOG y C8 dan la cifra y la causa (`:8029`). El PR de la 1.5 sigue comparando con `v1.3.1` (punto 4 de `:6740`) |
+| **> 1,10,** o la parada de `:7928` | **Vuelve a producto** con las medidas. No se acepta por defecto | — |
+
+- **Por qué 1,10:** es la cota de AC-281 (c) (`:3158`). La 1.4.0, que ya está en prod, la cumplía: 1,084 (`:6722`), y de 1,064 a 1,082 en las 4 medidas de QA-150 y QA-153. Por encima de 1,10, algo de la 1.4.1 o de la 1.4.2 habría empeorado el p95, y eso es un hallazgo nuevo.
+- **Por qué se fija ahora:** así no se decide con las cifras delante (`:8857`). Además, la sesión lleva la 1.4.2 sola (`:7828`): una vuelta a producto que se puede decidir hoy es tiempo de reloj que no aporta nada.
+- **Por qué el p95 no se busca en la 1.4.2:**
+  - pide otra investigación sin candidato (`:7056`);
+  - la máquina en reposo es el recurso escaso;
+  - a 60 fps, el jugador no lo nota (`:6724`).
+- **D147 y D151 no se quitan** para cerrar O-333 (`:8323`).
+
+**El punto 3 de O-333** (`:7935`: la escena con los poderes, 1 medida de 6 + 6) **va en un hueco entre 2 medidas del cierre,** sin alargarlo, si el arnés de dev ya pasa los poderes (`:6726`).
+- Si el arnés no está listo cuando acaba la 4.ª medida, el punto 3 pasa a la 1.5: en el id nuevo de la tabla o, si el cierre cumple, en uno propio, P3.
+- O-333 se cierra sin él. Es un dato y no decide nada (`:7935`).
+
+**El coste en máquina, con la confirmación a la primera:**
+
+| Qué | Ventanas de reposo | Reloj | Fuera de las ventanas |
+|---|---|---|---|
+| La confirmación | 1, de ~37 min | — | 3 builds (en marcha) |
+| El cierre | 4, de ~27 min: ~1 h 50 min | Unas 8 h de la 1.ª a la 4.ª, con ≥ 2 h entre cada 2 (`:7913`) | 2 builds por medida, 8 en total (`:7038`) |
+| El punto 3 | 1, de ~27 min, en un hueco del cierre | 0 más | El arnés de dev |
+| **Total** | **6 ventanas, unas 2 h 55 min** | | |
+| R y el PR de las placas | 0 | — | Su QA, en el turno de `cola.sh` (§4) |
+
+- **Con el camino más largo de §1.2,** son 3 ventanas más de ~37 min (las 12 rondas más y el par de `0b9080a`): unas 4 h 45 min en total.
+
+**Lo que hace dev para O-333:**
+1. **Ya:** la estimación de R y sus 2 respuestas, leyendo `338fd9c`. No gasta máquina.
+2. **Cuando la confirmación dé ≥ 0,33:** R, con el unitario primero.
+3. **Si la confirmación no cuadra:** nada de R. La bisección sigue (§1.2).
+4. **El arnés del punto 3,** si no está hecho. Solo toca `scripts/ci/`, así que no afecta a C3 (8).
+
+### 2. O-348: entra en la 1.4.2
+**Decisión: 1.4.2, no la 1.5.** Cambia la salida por defecto de `:8766`. Va en 1 PR con el arnés de §3, el contador de O-349 y el log de O-350: el PR de las placas.
+
+| | **1.4.2, en el PR de las placas (la elegida)** | 1.5 (la salida por defecto) |
+|---|---|---|
+| Dev | ~2-3 h (LEEME §7), más el arnés de §3 en el mismo PR | 0 ahora |
+| QA y CI | AD-32 y `test:perf` (~10 min de Playwright local, QA-149 §7); M6 en vivo si toca (§3); el job de 32 ejecuciones (~120 min de runner, 0 MB de la máquina local) | 0 ahora |
+| Ventanas de reposo | 0 | 0 |
+| C2 | La regla 2 de ship-2 vuelve a ser un rojo de verdad. La firma de O-348 se queda solo con (b1), y desaparece con §3 | La firma sigue en C2, con su relanzamiento (`:8755`) |
+| El jugador | Ve lo que pide ART-DIRECTION: la placa, abajo y oculta cuando no cabe en ningún sitio | Una placa a 8-16 px del aviso, durante 1 pasada o más (P3) |
+| Riesgo | AD-32 tiene poco margen (345 de 350 ms, `:8775`). El cambio toca la capa con la tanda del #193 abierta | Ninguno nuevo |
+
+**Por qué cambia el defecto:**
+- **Las 2 razones de `:8766` ya no pesan:**
+  - **«Tendría que entrar antes del cierre».** El cierre no está cerca: espera a la confirmación, a R y a O-343, con su cota de 24 h (§1.6). Un PR de 2-3 h de dev cabe antes sin moverlo, y si no llega, el cierre no lo espera.
+  - **«Repetir (c) de AC-76».** Son AD-32 y `test:perf`: unos 10 min de Playwright en un turno de `cola.sh` y 0 ventanas de reposo.
+- **El coste ya se conoce, y es pequeño.**
+  - Comparte el ciclo de QA y de CI con el arnés de §3, que también tiene que entrar antes del cierre, por el contador en `src/`.
+  - Con 2 PR, AD-32, `test:perf` y el job de la CI se pagarían 2 veces.
+- **El arreglo ataca la raíz, con sus 5 porqués** (LEEME §4, CONFIRMADA en QA-152 §1): `chooseSide` descarta el `'hidden'` del caso (d) (`overlays.ts:703` en `de2c9ea`).
+  - Aplica lo que ART-DIRECTION ya dice: `ART-DIRECTION.md:1087` en esta rama, `:1086` en `de2c9ea`.
+  - No es un diseño nuevo, así que no pasa por `game-ux`.
+- **No retrasa la versión.** El PR de la 1.4.2 espera también al #189 en `main` (`:7989`) y al cierre.
+
+**El alcance es la variante estrecha de dev** (LEEME §7): `'hidden'` se aplica solo cuando la placa viene de otro sitio (un costado o arriba) y está a la vista.
+- **Desde «abajo» no cambia nada.**
+  - (d) ya implica que abajo está a < 8 px, y `position()` oculta la placa.
+  - Aplicarlo ahí ocultaría los casos de redondeo a 8,0 px, que hoy valen por el ±1 px del arnés y de AD-32 (LEEME §6), y subiría (b2) sin necesidad.
+- **Si el arreglo necesita algo más que `chooseSide` y `setSide`,** vuelve a producto antes de seguir. Por ejemplo, si toca `choosePlateSide()`, `plateAnchor()`, el orden de los sitios o la regla de `position()`.
+
+> **AC-294** — Dada una placa a la vista en un costado o arriba, cuando en una pasada de 10 Hz ninguno de los 4 sitios vale (el caso (d) de ART-DIRECTION `:1087`), entonces en esa misma pasada queda abajo y oculta (`is-hud`), y solo vuelve a verse cuando abajo queda a ≥ 16 px de todo bloque (§11.4). Desde «abajo», el comportamiento no cambia. Verificación: (1) Jest en `plate-drift.test.ts`, con una `LabelLayer` y los números de F2 (QA-148 §3.1): la placa en un costado que sale de la ventana, el aviso `[117, 156, 156, 36]`, abajo a 12,4 px y la caja dibujada `[63, 204, 68, 35]`; espera `is-hud` tras la pasada, y cae sin el arreglo; (2) en el mismo archivo, una placa en «abajo» con su caja a 7,5-7,9 px de un bloque da lo mismo con el arreglo y sin él, y cae el mutante que aplica `'hidden'` también desde «abajo»; (3) el job de la CI de §3, con 0 ejecuciones con la firma de O-348.
+
+**O-348 se cierra con AC-294 y AC-295 (§3), y con la CI del PR en verde a la primera.** Sustituye a los 3 puntos de `:8767-8770`:
+- el 1 es (1) de AC-294;
+- el 2 pasa a las 32 ejecuciones de §3;
+- el 3 no cambia.
+
+**La firma de O-348 en C2** (`:8748-8757`):
+- **Con AC-294 aceptado,** su punto 3 se queda solo con (b1), y la regla 2 de ship-2 pasa a ser un rojo de verdad.
+- **Con AC-294 y AC-295 aceptados,** O-348 se cierra y la firma deja de valer (`:8757`).
+
+**El plazo:**
+- **La parte de `src/`** (AC-294 y el contador de §3) tiene que estar aceptada por QA cuando el cierre pueda empezar (§1.6). Si no lo está, el cierre no la espera, y el PR entero pasa a la 1.5, con el arnés.
+- **La parte de `e2e/`** puede entrar después del cierre, porque solo cambia pruebas (C3 (8)), pero antes de H1.
+
+**Si la tanda de AC-76 (b) da un rojo y el #193 se revierte** (`:8787`), el PR de las placas se rebasa con la CI completa (`:4760`), y QA repite AD-32 y `test:perf`.
+
+### 3. El arnés de (b1) y la regla 3: entra en la 1.4.2, en el mismo PR, y juzga por pasadas
+**Decisión: entra, con el contador de pasadas de O-349, como propone dev (LEEME §8).** Es la parte de O-348 que es del arnés: CONFIRMADA en los 2 casos instrumentados (QA-152 §2). Y es la que más pesa en C2:
+- **Los sucesos de la regla 3 salen fuera de la firma de O-348:** ship-13, ship-20 y ship-18.
+  - En QA-151 §5 salen en 4 de 32 ejecuciones sin el #193 y en 1 de 32 con él.
+  - 3 de los 4 son de 844×390, que la firma no cubre.
+- **En C2 cuentan** (`:8756`). Con esas tasas, un PR de versión con 4 ejecuciones de AC-290 (b) (2 tamaños, en H1 y en H2) caería alguna vez entre un 12 y un 41 % de las veces. Es una HIPÓTESIS calculada, con ejecuciones independientes, 1 − (31/32)⁴ y 1 − (28/32)⁴, y sin haber leído cuántas veces corre `ci.yml` cada test.
+- **La causa es un supuesto del arnés, no la capa.**
+  - El arnés confirma «oculta» a los 150 ms, y (b1) pide 2 lecturas separadas 200 ms. Supone que entre medias ha corrido una pasada.
+  - ART-DIRECTION lo supone a 60 fps: «entre el frame en que se oculta y la pasada siguiente pasan ≤ 100 ms» (`ART-DIRECTION.md:1090`).
+  - En la CI, la pasada llegó a los 197, 214 y 264 ms (QA-152 §2).
+  - La capa hace lo que dice la letra: el sitio solo se elige en la pasada (`ART-DIRECTION.md:1087`).
+- **Es lo que ya pedía O-349** (`:8801-8802`): un contador de pasadas, y juzgar en pasadas. El mismo contador sirve a los 3.
+
+> **AC-295** — Dada la partida dirigida de AC-290 (b), cuando una placa se oculta, entonces el arnés juzga (b1) y la regla 3 por las pasadas de la capa: (b1) cuenta una lectura oculta solo si desde que se ocultó ha corrido ≥ 1 pasada, o han pasado ≥ 1 000 ms; y la regla 3 juzga «oculta» con las distancias de la 1.ª pasada después de ocultarse, o con las de los 1 000 ms si no ha llegado ninguna. Verificación: (1) un test del juicio, sin navegador, con los 2 casos instrumentados de QA-152 §2: ship-2, oculta por D41 a los 44,177 s, con 2 lecturas antes de la pasada de los 44,367 s, que la saca a un costado a 28,8 px; y ship-13, oculta a los 33,013 s a 7,0 px, que la pasada de los 33,227 s lleva arriba, a 30,5 px. Los 2 dan rojo con el juicio en ms y verde con el de pasadas; (2) caen 2 mutantes: el juicio en ms, y la capa que no pasa (el contador quieto ≥ 1 000 ms con una placa oculta y un costado libre, que tiene que dar (b1)); (3) si el PR cambia `sampleInPage`, `toChange`, `alarm()` o la aserción de los cambios sin justificar, M6 en vivo en 390×844 cae por esa aserción (`:8075`); (4) el job de la CI de esta sección, con 0 ejecuciones caídas por (b1) o por la regla 3.
+
+**Por qué 1 000 ms:**
+- Es 2,4 veces el hueco más largo entre 2 pasadas que se ha visto en la CI: 417 ms (QA-152 §2).
+- Sin límite, una capa que dejara de pasar escondería sus placas sin que (b1) lo viera nunca.
+- Con frames normales, la pasada llega mucho antes, y el límite no actúa.
+
+**El contador.** Es código de `src/` que solo lee el e2e, como `plateGuard()` y `plateRects()`.
+- **Sube 1 en cada pasada de `declutter()`, y no cambia nada más.** QA lo comprueba en el diff, como hizo QA-152 §3 con la instrumentación.
+- **El log del arnés da las pasadas que cruza cada tramo de AC-76 (b) fuera de la caja,** y QA aplica la regla de O-349 (`:8802`).
+  - **O-349 se cierra** cuando el job de abajo, o una CI posterior, dé algún tramo de > 120 ms.
+  - Si no sale ninguno, O-349 sigue abierto con la regla de `:8796`, sin frenar nada.
+- **También dice si ship-20 y ship-18 son el mismo caso que ship-13** (QA-152 §4, punto 2), sin instrumentar la capa.
+
+**El job de la CI que cierra el PR** (sustituye al punto 2 de `:8769`):
+- **Es el de §2.2 de «QA-148 y QA-149…»** (`:8733-8735`), sobre la cabeza del PR, con `--repeat-each=2`, `--retries=0` y **8 jobs: 32 ejecuciones, 16 de 390×844 y 16 de 844×390.** El nombre del artefacto va sin «/».
+- **Lo que pide:** 0 ejecuciones con la firma de O-348 (AC-294) y 0 caídas por (b1) o por la regla 3 (AC-295).
+- **Por qué 844×390 también:** 3 de los 4 sucesos de la regla 3 de QA-151 salieron en ese tamaño (QA-151 §5).
+- **Lo que prueba el job, y lo que no.** La prueba fuerte son los tests deterministas de AC-294 y AC-295. El job confirma que en la CI no queda otro mecanismo. Con las tasas de antes del arreglo, 0 de 32 podría salir por azar (HIPÓTESIS calculada):
+  - con la firma, de 2 a 3 de 16 en 390×844: un 4-12 % de las veces;
+  - con la regla 3, de 1 a 4 de 32: un 1-36 %.
+- **Cualquier otra caída de AC-290 (b) o de AC-76 (b) en esas 32** va al informe con su suceso, y vuelve a producto antes de fusionar.
+  - Una caída por (b1) o por la regla 3 con una pasada en medio ya no es del arnés: es de la capa, y también vuelve a producto.
+- **El coste:** unos 120 min de runner, de 15 a 20 min de reloj (QA-148 §3.5) y 0 MB de la máquina local. `verify` caerá por AC-235, que vigila `ci.yml` y no forma parte del job (`:8743`).
+
+**El PR de las placas, en resumen:**
+
+| Qué | Dónde | Lo que cierra |
+|---|---|---|
+| El caso (d) en `chooseSide` y `setSide`, con la variante estrecha | `src/client/overlays.ts` | O-348, la parte de la capa (AC-294) |
+| El contador de pasadas | `src/`; solo lo lee el e2e | La base de AC-295 y de O-349 |
+| (b1) y la regla 3 juzgadas por pasadas, y las pasadas por tramo en el log | `e2e/plate-sides.spec.ts`, o un archivo aparte de `e2e/` si dev saca el juicio | O-348, la parte del arnés (AC-295), y O-349 (`:8802`) |
+| El `console.log` de (7) | `plate-drift.test.ts` | O-350 (`:8806`) |
+
+- **La QA del PR:**
+  - AC-294 y AC-295;
+  - AD-32 y `test:perf`, que son (c) de AC-76 (`:8395-8399`);
+  - M6 en vivo, si toca;
+  - el job de las 32 ejecuciones;
+  - la CI en verde a la primera.
+- **Si dev estima más de 6 h para el PR entero, lo parte en 2:**
+  - primero `src/` (AC-294, el contador y O-350), que así llega antes del cierre;
+  - después `e2e/`, que puede ir después del cierre (C3 (8)), pero antes de H1.
+- **El plazo es el de §2.**
+
+### 4. El orden de la máquina, desde ahora
+**Se confirma la propuesta del lead, con 2 ajustes.** Sustituye a `:8817-8820`.
+
+1. **Si el guion de `:7940-7961` da «sí» y hay una medida de O-333 lista para empezar, la ventana es de O-333.** Siempre es lo primero.
+   - Hoy toca la confirmación (§1.2). Después, lo que pida su resultado, y luego las medidas del cierre y el punto 3 (§1.6).
+   - **Ajuste 1: «lista» quiere decir con sus builds hechos y comprobados** (§1.1) **y con su `REGLA.md` escrito.** Un «sí» sin una medida lista no abre ventana, y la tanda no se pausa por él.
+2. **Fuera de las ventanas van los builds de la medida siguiente de O-333,** con `nice -n 19` (`:7030`, `:7981`).
+   - Hoy, los 3 de la confirmación. Tienen prioridad sobre todo lo demás que gaste CPU.
+3. **Con el turno de `cola.sh` y sin ventana, por este orden.** **Ajuste 2:** se suman 2 colas.
+   1. **La tanda de AC-76 (b) del #193** (`:8704-8709`). Antes de cada corrida se pasa el guion. Si da «sí» y hay una medida lista, la tanda se pausa entre 2 corridas, sin romper la sesión ni la alternancia (`:8708`).
+   2. **La QA de R** (§1.6): sus e2e, `@perf` y las capturas.
+   3. **La QA del PR de las placas** (§3): AD-32, `test:perf` y M6 en vivo si toca.
+   - **Por qué este orden:**
+     - la tanda frena O-343, y O-343 frena el cierre (`:8211`);
+     - R frena el cierre por la condición 2 de §1.6;
+     - el PR de las placas no lo frena.
+4. **Sin la máquina local, en los runners de GitHub:** el job de 32 del PR de las placas, el PR de O-340 y O-344, y el de O-200.
+
+**El orden de dev en la 1.4.2** (cambia el de `:7833-7839` en lo que toca):
+1. La estimación de R (§1.6), ya.
+2. El PR de las placas (§2 y §3), ya, porque no depende de nada.
+3. R, en cuanto la confirmación dé ≥ 0,33. Pasa por delante del PR de las placas si los 2 están a medias.
+4. O-340 y O-344, y O-200. Solo cambian pruebas, así que pueden ir después del cierre.
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. Bisección: `338fd9c` cumple 2 de las 3 condiciones de causa de la parte uniforme de R3F (QA-153), con 4 de 8 puntos gastados. T está en la rama. Falta la confirmación de `338fd9c`, con los 3 builds nuevos (§1.1 y §1.2). Si se confirma: R y el cierre, con las salidas fijadas en §1.6 | P2 | **1.4.2, lo primero.** Frena el PR de la versión. El orden de la máquina es el de §4 |
+| **O-348** | Causa verificada (QA-152): la regla 2 es de la capa (`overlays.ts:703`), y (b1) y la regla 3, del arnés. AC-294 y AC-295 | **P2 de proceso** (P3 en el juego) | **1.4.2,** en el PR de las placas (§2 y §3). No frena el cierre: si la parte de `src/` no está aceptada cuando el cierre pueda empezar, pasa a la 1.5. La firma en C2 vale mientras siga abierto, y se estrecha con AC-294 (§2) |
+| **O-349** | Un tramo de 167 ms fuera de la caja en la CI, sin solape; (iii) supone 60 fps (QA149-1) | P3 | **1.4.2,** en el PR de las placas: el contador y las pasadas por tramo (§3). Se cierra con `:8802` cuando salga un tramo de > 120 ms. Mientras tanto, vale la regla de `:8796` |
+| **O-350** | (7) de AC-76 (a) no da sus cifras al log (QA149-2) | P3 | **1.4.2,** en el PR de las placas (`:8807`) |
