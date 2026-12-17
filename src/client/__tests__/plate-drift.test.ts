@@ -28,7 +28,7 @@
 // la letra los aplica `node scripts/mutants/plate-guard.mjs`, que dice qué aserción cae con cada uno.
 import { CAMERA, LABEL, projectOrtho } from '../art';
 import { RenderShip } from '../game-client';
-import { LabelLayer, LabelTarget, OverlayHost, ScreenPoint } from '../overlays';
+import { choosePlateSide, LabelLayer, LabelTarget, OverlayHost, PlatePlace, ScreenPoint } from '../overlays';
 
 type Box = [number, number, number, number]; // x, y, w, h
 
@@ -68,6 +68,8 @@ interface Scene {
   top: string; // la placa de más prioridad, para (2)
   me?: string;
   focus?: string;
+  view?: [number, number]; // la ventana (por defecto, 1440×900)
+  mobile?: boolean;
 }
 
 // target() de dev-hud (target_dev del modelo): rumbo 0, eslora 2 · (abajo − 1,5), manga 10, pickX = costado − 1,5, pickZ 5, labelY 20
@@ -175,6 +177,8 @@ interface Frame {
   compact: Set<string>;
   state: Map<string, PlateState>;
   content: Map<string, string>; // las placas con display: block (también bajo el HUD): «nombre · relación · barra»
+  hud: Set<string>; // AC-294: las placas con display: block ocultas por el HUD (is-hud)
+  place: Map<string, string>; // AC-294: el sitio de las placas con display: block, con el lado en los costados
 }
 interface Run {
   frames: Frame[];
@@ -182,11 +186,13 @@ interface Run {
   pair: number; // frames con la propia y la del objetivo montadas (la excepción, como dato)
   sides: Map<string, Set<string>>;
   guard: Record<string, number> | null; // runtime.plateGuard() (null en la 1.4.1)
+  passes: { counter: number | null; declutter: number }; // O-349: platePasses() (null sin el contador) y las llamadas a declutter()
 }
 
 type Internals = {
   byId: Map<string, PlateState>;
   plateGuard?: () => Record<string, number>;
+  platePasses?: () => number;
 };
 type Proto = { guard?: () => void; declutter: (now: number) => void };
 
@@ -221,17 +227,18 @@ function run(scene: Scene, guard = true, warm = true): Run {
   }
   widths = new Map(scene.ships.map((s) => [s.id, s.w]));
   let clock = T0;
+  const [vw, vh] = scene.view ?? [W, H];
   const project = (x: number, y: number, z: number, out: ScreenPoint) => {
-    if (scene.ppm) projectOrtho(x, y, z, 0, 0, 0, W, H, scene.ppm(clock), SIN, Math.cos(CAMERA.elevation), out);
+    if (scene.ppm) projectOrtho(x, y, z, 0, 0, 0, vw, vh, scene.ppm(clock), SIN, Math.cos(CAMERA.elevation), out);
     else {
       out.sx = x;
       out.sy = z;
     }
   };
   const host = {
-    viewW: W,
-    viewH: H,
-    mobile: false,
+    viewW: vw,
+    viewH: vh,
+    mobile: scene.mobile ?? false,
     reducedMotion: false,
     projectInto: project,
     myShipId: () => scene.me ?? null,
@@ -272,7 +279,7 @@ function run(scene: Scene, guard = true, warm = true): Run {
     // pasada a la vista: la placa de 119 px de la Cañonera se colocaría como si midiera 78
     if (warm) layer.frame(T0 - 100);
     const syncs = [...(scene.syncs ?? [])];
-    const out: Run = { frames: [], overlaps: [], pair: 0, sides: new Map(), guard: null };
+    const out: Run = { frames: [], overlaps: [], pair: 0, sides: new Map(), guard: null, passes: { counter: null, declutter: 0 } };
     for (let t = 0; t <= scene.ms; t += FRAME_MS) {
       const now = T0 + t;
       while (syncs.length && t >= syncs[0].t) layer.sync(syncs.shift()!.ids.map((id) => targets.get(id)!));
@@ -280,13 +287,17 @@ function run(scene: Scene, guard = true, warm = true): Run {
       clock = now;
       const before = passes.mock.calls.length;
       layer.frame(now);
-      const frame: Frame = { t, pass: passes.mock.calls.length > before, boxes: new Map(), layer: new Map(), compact: new Set(), state: new Map(), content: new Map() };
+      const frame: Frame = { t, pass: passes.mock.calls.length > before, boxes: new Map(), layer: new Map(), compact: new Set(), state: new Map(), content: new Map(), hud: new Set(), place: new Map() };
       // La caja de la capa (O-346); en la 1.4.1, visibleRects() no la da
       for (const r of layer.visibleRects() as { id: string; layer?: { x: number; y: number; w: number; h: number } }[]) if (r.layer) frame.layer.set(r.id, [r.layer.x, r.layer.y, r.layer.w, r.layer.h]);
       for (const el of box.querySelectorAll<HTMLElement>('[data-plate][data-ship-id]')) {
         if (el.style.display !== 'block') continue;
         frame.content.set(el.dataset.shipId!, `${el.querySelector('.wo-plate__name')!.textContent} · ${el.dataset.relation} · ${el.querySelector<HTMLElement>('.wo-plate__fill')!.style.width}`);
-        if (el.classList.contains('is-hud')) continue;
+        frame.place.set(el.dataset.shipId!, `${el.dataset.plateSide ?? 'below'}${el.dataset.plateRight === '0' ? ' (izquierda)' : el.dataset.plateRight === '1' ? ' (derecha)' : ''}`);
+        if (el.classList.contains('is-hud')) {
+          frame.hud.add(el.dataset.shipId!);
+          continue;
+        }
         const m = /translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(el.style.transform);
         if (!m) continue;
         const id = el.dataset.shipId!;
@@ -311,6 +322,7 @@ function run(scene: Scene, guard = true, warm = true): Run {
       out.frames.push(frame);
     }
     out.guard = inner.plateGuard?.() ?? null;
+    out.passes = { counter: inner.platePasses?.() ?? null, declutter: passes.mock.calls.length };
     layer.dispose();
     return out;
   } finally {
@@ -444,11 +456,19 @@ describe('O-343 y AC-76 (D151): 2 placas visibles no se solapan en ningún frame
     // La premisa: en T0 la capa decide con la caja estimada de createPlate, 64 + 2 · 6 + 2 = 78 px, y no con los 119 de la placa
     expect(r.frames[0].layer.get('canonera')?.[2]).toBe(LABEL.barW + 2 * LABEL.padX + 2);
     const before = r.frames.slice(0, second).map((f) => ({ t: Math.round(f.t), pairs: pairsOf(f) })).filter((f) => f.pairs.length);
+    const after = r.frames.slice(second).map((f) => ({ t: Math.round(f.t), pairs: pairsOf(f) })).filter((f) => f.pairs.length);
+    // O-350 (QA149-2): las cifras de (7) al log, como dato (BACKLOG, «QA-148 y QA-149…», §4): los frames con área > 0 antes de la
+    // 2.ª pasada, de cuándo a cuándo, y su área mínima y máxima; y los de después
+    const areas = before.flatMap((f) => f.pairs.map((p) => p.drawn));
+    console.log(
+      `(7) O-346, E3 sin el frame previo: ${before.length} frames con área > 0 antes de la 2.ª pasada (${Math.round(r.frames[second].t)} ms)` +
+        (before.length ? `, de ${before[0].t} a ${before[before.length - 1].t} ms, con área de ${Math.min(...areas).toFixed(1)} a ${Math.max(...areas).toFixed(1)} px²` : '') +
+        ` · ${after.length} desde la 2.ª pasada`
+    );
     expect(before.length).toBeGreaterThan(0);
     // En cada frame con solape, las cajas de la capa no se solapan: la capa no lo ve
     expect(before.filter((f) => f.pairs.some((p) => p.layer > 0))).toEqual([]);
     // Desde la 2.ª pasada, 0 frames con área > 0, y la caja de la Cañonera ya mide 119 px
-    const after = r.frames.slice(second).map((f) => ({ t: Math.round(f.t), pairs: pairsOf(f) })).filter((f) => f.pairs.length);
     expect(after).toEqual([]);
     expect(r.frames[second].layer.get('canonera')?.[2]).toBe(119);
   });
@@ -489,5 +509,130 @@ describe('O-343 y AC-76 (D151): 2 placas visibles no se solapan en ningún frame
     // entre 2 pasadas
     expect(r.frames[i].pass).toBe(false);
     expect(r.frames.find((f) => f.t >= 100 && f.t < 120)?.content.get('x')).toBe('Barco x · pirate · 16px');
+  });
+});
+
+// ---- O-349 (BACKLOG, «O-333 tras QA-153…», §3): el contador de pasadas que lee el e2e ----
+describe('O-349: el contador de pasadas de la capa', () => {
+  test('sube 1 en cada pasada de declutter(), y solo en ellas', () => {
+    const r = run(SCENES.E2);
+    // La premisa: varias pasadas, y frames sin pasada entre ellas
+    expect(r.passes.declutter).toBeGreaterThan(5);
+    expect(r.frames.filter((f) => !f.pass).length).toBeGreaterThan(r.passes.declutter);
+    expect(r.passes.counter).toBe(r.passes.declutter);
+  });
+});
+
+// ---- AC-294 (O-348; BACKLOG, «O-333 tras QA-153…», §2; ART-DIRECTION §11.6 (d)) ----
+// F2 de QA-148 §3.1, que es el suceso instrumentado de O-348 (qa-artifacts/release-1-4/o348/LEEME.md §3), en 390×844 con la vista
+// cenital de 1 px por metro: el aviso [117, 156, 156, 36] y ship-2 con su placa de 68 × 35. Abajo empieza 25,4 px por debajo del centro
+// del casco y los costados, a 30,5 px a cada lado: con el casco en (97, 179), abajo queda a 12,4 px del aviso y se dibuja en
+// [63, 204, 68, 35], el costado izquierdo sale de la ventana (x −1,5), el derecho cae sobre el aviso y arriba queda a 2,4 px. Ninguno
+// vale: es el caso (d), «se queda abajo y oculta».
+const AVISO: Box = [117, 156, 156, 36];
+const AVISO_BOTTOM = AVISO[1] + AVISO[3];
+const F2_BELOW = 25.4;
+const F2_SIDE = 30.5;
+const F2_W = 68;
+const f2Ship = (at: Spec['at']): Spec => ({ ...devShip('ship-2', 0, 0, 0, 0, F2_BELOW, F2_SIDE), at, w: F2_W });
+const lerp = (a: number, b: number, k: number) => a + (b - a) * Math.min(1, Math.max(0, k));
+// 1) De (110, 172) a (98,6; 178,3) en 500 ms: la placa entra en el costado izquierdo (abajo, a 5,4 px) y se queda, porque cabe (x ≥ 0,1).
+// 2) Quieto hasta los 550 ms. 3) Desde los 550 ms, en (97, 179): la pasada siguiente es el caso (d). 4) De los 1 000 a los 1 300 ms
+// baja hasta y 186, y abajo pasa de 12,4 a 19,4 px del aviso
+const F2: Scene = {
+  ships: [f2Ship((now) => {
+    const t = now - T0;
+    if (t < 550) return [lerp(110, 98.6, t / 500), lerp(172, 178.3, t / 500), 0];
+    return [97, lerp(179, 186, (t - 1000) / 300), 0];
+  })],
+  blocks: [AVISO],
+  view: [390, 844],
+  mobile: true,
+  ms: 1500,
+  top: 'ship-2'
+};
+
+// Lo que decide choosePlateSide con el casco en (x, z), en esta geometría: los 4 sitios con dy 0, como chooseSide(). `w`: el ancho de
+// la placa con el que decide la capa (antes de dibujarla por 1.ª vez, el estimado de createPlate: 52 + 2 · 6 + 2 = 66 px en móvil)
+const F2_W_ESTIMATED = LABEL.barWMobile + 2 * LABEL.padX + 2;
+function f2Choice(x: number, z: number, cur: PlatePlace, w = F2_W): string {
+  const h = PLATE_H;
+  const inIsRight = x < 390 / 2;
+  const right = [x + F2_SIDE, z - h, w, h];
+  const left = [x - F2_SIDE - w, z - h, w, h];
+  const boxes = [x - w / 2, z + F2_BELOW, w, h, ...(inIsRight ? right : left), ...(inIsRight ? left : right), x - w / 2, z - F2_BELOW - h, w, h];
+  return choosePlateSide(boxes, cur, false, inIsRight, AVISO, 390, 844, { side: 'below', right: true });
+}
+
+const shown = (f: Frame, id: string) => (f.boxes.has(id) ? `a la vista en ${fmt(f.boxes.get(id)!)}` : f.hud.has(id) ? 'oculta (is-hud)' : 'sin dibujar');
+
+describe('AC-294 (O-348): el caso (d) de §11.6 con la placa a la vista en otro sitio', () => {
+  test('(1) F2: la placa del costado que sale de la ventana queda abajo y oculta en esa misma pasada, y vuelve a ≥ 16 px', () => {
+    const r = run(F2);
+    const i = r.frames.findIndex((f) => f.place.get('ship-2') === 'below');
+    // La premisa: hasta ese frame, a la vista en el costado izquierdo; el cambio es de una pasada, con el casco en (97, 179), y es el
+    // caso (d)
+    expect(i).toBeGreaterThan(10);
+    expect(r.frames.slice(0, i).filter((f) => f.place.get('ship-2') !== 'side-out (izquierda)' || !f.boxes.has('ship-2')).map((f) => `${Math.round(f.t)} ms: ${shown(f, 'ship-2')}`)).toEqual([]);
+    expect(r.frames[i].pass).toBe(true);
+    const [x, z] = F2.ships[0].at(T0 + r.frames[i].t);
+    expect([x, z]).toEqual([97, 179]);
+    expect(f2Choice(x, z, { side: 'side-out', right: false })).toBe('hidden');
+    expect(z + F2_BELOW - AVISO_BOTTOM).toBeCloseTo(12.4, 6);
+    // AC-294: en esa misma pasada, abajo y oculta. Sin el arreglo se queda a la vista en abajo, en [63, 204, 68, 35] (con el ancho real
+    // de la placa, 68,4), a 12 px del aviso
+    expect(`${Math.round(r.frames[i].t)} ms: ${shown(r.frames[i], 'ship-2')}`).toBe(`${Math.round(r.frames[i].t)} ms: oculta (is-hud)`);
+    // Sigue abajo y oculta hasta que abajo, dibujada, queda a ≥ 16 px del aviso (§11.4), y entonces vuelve a verse en abajo
+    const back = r.frames.findIndex((f, k) => k > i && f.boxes.has('ship-2'));
+    expect(back).toBeGreaterThan(i);
+    expect(r.frames.slice(i, back).filter((f) => !f.hud.has('ship-2') || f.place.get('ship-2') !== 'below').map((f) => `${Math.round(f.t)} ms: ${shown(f, 'ship-2')}`)).toEqual([]);
+    expect(r.frames[back].place.get('ship-2')).toBe('below');
+    expect(r.frames[back].boxes.get('ship-2')![1] - AVISO_BOTTOM).toBeGreaterThanOrEqual(16);
+    const zBefore = F2.ships[0].at(T0 + r.frames[back - 1].t)[1];
+    expect(Math.round(zBefore + F2_BELOW) - AVISO_BOTTOM).toBeLessThan(16);
+  });
+
+  // Desde arriba: el casco centrado en 390×844, con los costados a 130 px (fuera de la ventana por los 2 lados) y una barra que empieza en
+  // y 130,4. Con el casco en y 70, abajo se monta en la barra y la placa entra arriba; al subir hasta y 58, arriba sale por el borde de
+  // la ventana (que position() no mira: solo los bloques) y abajo queda a 9,6-12 px de la barra: el caso (d) con la placa a la vista
+  test('(3) desde arriba: la placa que sale por el borde de la ventana queda abajo y oculta en esa misma pasada', () => {
+    const bar: Box = [0, 130.4, 390, 40];
+    const at: Spec['at'] = (now) => {
+      const t = now - T0;
+      return [195, t < 1000 ? lerp(70, 58, t / 400) : lerp(58, 50, (t - 1000) / 300), 0];
+    };
+    const scene: Scene = { ships: [{ ...devShip('ship-a', 0, 0, 0, 0, F2_BELOW, 130), at, w: F2_W }], blocks: [bar], view: [390, 844], mobile: true, ms: 1500, top: 'ship-a' };
+    const r = run(scene);
+    const i = r.frames.findIndex((f) => f.place.get('ship-a') === 'below');
+    // La premisa: hasta ese frame, a la vista arriba; el cambio, en una pasada, con arriba fuera de la ventana y abajo a 8-16 px
+    expect(i).toBeGreaterThan(10);
+    expect(r.frames.slice(0, i).filter((f) => f.place.get('ship-a') !== 'above' || !f.boxes.has('ship-a')).map((f) => `${Math.round(f.t)} ms: ${shown(f, 'ship-a')}`)).toEqual([]);
+    expect(r.frames[i].pass).toBe(true);
+    const z = at(T0 + r.frames[i].t)[1];
+    expect(z - F2_BELOW - PLATE_H).toBeLessThan(0);
+    expect(bar[1] - (z + F2_BELOW + PLATE_H)).toBeGreaterThanOrEqual(8);
+    expect(bar[1] - (z + F2_BELOW + PLATE_H)).toBeLessThan(16);
+    // AC-294: abajo y oculta en esa misma pasada; vuelve a verse en abajo cuando queda a ≥ 16 px de la barra
+    expect(`${Math.round(r.frames[i].t)} ms: ${shown(r.frames[i], 'ship-a')}`).toBe(`${Math.round(r.frames[i].t)} ms: oculta (is-hud)`);
+    const back = r.frames.findIndex((f, k) => k > i && f.boxes.has('ship-a'));
+    expect(back).toBeGreaterThan(i);
+    expect(r.frames.slice(i, back).filter((f) => !f.hud.has('ship-a') || f.place.get('ship-a') !== 'below').map((f) => `${Math.round(f.t)} ms: ${shown(f, 'ship-a')}`)).toEqual([]);
+    const box = r.frames[back].boxes.get('ship-a')!;
+    expect(r.frames[back].place.get('ship-a')).toBe('below');
+    expect(bar[1] - (box[1] + box[3])).toBeGreaterThanOrEqual(16);
+  });
+
+  // La variante estrecha (LEEME §7): desde abajo, (d) ya implica abajo a < 8 px, y position() la oculta. Con la caja de la capa a
+  // 7,5-7,9 px, el redondeo la dibuja a 8,0 y se queda a la vista, como hoy (el ±1 px del arnés y de AD-32). El casco, en x 95: así el
+  // costado izquierdo no cabe en la ventana ni con el ancho estimado de la 1.ª pasada, y la placa no sale nunca de abajo
+  test.each([7.5, 7.7, 7.9])('(2) desde abajo no cambia nada: con su caja a %s px del aviso en la capa, sigue a la vista en abajo, a 8 px', (g) => {
+    const z = AVISO_BOTTOM + g - F2_BELOW;
+    const scene: Scene = { ships: [f2Ship(() => [95, z, 0])], blocks: [AVISO], view: [390, 844], mobile: true, ms: 600, top: 'ship-2' };
+    // La premisa: en cada pasada, el caso (d) desde abajo, con el ancho medido y con el estimado
+    expect([f2Choice(95, z, { side: 'below', right: true }), f2Choice(95, z, { side: 'below', right: true }, F2_W_ESTIMATED)]).toEqual(['hidden', 'hidden']);
+    const r = run(scene);
+    expect(r.frames.filter((f) => f.pass).length).toBeGreaterThan(4);
+    expect(r.frames.filter((f) => f.place.get('ship-2') !== 'below' || !f.boxes.has('ship-2')).map((f) => `${Math.round(f.t)} ms: ${f.place.get('ship-2')}, ${shown(f, 'ship-2')}`)).toEqual([]);
+    expect(new Set(r.frames.map((f) => f.boxes.get('ship-2')![1] - AVISO_BOTTOM))).toEqual(new Set([8]));
   });
 });
