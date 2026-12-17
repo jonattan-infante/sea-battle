@@ -9253,3 +9253,225 @@ Las 2 viñetas de (c) de la letra de AC-76 (`:8397-8398`) quedan así:
 | **O-348** | Causa verificada (QA-152): la regla 2 es de la capa (`overlays.ts:703`), y (b1) y la regla 3, del arnés. AC-294 y AC-295 | **P2 de proceso** (P3 en el juego) | **1.4.2,** en el PR de las placas (§2 y §3). No frena el cierre: si la parte de `src/` no está aceptada cuando el cierre pueda empezar, pasa a la 1.5. La firma en C2 vale mientras siga abierto, y se estrecha con AC-294 (§2) |
 | **O-349** | Un tramo de 167 ms fuera de la caja en la CI, sin solape; (iii) supone 60 fps (QA149-1) | P3 | **1.4.2,** en el PR de las placas: el contador y las pasadas por tramo (§3). Se cierra con `:8802` cuando salga un tramo de > 120 ms. Mientras tanto, vale la regla de `:8796` |
 | **O-350** | (7) de AC-76 (a) no da sus cifras al log (QA149-2) | P3 | **1.4.2,** en el PR de las placas (`:8807`) |
+
+## O-343 con las 2 tandas; el #194 (las 4 caídas del job de 32, QA154-1 a QA154-3, el límite de 1 000 ms, QA155-1 y la fusión), y O-349
+*Lo decide producto el 2026-12-17, hacia las 23:40Z, a pregunta del lead, sin correr nada. Se basa en `docs/game/qa/QA-REPORT-2026-12-17-155.md` (la tanda del #193), `QA-REPORT-2026-12-17-154.md` (el #194, pasos 1 y 2) y `QA-REPORT-2026-12-15-149.md` (§2, §3 y §9), en esta rama (`e948403`), y en ART-DIRECTION `:1149` y `:1153`. Producto rehace a mano, con la hipergeométrica, las 4 p de Fisher de QA-155 §3 y la de (b2) de QA-154 §5.1, y coinciden: 0,222; 0,070; 0,050; 0,124 y 0,31. Son datos de QA que producto no ha comprobado: la atribución de (b2) por origen (QA-154 §5.1), la definición de la variante (`variante.py`) y la caja completa de QA154-2. **Da por cumplida la condición 3 del cierre de O-333 (`:9073`); deja sin efecto la cota de 24 h (`:8211-8212`, `:9074`) y la reversión de `:8789`; resuelve las 4 caídas que `:9199-9200` devolvía a producto, y cambia el límite de 1 000 ms de AC-295 (`:9178`) con O-353.** Lo demás no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **O-343 se acepta con las 2 tandas, sin otra repetición** (§1). Se apoya en 3 cosas:
+  - (a) de AC-76, APROBADO con sus 5 mutantes;
+  - la parte del candidato, fijada antes de medir, que se cumple en las 2 tandas: 0 frames solapados en 10 de 10 corridas de 1440×900;
+  - un control que sí ve el defecto, aunque con menos frecuencia de la supuesta.
+  - El encuentro (p = 0,05) es coherente, pero no decide. **O-347 se acepta con él.**
+- **La condición 3 del cierre de O-333 queda cumplida desde ahora.** El cierre solo espera a la bisección y a R (§1.2).
+- **Las 4 caídas del job de 32 no frenan el #194:** ninguna sale del PR (§2.1).
+- **QA154-1 abre O-352, P2 de proceso,** con una firma en C2 desde ya. El arreglo de la partida va a la 1.5 (§2.2).
+- **QA154-2, QA154-3 y el límite de 1 000 ms abren O-353, P3:** 1 PR solo de `e2e/`, que puede ir después del cierre y antes de H1. El límite pasa a 2 000 ms. Hasta que entre, 2 firmas más en C2 (§2.3).
+- **QA155-1 no añade ningún caso de escritorio a AC-294:** el arreglo no depende del tamaño. Se cierra con el #194 fusionado (§2.4).
+- **El #194 se fusiona sin volver a producto si el paso 3 sale APROBADO,** con la cabeza y la base comprobadas (§2.5).
+- **O-349 sigue abierto con `:8796`, y no frena nada** (§3).
+- **Nada de esta sección gasta ventanas de reposo de O-333** (§4).
+
+### 1. O-343: se acepta con las 2 tandas
+**La letra lo deja a producto.** Si la tanda «no vale», vuelve a producto con las 2 tandas, sin otra repetición, y el #193 se queda en la rama (`:8709`, `:8788`). QA-155 lo aplica así (`QA-REPORT-2026-12-17-155.md:3-5`).
+
+| | **(A) Aceptar con las 2 tandas (la elegida)** | (B) No aceptar: revertir el #193 | (C) Una 3.ª tanda, con el encuentro como ocasión |
+|---|---|---|---|
+| La letra | Es la decisión que prevé `:8788` | También cabe en `:8788` | Choca con «no hay otra repetición» (`:8709`) |
+| Máquina | 0 | La CI de la reversión. Además, el #194 parte de `de2c9ea`, con el #193 dentro: habría que rebasarlo y repetir su QA | Unas 35 corridas, unas 3,5 h de Playwright en el turno de `cola.sh` que usan la QA de R y la del #194. 0 ventanas. HIPÓTESIS calculada: el encuentro sale en 6 de 21 corridas, QA-155 hizo 14 en 83 min, y 5 con encuentro por brazo piden unas 17 por brazo. Con 3 por brazo, el mejor resultado posible da p = 0,05, que no baja de 0,05 |
+| El jugador | D151 en la 1.4.2 | El solape de O-343 sigue, como en prod desde la 1.4.0 (`:8214`) | D151, más tarde |
+| Riesgo | Que la guarda actúe en el juego peor que en el unitario. Abajo, su cifra | Quitar un arreglo que no ha dado ningún rojo | Ninguno nuevo; solo el coste |
+
+**Por qué (A).** Son 3 apoyos, y ninguno usa el encuentro:
+1. **La prueba fuerte es (a), y está APROBADA.** `plate-drift.test.ts` corre el código del juego frame a frame con los 3 casos de `dev-hud` y E3 a E6: 21 de 21 en verde, y los 5 mutantes caen por aserción. M1, sin la llamada a la guarda, cae en 9 de 13 tests (`QA-REPORT-2026-12-15-149.md:65-67`). La lámina D151 cuadra con números (`:86`).
+   - Es el reparto que ya se usa: «el unitario es lo que da la causa por cerrada, y las 5 corridas lo que confirma el arreglo en la partida» (`:7675`). AC-294 lo hace igual (`:9196`).
+2. **La parte del candidato, fijada antes de medir, se cumple en las 2 tandas.**
+   - **0 frames solapados en las 10 corridas de 1440×900** (C1 a C4 y C01 a C06), con ocasión o sin ella. Lo mismo en M390, en M844 y en los 3 tamaños de la CI (`QA-REPORT-2026-12-15-149.md:71` y `:179-180`; `QA-REPORT-2026-12-17-155.md:46-59`).
+   - **La guarda actúa en 4 de las 5 corridas con ocasión** de la 2.ª tanda (`QA-REPORT-2026-12-17-155.md:14`). Que corre y actúa en el juego se lee en el log; no se deduce.
+3. **El e2e ve el defecto.** El control solapa en 3 corridas (K2, K06 y K08), con hasta 198 px². En las 3, el área está también en las cajas de la capa: es la deriva de O-343 (`QA-REPORT-2026-12-17-155.md:67-70`; `QA-REPORT-2026-12-15-149.md:103`).
+   - H-09 pide que el e2e demuestre que ve el defecto (`:6909`), y lo ve.
+   - Lo que falla es la frecuencia: con ocasión, el control solapa en 3 de 6, frente al p ≥ 0,8 que suponía la letra (`:8170`). Es la potencia de la prueba, no un defecto del juego, como dice QA (`QA-REPORT-2026-12-17-155.md:15`).
+
+**El riesgo que se acepta, con su cifra.** «Con las 2 tandas» (`:8709`) y con la ocasión fijada antes de medir (`:8705`), el candidato da 0 de 7 y el control, 3 de 6: **Fisher unilateral p = 0,070.** El e2e por sí solo no baja de 0,05, y por eso no es la única base.
+- **Si la guarda no actuara en el juego,** el jugador vería lo mismo que hoy en prod. No sería una regresión.
+- **Lo que D151 podría romper ya está APROBADO sobre `ad8e38e`:** AD-32, `test:perf` y AC-290 (c) en 1440×900 (`QA-REPORT-2026-12-15-149.md:77-80`, §9 y §11).
+- **El coste por frame de la guarda** lo mide el cierre de O-333, que lleva D151 dentro (`:9069`).
+
+**El encuentro (QA-155 §3) no decide.** 0 de 3 frente a 3 de 3 da p = 0,05, con una regla elegida después de ver los datos (`QA-REPORT-2026-12-17-155.md:95`). Es coherente con los 3 apoyos, pero no está entre ellos (`:8857`).
+
+**C06 no cuenta contra AC-76 (c)** (el criterio 13 de QA-149). Su caída es el caso (d) de O-348, en escritorio (QA155-1):
+- la causa está verificada en la capa: `chooseSide` descarta el `'hidden'` (`:9137`);
+- sale sin los PR de la 1.4.2 (`:8747`);
+- y el #194 la arregla (`QA-REPORT-2026-12-17-155.md:118`).
+
+**No cambia ninguna letra.** La tanda sigue «no vale» en QA-155, y N y k no se tocan. Decide producto, por la vía de `:8788`.
+
+#### 1.1 Lo que escribe QA, sin correr nada
+- **En QA-149, al comitearlo:**
+  - el criterio 4 pasa a APROBADO por esta decisión, con las cifras de QA-149 §3 y QA-155 §2;
+  - el 5 sigue en FALLA, como dato de la potencia;
+  - el 21 (AC-292 (b)) pasa a APROBADO: AC-76 por esta decisión, y AD-32 y `test:perf` sobre `ad8e38e` (QA-149 §9 y §11).
+  - Si alguna cifra no es la de QA-155 §2, vuelve a producto.
+- **O-343 y O-347 quedan hechos.** En C6 (1) van con QA-149, QA-155 y esta sección (`:8016`).
+- **Las copias `sea-battle-qa149-cand` y `-ctl` se pueden borrar:** no queda ninguna corrida de la tanda. `qa-artifacts/qa149/tanda-b/` se queda como evidencia.
+
+#### 1.2 La condición 3 del cierre de O-333: cumplida
+**Se cumple desde esta decisión.** El cierre empieza cuando se cumplan las 2 que quedan (`:9071-9072`):
+1. la bisección ha acabado;
+2. R está aceptado por QA, o ha salido.
+- **Dejan de valer:** la cota de 24 h (`:8211-8212` y `:9074`) y la reversión del #193 de `:8789`.
+- **B del cierre lleva D151,** como prevé `:9069`. D147 y D151 no se quitan (`:9094`).
+- **La frase de O-343 en los textos públicos** se fija con la de O-333, antes de H1 (`:8022`). Eso no cambia.
+
+#### 1.3 Para la próxima tanda de AC-76 (b), sin id
+- **La ocasión de `:8705` no mide el encuentro:** 7 de las 13 corridas con ocasión no lo tienen (`QA-REPORT-2026-12-17-155.md:93`).
+- **Fijado ahora, antes de medir:** la próxima tanda de AC-76 (b) cuenta como ocasión el encuentro, es decir, ship-5 y ship-6 en `visible` en la misma lectura, contado por el juez desde `lecturas.json` (`:96`). No se aplica a estas 2 tandas.
+- **Lo mejor es una partida sin variantes.** Es el arreglo de O-352 en la 1.5 (§2.2), que sirve a las 2 cosas.
+
+### 2. El #194
+
+#### 2.1 Las 4 caídas del job de 32: ninguna sale del PR, y no frenan la fusión
+`:9199-9200` las devolvía a producto para descartar que el PR trajera otro mecanismo. QA lo descarta con su suceso (`QA-REPORT-2026-12-17-154.md:145-152`):
+
+| Caída | ¿Del PR? | Por qué | Va a |
+|---|---|---|---|
+| **3 × (b2) > 8 % en 390×844** (8,46; 12,06 y 12,33 %) | **No** | De sus 320 lecturas de (b2), 0 vienen del caso (d) de AC-294, y en las 16 ejecuciones de 390×844, 1 de 777. Todas las ejecuciones por encima de la cota, en las 5 series, son de la variante, también sin el arreglo: 2 de 24 en la base `d452961`, con Fisher p = 0,31 (`:155` y `:192-204`) | O-352 (§2.2) |
+| **1 × la regla 1 en 844×390** (ship-1 a los 104,77 s) | **No** | El arnés mide con la placa ya compacta. `geoOf` es el mismo en `de2c9ea` y en `e12fe0a`, y con la caja completa abajo no cabía (`:252`) | O-353 (§2.3) |
+
+- **Lo que pedía el job se cumple:** 0 ejecuciones con la firma de O-348, y 0 caídas por (b1) o por la regla 3 (`:139-143`).
+- **La distribución de (b2) sale más alta que en la base** (Mann-Whitney, p ≈ 0,008; `:204`).
+  - QA la atribuye a ocultaciones desde abajo y desde el principio, que el arreglo no toca. `e8e902d`, con el código de antes, da casi lo mismo (`:177-181`).
+  - La causa, la variación de la partida, es HIPÓTESIS de QA, y el reparto por origen la apoya. El diff también: el PR solo cambia el paso de un costado o de arriba a «oculta» (`:51-59`).
+- **Los 2 vaivenes «sin distancias» del job** no son caídas. Son QA154-3 (§2.3), y no frenan.
+
+#### 2.2 QA154-1 → O-352: P2 de proceso, firma en C2 y la partida en la 1.5
+**Severidad: P2 de proceso, como propone QA, por la misma razón que O-348** (`:8719`). Con 7 de 80 ejecuciones de la CI por encima de la cota, sale cerca de un 9 % por ejecución de 390×844 (HIPÓTESIS de tasa de QA, `QA-REPORT-2026-12-17-154.md:251`).
+- **En el juego no hay defecto demostrado:** (b1) da 0 en las 32 (`:141`). Siempre que cabe un sitio, la placa lo usa.
+- **Lo que se oculta es el residuo que D147 acepta.** La variante tiene el casco en y 750-790, dentro de la zona de los botones de 390×844 (y 719-807), donde el modelo deja sin sitio el 77,3 % de las posiciones (ART-DIRECTION `:1149` y `:1153`; aceptado en `:7080`). ship-1 se queda ahí unos 30 s.
+- **Es el caso «la partida se queda en el residuo» de `:7084`,** no el de «el juego deja más residuo que el modelo». Por eso no pasa por `game-ux`: no pone en duda el diseño.
+
+| | Subir la cota | Arreglar la partida | **Una firma en C2 (la elegida)** |
+|---|---|---|---|
+| Qué es | (b2) en 390×844 a un 15 % | Que la partida dirigida salga sin variantes | Leer en C2 la caída de la variante como un flaky conocido, como O-348 (`:8747`) |
+| Coste | 0 | dev, sin estimar. Cambia la partida que comparten AC-76 (b) y AC-290 (b) (`:8694`), y pide su QA | 0 |
+| En contra | Afloja la cota con las cifras delante (`:8857`), y `:7088` la fijó en estos números | No cabe en la 1.4.2 sin estimación | Tapa la variante mientras dure. El tope de 16 % limita lo que tapa |
+
+**La firma de O-352, fijada ahora.** Una ejecución de AC-290 (b) cae con ella si cumple las 4 condiciones:
+1. es de **390×844**;
+2. la única aserción que cae es **(b2), con (b2) ≤ 16 %**;
+3. **(b1) da 0** en esa ejecución;
+4. es **la variante:** una placa ajena oculta antes de los 10 s con el centro del casco en x 85-115 e y 750-790 (la de `variante.py`, `QA-REPORT-2026-12-17-154.md:190`).
+- **Las 3 caídas del job cumplen las 4** (`:149-151` y `:194`).
+- **Por qué 16 %:** es el doble de la cota. Las 6 ejecuciones por encima de la cota que los informes dan con su cifra van del 8,46 al 14,98 % (QA-154 `:251`; QA-151 `:101`). Por encima de 16 % cuenta: sería más residuo del que explica la variante.
+- **Cómo se lee en C2,** como la firma de O-348 (`:8753-8756`):
+  - un flaky con solo la firma no cuenta contra «verde a la primera»;
+  - un rojo con solo la firma en los 2 intentos: se relanza ese job 1 vez, y si vuelve a caer, vuelve a producto antes del botón;
+  - cualquier otra caída cuenta.
+- **Vale mientras O-352 siga abierto,** en C2 y en la CI de los PR de la 1.4.2. En los PR que no tocan la capa ni el arnés ya vale `:4056`.
+- **Se cierra en la 1.5, con el arreglo de la partida.**
+  - Dev propone cómo: fijar el momento de entrada frente al reloj del servidor (HIPÓTESIS de `:8687`) o una escena de `server/scenarios.ts`. Vuelve a producto con el coste antes de empezar.
+  - **La verificación mínima:** 10 corridas locales de 1440×900 con la misma lista de barcos con placa, y 32 ejecuciones de 390×844 en la CI, con `--retries=0`, con 0 por encima del 8 %. Con la tasa de hoy, 0 de 32 saldría por azar un 5 % de las veces (HIPÓTESIS calculada: 0,91³²).
+  - Sirve también a la próxima tanda de AC-76 (b) (§1.3).
+
+#### 2.3 QA154-2, QA154-3 y el límite de 1 000 ms → O-353: P3, 1 PR solo de `e2e/`
+**Son 3 huecos del arnés de AC-290 (b) y de AC-295, y ninguno es de la capa.** Van juntos porque tocan los mismos archivos (`e2e/plate-swings.ts` y `e2e/plate-sides.spec.ts`) y piden la misma QA.
+
+| Hueco | La letra, fijada ahora |
+|---|---|
+| **QA154-2:** la regla 1 se mide con la caja compacta cuando la placa cambia de sitio y se compacta en la misma pasada (`QA-REPORT-2026-12-17-154.md:252`) | La regla 1 se juzga con la caja con la que decide la capa, que es la completa (`overlays.ts:755-760`, según QA-154 `:252`). Si dev no la puede sacar de las lecturas, salta la regla 1 en las placas compactas y la manda al log, como (b3) (`:7105`). Lo elige dev, y lo justifica en el PR |
+| **QA154-3:** una «oculta» de ≥ 200 ms que la 1.ª pasada deshace queda sin juzgar, y su vaivén sale «sin distancias» (`:253`) | **Se acepta la lectura de QA:** (i) la salida del sitio de antes se juzga con las distancias del momento de ocultarse (`distAt`), como en QA142-1 (`:7678`); (ii) la «oculta» cuenta como juzgada, porque la pasada la justifica (AC-295); (iii) el vaivén se juzga con (i). AC-295 (1) no cambia: ship-13 sigue en verde |
+| **El límite de 1 000 ms:** la 1.ª pasada llegó a los 803 ms, frente a los 417 con los que se fijó (`:255-258`). El margen baja de 2,4 a 1,25 veces | **Pasa a 2 000 ms:** 2,5 veces el hueco más largo visto, como se fijó el de 1 000 (`:9181`). La capa que deja de pasar sigue cayendo: con el contador quieto 2 000 ms, (b1) cuenta. Solo tarda 1 s más en verlo |
+
+**Por qué no en el #194:** movería su cabeza, y con ella la CI, M6 y la QA, por 3 P3 que no tumban nada de lo que pide el PR.
+
+**La QA de O-353:**
+1. **Tests del juicio en `plate-swings.test.ts`, en rojo sin el cambio y en verde con él:**
+   - ship-1 del job 7, #4, a los 104,77 s: el cambio pasa de «sin justificar» a justificado;
+   - ship-13 del job 8, #1, a los 9,93 s: la salida se juzga, y el vaivén tiene `legit` distinto de `null`;
+   - una «oculta» con un costado libre y la 1.ª pasada a los 1 200 ms, que la saca: «cuenta» con 1 000 ms, y «sin pasada» con 2 000.
+2. **Siguen cayendo J1 y J2** (`QA-REPORT-2026-12-17-154.md:113-114`), con J2 a 2 000 ms.
+3. **M6 en vivo en 390×844,** si cambia alguna de las 4 piezas (`:8075`). Casi seguro, porque toca `toChange` o `alarm()`.
+4. **La CI en verde a la primera.** Sin job de 32: el juicio es determinista, y el PR no toca `src/`.
+- **Coste:** el de dev, sin estimar; unos 5 min de Playwright local para M6, y 0 ventanas.
+- **Cuándo:** 1.4.2 si llega antes de H1, sin frenar. Puede ir después del cierre, porque solo cambia pruebas (C3 (8), `:8013`). Si no llega, 1.5.
+
+**Hasta que entre, 2 firmas más en C2,** que se leen como la de O-352 (§2.2):
+- **La de QA154-2:** todas las entradas de las aserciones que caen son cambios sin justificar por la regla 1; la placa tiene `compact: true` en la lectura de después del cambio; y, con la caja de la última lectura sin compactar de esa placa, el sitio que dejó queda a < 8 px de un bloque o fuera de la pantalla.
+- **La del límite:** la única aserción que cae es (b1); todas las lecturas que cuentan se juzgan por los 1 000 ms, sin pasada; y el log da que la 1.ª pasada llegó después y el contador se movió. Si el contador no se movió, la capa no pasaba, y es un rojo de verdad.
+
+#### 2.4 QA155-1: no se añade ningún caso de escritorio, y se cierra con el #194
+**No se añade.**
+- **El arreglo no depende del tamaño.** El cambio es `setSide(…, choice === 'hidden' && cur.side !== 'below')` en `chooseSide` (`QA-REPORT-2026-12-17-154.md:51-58`). El tamaño solo entra por las cajas, y el Jest ya se las da: F2 desde un costado y (3) desde arriba.
+- **Un Jest con los números de C06 no mataría ningún mutante más:** A1, sin el arreglo, ya cae por F2 y por (3) (`:109`).
+- **Y movería la cabeza del #194,** con su CI y su QA, sin cobertura nueva.
+- **La red es C2:** con el #194 dentro, una caída de AC-290 (b) en 1440×900 por este mecanismo es un rojo de verdad, sin firma.
+
+**QA155-1 se cierra con el #194 fusionado,** y va en C6 (1) con O-348.
+- **Si el #194 sale de la 1.4.2** (`:9160`), QA155-1 pasa a la 1.5 con O-348.
+- En ese caso, en C2, la firma de O-348 se ensancha a su caso: cualquier placa y tamaño, por la regla 2 al entrar en «abajo» desde un costado o desde arriba, con la caja a 8-16 px.
+
+#### 2.5 Las condiciones de fusión del #194
+**Producto acepta la fusión sin volver a preguntar en cuanto se cumplan las 3:**
+1. **El paso 3, APROBADO por QA sobre `e12fe0a`** (`QA-REPORT-2026-12-17-154.md:231-246`):
+   - **AD-32,** 3 de 3, con sus cotas, 0 px² y 0 commits;
+   - **`test:perf`,** con los mismos presupuestos y 0 commits de React;
+   - **M6 en vivo en 390×844,** que cae solo por la aserción de los cambios sin justificar (AC-295 (3), `:8075`).
+2. **La cabeza es `e12fe0a`:** el lead compara el SHA entero con el de QA-154 (`e12fe0af47…`). Si cambia por algo que no sea un rebase sin diff, vuelve a QA.
+3. **La base:**
+   - si ha entrado algo en `feat/release-1-4-2` después de `de2c9ea` que comparta archivo con el #194, QA lo mira con `merge-tree` antes de fusionar;
+   - si no, basta con que la fusión salga limpia (`:8777`);
+   - si lo que entró toca `e2e/plate-swings.ts` o `e2e/plate-sides.spec.ts`, el #194 se rebasa con la CI completa (`:4760`, `:8083`).
+
+**Ya cumplido:** la CI en verde a la primera, el job de 32 en lo que pide, AC-294 (1) a (3), AC-295 (1), (2) y (4), y O-350 (`QA-REPORT-2026-12-17-154.md:14-20`). Las 4 caídas, por §2.1.
+
+**Si el paso 3 cae:**
+- **AD-32 o `test:perf` en rojo:** vuelve a dev con el log, sin pasar por producto, como el #192 (`:8723`).
+- **M6 no cae, o cae por otra aserción:** el #194 no se fusiona (`:8075`), y vuelve a producto con el log de M6.
+
+**Con el #194 fusionado:**
+- **O-348 se cierra** (`:9150`), y su firma deja de valer en C2 (`:9157`).
+- **O-350 y QA155-1 se cierran.**
+- **O-349 sigue abierto** (§3).
+- **Siguen valiendo** la firma de O-352 y, hasta que entre O-353, las 2 de §2.3.
+- **El plazo no cambia** (`:9160`): la parte de `src/` tiene que estar aceptada cuando el cierre pueda empezar.
+
+### 3. O-349: sigue abierto, y no frena nada
+**Se confirma.**
+- **El dato:** 41 tramos en el job de 32, el más largo de 100 ms, y 3 en la CI del PR, el más largo de 83 ms. Ninguno de > 120 ms (`QA-REPORT-2026-12-17-154.md:128` y `:227`).
+- **Los 17 tramos «más largos» acaban en la 1.ª pasada,** que apunta a H2 (`:228`). Pero la regla de `:8802` pide un tramo de > 120 ms, y sin él no se cierra (`:9189`).
+- **No frena** el #194, el cierre de O-333 ni el PR de la versión. Mientras siga abierto, vale `:8796`.
+- **Con el #194 dentro, cada CI de AC-76 (b) da las pasadas por tramo.** O-349 se cierra con el 1.er tramo de > 120 ms de cualquier CI, C2 incluida, por `:8802` y sin corridas propias.
+- **Si en H2 no ha salido ninguno,** pasa a la 1.5 tal cual, P3.
+
+### 4. Quién hace qué
+**El orden de la máquina es el de `:9223-9239`, con 1 cambio:** la tanda ha acabado y sale del turno de `cola.sh`. **Nada de esta sección gasta ventanas de reposo.**
+
+| Quién | Qué |
+|---|---|
+| **QA de O-333** | Nada nuevo: la confirmación de `338fd9c` en su ventana, con su `REGLA.md` (`:8960-8994`). El cierre ya no espera a O-343. Empieza con la bisección acabada y R aceptado o fuera (§1.2) |
+| **QA del #194** | Acaba el paso 3 y lo escribe en QA-154 §7, con su veredicto por criterio. Si sale APROBADO, el lead fusiona con §2.5. En C2 y en la CI de la 1.4.2 aplica la firma de O-352 y las 2 de §2.3 |
+| **QA del #193** | Los criterios 4, 5 y 21 de QA-149 (§1.1), sin correr nada |
+| **dev** | Nada en el #194. Por este orden: R, en cuanto la confirmación dé ≥ 0,33 (`:9244`); O-353 (§2.3); y O-340, O-344 y O-200. O-352 se queda para la 1.5 |
+| **lead** | Comitea esta sección, fusiona el #194 con §2.5 y borra las copias de la tanda (§1.1) |
+
+| Qué | Máquina local | Runners | Ventanas |
+|---|---|---|---|
+| O-343 y O-347 | 0 | 0 | 0 |
+| El paso 3 del #194 | El que ya corre | 0 | 0 |
+| Las firmas de O-352 y de §2.3 | 0 | 0 | 0 |
+| O-353 | Unos 5 min (M6 en vivo) | La CI de su PR | 0 |
+| QA155-1 y O-349 | 0 | 0 | 0 |
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. Falta la confirmación de `338fd9c`; si se confirma, R y el cierre, con las salidas de «O-333 tras QA-153…» §1.6. **La condición 3 del cierre, cumplida** (§1.2) | P2 | **1.4.2, lo primero.** Frena el PR de la versión. El cierre espera a la bisección y a R |
+| **O-343** | **Hecho:** aceptado con las 2 tandas (§1). D151 en la rama desde `de2c9ea` | P2 | 1.4.2 |
+| **O-347** | **Hecho:** AC-292 (b), con AC-76 por §1 | P3 | 1.4.2 |
+| **O-348** | AC-294 y AC-295 en el #194: APROBADOS en QA-154, salvo AC-295 (3), que es el paso 3 | **P2 de proceso** (P3 en el juego) | **1.4.2.** Se cierra con el #194 fusionado (§2.5). Su firma en C2 vale hasta entonces |
+| **O-349** | 0 tramos de > 120 ms en 44 de la CI (QA-154 §6) | P3 | 1.4.2 si sale un tramo de > 120 ms; si no, la 1.5. No frena nada (§3) |
+| **O-350** | APROBADO en QA-154 | P3 | Se cierra con el #194 fusionado |
+| **O-352** | QA154-1: (b2) en 390×844 pasa de su cota en una variante de la partida dirigida, con el arreglo y sin él. (b1) en 0 | **P2 de proceso** (sin defecto demostrado en el juego) | **Firma en C2 desde ya** (§2.2). El arreglo de la partida, en la 1.5 |
+| **O-353** | QA154-2, QA154-3 y el límite de AC-295, de 1 000 a 2 000 ms | P3 | 1.4.2 si llega antes de H1, sin frenar; si no, la 1.5. Hasta entonces, sus 2 firmas en C2 (§2.3) |
