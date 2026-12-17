@@ -379,6 +379,7 @@ export class LabelLayer {
   private readonly onResize = () => this.readBlocks();
   private readonly onBlocksChanged = () => this.refreshBlocks();
   private lastTick = 0;
+  private passes = 0; // O-349: las pasadas de declutter() desde que se creó la capa (solo lo lee el e2e, platePasses())
   // D151 (§11.7): la guarda. Las cajas dibujadas en este frame (x, y, w, h), las de la placa que se mira, sus pasos y su compacta, y
   // los actos por tipo (QA). Arrays reutilizados: sin memoria nueva por frame
   private readonly drawn: number[] = [];
@@ -668,8 +669,9 @@ export class LabelLayer {
   }
 
   // D147: escribe el sitio solo si cambia (data-plate-side, a ≤ 10 Hz y sin React, AD-20). Un cambio con la placa a la vista
-  // la hace aparecer en el sitio nuevo con el fundido de entrada, como al volver de debajo del HUD (§11.4)
-  private setSide(plate: Plate, side: PlateSide, right: boolean, now = 0): void {
+  // la hace aparecer en el sitio nuevo con el fundido de entrada, como al volver de debajo del HUD (§11.4), o, con `hide` (el caso
+  // (d) de §11.6), la deja en el sitio nuevo oculta por el HUD, en el mismo frame y sin transición
+  private setSide(plate: Plate, side: PlateSide, right: boolean, now = 0, hide = false): void {
     const flank = side === 'side-in' || side === 'side-out';
     if (side === plate.side && (!flank || right === plate.right)) return;
     if (side !== plate.side) plate.root.dataset.plateSide = side;
@@ -678,7 +680,7 @@ export class LabelLayer {
     // data-plate-right, solo en los costados: con el lado fijo, side-in dice qué lado daba al centro al entrar, no cuál da ahora
     if (flank) plate.root.dataset.plateRight = right ? '1' : '0';
     else delete plate.root.dataset.plateRight;
-    if (now > 0 && plate.display && !plate.hud) this.setHud(plate, false, now);
+    if (now > 0 && plate.display && !plate.hud) this.setHud(plate, hide, now);
   }
 
   // D147 (§11.6, «Elegir el sitio»): las cajas de los 4 sitios con dy 0 (los costados, con el lado que da al centro en esta
@@ -700,13 +702,17 @@ export class LabelLayer {
     const cur = this.placeNow;
     cur.side = plate.side;
     cur.right = plate.right;
-    choosePlateSide(b, cur, plate.hud, inIsRight, this.blocks, viewW, viewH, this.placeNext);
-    this.setSide(plate, this.placeNext.side, this.placeNext.right, now);
+    const choice = choosePlateSide(b, cur, plate.hud, inIsRight, this.blocks, viewW, viewH, this.placeNext);
+    // AC-294 (O-348): el caso (d), «abajo y oculta», cuando la placa viene de un costado o de arriba y está a la vista (setSide solo
+    // actúa si cambia el sitio). Desde abajo, (d) ya implica abajo a < 8 px, y la oculta position() con la caja dibujada (§11.4), como
+    // hasta ahora: la variante estrecha (LEEME §7 de O-348)
+    this.setSide(plate, this.placeNext.side, this.placeNext.right, now, choice === 'hidden' && cur.side !== 'below');
     this.anchor(plate);
   }
 
   // ---- 10 Hz: declutter (§11.2) ----
   private declutter(now: number): void {
+    this.passes++;
     const { viewW, viewH } = this.host;
     const order = this.order;
     order.length = 0;
@@ -946,6 +952,12 @@ export class LabelLayer {
   // QA (AC-76 (b) y (c), D151): los actos de la guarda desde que se creó la capa, por tipo
   plateGuard(): PlateGuardCount {
     return { ...this.guardCount };
+  }
+
+  // QA (AC-295, O-349): las pasadas de declutter() desde que se creó la capa. El e2e juzga por ellas lo que pide una pasada después
+  // de ocultarse una placa ((b1) y la regla 3 de AC-290 (b)) y las cuenta en cada tramo fuera de la caja de AC-76 (b)
+  platePasses(): number {
+    return this.passes;
   }
 
   private updateReload(plate: Plate): void {
