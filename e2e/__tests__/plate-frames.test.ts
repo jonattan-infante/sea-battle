@@ -5,7 +5,7 @@ import { FrameScan, newScan, OUT_MS, OUT_PX, PlateRect, Rect, scanFrame } from '
 const box = (x: number, y: number, w = 80, h = 35): Rect => ({ x, y, w, h });
 // Una placa con su caja dibujada y la de la capa (por defecto, la misma)
 const plate = (id: string, drawn: Rect, layer: Rect = drawn): PlateRect => ({ id, ...drawn, layer });
-const frame = (scan: FrameScan, t: number, plates: PlateRect[], me: string | null = null, focus: string | null = null) => scanFrame(scan, plates, t, me, focus, OUT_PX, OUT_MS);
+const frame = (scan: FrameScan, t: number, plates: PlateRect[], me: string | null = null, focus: string | null = null, passes = 0) => scanFrame(scan, plates, t, me, focus, OUT_PX, OUT_MS, passes);
 
 describe('AC-76 (b): el juicio de cada frame', () => {
   test('2 placas sin solaparse: nada que contar', () => {
@@ -29,7 +29,7 @@ describe('AC-76 (b): el juicio de cada frame', () => {
     b(1060);
     b(1120); // 120 ms: todavía es la firma
     expect([s.o346Frames, s.overlapFrames]).toEqual([3, 0]);
-    expect(s.open.b).toMatchObject({ start: 1000, ms: 120, px: 22, o346: 3 });
+    expect(s.open.b).toMatchObject({ start: 1000, ms: 120, px: 22, o346: 3, passes: 0, end: -1 });
     b(1137); // 137 ms: ya no es O-346 tal como lo conocemos, y cuenta
     expect([s.o346Frames, s.overlapFrames]).toEqual([3, 1]);
   });
@@ -68,10 +68,25 @@ describe('AC-76 (b): el juicio de cada frame', () => {
     expect(s.dts).toEqual([100, 100, 16, 16, 16]);
   });
 
+  test('O-349: las pasadas que cruza cada tramo, mientras está fuera y hasta el frame que lo cierra', () => {
+    const s = newScan();
+    const out = plate('b', box(300, 0, 119), box(320, 0, 78));
+    // H2: fuera 150 ms sin ninguna pasada; la 1.ª, en el frame que lo cierra
+    frame(s, 0, [out], null, null, 10);
+    frame(s, 75, [out], null, null, 10);
+    frame(s, 150, [out], null, null, 10);
+    frame(s, 200, [plate('b', box(300, 0))], null, null, 11);
+    // H1: cruza 1 pasada sin volver a su caja, y lo cierra la siguiente
+    frame(s, 300, [out], null, null, 12);
+    frame(s, 420, [out], null, null, 13);
+    frame(s, 530, [plate('b', box(300, 0))], null, null, 14);
+    expect(s.runs.map((r) => [r.ms, r.passes, r.end])).toEqual([[150, 0, 1], [120, 1, 2]]);
+  });
+
   test('el texto de las 2 funciones corre solo, como en la página', () => {
     const scan = new Function(`return (${newScan.toString()})()`)() as FrameScan;
     const run = new Function(`return (${scanFrame.toString()})`)() as typeof scanFrame;
-    run(scan, [plate('a', box(0, 0)), plate('b', box(60, 0, 119), box(82, 0, 78))], 0, null, null, OUT_PX, OUT_MS);
+    run(scan, [plate('a', box(0, 0)), plate('b', box(60, 0, 119), box(82, 0, 78))], 0, null, null, OUT_PX, OUT_MS, 0);
     expect([scan.o346Frames, scan.overlapFrames]).toEqual([1, 0]);
   });
 });

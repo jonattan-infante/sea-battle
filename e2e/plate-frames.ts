@@ -11,7 +11,8 @@
 //   algún lado; (ii) las 2 cajas de la capa no se solapan (área 0); (iii) cada una de las que sobresalen lleva ≤ 120 ms seguidos fuera
 //   de su caja, desde el 1.er frame del tramo, con el tiempo de requestAnimationFrame.
 // Además, los tramos de cada placa fuera de su caja (> 1 px), se solape o no: se abren en el 1.er frame fuera y se cierran cuando la
-// placa vuelve a su caja o deja de verse.
+// placa vuelve a su caja o deja de verse. O-349 (BACKLOG, «O-333 tras QA-153…», §3): cada tramo lleva las pasadas de la capa
+// (runtime.platePasses()) que cruza mientras está fuera y hasta el frame que lo cierra, para la regla de H1 y H2.
 export interface Rect {
   x: number;
   y: number;
@@ -28,6 +29,9 @@ export interface OutRun {
   ms: number; // lo que lleva fuera, hasta el último frame visto
   px: number; // lo más que sobresalió
   o346: number; // frames con la firma de O-346 en el tramo
+  p0: number; // el contador de pasadas en el 1.er frame fuera
+  passes: number; // las pasadas que corrieron mientras estaba fuera (del 1.er frame fuera al último)
+  end: number; // las pasadas hasta el frame que lo cierra (−1 mientras está abierto)
 }
 export interface FrameScan {
   frames: number;
@@ -54,14 +58,16 @@ export function newScan(): FrameScan {
   return { frames: 0, first: 0, last: 0, ms: 0, overlapFrames: 0, overlaps: [], pairFrames: 0, pair: [], o346Frames: 0, o346: [], runs: [], runCount: 0, open: {}, dts: [] };
 }
 
-// Un frame: `now`, el tiempo de requestAnimationFrame; `me` y `focus`, la propia y la del objetivo (o null)
-export function scanFrame(scan: FrameScan, r: PlateRect[], now: number, me: string | null, focus: string | null, outPx: number, outMs: number): void {
+// Un frame: `now`, el tiempo de requestAnimationFrame; `me` y `focus`, la propia y la del objetivo (o null); `passes`, el contador de
+// pasadas de la capa
+export function scanFrame(scan: FrameScan, r: PlateRect[], now: number, me: string | null, focus: string | null, outPx: number, outMs: number, passes: number): void {
   const area = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   // Lo que sobresale la caja dibujada de la de la capa, por el lado que más
   const excess = (p: PlateRect) => Math.max(p.layer.x - p.x, p.layer.y - p.y, p.x + p.w - (p.layer.x + p.layer.w), p.y + p.h - (p.layer.y + p.layer.h));
   const fmt = (b: Rect) => [b.x, b.y, b.w, b.h].map((v) => v.toFixed(1)).join(', ');
   const close = (id: string) => {
     const run = scan.open[id];
+    run.end = passes - run.p0;
     delete scan.open[id];
     scan.runCount++;
     if (scan.runs.length < 200) scan.runs.push(run);
@@ -80,7 +86,8 @@ export function scanFrame(scan: FrameScan, r: PlateRect[], now: number, me: stri
       if (run) {
         run.ms = now - run.start;
         run.px = Math.max(run.px, e);
-      } else scan.open[p.id] = { id: p.id, start: now, ms: 0, px: e, o346: 0 };
+        run.passes = passes - run.p0;
+      } else scan.open[p.id] = { id: p.id, start: now, ms: 0, px: e, o346: 0, p0: passes, passes: 0, end: -1 };
     } else if (run) close(p.id);
   }
   for (const id of Object.keys(scan.open)) if (!r.some((p) => p.id === id)) close(id);

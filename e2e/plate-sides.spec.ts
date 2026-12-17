@@ -11,7 +11,8 @@
 // centro proyectado cumple 0 ≤ sx ≤ ancho y 0 ≤ sy ≤ alto: es «un barco que se ve» de §11.6, la premisa de (b1) y (b2).
 // (b1) 0 lecturas de una placa ajena viva, con el centro del casco dentro de la pantalla y fuera de todo bloque, oculta por el HUD
 //      cuando, en esa lectura y en la anterior, alguno de los 4 sitios cabe a ≥ 17 px (16 + 1 de redondeo) de todo bloque y dentro
-//      de la pantalla.
+//      de la pantalla. Desde AC-295, solo si la capa ha tenido ocasión de sacarla: desde que se ocultó, ≥ 1 pasada de la capa
+//      (runtime.platePasses()) o ≥ 1 000 ms; las que no, van al log como «sin pasada».
 // (b2) De las lecturas de esas mismas placas, las ocultas por el HUD, sin más condición: ≤ 3 % en 1440×900, ≤ 8 % en 390×844 y
 //      ≤ 7 % en 844×390.
 // (b3) Cada placa visible y no compacta con data-plate-side distinto de below está en la caja de ese sitio, y en los costados en
@@ -25,7 +26,8 @@
 // placa que vuelve a un estado que dejó hace < 2 s hace un vaivén. Los estados son 5: abajo, costado izquierdo, costado derecho,
 // arriba (por data-plate-side y data-plate-right) y oculta (por el HUD, is-hud durante ≥ 200 ms, el equivalente de 2 lecturas). Se
 // registran cuando cambian, con su hora, con un MutationObserver, y no en las lecturas; en el mismo callback se miden las 4 cajas, y
-// para «oculta», también 150 ms después, cuando se confirma. Un vaivén es legítimo si sus 2 cambios están justificados por §11.6;
+// para «oculta», también después de la 1.ª pasada de la capa desde que se ocultó, o a los 1 000 ms si no llega ninguna (AC-295; la
+// muestra de los 150 ms de antes queda como dato). Un vaivén es legítimo si sus 2 cambios están justificados por §11.6;
 // si no, el test cae: es un defecto de O-321. Los legítimos salen en el log, y los que no tienen distancias, también, para que QA
 // vuelva a producto.
 // Al log, como dato: (b2) sin la premisa; (b1) contado también con el casco fuera de la pantalla; las placas ocultas en una sola
@@ -44,13 +46,15 @@
 // guarda por tipo y por minuto (runtime.plateGuard()), los frames medidos con la mediana y el p95 del intervalo entre ellos (con frames
 // de ≥ 100 ms, cada frame lleva su pasada y no hay deriva que medir), los frames de cada excepción, los tramos fuera de la caja de la
 // capa (el más largo y los de > 120 ms) y su detalle en frames-ac76.json.
+// AC-295 y O-349 (BACKLOG, «O-333 tras QA-153…», §3): (b1) y la regla 3 se juzgan por las pasadas de la capa, con el límite de 1 000 ms
+// (plate-swings.ts, hadPass), y cada tramo fuera de la caja da al log las pasadas que cruza mientras está fuera y hasta cerrarse.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Browser, expect, Page, test } from '@playwright/test';
 import { closePwWelcome, enterGame, me, ships } from './helpers';
 import { sailTo } from './net';
 import { startOwnServer } from './own-server';
-import { alarm, Box, Change, describeEntry, distances, inside, minSep, overlap, Screen, SiteGeometry, sites, State } from './plate-swings';
+import { alarm, b1Verdict, Box, describeEntry, distances, HiddenSince, hiddenSample, inside, minSep, overlap, PASS_WAIT_MS, Screen, SiteGeometry, sites, StateChange, toChange, unjustified } from './plate-swings';
 import { FrameScan, newScan, OUT_MS, OUT_PX, OutRun, scanFrame } from './plate-frames';
 
 const SECONDS = Number(process.env.AC290_SECONDS ?? 110);
@@ -65,8 +69,9 @@ const SIZES = [
 ] as const;
 const SIDES = ['below', 'side-in', 'side-out', 'above'] as const;
 type Side = (typeof SIDES)[number];
-// La alarma: las distancias de «oculta» se miden cuando se confirma, 150 ms después de ocultarse (ya ha pasado al menos una pasada
-// de 10 Hz que la deja oculta); una ocultación de < 200 ms no es el estado «oculta» (plate-swings.ts)
+// La alarma: la muestra de «oculta» de los 150 ms de antes de AC-295, que suponía que ya había pasado una pasada de 10 Hz; queda como
+// dato, para el log. Ahora juzga la de después de la 1.ª pasada, o la de los 1 000 ms (plate-swings.ts, hiddenSample); una ocultación
+// de < 200 ms no es el estado «oculta»
 const HIDDEN_CONFIRM_MS = 150;
 // (c): capturas de la misma partida para QA, con una placa en un costado (hasta 2 por tamaño)
 const SHOTS = path.join('qa-artifacts', 'ac290');
@@ -86,35 +91,24 @@ interface PlateRead extends SiteGeometry {
   compact: boolean;
   side: string;
   right: string; // data-plate-right: '1', '0' o '' fuera de los costados
+  since: HiddenSince | null; // AC-295: con is-hud, cuándo se ocultó y el contador de pasadas de entonces
 }
 interface Reading extends Screen {
   t: number;
+  passes: number; // AC-295: el contador de pasadas de la capa
   plates: PlateRead[];
   visible: { id: string; box: Box }[]; // plateRects(): las placas visibles, la propia con su recarga
 }
-// Un cambio de estado de una placa, del MutationObserver: con la geometría y los bloques de ese momento, en el mismo callback, y para
-// «oculta», también los de cuando se confirma
-interface Measured {
-  geo: SiteGeometry;
-  screen: Screen;
-}
-interface StateChange {
-  t: number;
-  id: string;
-  state: State | 'fuera';
-  hull: [number, number];
-  at: Measured | null;
-  confirm?: Measured;
-}
 
 async function sampleInPage(page: Page): Promise<void> {
-  await page.evaluate(([readMs, confirmMs]) => {
+  await page.evaluate(([readMs, confirmMs, passMs]) => {
     type View = { ship: { x: number; z: number; heading: number; state: string }; model: { recipe: { L: number; B: number }; extras: { sb_pick: number[] }; sockets: { label: { y: number } } } };
     const rt = window.__SEA_BATTLE__!.runtime() as unknown as {
       views: Map<string, View>;
       myShipId(): string | null;
       projectInto(x: number, y: number, z: number, o: { sx: number; sy: number }): void;
       plateRects(): { id: string; x: number; y: number; w: number; h: number }[];
+      platePasses(): number;
     };
     const w = window as unknown as { __AC290: unknown[]; __AC290_CHANGES: unknown[] };
     w.__AC290 = [];
@@ -155,6 +149,7 @@ async function sampleInPage(page: Page): Promise<void> {
       return side === 'above' ? 'arriba' : 'abajo';
     };
     const last = new Map<string, { state: string }>();
+    const hidSince = new Map<string, { t: number; passes: number }>(); // AC-295: cuándo se ocultó cada placa oculta, con el contador
     const record = (el: HTMLElement) => {
       const id = el.dataset.shipId;
       if (!id) return;
@@ -163,13 +158,34 @@ async function sampleInPage(page: Page): Promise<void> {
       const v = rt.views.get(id);
       const hull = v ? P(v.ship.x, 0, v.ship.z) : { sx: NaN, sy: NaN };
       // Las distancias, en el momento del cambio: la geometría y los bloques de este mismo callback
-      const change: { state: string; t: number; id: string; hull: number[]; at: unknown; confirm?: unknown } = { t: performance.now(), id, state, hull: [Math.round(hull.sx), Math.round(hull.sy)], at: v && state !== 'fuera' ? measure(el, v) : null };
+      const change: { state: string; t: number; id: string; hull: number[]; passes: number; at: unknown; samples?: unknown[]; firstPassMs?: number } = {
+        t: performance.now(), id, state, hull: [Math.round(hull.sx), Math.round(hull.sy)], passes: rt.platePasses(), at: v && state !== 'fuera' ? measure(el, v) : null
+      };
       last.set(id, change);
       w.__AC290_CHANGES.push(change);
-      // «oculta»: también cuando se confirma, si sigue oculta
-      if (state === 'oculta' && v) setTimeout(() => {
-        if (last.get(id) === change && el.dataset.shipId === id) change.confirm = measure(el, v);
-      }, confirmMs);
+      if (state === 'oculta') hidSince.set(id, { t: change.t, passes: change.passes });
+      else hidSince.delete(id);
+      // «oculta» (AC-295): muestras mientras siga oculta. A los 150 ms (la confirmación de antes, como dato); en el 1.er frame en que el
+      // contador ha subido desde que se ocultó (y la hora de esa 1.ª pasada, aunque ya no esté oculta); y a los 1 000 ms si no sube
+      if (state === 'oculta' && v) {
+        const samples: unknown[] = (change.samples = []);
+        const still = () => last.get(id) === change && el.dataset.shipId === id;
+        const take = (kind: string) => samples.push({ kind, t: performance.now(), passes: rt.platePasses(), ...measure(el, v) });
+        setTimeout(() => {
+          if (still()) take('150 ms');
+        }, confirmMs);
+        const poll = () => {
+          if (rt.platePasses() > change.passes) {
+            change.firstPassMs = performance.now() - change.t;
+            if (still()) take('pasada');
+            return;
+          }
+          if (!still()) return;
+          if (performance.now() - change.t >= passMs) take('1000 ms');
+          else requestAnimationFrame(poll);
+        };
+        requestAnimationFrame(poll);
+      }
     };
     const layer = document.querySelector<HTMLElement>('[data-plate]')?.parentElement;
     if (!layer) throw new Error('sin la capa de placas');
@@ -191,13 +207,14 @@ async function sampleInPage(page: Page): Promise<void> {
           id, own: id === myId, alive: v.ship.state === 'alive',
           hud: el.classList.contains('is-hud'), compact: el.classList.contains('is-compact'),
           side: el.dataset.plateSide ?? '', right: el.dataset.plateRight ?? '',
+          since: el.classList.contains('is-hud') ? (hidSince.get(id) ?? null) : null,
           ...geoOf(el, v)
         });
       }
       const visible = rt.plateRects().map((r) => ({ id: r.id, box: [r.x, r.y, r.w, r.h] }));
-      w.__AC290.push({ t: performance.now(), W: innerWidth, H: innerHeight, blocks, plates, visible });
+      w.__AC290.push({ t: performance.now(), passes: rt.platePasses(), W: innerWidth, H: innerHeight, blocks, plates, visible });
     }, readMs);
-  }, [READ_MS, HIDDEN_CONFIRM_MS] as const);
+  }, [READ_MS, HIDDEN_CONFIRM_MS, PASS_WAIT_MS] as const);
 }
 
 // AC-76 (b): (b4) en cada frame, en la página, con el juicio de «O-343, el hueco 2…» §3 (e2e/plate-frames.ts, con su test de Jest). Un
@@ -210,7 +227,7 @@ async function framesInPage(page: Page): Promise<void> {
     window.__AC76 = scan;
     const rt = window.__SEA_BATTLE__.runtime();
     const tick = (now) => {
-      scanFrame(scan, rt.plateRects(), now, rt.myShipId(), rt.focusId(), ${OUT_PX}, ${OUT_MS});
+      scanFrame(scan, rt.plateRects(), now, rt.myShipId(), rt.focusId(), ${OUT_PX}, ${OUT_MS}, rt.platePasses());
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -228,7 +245,6 @@ const plateGuard = (page: Page) => page.evaluate(() => (window.__SEA_BATTLE__!.r
 // ---- Las premisas y (b1) a (b4), con los sitios de plate-swings.ts (ART-DIRECTION §11.6, «La regla») ----
 const hullFree = (p: PlateRead, blocks: Box[]) => blocks.every((b) => !(p.hull[0] >= b[0] && p.hull[0] <= b[0] + b[2] && p.hull[1] >= b[1] && p.hull[1] <= b[1] + b[3]));
 const hullOnScreen = (p: PlateRead, r: Reading) => p.hull[0] >= 0 && p.hull[0] <= r.W && p.hull[1] >= 0 && p.hull[1] <= r.H;
-const anyFits = (p: PlateRead, r: Reading, margin: number) => Object.values(sites(p)).some((b) => minSep(b, r.blocks) >= margin && inside(b, r.W, r.H));
 const at = (r: Reading) => `${(r.t / 1000).toFixed(1)} s`;
 
 interface Verdict {
@@ -239,6 +255,8 @@ interface Verdict {
   hiddenAll: number;
   b1: string[];
   b1All: number; // al log: (b1) contado también con el casco fuera de la pantalla
+  b1NoPass: string[]; // AC-295, al log: lecturas que serían (b1) sin que la capa haya tenido su pasada (ni 1 000 ms) desde que se ocultó
+  b1NoPassCount: number;
   hiddenOnce: number;
   hiddenDetail: string[];
   b3: string[];
@@ -251,7 +269,7 @@ interface Verdict {
 }
 
 function judge(readings: Reading[]): Verdict {
-  const v: Verdict = { readings: readings.length, counted: 0, hidden: 0, countedAll: 0, hiddenAll: 0, b1: [], b1All: 0, hiddenOnce: 0, hiddenDetail: [], b3: [], b3Checked: 0, b3Entries: 0, b4: [], b4Overlaps: [], b4OverlapCount: 0, sides: {} };
+  const v: Verdict = { readings: readings.length, counted: 0, hidden: 0, countedAll: 0, hiddenAll: 0, b1: [], b1All: 0, b1NoPass: [], b1NoPassCount: 0, hiddenOnce: 0, hiddenDetail: [], b3: [], b3Checked: 0, b3Entries: 0, b4: [], b4Overlaps: [], b4OverlapCount: 0, sides: {} };
   readings.forEach((r, i) => {
     const before = i > 0 ? readings[i - 1] : null;
     const prev = new Map((before?.plates ?? []).map((p) => [p.id, p]));
@@ -267,12 +285,17 @@ function judge(readings: Reading[]): Verdict {
         v.hiddenAll++;
         const s = sites(p);
         const detail = `${p.id} a ${at(r)}: casco (${p.hull.map(Math.round).join(', ')})${seen ? '' : ' fuera de la pantalla'}, placa ${p.body[2].toFixed(0)} × ${p.body[3].toFixed(0)}, ${(Object.keys(s) as (keyof typeof s)[]).map((k) => `${k} ${minSep(s[k], r.blocks).toFixed(0)} px${inside(s[k], r.W, r.H) ? '' : ' (fuera)'}`).join(' · ')}`;
-        const withRoom = anyFits(p, r, 17) && anyFits(q!, before!, 17);
-        if (withRoom) v.b1All++;
+        // AC-295: oculta teniendo sitio en esta lectura y en la anterior, y con la pasada de la capa desde que se ocultó (o 1 000 ms)
+        const b1 = b1Verdict(p, r, q, before);
+        if (b1 === 'cuenta') v.b1All++;
         if (!seen) continue;
         v.hidden++;
         if (v.hiddenDetail.length < 12) v.hiddenDetail.push(detail);
-        if (withRoom && v.b1.length < 20) v.b1.push(detail); // (b1): oculta teniendo sitio, en esta lectura y en la anterior
+        if (b1 === 'cuenta' && v.b1.length < 20) v.b1.push(detail); // (b1)
+        if (b1 === 'sin pasada') {
+          v.b1NoPassCount++;
+          if (v.b1NoPass.length < 20) v.b1NoPass.push(`${detail} · oculta hace ${(r.t - p.since!.t).toFixed(0)} ms, sin ninguna pasada`);
+        }
         continue;
       }
       if (p.hud) continue;
@@ -316,13 +339,6 @@ function judge(readings: Reading[]): Verdict {
   });
   return v;
 }
-
-// La alarma (plate-swings.ts): cada cambio, con las distancias de las 4 cajas en su momento, y para «oculta», en el de su confirmación
-const toChange = (c: StateChange): Change => {
-  const m = c.state === 'oculta' ? c.confirm : c.at;
-  const at = c.state === 'oculta' && c.at ? distances(c.at.geo, c.at.screen) : null; // QA142-1: las del momento en que se oculta
-  return { t: c.t, id: c.id, state: c.state, hull: c.hull, dist: m ? distances(m.geo, m.screen) : null, distAt: at };
-};
 
 // (c) Una placa ajena visible, completa (sin is-compact ni el fundido de entrada) y en un costado: su caja, el centro del casco,
 // el borde de abajo frente al casco y la separación al HUD, para la captura. Con `only`, solo esa placa (la relectura de O-342)
@@ -447,18 +463,32 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
       const tag = `AC-290 (b) ${size.name}`;
       console.log(
         `${tag}: ${SECONDS} s, ${v.readings} lecturas · (b2) ${v.hidden} de ${v.counted} (${pct.toFixed(2)} %, cota ${size.b2} %) · sin la premisa ${v.hiddenAll} de ${v.countedAll} (${pctAll.toFixed(2)} %) · ` +
-          `ocultas en una sola lectura ${v.hiddenOnce} · (b1) ${v.b1.length}, con el casco fuera de la pantalla ${v.b1All} · (b3) ${v.b3.length} de ${v.b3Checked} (${v.b3Entries} entradas en un costado) · (b4) a < 7 px ${v.b4.length} · solapes en las lecturas (dato) ${v.b4OverlapCount} · ` +
+          `ocultas en una sola lectura ${v.hiddenOnce} · (b1) ${v.b1.length}, con el casco fuera de la pantalla ${v.b1All}, sin pasada (no cuentan, AC-295) ${v.b1NoPassCount} · (b3) ${v.b3.length} de ${v.b3Checked} (${v.b3Entries} entradas en un costado) · (b4) a < 7 px ${v.b4.length} · solapes en las lecturas (dato) ${v.b4OverlapCount} · ` +
           `sitios ${JSON.stringify(v.sides)} · ${a.changes} cambios de estado (sin ${a.shortHides} ocultaciones de < 200 ms), máx. ${a.maxIn10s.n} en 10 s (${a.maxIn10s.id || '—'}) · ` +
           `vaivenes ${a.swings.length}: ${a.swings.length - bad.length - unjudged.length} legítimos, ${bad.length} no legítimos y ${unjudged.length} sin distancias · cambios sin justificar ${a.unjustified.length} · ` +
           `(ii) estados visibles ${a.visible.n}, de < 0,5 s ${a.visible.short}`
       );
       // Cada cambio de estado, con su hora, el casco y las distancias de las 4 cajas en su momento
       for (const [id, list] of a.timelines) if (list.length > 1) for (const e of list) console.log(`${tag} · ${id} · ${describeEntry(e)}`);
-      for (const line of [...v.hiddenDetail.map((l) => `oculta ${l}`), ...v.b1.map((l) => `b1 ${l}`), ...v.b3.map((l) => `b3 ${l}`), ...v.b4.map((l) => `b4 ${l}`), ...v.b4Overlaps.map((l) => `b4, solape en la lectura (dato; lo juzga AC-76 (b) en cada frame) ${l}`), ...a.visible.shortList.map((l) => `(ii) visible < 0,5 s: ${l}`)]) console.log(`${tag} · ${line}`);
+      for (const line of [...v.hiddenDetail.map((l) => `oculta ${l}`), ...v.b1.map((l) => `b1 ${l}`), ...v.b1NoPass.map((l) => `b1 sin pasada (no cuenta, AC-295) ${l}`), ...v.b3.map((l) => `b3 ${l}`), ...v.b4.map((l) => `b4 ${l}`), ...v.b4Overlaps.map((l) => `b4, solape en la lectura (dato; lo juzga AC-76 (b) en cada frame) ${l}`), ...a.visible.shortList.map((l) => `(ii) visible < 0,5 s: ${l}`)]) console.log(`${tag} · ${line}`);
       // La alarma: un vaivén legítimo es un dato para QA; uno no legítimo es un defecto de O-321; uno sin distancias vuelve a producto
       for (const x of a.swings) {
         const kind = x.legit ? 'legítimo' : x.legit === false ? 'NO LEGÍTIMO (defecto de O-321)' : 'SIN DISTANCIAS (vuelve a producto con el log)';
         console.log(`${tag} · VAIVÉN ${kind}: ${x.id} vuelve a ${x.state} a ${(x.t / 1000).toFixed(2)} s, ${(x.gapMs / 1000).toFixed(2)} s después de dejarlo · sale: ${describeEntry(x.leave)} · vuelve: ${describeEntry(x.back)}`);
+      }
+      // AC-295: las ocultaciones de ≥ 200 ms, con qué muestra se juzgan y cuándo llegó la 1.ª pasada de la capa. Al detalle, las que el
+      // juicio de antes (la muestra de los 150 ms) habría dado por no justificadas y las que se juzgan a los 1 000 ms: dicen si los
+      // sucesos de la regla 3 son el caso de ship-13 (QA-152 §2)
+      const hides = changes.filter((c, k) => c.state === 'oculta' && !changes.slice(k + 1).some((x) => x.id === c.id && x.t - c.t < 200));
+      const byKind = (k: string | undefined) => hides.filter((c) => hiddenSample(c)?.kind === k).length;
+      const msBad = (c: StateChange) => {
+        const s150 = c.samples?.find((x) => x.kind === '150 ms');
+        return s150 ? unjustified('abajo', 'oculta', distances(s150.geo, s150.screen)) : null;
+      };
+      console.log(`${tag} · AC-295, ocultaciones de ≥ 200 ms ${hides.length}: se juzgan tras la pasada ${byKind('pasada')}, a los 1 000 ms ${byKind('1000 ms')} y sin juzgar (la 1.ª pasada la sacó, o dejó de dibujarse) ${byKind(undefined)} · con el juicio en ms habrían sido no justificadas ${hides.filter(msBad).length}`);
+      for (const c of hides.filter((x) => msBad(x) || hiddenSample(x)?.kind === '1000 ms').slice(0, 30)) {
+        const next = changes.find((x) => x.id === c.id && x.t > c.t);
+        console.log(`${tag} · oculta (AC-295): ${c.id} a ${(c.t / 1000).toFixed(2)} s, ${next ? `${((next.t - c.t) / 1000).toFixed(2)} s, hasta ${next.state}` : 'hasta el final'} · 1.ª pasada ${c.firstPassMs === undefined ? '—' : `a ${c.firstPassMs.toFixed(0)} ms`} · se juzga con ${hiddenSample(c)?.kind ?? 'ninguna muestra (no se juzga)'}${msBad(c) ? ` · con el juicio en ms (150 ms) habría sido NO JUSTIFICADA: ${msBad(c)}` : ''}`);
       }
       // O-342 (QA141-1): cada cambio sin justificar, forme o no un vaivén, con sus distancias; es un defecto de O-321
       for (const u of a.unjustified) console.log(`${tag} · CAMBIO SIN JUSTIFICAR (defecto de O-321): ${u.id} · ${describeEntry(u.entry)}`);
@@ -468,7 +498,8 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
       // Los tramos fuera de la caja de la capa, cerrados y abiertos: el más largo, los de > 120 ms y los que tuvieron la firma de O-346
       const runs = [...scan.runs, ...Object.values(scan.open)];
       const longest = runs.reduce<OutRun | null>((m, x) => (!m || x.ms > m.ms ? x : m), null);
-      const descRun = (x: OutRun) => `${x.id} desde ${(x.start / 1000).toFixed(2)} s, ${x.ms.toFixed(0)} ms, hasta ${x.px.toFixed(1)} px fuera, ${x.o346} frames con la firma`;
+      // O-349: las pasadas que cruza el tramo mientras está fuera, y las que hay hasta el frame que lo cierra
+      const descRun = (x: OutRun) => `${x.id} desde ${(x.start / 1000).toFixed(2)} s, ${x.ms.toFixed(0)} ms, hasta ${x.px.toFixed(1)} px fuera, ${x.o346} frames con la firma, ${x.passes} pasadas fuera y ${x.end < 0 ? 'sin cerrar' : `${x.end} hasta cerrarse`}`;
       console.log(
         `AC-76 (b) ${size.name}: ${scan.frames} frames medidos en ${(scan.ms / 1000).toFixed(0)} s, intervalo mediana ${quantile(scan.dts, 0.5).toFixed(1)} ms y p95 ${quantile(scan.dts, 0.95).toFixed(1)} ms · ` +
           `frames solapados (cuentan) ${scan.overlapFrames} · con la propia y el objetivo montadas (O-345) ${scan.pairFrames} · con la firma de O-346 ${scan.o346Frames} · ` +
