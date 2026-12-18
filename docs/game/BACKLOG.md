@@ -9626,3 +9626,165 @@ El «~10 min por corrida» de `scripts/mutants/ac287-validity.mjs:3` es una esti
 |---|---|---|---|
 | **O-200** | **Hecho:** QA-157 (`bf9f240`), con la órbita de §2 | P3 | Se cierra con el #196 fusionado en `feat/release-1-4-2` (§5) |
 | **O-354** | QA157-1: las parejas de AC-287 (a) del pirata, del mercante y del Capitán se juegan junto a I4. La Goleta N1 con ligera contra el pirata llega al tope en 11 de 1 000 (dato, sin asertar) | P3 | La 1.5, como tarde antes de cualquier cambio de la economía o de las cifras de los pertrechos (§3) |
+
+## O-333 tras QA-158: la confirmación de `338fd9c` queda NO VERIFICADA; la regla de las 2 muestras seguidas, la repetición, `updatedb` y el orden del vigilante
+*Lo decide producto el 2026-12-18, a pregunta del lead, sin medir ni correr nada. Se basa en `docs/game/qa/QA-REPORT-2026-12-18-158.md` (§2 a §6), `QA-REPORT-2026-12-16-150.md` (§3), `QA-REPORT-2026-12-17-153.md` (§2) y `QA-REPORT-2026-12-18-157.md` (la nota del pie), en esta rama (`69a8d58`, `refs/heads/docs/qa-1-4-2`); en 7 lecturas del clon principal, en `qa-artifacts/release-1-4/o333/biseccion-1-4-2/`: `punto-1c/REGLA.md` (§1, §3 y §4), `punto-1/REGLA.md` (`:60-68`), `punto-1c/monitor.log` (`:7-14`), `punto-1c/updatedb-journal.txt`, `lanzar-conf.sh`, `esperar-1c.sh` y `esperar-1c.log`; y en la página de `systemd.timer` (https://man7.org/linux/man-pages/man5/systemd.timer.5.html, `AccuracySec=`). Son datos de QA que producto no ha comprobado: el cruce de las muestras con los bloques (QA-158 §2.3) y las cifras de QA-158 §4. **Precisa `:7972-7977` y `punto-1c/REGLA.md` §4 (cómo se leen las 2 muestras seguidas, y la CPU pasa a ser letra), y suma al reposo de `:7938` un chequeo de `plocate-updatedb` y el orden de los vigilantes. Vale para todo lo que queda de O-333: la confirmación, sus 12 rondas más si tocan, el cierre y el punto 3.** Lo demás no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La lectura es la 2, con una precisión** (§1). Una condición de «2 muestras seguidas» se incumple si las 2 muestras la cumplen y al menos 1 de ellas cae en un bloque que cuenta, caiga donde caiga la otra. Vale para la CPU y para la carga.
+- **La confirmación (1c) queda NO VERIFICADA.** Se repite entera, con sus mismos 3 builds y en otra ventana. La repetición no cuenta para el tope, y la confirmación sigue siendo el punto 5 de 8 (§2).
+- **La f de la 1c (0,689) no decide nada, ni como dato.** La regla sale de lo que protege la condición, da lo mismo con cualquier f y no cambia ninguna de las 4 medidas válidas (§1.3).
+- **R espera a la repetición:** dev implementa cuando una confirmación válida dé ≥ 0,33 (§2.3).
+- **QA158-1 y QA158-2 son P3 y no abren id.** Pasan a la letra: antes de cada ventana se mira `plocate-updatedb` (§3), y en los vigilantes va primero el monitor y el análisis solo si cumple (§4).
+- **La fila de O-200 en la nota del pie de QA-157 vale** como borrador de C6 (1) (§5).
+
+### 1. Cómo se leen las «2 muestras seguidas»
+
+#### 1.1 La regla, desde ahora
+**Una condición de «2 muestras seguidas» se incumple cuando 2 muestras consecutivas del monitor la cumplen y al menos 1 de las 2 cae en un bloque que cuenta.** La otra puede caer en el calentamiento, antes del 1.er bloque o después del último.
+- **Vale para las 2 condiciones con esa forma:** un proceso ajeno por encima del 20 % de una CPU (`punto-1c/REGLA.md:76`) y la carga a 1 min por encima de 2,0 (`:7975`). Tienen la misma forma (QA-158 `:106`) y se leen igual.
+- **Qué es «cae en un bloque que cuenta»:** que la ventana que mide la muestra, [t − 2 s, t + 1 s) (QA-158 `:71`), solape con algún bloque que cuenta. Los límites de los bloques salen del propio arnés (`abx/blocks.jsonl` en `abx.ts`). En el cierre y en el punto 3, QA escribe en el `REGLA.md` de cada medida, antes de medir, qué tramos cuentan y de dónde salen sus límites.
+- **Una muestra suelta sigue sin invalidar** (`punto-1/REGLA.md:67`). Es suelta si ni la anterior ni la siguiente cumplen la condición, caigan donde caigan.
+- **2 muestras seguidas que caen las 2 fuera de los bloques que cuentan no invalidan.** Es la lectura de QA-153 §2 (`:62-64`), que no cambia.
+- **«Ajeno» no cambia:** cualquier proceso que no sea de la medida, sin pedir que sea el mismo en las 2 muestras. Es lo que ya hacen el monitor (`lanzar-conf.sh:17-19`) y el vigilante (`esperar-1c.sh:24`).
+- **Las condiciones de 1 sola muestra no cambian:** 0 `playwright test`, 0 Jest, 0 Chromium ajenos y la RAM ≥ 4 000 MB. Cuenta cada muestra que cae en un bloque que cuenta, con la misma definición de «cae».
+- **La condición de la CPU pasa a ser letra de producto** para lo que queda de O-333, como la RAM y la carga de `:7972-7977`. Hasta ahora era un añadido de QA en cada `REGLA.md`, y así ya no depende de que cada QA lo escriba. Es coherente con el guion de antes de medir, que ya la pide (`:7970`).
+- **Una muestra después del final:** el monitor no para hasta tener 1 muestra después del final del último bloque que cuenta. Sin ella, esa última muestra se juzgaría solo con la anterior.
+
+#### 1.2 Por qué: lo que protege cada parte de la condición
+- **«En los bloques que cuentan» dice dónde está el daño, no qué muestras se pueden mirar.**
+  - Las trazas del calentamiento no se usan. Por eso lo que pasa solo ahí no invalida (QA-153 §2).
+  - Pero una muestra del calentamiento sí dice cuánto dura un proceso que llega a un bloque que cuenta.
+- **«2 seguidas» separa un pico de un proceso que dura.**
+  - Con 1 muestra cada 30 s, 2 seguidas por encima del 20 % suponen ≥ 30 s de carga ajena: «un `java` que compila» (`punto-1/REGLA.md:67`).
+  - Un pico es otra cosa, como el cierre del Chromium de un bloque, que es lo que dieron las muestras sueltas de QA-150 §3 y de QA-153 §2 (HIPÓTESIS de QA, apoyada en la hora).
+- **La lectura 1 deja un hueco fijo al principio de cada medida.**
+  - Un proceso que corre durante el calentamiento y acaba en los primeros 30 s de los bloques que cuentan no se ve nunca, aunque caiga entero dentro de una traza.
+  - Que se viera o no dependería de la fase del monitor frente al final del calentamiento, y no de si las trazas lo tuvieron.
+  - Además, es el caso más probable: un proceso que ya corría cuando empezó la medida, o que la propia medida soltó (QA-158 `:93-95`).
+- **Es lo que pasó en la 1c.** La muestra del bloque 7 es la 7.ª de 7 seguidas del mismo `updatedb`, que duró 3 min 7 s y corrió entre 11,7 y 14,6 s de los 30 s de la traza de la ronda 1, brazo A (QA-158 `:76-92`; `updatedb-journal.txt:16-21`). No está suelta en ningún sentido.
+- **La validez se decide por las condiciones, no por el efecto.** No se mira si `updatedb` movió las cifras del bloque 7: eso sería leer el resultado para decidir si la medida vale.
+- **Los 2 apoyos de la lectura 1 no la sostienen** (QA-158 `:112`):
+  - QA-153 §2 es un caso que cae entero en el calentamiento, y con las muestras limpias. Con la regla de §1.1 se decide igual.
+  - Que el vigilante sea «más estricto» (`esperar-1c.sh:21`) habla del guion, no de la regla (§4).
+- **La 3.ª salida, quitar o rehacer solo la ronda 1, no cabe** (`:7980` y `:7027`; QA-158 `:116-118`).
+
+#### 1.3 La f de la 1c está a la vista (`:8857`)
+**La f de la 1c, 0,689, está escrita en `esperar-1c.log:4` desde las 05:48:42Z, y en QA-158 `:11` y §4. Producto la ha leído.** Por eso esta sección tiene que sostenerse sin ella:
+- **La lectura sale de §1.2, y da lo mismo con cualquier f.** Con una f de 0,30 o de 0,50, la 1c quedaría igual de NO VERIFICADA.
+- **No cambia ninguna de las 4 medidas válidas:**
+  - punto 1: 0 muestras por encima del 20 %;
+  - punto 2 y punto 1b: 1 muestra suelta en cada uno, con la anterior y la siguiente en «ninguno»;
+  - punto 2b: 0 (QA-150 `:106-110`; QA-153 `:55-60`).
+  - La carga máxima fue de 1,49, 1,15, 1,63 y 1,87, sin 2 muestras seguidas por encima de 2,0.
+  - La regla de §1.1 habría dado lo mismo en las 4.
+- **El coste, y por qué no pesa:** 1 ventana más, de unos 37 min, y el reloj hasta el próximo «sí». La 1c esperó unas 7 h, con 204 «no» (QA-158 `:56`). Elegir la lectura 1 porque su f acaba la búsqueda sería ablandar la regla a la vista de las cifras.
+- **Las cifras de la 1c no van a ningún sitio.**
+  - Se quedan en QA-158 §4 tal como están, marcadas NO VERIFICADA, y también la tabla de las 36 rondas de §4.1.
+  - No deciden nada y no se suman a las de la repetición ni a sus 12 rondas más.
+  - No entran en las 36 rondas de dato de `:8991`: esas 36 pasan a ser las del 1, el 1b y la repetición.
+  - No disparan R (§2.3), y el `REGLA.md` de la repetición no las cita.
+- **«Sin leer su resultado» ya no se puede cumplir en la 1c** (QA-158 `:12`). En su lugar quedan 3 cosas:
+  1. la lectura, fijada aquí sin usar la f;
+  2. que las cifras no vayan a ningún sitio;
+  3. el orden de los vigilantes de §4, para que no vuelva a pasar.
+
+### 2. La confirmación: NO VERIFICADA, y su repetición
+
+#### 2.1 La 1c
+**La 1c queda NO VERIFICADA por el par de muestras 12 y 13** (`monitor.log:12-13`): `updatedb` al 44,7 % y al 49,2 %, con la 13 dentro del bloque 7, que cuenta.
+- No toca ninguna fila de `punto-1c/REGLA.md` §3.
+- El 1c2 no se mide (QA-158 `:13`).
+- Los 4 criterios de QA-158 que «solo valen con la lectura 1» (`:19`) quedan sin valor.
+
+#### 2.2 La repetición
+
+| Qué | La letra |
+|---|---|
+| **Builds** | **Los mismos 3 de la 1c** (`punto-1c/REGLA.md` §1). `punto-conf.sh` los vuelve a comprobar antes de medir (`BUILD_ID` y `diff -rq`; QA-158 `:38`). Los servidores, la caché de Mesa y los perfiles de Chromium son nuevos, como en toda medida |
+| **Tope** | **No cuenta** (`:7031`). La confirmación sigue siendo el punto 5 de 8 (`:9007`), y el informe dice que es una repetición |
+| **Ventana** | **Otra ventana** (`punto-1c/REGLA.md:78`): la primera en que den «sí» el guion y el chequeo de §3. Es lo primero del orden de la máquina (`:9226`), y está «lista» (`:9228`) en cuanto QA escribe su `REGLA.md`. Los builds ya están hechos y comprobados |
+| **Qué decide** | Lo mismo que la 1c, solo con sus 12 rondas: validez, ticker, señal y f, con la tabla de `:8980-8985` |
+| **Si cae en medio** | 12 rondas más, con los mismos builds y en la ventana siguiente. Se decide con las 24 de la repetición y de esas 12 (`:8983` y `:9033`). Antes de medirlas, `punto-1c2/REGLA.md` se reescribe para la repetición |
+| **Su `REGLA.md`** | Nuevo, escrito antes de medir y en una carpeta nueva. El nombre lo elige QA, y `punto-1c/` no se toca. Es el de `punto-1c/REGLA.md` con §4 según §1.1 de esta sección, más el chequeo de §3 y el vigilante de §4. No cita las cifras de la 1c |
+
+**Por qué los mismos builds:**
+- **La medida no vale por el estado de la máquina, no por los builds.** Los 3 salen de copias limpias, son distintos de los de QA-150 y están comprobados (`punto-1c/REGLA.md:22-29`). Ya cumplen lo que la confirmación pide de sus builds (`:7032` y `:8963`).
+- **Es lo que producto fijó para las otras 2 repeticiones de la confirmación:** la que va por falta de señal (`:8992`) y las 12 rondas más (`:8983`).
+- **Rehacerlos cuesta y no da información:** 3 builds, sus comprobaciones y otra sección de builds en el `REGLA.md`.
+
+**Por qué no cuenta para el tope:** la medida no falló un control propio, como la validez o el ticker, que sí cuentan (`:8994`). La invalidó la máquina, como la invalidan un Playwright ajeno o la falta de RAM (`:7031`). Es lo que ya dice `punto-1c/REGLA.md:78`.
+
+#### 2.3 R y lo que espera
+- **R espera a la repetición.** «Implementa cuando la confirmación dé ≥ 0,33» (`:9053` y `:9114`) quiere decir una confirmación válida, y la f de la 1c no cuenta (§1.3).
+- **La estimación de R y sus 2 respuestas** se pueden hacer ya (`:9053` y `:9113`), porque no dependen de la medida.
+- **No cambian:** el plazo de QA para R, ≤ 24 h desde que acaba la bisección (`:9065`), ni las condiciones del cierre (`:9070-9074`, con la 3 ya cumplida, `:9318-9322`).
+- **El aviso a qa-193 de `punto-1c/REGLA.md:79` ya no hace falta:** la tanda de AC-76 (b) acabó (`:9447`).
+
+### 3. QA158-1, `plocate-updatedb`: P3, sin id, y un chequeo antes de cada ventana
+**P3 de proceso, sin id.** Pasa a la letra del reposo (`:7938`) desde ahora. No pide trabajo de dev ni código, y lo comprueba el informe de cada medida.
+- **El riesgo:**
+  - El timer es `OnCalendar=daily`, con `RandomizedDelaySec=1h`, `AccuracySec=6h` y `Persistent=true` (`updatedb-journal.txt:8-11`).
+  - Según `systemd.timer`, con `AccuracySec=` el timer vence dentro de una ventana que empieza a la hora de `OnCalendar=` y acaba «the time configured with AccuracySec= later». Con esta configuración, eso va de las 00:00 a las 07:00, hora local.
+  - De sus 8 ejecuciones desde el 2026-12-10, 7 arrancaron entre las 00:09 y las 00:37 hora local (−05:00), y 1 a las 22:38 (`updatedb-journal.txt:23-46`).
+  - Cada una gasta de 47 a 67 s de CPU en 2 a 5 min (QA-158 `:206`).
+  - Si arranca después de que pase el guion, el guion no lo puede ver (QA-158 `:93-95`).
+
+**El chequeo, fijado ahora.** Antes de abrir una ventana de O-333, quien la abre (el lead o el vigilante de QA) corre esto, además del guion de `:7940-7961`:
+
+```bash
+systemctl list-timers --all --no-pager plocate-updatedb.timer
+journalctl -u plocate-updatedb.service --since today --no-pager | grep -c 'Finished plocate-updatedb'
+```
+
+**No se empieza** en 2 casos:
+1. **si el `NEXT` del timer cae dentro de los 45 min siguientes.** Una ventana dura unos 37 min, y el resto es margen;
+2. **si es entre las 00:00 y las 07:00, hora local de la máquina, y `updatedb` aún no ha acabado ese día,** es decir, si la 2.ª línea da 0.
+   - En esas 7 h, systemd lo puede soltar en cualquier momento.
+   - Y la propia medida puede ser el despertar que lo suelte (HIPÓTESIS de QA-158 `:93-95`).
+
+**Lo que se sigue de ahí:**
+- **En los 2 casos se espera, y después se vuelve a pasar todo,** como con un «no» del guion (`:7980`). En la práctica, el punto 2 cierra unos 40 min por noche: las 7 ejecuciones nocturnas acabaron, como tarde, a las 00:39:27 (`updatedb-journal.txt:33`).
+- **No es una condición de validez.** La validez la sigue dando el monitor (§1.1). El chequeo solo evita gastar ventanas.
+- **El informe de cada medida da la salida de los 2 comandos, con su hora,** junto a `reposo-antes.txt`. QA lo pide en su `REGLA.md`.
+- **Si otro timer aparece en el monitor como causa de una invalidación,** QA lo suma a este chequeo en el `REGLA.md` siguiente, con la misma forma, sin volver a producto, y lo dice en el informe.
+- **Ningún agente toca el timer.** Moverlo o quitarlo es un cambio del sistema, y eso es cosa de Jonattan. No se le pide nada: el chequeo basta. Si él lo cambia, QA ajusta el punto 2 a la configuración nueva (`systemctl cat`) en el `REGLA.md` siguiente, y lo dice.
+- **Para la próxima noche:** el próximo `NEXT` es el 2026-12-19 a las 05:16:25Z (QA-158 `:130`). Ese día no se abre ninguna ventana desde las 04:31Z hasta que `updatedb` acabe, o como tarde hasta las 12:00Z (las 07:00 locales).
+
+### 4. QA158-2, el orden del vigilante: P3, sin id
+**P3 de proceso, sin id.** Lo que propone QA (QA-158 `:207`) pasa a ser letra para todo guion o vigilante que mida algo de O-333 desde ahora: la repetición, sus 12 rondas más si tocan, el cierre y el punto 3.
+1. **Primero el monitor, con la regla de §1.1, ni más ni menos.** Un guion más estricto que la regla puede parar en una medida válida y devolverla a producto sin motivo. Es lo que pasa con `esperar-1c.sh:21-24`, que aún mira los pares que caen enteros en el calentamiento.
+2. **El análisis, solo si el monitor cumple.** Si no cumple, las trazas se guardan sin analizar, el log dice qué muestras incumplen y qué condición, y el vigilante para. Ninguna cifra de la medida va al log.
+3. **Si el guion y la regla no coinciden,** por un fallo del guion, decide la regla. QA la aplica a mano antes de analizar nada.
+4. **QA lo comprueba antes de lanzar:** el `REGLA.md` cita las líneas del vigilante que hacen 1 y 2. Y el informe enseña que, en su log, el veredicto del monitor va antes que cualquier cifra.
+- **Por qué sin id:** se corrige en el próximo guion, antes de la próxima medida, y lo comprueba su informe. No hay PR ni código del juego.
+- **Por qué P3:** esta vez no ha cambiado ninguna decisión, porque la lectura se fija sin la f (§1.3). Pero si vuelve a pasar, deja una medida inválida con su resultado a la vista, que es lo que `:8857` y «sin leer su resultado» quieren evitar.
+
+### 5. QA-157 y C6 (1): la fila de O-200 en la nota del pie vale
+**Vale, como borrador.** C6 (1) pide una fila por id en el QA-REPORT de la versión (`:8016`), que aún no existe. La nota del pie de QA-157 deja la fila escrita con el formato de QA-145 §6 (QA-157 `:225-232`), y la fila pasa tal cual a ese informe.
+- **C6 (1) se cumple cuando la fila esté en el QA-REPORT de la 1.4.2,** con la fusión del #196 en `feat/release-1-4-2` comprobada. La nota dice que QA no la ha comprobado (QA-157 `:232`).
+- **Desde ahora, igual para todo id que se acepte antes de ese informe:** su fila va en una nota al pie de su QA-REPORT, y QA las reúne todas en C6. O-353 (`:9533`) no tiene la suya en QA-156: QA la añade igual, sin correr nada.
+
+### 6. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección. Antes de cada ventana pasa el chequeo de §3, además del guion. El 2026-12-19 no abre ninguna ventana desde las 04:31Z hasta que `updatedb` acabe, o hasta las 12:00Z |
+| **QA de O-333** | 1. Añade al principio de QA-158 una línea con esta decisión: la regla de §1.1, la 1c NO VERIFICADA, y §4 y los 4 criterios de `:19` sin valor. 2. Escribe el `REGLA.md` de la repetición (§2.2), con el monitor de §1.1, que incluye la muestra de después del final, y con el chequeo de §3 y el vigilante de §4. 3. Mide en la primera ventana con «sí» del guion y del chequeo. 4. Si tocan las 12 rondas más, reescribe antes `punto-1c2/REGLA.md`. 5. Añade a QA-156 la fila de O-353 para C6 (1) (§5) |
+| **dev** | Nada nuevo. R espera a una confirmación válida ≥ 0,33 (§2.3). Mientras tanto, la estimación de R si falta, y O-340 y O-344 (`:9619`) |
+| **game-ux** | Nada |
+| **Jonattan** | Nada. El timer es suyo, y no se le pide que lo cambie (§3) |
+
+| Qué | Máquina local | Ventanas |
+|---|---|---|
+| La repetición | 0 builds | 1, de unos 37 min, que no cuenta para el tope |
+| El chequeo de §3 | 0 | Cierra unos 40 min por noche |
+| El vigilante de §4 | 0 | 0 |
+| **O-333, con la confirmación válida a la primera** | — | **7 ventanas, unas 3 h 32 min** (antes, 6 y unas 2 h 55 min, `:9107`). Con el camino más largo de «O-333 tras QA-153…» §1.2, unas 5 h 22 min (`:9110`, más 37 min) |
+
+### 7. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. La confirmación de `338fd9c` (la 1c, QA-158) queda NO VERIFICADA, porque `updatedb` llegó al bloque 7 (§1 y §2.1). Se repite con sus mismos builds, sin contar para el tope: van 4 de 8 puntos. Si se confirma, siguen R y el cierre, con las salidas de «O-333 tras QA-153…» §1.6. La condición 3 del cierre ya está cumplida | P2 | **1.4.2, lo primero.** Frena el PR de la versión. Antes de cada ventana, el chequeo de §3 |
