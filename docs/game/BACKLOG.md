@@ -9788,3 +9788,53 @@ journalctl -u plocate-updatedb.service --since today --no-pager | grep -c 'Finis
 | Id | Qué | Severidad | Cuándo |
 |---|---|---|---|
 | **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. La confirmación de `338fd9c` (la 1c, QA-158) queda NO VERIFICADA, porque `updatedb` llegó al bloque 7 (§1 y §2.1). Se repite con sus mismos builds, sin contar para el tope: van 4 de 8 puntos. Si se confirma, siguen R y el cierre, con las salidas de «O-333 tras QA-153…» §1.6. La condición 3 del cierre ya está cumplida | P2 | **1.4.2, lo primero.** Frena el PR de la versión. Antes de cada ventana, el chequeo de §3 |
+
+## O-333 tras QA-159: «otra ventana» en la repetición por señal, y el 8.º punto sin su par
+*Lo decide producto el 2026-12-18, a pregunta del lead, sin medir ni correr nada y **sin abrir `punto-1c-rep2/` ni `esperar-1c-rep2.log`**: la 1c-rep2 está midiendo y la regla se fija sin su resultado (`:8857`). Se basa en `docs/game/qa/QA-REPORT-2026-12-18-159.md` (§4.2, §5 y §7), en la rama `docs/qa-1-4-2` (cabeza `15fba26`, según el lead), y en `:7016-7033`, `:8262-8284`, `:8977-9011` y `:9700-9716`. Responde a las 2 preguntas de QA-159 §7. La 1.ª se guarda antes que la 2.ª y antes de las 07:35Z. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Pregunta 1: vale como la aplicó QA.** «Otra ventana» es una tanda aparte, no encadenada, que abre con su propio «sí». No pide un tiempo mínimo. **La 1c-rep2 cuenta:** es la repetición por señal de la confirmación y el punto 6 de 8 (§1).
+- **Pregunta 2: el 8.º no se mide solo.** En cuanto se sabe que el paso siguiente no cabe entero en el tope, la bisección se para con la salida del punto 6 (`:8281-8284`). Ningún resultado de `0b9080a` sin su padre acaba la búsqueda dentro de los 8 puntos (§2).
+
+### 1. «En otra ventana» (`:8992`): vale, y la 1c-rep2 cuenta
+**Decisión:** la 1c-rep2 va en otra ventana. Es la repetición por falta de señal de la confirmación (`:8992`) y el punto 6 de 8, como cuenta QA-159 §5.
+
+**La letra, desde ahora, para todo lo que queda de O-333.** Una ventana es otra si cumple las 3 condiciones:
+1. **Es una tanda aparte:** la lanza su propio guion o vigilante, no encadenado a la medida anterior, y no empieza hasta que la anterior ha acabado, con su análisis (QA-159 §4.2: `esperar-1c-rep2.sh:73`).
+2. **Abre con su propio «sí»** del guion del reposo (`:7940-7961`) y del chequeo de §3 de «O-333 tras QA-158».
+3. **Sus procesos son nuevos:** servidores, perfiles de Chromium y caché de Mesa, como en toda medida (`:9704`).
+- **No pide un tiempo mínimo.** Las ≥ 2 h son la condición 1 del A/B del arreglo (`:7037`), y no las piden ni `:7032` ni `:8992`. Es la definición de `:9706`, y la que se aplicó al 1b: empezó 14 min después del punto 1 (QA-159 §4.2), y producto ya lo contó como la repetición por señal (`:9005`).
+- **2 puntos encadenados en el mismo guion siguen siendo la misma ventana,** aunque se vuelva a pasar el guion entre los 2 (QA-159 §4.2).
+
+**Por qué, desde lo que protege la regla:**
+- **La señal es (B − A) > 0 dentro de una misma medida** (`:8271`, `:8993`). A y B se miden intercalados en la misma tanda, en 6 órdenes (`:7016-7017`). Lo que cambia despacio en la máquina, como el nivel del día (un 8 % entre C6 y QA-132, `:7016`), toca a A y a B por igual. Separar más las ventanas no protege la resta.
+- **Lo que sí puede quitar la señal en una tanda es su propio estado:** sus servidores, sus perfiles, su caché de shaders o un proceso ajeno. Eso lo cubren las 3 condiciones y el monitor de §1.1 de «O-333 tras QA-158».
+- **El riesgo que cubre la repetición es el ruido de R3F** (`:8289-8291`). Una tanda limpia puede quedarse sin señal por azar, y una 2.ª tanda independiente es lo que la regla pide para eso. Que ese ruido dependa de los minutos entre tandas no tiene ningún dato a favor (HIPÓTESIS de producto: no hay medida del ruido de R3F por hora).
+- **Pedir más separación ahora sería endurecer la regla sin un motivo nuevo,** frente al precedente del 1b.
+
+**Si a la 1c-rep2 la corta la máquina,** se repite entera en la siguiente ventana con «sí», no cuenta (`:7031`) y sigue siendo la repetición por señal.
+
+### 2. El 8.º punto sin su par: no se mide, y se aplica la salida del punto 6
+**Decisión:** si la letra pide el par de `0b9080a` y solo queda 1 punto, la bisección se para en ese momento, con la salida del punto 6 (`:8281-8284`). El 8.º no se mide.
+
+**La letra, desde ahora, para todo lo que queda de O-333:**
+- **El paso es la unidad del tope.** Un paso es lo que la letra pide antes de poder decidir algo: un par, X y su padre (2 puntos, `:8273`); la confirmación; las 12 rondas más; o la repetición por un control o por la señal (1 punto cada una).
+- **Si el paso siguiente no cabe entero en lo que queda del tope de 8, la bisección se para en cuanto se sabe,** sin medir la parte que cabe. Es como se lee «si hace falta un 9.º» (`:9011`): hace falta en el momento en que la letra pide un paso que llega al 9.º.
+- **Vale para cualquier camino:** el de QA-159 §5 (el 1c2 es el 7.º y el par sería el 8.º y el 9.º) y cualquier otro que llegue igual, por ejemplo una repetición por control que cuente.
+- **No cambia:** la repetición que corta la máquina no cuenta (`:7031`), así que siempre cabe.
+
+**Por qué:**
+- **Ningún resultado del 8.º solo acaba la búsqueda dentro del tope.** La búsqueda acaba con una causa confirmada, con partes confirmadas que sumen ≥ 0,67 o con los 3 candidatos medidos (`:8274-8276`). Sin su padre, `0b9080a` no da su parte (`:8273`). Su confirmación sería otro punto, y `99edf05` también.
+- **Solo daría un dato,** a costa de una ventana de unos 37 min y de la espera hasta el «sí» (la 1c esperó unas 7 h, `:9681`). Y ese dato no se podría usar para decidir: con 12 rondas, una sola f puede caer mal clasificada (`:7023`), y la regla por pares existe para eso.
+- **La salida ya da lo que el 8.º no puede:** los 2 perfiles de CPU atribuyen por función lo que R3F tiene de más (`:8282-8283`), sin depender del ruido de la f.
+- **Se fija antes de medir:** cuando se sepa si el par cabe, ya habrá cifras de la 1c-rep2 y del 1c2 a la vista (`:8857`).
+
+### 3. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección. No toca la 1c-rep2, que sigue midiendo. Si toca la salida del punto 6, por la señal o por §2, abre la tarea de dev |
+| **QA de O-333** | 1. Añade al principio de QA-159 una línea con las 2 decisiones: §7.1 vale y la 1c-rep2 cuenta como el punto 6; §7.2 se resuelve con §2. 2. En el informe de la 1c-rep2 aplica la tabla de QA-159 §5, con la fila «De 0,33 a 0,67 con 24, o < 0,33» leída según §2: no se mide el 8.º, y toca la salida. 3. Cada `REGLA.md` que siga dice cómo cumple las 3 condiciones de §1. 4. No toca el vigilante en marcha: para en todos los casos y no cambia nada de esto |
+| **dev** | Nada nuevo. Si toca la salida, los 2 perfiles de CPU y la atribución por función (`:8282-8284`) |
+| **game-ux** | Nada |
+| **Jonattan** | Nada |
