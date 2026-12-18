@@ -1,5 +1,5 @@
 // O-348 y O-349 (BACKLOG, «O-333 tras QA-153…», §2 y §3): los mutantes de AC-294 (el caso (d) en la capa), del contador de pasadas y
-// de AC-295 (el juicio por pasadas del arnés), uno a uno. Como plate-guard.mjs: cada uno cambia la fuente con sustituciones exactas
+// de AC-295 (el juicio por pasadas del arnés), uno a uno; y los de O-353 (§2.3), K1 a K4. Como plate-guard.mjs: cada uno cambia la fuente con sustituciones exactas
 // (cada texto tiene que estar 1 sola vez: si no, el script para), corre los tests de Jest que lo vigilan y dice qué tests caen y por qué
 // aserción (la línea del test, sacada de la pila del fallo). Al terminar, o si algo falla, deja los archivos como estaban.
 // Uso, desde la raíz del repo: node scripts/mutants/plate-passes.mjs [A1 J1 …]
@@ -51,9 +51,33 @@ const MUTANTS = [
   },
   {
     id: 'J2',
-    name: 'AC-295: sin el límite de 1 000 ms (con la capa que no pasa, el contador quieto, (b1) no cae nunca)',
+    name: 'AC-295: sin el límite (2 000 ms desde O-353; con la capa que no pasa, el contador quieto, (b1) no cae nunca)',
     tests: [SWINGS_TEST],
     edits: [[SWINGS, '=> passes > since.passes || t - since.t >= PASS_WAIT_MS;', '=> passes > since.passes || (t - since.t >= PASS_WAIT_MS && false);']]
+  },
+  {
+    id: 'K1',
+    name: 'O-353 (QA154-2): la regla 1 con la caja compacta (no usa la completa de la última lectura sin compactar)',
+    tests: [SWINGS_TEST],
+    edits: [[SWINGS, 'body: [m.geo.body[0], m.geo.body[1], full[0], full[1]]', 'body: m.geo.body']]
+  },
+  {
+    id: 'K2',
+    name: 'O-353 (QA154-2): juzga el cambio de una compacta sin la caja completa',
+    tests: [SWINGS_TEST],
+    edits: [[SWINGS, '      if (judged && c.compactSkip) why = null;\n      else if (judged && c.dist)', '      if (judged && c.dist)']]
+  },
+  {
+    id: 'K3',
+    name: 'O-353 (QA154-3): la «oculta» que deshace la 1.ª pasada sigue sin juzgar (el código de e12fe0a)',
+    tests: [SWINGS_TEST],
+    edits: [[SWINGS, 'const undone = !!c.undone && !c.dist && !!c.distAt;', 'const undone = !!c.undone && !c.dist && !!c.distAt && c.t < 0;']]
+  },
+  {
+    id: 'K4',
+    name: 'O-353: el límite de AC-295, 1 000 ms en vez de 2 000',
+    tests: [SWINGS_TEST],
+    edits: [[SWINGS, 'export const PASS_WAIT_MS = 2000;', 'export const PASS_WAIT_MS = 1000;']]
   }
 ];
 
