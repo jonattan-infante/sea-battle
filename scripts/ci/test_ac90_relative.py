@@ -63,10 +63,11 @@ class FrameTasks(unittest.TestCase):
 
 
 def write_attempt(folder, work, pairs=6, warmup_s=306.0, warm=('A', 'B') * 3, status='medida', reason=None, frames=60,
-                  order=None, retries=None):
+                  order=None, retries=None, scene=None):
     """Un intento con el plan de v3: `warm` bloques de calentamiento y después plan(pairs). work(fase, par, brazo) da las
-    duraciones de las RunTask del bloque. `order` sustituye al plan (para probar uno que no es el de v3) y `retries`
-    da {n: reintentos de arranque}."""
+    duraciones de las RunTask del bloque. `order` sustituye al plan (para probar uno que no es el de v3), `retries`
+    da {n: reintentos de arranque} y scene(fase, par, brazo), los campos de la escena de cada línea de blocks.jsonl (el
+    punto 3 de O-333)."""
     os.makedirs(folder, exist_ok=True)
     seq = [('warm', 0, arm) for arm in warm] + list(order if order is not None else plan(pairs))
     log = []
@@ -75,7 +76,7 @@ def write_attempt(folder, work, pairs=6, warmup_s=306.0, warm=('A', 'B') * 3, st
         with open(os.path.join(folder, f'{n:02d}-{phase}-{pair}-{arm}.json'), 'w') as f:
             json.dump(trace(work(phase, pair, arm), frames=frames), f)
         log.append({'n': n, 'phase': phase, 'pair': pair, 'arm': arm, 'seconds': 30.0, 'wallS': 51.0,
-                    'launchRetries': (retries or {}).get(n, 0)})
+                    'launchRetries': (retries or {}).get(n, 0), **(scene(phase, pair, arm) if scene else {})})
     with open(os.path.join(folder, 'blocks.jsonl'), 'w') as f:
         f.write(''.join(json.dumps(r) + '\n' for r in log))
     with open(os.path.join(folder, 'attempt.json'), 'w') as f:
@@ -83,9 +84,24 @@ def write_attempt(folder, work, pairs=6, warmup_s=306.0, warm=('A', 'B') * 3, st
                    'warmupS': warmup_s, 'warmBlocks': len(warm), 'status': status, 'reason': reason}, f)
 
 
-def write_run(root, b_extra_ms=0):
+def write_run(root, b_extra_ms=0, b_powers=None):
     with open(os.path.join(root, 'run.json'), 'w') as f:
-        json.dump({'pairs': 6, 'blockS': 30, 'settleS': 15, 'warmupS': 300, 'bExtraMs': b_extra_ms}, f)
+        json.dump({'pairs': 6, 'blockS': 30, 'settleS': 15, 'warmupS': 300, 'bExtraMs': b_extra_ms,
+                   **({} if b_powers is None else {'bPowers': b_powers})}, f)
+
+
+BASE = {'scene': 'base', 'withPowers': 0, 'specialDuels': 0, 'halos': 0}
+POWERS = {'scene': 'powers', 'withPowers': 20, 'specialDuels': 20, 'halos': 31}
+
+
+def scenes(b=POWERS, a=BASE, a2=None, only=None):
+    """scene() de write_attempt: B con `b`, A con `a` y A′ con `a2` (o `a`). Con only=(fase, par, brazo), solo ese bloque
+    lleva lo que le toca a su brazo con `b`/`a`, y los demás, lo correcto para el punto 3."""
+    def pick(phase, pair, arm):
+        if only is not None and (phase, pair, arm) != only:
+            return POWERS if arm == 'B' else BASE
+        return {'A': a, 'A2': a2 or a, 'B': b}[arm]
+    return pick
 
 
 def arms(a=2.0, a2=2.0, b=2.0):
@@ -286,6 +302,99 @@ class Verdict(unittest.TestCase):
         code, out, gh = self.run_main()
         self.assertIn('V1 (con el mismo código de juego, el A/B es otro A/A): A/B 1.010 dentro de [1/1.05, 1.05]', out)
         self.assertIn('Estabilidad: p95 de A en el último tercio / en el primero = 0.833 (no estables: ≥ 10 %)', out)
+
+    # O-333, punto 3 (AC90_B_POWERS=1): el mismo build en los 2 brazos, B con los poderes y A y A′ sin ellos
+    def test_punto_3_dato_con_la_escena_de_cada_brazo(self):
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms(2.0, 2.02, 2.1), scene=scenes())
+        code, out, gh = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertIn('verdict=DATO', gh)
+        self.assertTrue(out.startswith('**O-333, punto 3: el mismo build en los 2 brazos; B con los poderes y la munición especial de la escena, A y A′ sin ellos.'), out[:200])
+        self.assertIn('Para el informe del punto 3 de O-333: «A/B 1,050, A/A 1,010 (candidato frente a v1.3.0, el mismo build; medianas de 6 pares, intento 1 de 2)».', out)
+        self.assertNotIn('Para el texto del PR de la versión', out)
+
+    def test_punto_3_sin_etiquetas_nombra_los_brazos_por_su_escena(self):
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms(2.0, 2.0, 2.1), scene=scenes())
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {'GITHUB_OUTPUT': os.path.join(self.dir, 'gh')}), redirect_stdout(out):
+            main(['ac90_relative.py', self.dir])
+        self.assertIn('| AB | 1 | A B | 2.000 | 2.100 | 1.050 |', out.getvalue())
+        self.assertIn('(B (con los poderes) frente a A (sin poderes), el mismo build;', out.getvalue())
+
+    def test_punto_3_un_bloque_b_sin_los_poderes_es_no_verificado(self):
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms(), scene=scenes(b=BASE, only=('ab', 3, 'B')))
+        code, out, gh = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+        self.assertIn('la escena no es la de su brazo: 18-ab-3-B con la escena base, y su brazo pide powers', out)
+
+    def test_punto_3_un_bloque_b_sin_halos_es_no_verificado(self):
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms(), scene=scenes(b={**POWERS, 'halos': 0}, only=('ab', 1, 'B')))
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+        self.assertIn('10-ab-1-B sin los poderes pintados (20 barcos con poder, 20 duelos con munición especial, halos 0)', out)
+
+    def test_punto_3_un_bloque_a_o_a2_con_los_poderes_es_no_verificado(self):
+        for only in (('aa', 2, 'A2'), ('ab', 6, 'A')):
+            with self.subTest(only=only):
+                write_run(self.dir, b_powers=True)
+                self.attempt(work=arms(), scene=scenes(a=POWERS, only=only))
+                code, out, gh = self.run_main()
+                self.assertIn('verdict=NO_VERIFICADO', gh)
+                self.assertIn(f'-{only[0]}-{only[1]}-{only[2]} con la escena powers, y su brazo pide base', out)
+
+    def test_punto_3_un_bloque_a_que_dice_base_pero_trae_poderes_es_no_verificado(self):
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms(), scene=scenes(a={**BASE, 'withPowers': 20}, only=('aa', 1, 'A')))
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+        self.assertIn('07-aa-1-A con poderes en la escena de siempre (20 barcos con poder, 0 duelos con munición especial)', out)
+
+    def test_punto_3_sin_escena_en_blocks_jsonl_es_no_verificado(self):
+        # Un arnés sin el modo (blocks.jsonl sin `scene`) no prueba qué escena llevó cada brazo
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms())
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+        self.assertIn('07-aa-1-A sin escena en blocks.jsonl', out)
+
+    def test_punto_3_el_calentamiento_no_se_juzga(self):
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms(), scene=lambda ph, k, arm: {'scene': 'raro'} if ph == 'warm' else scenes()(ph, k, arm))
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=DATO', gh)
+
+    def test_sin_el_modo_un_bloque_con_los_poderes_es_no_verificado(self):
+        # El A/B de la versión (sin bPowers) no puede llevar los poderes en B: compararía otra escena
+        write_run(self.dir)
+        self.attempt(work=arms(), scene=scenes(b=POWERS, only=('ab', 2, 'B')))
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+        self.assertIn('ab-2-B con la escena powers, y su brazo pide base', out)
+        self.assertIn('Para el texto del PR de la versión', out)
+
+    def test_sin_el_modo_la_escena_de_siempre_en_todos_los_brazos_es_dato(self):
+        write_run(self.dir, b_powers=False)
+        self.attempt(work=arms(2.0, 2.0, 2.2), scene=lambda ph, k, arm: BASE)
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=DATO', gh)
+        self.assertNotIn('O-333, punto 3', out)
+
+    def test_punto_3_retry_check_lee_el_modo_de_run_json(self):
+        # Con el A/A fuera y la escena bien, se repite; con la escena mal, el intento no da medida y no se repite
+        write_run(self.dir, b_powers=True)
+        folder = self.attempt(work=arms(2.0, 2.2, 2.0), scene=scenes())
+        for scene, want in ((scenes(), 'retry=true'), (None, 'retry=false')):
+            with self.subTest(scene=bool(scene)):
+                write_attempt(folder, work=arms(2.0, 2.2, 2.0), scene=scene)
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(main(['ac90_relative.py', '--retry-check', folder]), 0)
+                self.assertEqual(out.getvalue().strip(), want)
 
     def test_attempts_of_sin_subcarpetas_es_un_intento(self):
         write_attempt(self.dir, arms())
