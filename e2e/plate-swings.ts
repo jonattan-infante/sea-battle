@@ -5,7 +5,8 @@
 // La alarma: una placa que vuelve a un estado que dejó hace < 2 s hace un vaivén. Los estados son 5: abajo, costado izquierdo,
 // costado derecho, arriba y oculta (por el HUD, ≥ 200 ms). Un cambio de estado está justificado si cumple §11.6 con 1 px de
 // redondeo, con las distancias de las 4 cajas medidas en el momento del cambio (para «oculta», en la muestra de después de la 1.ª
-// pasada de la capa desde que se ocultó, o de los 1 000 ms si no llega ninguna: AC-295, hiddenSample):
+// pasada de la capa desde que se ocultó, o de los 2 000 ms si no llega ninguna: AC-295 y O-353, hiddenSample). Desde O-353, con la
+// placa compacta, con la caja completa de la última lectura sin compactar, que es con la que decide la capa (fullBodyBefore):
 // 1. Deja un sitio visible porque su caja quedó a < 9 px de un bloque o, si no es abajo, fuera de la pantalla; o vuelve abajo con
 //    abajo a ≥ 15 px (regla b).
 // 2. Entra en el primer sitio del orden (abajo, el costado del centro en ese momento, el otro costado y arriba) cuya caja queda a
@@ -90,15 +91,22 @@ export function unjustified(from: State, to: State, d: Distances, leave: Distanc
     return free.length ? `pasa a oculta con ${free.map((k) => `${k} a ${d.sites[k].d.toFixed(1)} px`).join(' y ')} (regla 3: los 4 a < ${BLOCKED_PX} px o fuera)` : null;
   }
   if (from !== 'oculta') {
-    const left = leave.sites[from].d < LEAVE_PX || (from !== 'abajo' && leave.sites[from].out);
     const back = to === 'abajo' && fits(d, 'abajo');
-    if (!left && !back) return `deja ${from} con su caja a ${leave.sites[from].d.toFixed(1)} px${leave.sites[from].out ? ' (fuera)' : ''}${leave !== d ? ' al ocultarse' : ''} (regla 1: < ${LEAVE_PX} px, fuera o vuelta abajo a ≥ ${ENTER_PX})`;
+    const why = leftReason(from, leave, leave !== d);
+    if (why && !back) return why;
   }
   const order = siteOrder(d);
   const i = order.indexOf(to);
   if (!fits(d, to)) return `entra en ${to} con su caja a ${d.sites[to].d.toFixed(1)} px${d.sites[to].out ? ' (fuera)' : ''} (regla 2: ≥ ${ENTER_PX} px y dentro)`;
   const before = order.slice(0, i).filter((k) => !blocked(d, k));
   return before.length ? `entra en ${to} con ${before.map((k) => `${k} a ${d.sites[k].d.toFixed(1)} px`).join(' y ')} antes en el orden (regla 2: los anteriores a < ${BLOCKED_PX} px o fuera)` : null;
+}
+
+// La regla 1 sola: null si deja `from` con su caja a < 9 px o, salvo abajo, fuera de la pantalla; si no, el motivo (sin la vuelta abajo
+// de (b), que juzga unjustified con las distancias de la entrada)
+export function leftReason(from: Site, leave: Distances, atHide: boolean): string | null {
+  const left = leave.sites[from].d < LEAVE_PX || (from !== 'abajo' && leave.sites[from].out);
+  return left ? null : `deja ${from} con su caja a ${leave.sites[from].d.toFixed(1)} px${leave.sites[from].out ? ' (fuera)' : ''}${atHide ? ' al ocultarse' : ''} (regla 1: < ${LEAVE_PX} px, fuera o vuelta abajo a ≥ ${ENTER_PX})`;
 }
 
 export const describeDistances = (d: Distances) =>
@@ -115,6 +123,8 @@ export interface Change {
   hull: [number, number];
   dist: Distances | null;
   distAt?: Distances | null;
+  undone?: boolean; // O-353 (QA154-3): una «oculta» que la 1.ª pasada de la capa deshace
+  compactSkip?: boolean; // O-353 (QA154-2): compacta y sin la caja completa con la que decide la capa: el cambio no se juzga
 }
 // Una entrada de la línea de tiempo de una placa: un estado, con el cambio que lo trae
 export interface Entry {
@@ -126,6 +136,9 @@ export interface Entry {
   first: boolean; // el estado de partida: no es un cambio
   why: string | null; // el motivo si el cambio no está justificado
   leave: Distances | null; // QA142-1: las distancias de la ocultación de < 200 ms que había justo antes, si la había
+  undone: boolean; // O-353 (QA154-3): «oculta» que la 1.ª pasada deshace: la pasada la justifica, y la salida se juzga con `atHide`
+  atHide: Distances | null;
+  compactSkip: boolean; // O-353 (QA154-2): compacta sin la caja completa: el cambio no se juzga (va al log, como las compactas en (b3))
 }
 export interface Swing {
   id: string;
@@ -195,8 +208,15 @@ export function alarm(changes: Change[]): Alarm {
       }
       const first = !prev;
       const leave = hiddenBefore.get(c) ?? null;
-      const why = first || off || !c.dist ? null : unjustified(prev.state, c.state, c.dist, leave ?? c.dist);
-      tl.push({ t: c.t, state: c.state, hull: c.hull, dist: c.dist, viaOff: off && !first, first, why, leave });
+      // O-353 (QA154-3): la «oculta» que la 1.ª pasada deshace no tiene muestra: la pasada la justifica (AC-295), y la salida del sitio de
+      // antes se juzga con las distancias del momento de ocultarse, como la ocultación de < 200 ms de QA142-1
+      const undone = !!c.undone && !c.dist && !!c.distAt;
+      const judged = !first && !off;
+      let why: string | null = null;
+      if (judged && c.compactSkip) why = null;
+      else if (judged && c.dist) why = unjustified(prev.state, c.state, c.dist, leave ?? c.dist);
+      else if (judged && undone && prev.state !== 'oculta') why = leftReason(prev.state, c.distAt!, true);
+      tl.push({ t: c.t, state: c.state, hull: c.hull, dist: c.dist, viaOff: off && !first, first, why, leave, undone, atHide: undone ? c.distAt! : null, compactSkip: !!c.compactSkip });
       off = false;
     }
     out.timelines.set(id, tl);
@@ -211,7 +231,7 @@ export function alarm(changes: Change[]): Alarm {
       if (n > out.maxIn10s.n) out.maxIn10s = { id, n };
       const leave = leftAt.get(e.state);
       if (!leave || leave === e || e.t - leave.t >= SWING_MS) return;
-      const judged = (x: Entry) => x.viaOff || !!x.dist;
+      const judged = (x: Entry) => x.viaOff || (!!x.dist && !x.compactSkip) || x.undone;
       const legit = judged(leave) && judged(e) ? !leave.why && !e.why : null;
       out.swings.push({ id, state: e.state, t: e.t, gapMs: e.t - leave.t, leave, back: e, legit });
     });
@@ -223,15 +243,18 @@ export const describeEntry = (e: Entry) =>
   `${(e.t / 1000).toFixed(2)} s ${e.state} (casco ${e.hull.map(Math.round).join(', ')})${e.viaOff ? ' desde sin dibujar' : ''}` +
   (e.dist ? ` · ${describeDistances(e.dist)}` : e.first ? '' : ' · sin distancias') +
   (e.leave ? ` · al ocultarse < 200 ms antes: ${describeDistances(e.leave)}` : '') +
+  (e.undone && e.atHide ? ` · la 1.ª pasada la sacó: la salida se juzga al ocultarse: ${describeDistances(e.atHide)}` : '') +
+  (e.compactSkip ? ' · compacta sin una lectura completa antes: no se juzga' : '') +
   (e.first ? ' · estado de partida' : e.viaOff ? '' : e.why ? ` · NO JUSTIFICADO: ${e.why}` : e.dist ? ' · justificado' : '');
 
 // ---- AC-295 (O-348 y O-349; BACKLOG, «O-333 tras QA-153…», §3): lo que pide una pasada, juzgado por las pasadas de la capa ----
 // (b1) y la regla 3 suponían que entre 2 lecturas, o en los 150 ms de la confirmación de «oculta», corre al menos 1 pasada de 10 Hz,
 // como ART-DIRECTION a 60 fps (`:1090`). En la CI la pasada llegó a los 197, 214 y 264 ms de ocultarse (QA-152 §2). Ahora se juzga por
 // el contador de la capa (runtime.platePasses(), que sube 1 en cada pasada de declutter()): desde que la placa se ocultó, ≥ 1 pasada,
-// o ≥ 1 000 ms sin ninguna. El límite es 2,4 veces el hueco más largo visto entre 2 pasadas en la CI (417 ms): sin él, una capa que
+// o ≥ 2 000 ms sin ninguna. El límite es 2,5 veces el hueco más largo visto en la CI entre ocultarse y la 1.ª pasada (803 ms, QA-154;
+// O-353; antes, 1 000 ms con los 417 de QA-152): sin él, una capa que
 // dejara de pasar escondería sus placas sin que (b1) lo viera
-export const PASS_WAIT_MS = 1000;
+export const PASS_WAIT_MS = 2000;
 export interface HiddenSince {
   t: number; // ms: cuándo se ocultó la placa (is-hud)
   passes: number; // el contador de pasadas de la capa en ese momento
@@ -263,11 +286,11 @@ export interface Measured {
   screen: Screen;
 }
 // Una muestra de una placa oculta, tomada solo si sigue oculta: a los 150 ms (la confirmación de antes de AC-295, como dato), en el
-// 1.er frame después de la 1.ª pasada desde que se ocultó, y a los 1 000 ms si no ha llegado ninguna
+// 1.er frame después de la 1.ª pasada desde que se ocultó, y en el límite (PASS_WAIT_MS) si no ha llegado ninguna
 export interface HiddenSample extends Measured {
   t: number;
   passes: number;
-  kind: '150 ms' | 'pasada' | '1000 ms';
+  kind: '150 ms' | 'pasada' | 'límite';
 }
 // Un cambio de estado de una placa, del MutationObserver: con la geometría y los bloques de ese momento (en el mismo callback), y el
 // contador de pasadas. En «oculta», sus muestras y, si llegó mientras se miraba, cuándo llegó la 1.ª pasada (ms desde que se ocultó)
@@ -280,19 +303,43 @@ export interface StateChange {
   at: Measured | null;
   samples?: HiddenSample[];
   firstPassMs?: number;
+  compact?: boolean; // O-353 (QA154-2): la placa, compacta (is-compact) en el momento del cambio
 }
-// La muestra con que se juzga «oculta» (AC-295): la 1.ª, por hora, tomada después de ≥ 1 pasada desde que se ocultó, o a ≥ 1 000 ms
+// La muestra con que se juzga «oculta» (AC-295): la 1.ª, por hora, tomada después de ≥ 1 pasada desde que se ocultó, o a ≥ 2 000 ms
 // sin ninguna. Si no la hay, la placa dejó de estar oculta antes: la 1.ª pasada la sacó (la capa reaccionó en su 1.ª ocasión) o dejó de
-// dibujarse, y la ocultación no se juzga, como hasta ahora la que no llegaba a su confirmación
+// dibujarse. Si llegó la 1.ª pasada (firstPassMs), la pasada la sacó: la «oculta» queda justificada y su salida se juzga al ocultarse
+// (O-353, QA154-3, en alarm()); si no, no se juzga, como hasta ahora la que no llegaba a su confirmación
 export function hiddenSample(c: StateChange): HiddenSample | null {
   const since = { t: c.t, passes: c.passes };
   return [...(c.samples ?? [])].sort((a, b) => a.t - b.t).find((x) => hadPass(since, x.t, x.passes)) ?? null;
 }
-// Cada cambio, con las distancias de las 4 cajas en su momento, y para «oculta», con las de su muestra (hiddenSample)
-export function toChange(c: StateChange): Change {
-  const m = c.state === 'oculta' ? hiddenSample(c) : c.at;
-  const at = c.state === 'oculta' && c.at ? distances(c.at.geo, c.at.screen) : null; // QA142-1: las del momento en que se oculta
-  return { t: c.t, id: c.id, state: c.state, hull: c.hull, dist: m ? distances(m.geo, m.screen) : null, distAt: at };
+// O-353 (QA154-2): la capa elige el sitio con la caja completa de la placa (overlays.ts, chooseSide con plate.w y plate.h), y la compacta
+// llega después, en el declutter. Con la placa compacta en el cambio, el arnés usa el ancho y el alto de la última lectura en que esa
+// placa no estaba compacta (en o antes del cambio). null si no la hay
+export interface BodyReading {
+  t: number;
+  plates: { id: string; compact: boolean; body: Box }[];
+}
+export function fullBodyBefore(readings: readonly BodyReading[], c: { id: string; t: number }): [number, number] | null {
+  for (let i = readings.length - 1; i >= 0; i--) {
+    if (readings[i].t > c.t) continue;
+    const p = readings[i].plates.find((x) => x.id === c.id && !x.compact);
+    if (p) return [p.body[2], p.body[3]];
+  }
+  return null;
+}
+// Cada cambio, con las distancias de las 4 cajas en su momento, y para «oculta», con las de su muestra (hiddenSample). `full`: la caja
+// completa de fullBodyBefore, para una placa compacta. Sin ella, el cambio no se juzga (compactSkip): la caja compacta falsea la regla 1
+// (de dónde sale) y también la 2 (qué sitios de antes en el orden quedaban libres)
+export function toChange(c: StateChange, full: readonly [number, number] | null = null): Change {
+  const box = (m: Measured): Measured => (c.compact && full ? { ...m, geo: { ...m.geo, body: [m.geo.body[0], m.geo.body[1], full[0], full[1]] } } : m);
+  const sample = c.state === 'oculta' ? hiddenSample(c) : null;
+  const m = c.state === 'oculta' ? sample : c.at;
+  const at = c.state === 'oculta' && c.at ? distances(box(c.at).geo, c.at.screen) : null; // QA142-1: las del momento en que se oculta
+  return {
+    t: c.t, id: c.id, state: c.state, hull: c.hull, dist: m ? distances(box(m).geo, m.screen) : null, distAt: at,
+    undone: c.state === 'oculta' && !sample && c.firstPassMs !== undefined, compactSkip: !!c.compact && !full
+  };
 }
 
 // ---- AD-32 con D147, punto 3 (BACKLOG, «AD-32 con D147, punto 3: desde cuándo se mide (O-321)»; ART-DIRECTION `:1822`) ----

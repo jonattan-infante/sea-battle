@@ -1,7 +1,9 @@
 // AC-290 (b), la alarma de vaivenes (BACKLOG, «AC-290: la alarma con el log de dev, y A con una regla medible (O-321)», §2): los
 // 4 sitios, el cambio justificado y el vaivén legítimo de e2e/plate-swings.ts, con casos escritos a mano. Las distancias de ship-1
 // son las del log de dev del 2026-12-13 en 390×844 (BACKLOG, misma sección, §1)
-import { alarm, b1Verdict, Box, Change, Distances, distances, dueFrame, exitTimings, freeElsewhere, hadPass, HiddenSample, PassPlate, PassReading, PASS_WAIT_MS, SiteGeometry, sites, Site, State, StateChange, timed, timedVerdict, toChange, unjustified } from '../plate-swings';
+import { alarm, b1Verdict, Box, Change, describeEntry, Distances, distances, dueFrame, exitTimings, freeElsewhere, fullBodyBefore, hadPass, HiddenSample, PassPlate, PassReading, PASS_WAIT_MS, SiteGeometry, sites, Site, State, StateChange, timed, timedVerdict, toChange, unjustified } from '../plate-swings';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // Unas distancias de los 4 sitios (px; 'fuera' si la caja no cabe en la pantalla), con el costado del centro
 function dist(d: Partial<Record<Site, number | 'fuera'>>, centre: 'izquierda' | 'derecha' = 'derecha'): Distances {
@@ -245,7 +247,7 @@ const reading = (t: number, passes: number, blocks: Box[]): PassReading => ({ t,
 const plateAt = (g: SiteGeometry, hud: boolean, since: PassPlate['since'] = null): PassPlate => ({ ...g, hud, since });
 
 describe('AC-295: (b1) y la regla 3, juzgadas por las pasadas de la capa', () => {
-  test('hadPass: ≥ 1 pasada desde que se ocultó, o ≥ 1 000 ms sin ninguna', () => {
+  test('hadPass: ≥ 1 pasada desde que se ocultó, o ≥ 2 000 ms sin ninguna (O-353)', () => {
     const since = { t: 5000, passes: P };
     expect([hadPass(since, 5100, P), hadPass(since, 5100, P + 1), hadPass(since, 5000 + PASS_WAIT_MS - 1, P), hadPass(since, 5000 + PASS_WAIT_MS, P)]).toEqual([false, true, false, true]);
   });
@@ -284,26 +286,103 @@ describe('AC-295: (b1) y la regla 3, juzgadas por las pasadas de la capa', () =>
     expect(distances(changes[2].at!.geo, changes[2].at!.screen).sites.arriba.d).toBeCloseTo(30.6, 0);
     expect(unjustified('izquierda', 'oculta', distances(at150.geo, at150.screen))).toMatch(/^pasa a oculta con arriba a/);
     // Con el juicio por pasadas: la 1.ª pasada la sacó, así que «oculta» no se juzga, y la entrada en arriba está justificada
-    const a = alarm(changes.map(toChange));
+    const a = alarm(changes.map((c) => toChange(c)));
     expect(a.unjustified.map((u) => `${u.entry.state}: ${u.entry.why}`)).toEqual([]);
     expect(a.timelines.get('ship-13')!.map((e) => e.state)).toEqual(['izquierda', 'oculta', 'arriba']);
   });
 
-  test('(2) la capa que no pasa: con el contador quieto, una placa oculta con un costado libre da (b1) desde los 1 000 ms', () => {
+  test('(2) la capa que no pasa: con el contador quieto, una placa oculta con un costado libre da (b1) desde los 2 000 ms (O-353)', () => {
     const blocks = [...HUD_390, AVISO];
     const since = { t: 0, passes: P };
     const p = plateAt(geo2(166, 111), true, since);
-    const verdicts = [200, 400, 600, 800, 1000, 1200].map((t) => b1Verdict(p, reading(t, P, blocks), p, reading(t - 200, P, blocks)));
+    const verdicts = [400, 800, 1200, 1600, 2000, 2400].map((t) => b1Verdict(p, reading(t, P, blocks), p, reading(t - 200, P, blocks)));
     expect(verdicts).toEqual(['sin pasada', 'sin pasada', 'sin pasada', 'sin pasada', 'cuenta', 'cuenta']);
   });
 
-  test('la regla 3 con la pasada: si la placa sigue oculta tras ella, se juzga con esa muestra; a los 1 000 ms, si no llega ninguna', () => {
+  test('la regla 3 con la pasada: si la placa sigue oculta tras ella, se juzga con esa muestra; en el límite (2 000 ms), si no llega ninguna', () => {
     const m = (x: number, y: number) => ({ geo: geo13(x, y), screen: screen(HUD_390) });
     const hide = (samples: HiddenSample[]): StateChange => ({ t: 0, id: 'ship-13', state: 'oculta', hull: [250, 697], passes: P, at: m(249.4, 697), samples });
     // Arriba libre en la muestra de la pasada: «oculta» no está justificada (la capa tuvo su pasada y no la sacó)
     expect(toChange(hide([{ t: 150, passes: P, kind: '150 ms', ...m(253.4, 699) }, { t: 120, passes: P + 1, kind: 'pasada', ...m(253.4, 699) }])).dist?.sites.arriba.d).toBeGreaterThan(17);
-    // Sin pasada, la de los 1 000 ms; con solo la de 150 ms, ninguna
-    expect(toChange(hide([{ t: 150, passes: P, kind: '150 ms', ...m(250, 697) }, { t: 1000, passes: P, kind: '1000 ms', ...m(260, 700) }])).dist?.sites.arriba.d).toBeCloseTo(distances(geo13(260, 700), screen(HUD_390)).sites.arriba.d, 6);
+    // Sin pasada, la del límite; con solo la de 150 ms, ninguna
+    expect(toChange(hide([{ t: 150, passes: P, kind: '150 ms', ...m(250, 697) }, { t: PASS_WAIT_MS, passes: P, kind: 'límite', ...m(260, 700) }])).dist?.sites.arriba.d).toBeCloseTo(distances(geo13(260, 700), screen(HUD_390)).sites.arriba.d, 6);
     expect(toChange(hide([{ t: 150, passes: P, kind: '150 ms', ...m(250, 697) }])).dist).toBeNull();
+  });
+});
+
+// ---- O-353 (BACKLOG, «O-333 tras QA-153…» §2.3; QA-154 §8): los 3 huecos del arnés que dejó el job de 32 del #194 ----
+// Los 2 casos reales salen de los artefactos del job (e2e/__tests__/fixtures/qa154-placas.json): ship-1 del job 7, #4 (844×390), y
+// ship-13 del job 8, #1 (390×844)
+interface Qa154Reading extends PassReading {
+  plates: (PassPlate & { id: string; compact: boolean; body: Box })[];
+}
+const qa154 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/qa154-placas.json'), 'utf8')) as {
+  ship1: { changes: StateChange[]; readings: Qa154Reading[] };
+  ship13: { changes: StateChange[] };
+};
+
+describe('O-353: la regla 1 con la placa compacta, la «oculta» que deshace la 1.ª pasada y el límite de 2 000 ms', () => {
+  test('QA154-2, ship-1 a los 104,77 s: la regla 1 se juzga con la caja completa de la última lectura sin compactar', () => {
+    const { readings } = qa154.ship1;
+    // La página apunta `compact` desde O-353; en los datos de QA-154 sale de la lectura siguiente al cambio (104,968 s)
+    const after = readings.find((r) => r.t > 104771.8)!.plates[0];
+    expect(after.compact).toBe(true);
+    const changes: StateChange[] = qa154.ship1.changes.map((c) => ({ ...c, compact: Math.abs(c.t - 104771.8) < 1 }));
+    const change = changes[1];
+    // La premisa: con la caja compacta (56 × 8), abajo queda a 21,7 px del botón [196, 326, 52, 52], y la regla 1 no la justifica
+    expect(change.at!.geo.body.slice(2)).toEqual([56, 8]);
+    expect(unjustified('abajo', 'derecha', distances(change.at!.geo, change.at!.screen))).toMatch(/^deja abajo con su caja a 21\.7 px/);
+    // Con la caja completa de la última lectura sin compactar (68 × 35, a los 104,768 s), abajo se monta en el botón: justificado
+    const full = fullBodyBefore(readings, change);
+    expect(full).toEqual([68, 35]);
+    const a = alarm(changes.map((c) => toChange(c, c.compact ? fullBodyBefore(readings, c) : null)));
+    expect(a.unjustified.map((u) => `${u.entry.state}: ${u.entry.why}`)).toEqual([]);
+    expect(a.timelines.get('ship-1')!.map((e) => e.state)).toEqual(['abajo', 'derecha']);
+  });
+
+  // Con la caja compacta fallan la regla 1 (abajo a 21,7 px) y también la 2 (abajo, antes en el orden, parece libre): sin la caja
+  // completa no se puede juzgar el cambio, y va al log, como las compactas en (b3)
+  test('QA154-2: el cambio de una placa compacta sin ninguna lectura sin compactar antes no se juzga, y lo dice', () => {
+    const changes: StateChange[] = qa154.ship1.changes.map((c) => ({ ...c, compact: Math.abs(c.t - 104771.8) < 1 }));
+    expect(fullBodyBefore([], changes[1])).toBeNull();
+    // La regla 2 sola (desde «oculta» no se mira la 1) también cae con la caja compacta
+    expect(unjustified('oculta', 'derecha', distances(changes[1].at!.geo, changes[1].at!.screen))).toMatch(/abajo a 21\.7 px antes en el orden/);
+    const a = alarm(changes.map((c) => toChange(c, null)));
+    expect(a.unjustified).toEqual([]);
+    const e = a.timelines.get('ship-1')![1];
+    expect(e.compactSkip).toBe(true);
+    expect(describeEntry(e)).toContain('compacta sin una lectura completa antes: no se juzga');
+  });
+
+  test('QA154-3, ship-13 a los 9,93 s: la «oculta» que deshace la 1.ª pasada juzga la salida con las distancias al ocultarse, y su vaivén se juzga', () => {
+    const changes = qa154.ship13.changes;
+    // La premisa: la 1.ª pasada llegó a los 276 ms y la sacó a la derecha; la única muestra, la de 150 ms, es de antes de la pasada
+    expect(changes.map((c) => c.state)).toEqual(['abajo', 'oculta', 'derecha', 'abajo']);
+    expect(changes[1].firstPassMs).toBeCloseTo(275.6, 1);
+    expect(changes[1].samples!.map((x) => [x.kind, x.passes])).toEqual([['150 ms', changes[1].passes]]);
+    const a = alarm(changes.map((c) => toChange(c)));
+    const tl = a.timelines.get('ship-13')!;
+    // (i) la salida de abajo, con abajo a 3,6 px al ocultarse: justificada; (ii) la «oculta» cuenta como juzgada
+    expect(tl[1]).toMatchObject({ state: 'oculta', why: null, undone: true });
+    // (iii) el vaivén (vuelve a abajo a los 11,49 s) se juzga: legítimo, no «sin distancias»
+    expect(a.swings.map((x) => [x.id, x.state, Math.round(x.t), x.legit])).toEqual([['ship-13', 'abajo', 11487, true]]);
+    expect(a.unjustified).toEqual([]);
+  });
+
+  test('QA154-3: si la salida no estaba justificada al ocultarse, la «oculta» deshecha cae por la regla 1', () => {
+    const changes = qa154.ship13.changes.map((c, i) => (i === 1 ? { ...c, at: { ...c.at!, screen: { ...c.at!.screen, blocks: [] } } } : c));
+    const a = alarm(changes.map((c) => toChange(c)));
+    expect(a.unjustified.map((u) => `${u.entry.state}: ${u.entry.why}`)).toEqual([expect.stringMatching(/^oculta: deja abajo con su caja a .* al ocultarse/)]);
+  });
+
+  test('el límite de 2 000 ms: una «oculta» con un costado libre y la 1.ª pasada a los 1 200 ms queda «sin pasada» antes de ella', () => {
+    const blocks = [...HUD_390, AVISO];
+    const since = { t: 0, passes: P };
+    const p = plateAt(geo2(166, 111), true, since);
+    // Con el límite de 1 000 ms de AC-295 contaba (b1); con 2 000 ms, no
+    expect(PASS_WAIT_MS).toBe(2000);
+    expect(b1Verdict(p, reading(1100, P, blocks), p, reading(1000, P, blocks))).toBe('sin pasada');
+    // Tras la pasada de los 1 200 ms, si la placa siguiera oculta con sitio, sí cuenta
+    expect(b1Verdict(p, reading(1300, P + 1, blocks), p, reading(1100, P, blocks))).toBe('cuenta');
   });
 });
