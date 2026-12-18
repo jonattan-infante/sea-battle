@@ -12,7 +12,7 @@
 // (b1) 0 lecturas de una placa ajena viva, con el centro del casco dentro de la pantalla y fuera de todo bloque, oculta por el HUD
 //      cuando, en esa lectura y en la anterior, alguno de los 4 sitios cabe a ≥ 17 px (16 + 1 de redondeo) de todo bloque y dentro
 //      de la pantalla. Desde AC-295, solo si la capa ha tenido ocasión de sacarla: desde que se ocultó, ≥ 1 pasada de la capa
-//      (runtime.platePasses()) o ≥ 1 000 ms; las que no, van al log como «sin pasada».
+//      (runtime.platePasses()) o ≥ 2 000 ms (O-353; 1 000 en AC-295); las que no, van al log como «sin pasada».
 // (b2) De las lecturas de esas mismas placas, las ocultas por el HUD, sin más condición: ≤ 3 % en 1440×900, ≤ 8 % en 390×844 y
 //      ≤ 7 % en 844×390.
 // (b3) Cada placa visible y no compacta con data-plate-side distinto de below está en la caja de ese sitio, y en los costados en
@@ -26,8 +26,10 @@
 // placa que vuelve a un estado que dejó hace < 2 s hace un vaivén. Los estados son 5: abajo, costado izquierdo, costado derecho,
 // arriba (por data-plate-side y data-plate-right) y oculta (por el HUD, is-hud durante ≥ 200 ms, el equivalente de 2 lecturas). Se
 // registran cuando cambian, con su hora, con un MutationObserver, y no en las lecturas; en el mismo callback se miden las 4 cajas, y
-// para «oculta», también después de la 1.ª pasada de la capa desde que se ocultó, o a los 1 000 ms si no llega ninguna (AC-295; la
-// muestra de los 150 ms de antes queda como dato). Un vaivén es legítimo si sus 2 cambios están justificados por §11.6;
+// para «oculta», también después de la 1.ª pasada de la capa desde que se ocultó, o a los 2 000 ms si no llega ninguna (AC-295 y O-353;
+// la muestra de los 150 ms de antes queda como dato). O-353: con la placa compacta, los sitios se miden con la caja completa de la
+// última lectura sin compactar, la de la capa; y la «oculta» que deshace la 1.ª pasada juzga su salida con las distancias de cuando se
+// ocultó. Un vaivén es legítimo si sus 2 cambios están justificados por §11.6;
 // si no, el test cae: es un defecto de O-321. Los legítimos salen en el log, y los que no tienen distancias, también, para que QA
 // vuelva a producto.
 // Al log, como dato: (b2) sin la premisa; (b1) contado también con el casco fuera de la pantalla; las placas ocultas en una sola
@@ -46,15 +48,16 @@
 // guarda por tipo y por minuto (runtime.plateGuard()), los frames medidos con la mediana y el p95 del intervalo entre ellos (con frames
 // de ≥ 100 ms, cada frame lleva su pasada y no hay deriva que medir), los frames de cada excepción, los tramos fuera de la caja de la
 // capa (el más largo y los de > 120 ms) y su detalle en frames-ac76.json.
-// AC-295 y O-349 (BACKLOG, «O-333 tras QA-153…», §3): (b1) y la regla 3 se juzgan por las pasadas de la capa, con el límite de 1 000 ms
-// (plate-swings.ts, hadPass), y cada tramo fuera de la caja da al log las pasadas que cruza mientras está fuera y hasta cerrarse.
+// AC-295 y O-349 (BACKLOG, «O-333 tras QA-153…», §3): (b1) y la regla 3 se juzgan por las pasadas de la capa, con el límite de 2 000 ms
+// desde O-353 (plate-swings.ts, hadPass), y cada tramo fuera de la caja da al log las pasadas que cruza mientras está fuera y hasta
+// cerrarse.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Browser, expect, Page, test } from '@playwright/test';
 import { closePwWelcome, enterGame, me, ships } from './helpers';
 import { sailTo } from './net';
 import { startOwnServer } from './own-server';
-import { alarm, b1Verdict, Box, describeEntry, distances, HiddenSince, hiddenSample, inside, minSep, overlap, PASS_WAIT_MS, Screen, SiteGeometry, sites, StateChange, toChange, unjustified } from './plate-swings';
+import { alarm, b1Verdict, Box, describeEntry, distances, fullBodyBefore, HiddenSince, hiddenSample, inside, minSep, overlap, PASS_WAIT_MS, Screen, SiteGeometry, sites, StateChange, toChange, unjustified } from './plate-swings';
 import { FrameScan, newScan, OUT_MS, OUT_PX, OutRun, scanFrame } from './plate-frames';
 
 const SECONDS = Number(process.env.AC290_SECONDS ?? 110);
@@ -70,7 +73,7 @@ const SIZES = [
 const SIDES = ['below', 'side-in', 'side-out', 'above'] as const;
 type Side = (typeof SIDES)[number];
 // La alarma: la muestra de «oculta» de los 150 ms de antes de AC-295, que suponía que ya había pasado una pasada de 10 Hz; queda como
-// dato, para el log. Ahora juzga la de después de la 1.ª pasada, o la de los 1 000 ms (plate-swings.ts, hiddenSample); una ocultación
+// dato, para el log. Ahora juzga la de después de la 1.ª pasada, o la del límite de 2 000 ms (plate-swings.ts, hiddenSample); una ocultación
 // de < 200 ms no es el estado «oculta»
 const HIDDEN_CONFIRM_MS = 150;
 // (c): capturas de la misma partida para QA, con una placa en un costado (hasta 2 por tamaño)
@@ -158,15 +161,16 @@ async function sampleInPage(page: Page): Promise<void> {
       const v = rt.views.get(id);
       const hull = v ? P(v.ship.x, 0, v.ship.z) : { sx: NaN, sy: NaN };
       // Las distancias, en el momento del cambio: la geometría y los bloques de este mismo callback
-      const change: { state: string; t: number; id: string; hull: number[]; passes: number; at: unknown; samples?: unknown[]; firstPassMs?: number } = {
-        t: performance.now(), id, state, hull: [Math.round(hull.sx), Math.round(hull.sy)], passes: rt.platePasses(), at: v && state !== 'fuera' ? measure(el, v) : null
+      const change: { state: string; t: number; id: string; hull: number[]; passes: number; compact: boolean; at: unknown; samples?: unknown[]; firstPassMs?: number } = {
+        t: performance.now(), id, state, hull: [Math.round(hull.sx), Math.round(hull.sy)], passes: rt.platePasses(), compact: el.classList.contains('is-compact'),
+        at: v && state !== 'fuera' ? measure(el, v) : null
       };
       last.set(id, change);
       w.__AC290_CHANGES.push(change);
       if (state === 'oculta') hidSince.set(id, { t: change.t, passes: change.passes });
       else hidSince.delete(id);
       // «oculta» (AC-295): muestras mientras siga oculta. A los 150 ms (la confirmación de antes, como dato); en el 1.er frame en que el
-      // contador ha subido desde que se ocultó (y la hora de esa 1.ª pasada, aunque ya no esté oculta); y a los 1 000 ms si no sube
+      // contador ha subido desde que se ocultó (y la hora de esa 1.ª pasada, aunque ya no esté oculta); y en el límite (2 000 ms) si no sube
       if (state === 'oculta' && v) {
         const samples: unknown[] = (change.samples = []);
         const still = () => last.get(id) === change && el.dataset.shipId === id;
@@ -181,7 +185,7 @@ async function sampleInPage(page: Page): Promise<void> {
             return;
           }
           if (!still()) return;
-          if (performance.now() - change.t >= passMs) take('1000 ms');
+          if (performance.now() - change.t >= passMs) take('límite');
           else requestAnimationFrame(poll);
         };
         requestAnimationFrame(poll);
@@ -255,7 +259,7 @@ interface Verdict {
   hiddenAll: number;
   b1: string[];
   b1All: number; // al log: (b1) contado también con el casco fuera de la pantalla
-  b1NoPass: string[]; // AC-295, al log: lecturas que serían (b1) sin que la capa haya tenido su pasada (ni 1 000 ms) desde que se ocultó
+  b1NoPass: string[]; // AC-295, al log: lecturas que serían (b1) sin que la capa haya tenido su pasada (ni 2 000 ms) desde que se ocultó
   b1NoPassCount: number;
   hiddenOnce: number;
   hiddenDetail: string[];
@@ -285,7 +289,7 @@ function judge(readings: Reading[]): Verdict {
         v.hiddenAll++;
         const s = sites(p);
         const detail = `${p.id} a ${at(r)}: casco (${p.hull.map(Math.round).join(', ')})${seen ? '' : ' fuera de la pantalla'}, placa ${p.body[2].toFixed(0)} × ${p.body[3].toFixed(0)}, ${(Object.keys(s) as (keyof typeof s)[]).map((k) => `${k} ${minSep(s[k], r.blocks).toFixed(0)} px${inside(s[k], r.W, r.H) ? '' : ' (fuera)'}`).join(' · ')}`;
-        // AC-295: oculta teniendo sitio en esta lectura y en la anterior, y con la pasada de la capa desde que se ocultó (o 1 000 ms)
+        // AC-295: oculta teniendo sitio en esta lectura y en la anterior, y con la pasada de la capa desde que se ocultó (o 2 000 ms)
         const b1 = b1Verdict(p, r, q, before);
         if (b1 === 'cuenta') v.b1All++;
         if (!seen) continue;
@@ -455,7 +459,8 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
       fs.writeFileSync(test.info().outputPath('lecturas.json'), JSON.stringify(readings));
       fs.writeFileSync(test.info().outputPath('cambios.json'), JSON.stringify(changes));
       const v = judge(readings);
-      const a = alarm(changes.map(toChange));
+      // O-353 (QA154-2): con la placa compacta en el cambio, la caja completa de la última lectura sin compactar, la de la capa
+      const a = alarm(changes.map((c) => toChange(c, c.compact ? fullBodyBefore(readings, c) : null)));
       const bad = a.swings.filter((x) => x.legit === false);
       const unjudged = a.swings.filter((x) => x.legit === null);
       const pct = (100 * v.hidden) / Math.max(1, v.counted);
@@ -477,7 +482,7 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
         console.log(`${tag} · VAIVÉN ${kind}: ${x.id} vuelve a ${x.state} a ${(x.t / 1000).toFixed(2)} s, ${(x.gapMs / 1000).toFixed(2)} s después de dejarlo · sale: ${describeEntry(x.leave)} · vuelve: ${describeEntry(x.back)}`);
       }
       // AC-295: las ocultaciones de ≥ 200 ms, con qué muestra se juzgan y cuándo llegó la 1.ª pasada de la capa. Al detalle, las que el
-      // juicio de antes (la muestra de los 150 ms) habría dado por no justificadas y las que se juzgan a los 1 000 ms: dicen si los
+      // juicio de antes (la muestra de los 150 ms) habría dado por no justificadas y las que se juzgan en el límite: dicen si los
       // sucesos de la regla 3 son el caso de ship-13 (QA-152 §2)
       const hides = changes.filter((c, k) => c.state === 'oculta' && !changes.slice(k + 1).some((x) => x.id === c.id && x.t - c.t < 200));
       const byKind = (k: string | undefined) => hides.filter((c) => hiddenSample(c)?.kind === k).length;
@@ -485,8 +490,15 @@ test.describe('AC-290 (b): la partida dirigida, con la placa junto al HUD', () =
         const s150 = c.samples?.find((x) => x.kind === '150 ms');
         return s150 ? unjustified('abajo', 'oculta', distances(s150.geo, s150.screen)) : null;
       };
-      console.log(`${tag} · AC-295, ocultaciones de ≥ 200 ms ${hides.length}: se juzgan tras la pasada ${byKind('pasada')}, a los 1 000 ms ${byKind('1000 ms')} y sin juzgar (la 1.ª pasada la sacó, o dejó de dibujarse) ${byKind(undefined)} · con el juicio en ms habrían sido no justificadas ${hides.filter(msBad).length}`);
-      for (const c of hides.filter((x) => msBad(x) || hiddenSample(x)?.kind === '1000 ms').slice(0, 30)) {
+      // O-353: las que no tienen muestra se reparten entre las que deshizo la 1.ª pasada (juzgadas con la regla 1 al ocultarse) y las demás
+      const undone = hides.filter((c) => !hiddenSample(c) && c.firstPassMs !== undefined).length;
+      console.log(`${tag} · AC-295, ocultaciones de ≥ 200 ms ${hides.length}: se juzgan tras la pasada ${byKind('pasada')}, en el límite (${PASS_WAIT_MS} ms) ${byKind('límite')}, las deshizo la 1.ª pasada (la salida se juzga al ocultarse, O-353) ${undone} y sin juzgar (dejaron de dibujarse antes de la pasada) ${byKind(undefined) - undone} · con el juicio en ms habrían sido no justificadas ${hides.filter(msBad).length}`);
+      // O-353 (QA154-2): los cambios con la placa compacta, juzgados con la caja completa de la última lectura sin compactar, o sin juzgar
+      const compact = changes.filter((c) => c.compact && c.state !== 'fuera');
+      const noFull = compact.filter((c) => !fullBodyBefore(readings, c));
+      console.log(`${tag} · O-353, cambios con la placa compacta ${compact.length}: con la caja completa ${compact.length - noFull.length}, sin juzgar (sin una lectura completa antes) ${noFull.length}`);
+      for (const c of noFull.slice(0, 10)) console.log(`${tag} · compacta sin juzgar (O-353): ${c.id} a ${(c.t / 1000).toFixed(2)} s, a ${c.state}`);
+      for (const c of hides.filter((x) => msBad(x) || hiddenSample(x)?.kind === 'límite').slice(0, 30)) {
         const next = changes.find((x) => x.id === c.id && x.t > c.t);
         console.log(`${tag} · oculta (AC-295): ${c.id} a ${(c.t / 1000).toFixed(2)} s, ${next ? `${((next.t - c.t) / 1000).toFixed(2)} s, hasta ${next.state}` : 'hasta el final'} · 1.ª pasada ${c.firstPassMs === undefined ? '—' : `a ${c.firstPassMs.toFixed(0)} ms`} · se juzga con ${hiddenSample(c)?.kind ?? 'ninguna muestra (no se juzga)'}${msBad(c) ? ` · con el juicio en ms (150 ms) habría sido NO JUSTIFICADA: ${msBad(c)}` : ''}`);
       }
