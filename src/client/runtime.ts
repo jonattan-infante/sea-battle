@@ -884,6 +884,9 @@ export class GameRuntime implements OverlayHost, ChipHost {
   private readonly materialPool: ShipMaterial[] = [];
   private readonly unsubscribe: (() => void)[] = [];
   private readonly reducedMotionQuery: MediaQueryList | null;
+  // AC-296 (O-333, Q): prefers-reduced-motion se lee del navegador 1 vez al empezar cada frame (frame()). El getter reducedMotion
+  // devuelve este valor, así que sus lectores (updateShips, updateRings, shake y las capas de placas y chips) no llaman al navegador
+  private reducedMotionNow = false;
   private t0 = performance.now(); // origen del reloj de animación y de VFX (se desplaza lo que dure una pausa de QA)
   private pausedAt = 0;
   private lastVolleyAt = -Infinity;
@@ -936,6 +939,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
     };
     this.mobile = isMobileDevice();
     this.reducedMotionQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    this.reducedMotionNow = this.reducedMotionQuery?.matches ?? false;
     this.effects = new Effects(this.mobile);
 
     this.ocean = new THREE.Mesh(createOceanGeometry(), createOceanMaterial(ISLANDS));
@@ -1080,7 +1084,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
   }
 
   get reducedMotion(): boolean {
-    return this.reducedMotionQuery?.matches ?? false;
+    return this.reducedMotionNow;
   }
 
   setZoomLevel(level: number): void {
@@ -1527,6 +1531,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
   // ---- Frame ----
   frame(state: RootState, dt: number): void {
     const now = performance.now();
+    this.reducedMotionNow = this.reducedMotionQuery?.matches ?? false; // AC-296: la única lectura del frame
     this.gl = state.gl;
     this.rootScene = state.scene;
     this.updateEntry(now);
