@@ -9547,3 +9547,82 @@ Las 2 viñetas de (c) de la letra de AC-76 (`:8397-8398`) quedan así:
 | Id | Qué | Severidad | Cuándo |
 |---|---|---|---|
 | **O-353** | **Hecho:** QA-156 (`046e2e3`), con la desviación de QA154-2 aceptada (§1) y M6 cumplido en su fin (§2) | P3 | Se cierra con el #195 fusionado en `feat/release-1-4-2` (§3) |
+
+## El #196 (O-200): se acepta, la órbita con cañones N2 y N3 se queda en el punto medio, QA157-1 abre O-354, y las condiciones de fusión
+*Lo decide producto el 2026-12-18, hacia las 01:50Z, a pregunta del lead, sin correr nada. Se basa en `docs/game/qa/QA-REPORT-2026-12-18-157.md` (el #196, cabeza `bf9f240`, sobre `1764f32`), en esta rama (`f712089`), en `src/game/__map11__/ac287-sink.test.ts` de esta rama (`:85`) y del worktree `sea-battle-1-4-2-o200` (sus `:89`, `:125`, `:143-146` y `:183` son las que cita QA-157 en `bf9f240`), en `qa-artifacts/qa157/` y en `.git/FETCH_HEAD:106` y `:112` del clon principal. Son datos de QA que producto no ha comprobado: la sonda, los mutantes y la CI (QA-157 §4, §5 y §7). Resuelve las 2 lecturas de QA-157 §6, que volvían a producto. Va al final del archivo, sin notas en otras líneas: la letra de AC-287 (a) (`:3168`) se lee con §2.*
+
+**En corto:**
+- **El #196 se acepta,** y O-200 queda hecho con la fusión (§1).
+- **La órbita con cañones N2 y N3 se queda en el punto medio** (75 y 80 m). No vuelve a dev (§2).
+- **QA157-1 abre O-354, P3, en la 1.5** (§3). **QA157-2, sin id:** lo corrige el PR de O-354 (§4).
+- **El lead fusiona el #196 con §5,** sin volver a preguntar.
+
+### 1. El #196: se acepta
+- **Cumple la letra de O-200** (la decisión 5, `:3544-3545`, y la fila 5 de la 1.4.2, `:7839`): 9 de 9 APROBADOS, 0 en FALLA y 0 NO VERIFICABLES (QA-157 `:3` y `:14`).
+  - **El bot de la fila 3:** con la Balandra N1 contra la Cañonera, el mismo tiempo de hundimiento que `kiteGunboat` en 1 000 de 1 000 semillas (`:41` y `:79`).
+  - **La condición de validez, con la frontera bien puesta:** 10 de 1 000 al tope pasan y 11 caen (`:42` y `:128-129`).
+  - **El falso verde de QA-87, cerrado:** V1, el arranque de antes, cae por medida inválida con cocientes de −18 % y 25 %, que sin la validez pasaban (`:44` y `:115`).
+  - **La CI 50199904629, en verde a la primera,** con `verify` en 12 min 47 s frente a los 28 de O-196 (`:45-46`).
+- **La causa la verificó QA,** no es solo dato de dev: con el arranque de antes, 0 de 1 000 hundidas con las islas y 1 000 de 1 000 sin ellas (`:47` y `:92-94`). Era del test, no del juego.
+- **No toca el juego:** solo `__map11__/`, el script de mutantes y 1 línea de TECH-ARCHITECTURE (`:53-59`). No mueve el cierre de O-333 (C3 (8), `:8013`).
+
+### 2. La órbita con cañones N2 y N3: se queda el punto medio
+**Se queda como está:** la ligera orbita en el punto medio entre el alcance del NPC y el suyo (`ac287-sink.test.ts:83` en `bf9f240`): 70 m con cañones N1, que es la órbita de la fila 3; 75 con N2, y 80 con N3. El PR no vuelve a dev.
+- **Es la regla que AC-287 (a) ya medía, no una lectura nueva:** la misma línea está en la base (`ac287-sink.test.ts:85` de esta rama) y se aceptó con AC-287. O-200 pedía arreglar lo que impedía hundir («que sí mantiene la distancia y hunde», `:3544`), que era el arranque junto a I4, no el radio. Con cañones N1, las 2 lecturas son la misma (QA-157 `:147` y `:161`).
+- **Es la regla del GDD:** cada órbita es la banda entre el alcance del rival y el propio, 66–75 m en la fila 3 y 81–95 m en la fila 8 (`GDD.md:590` y `:595`). El punto medio es el centro de la banda. Con N3, 70 m deja 5 m al borde de la Cañonera (mínimo medido, 68,36 m; QA-157 `:159`), y 80 m deja 15.
+- **Sigue a las constantes:** se calcula con `CANNON_LEVELS`, la ligera y el alcance del NPC. Un 70 fijo quedaría dentro del alcance si la Cañonera llegara a 70 m.
+- **No cambia ningún veredicto:** la mayor diferencia es de 0,4 puntos, con todo por debajo del 73 % frente al 105 % (QA-157 `:149-156`). El margen más corto de una pareja aseverada, 39,7 puntos (Fragata N3), es unas 100 veces esa diferencia. Volver a dev costaría 1 PR, 1 CI y 1 QA sin información.
+
+**Decidido antes de medir, para los cambios que vengan:** si una pareja de la ligera contra la Cañonera con cañones N2 o N3 sale en ≥ 100 %, se mide también a 70 m y vale el mayor de los 2 cocientes.
+
+### 3. QA157-1: abre O-354, P3, en la 1.5
+**Qué es:** la Goleta N1 con ligera contra el pirata llega al tope en 11 de 1 000 combates; con 10 sería válida. Es una pareja de dato, que AC-287 (a) no asevera, y no la trae el #196: las CI del 2026-11-29 ya daban 989 hundidas (QA-157 `:164-166`). **La causa la verificó QA:** sin islas, 0 al tope (`:173`). Es I4, como en O-200, porque `emptyWorld` trae las 7 islas del mapa 1.0 (`:167-169`). Las parejas del pirata, del mercante y del Capitán arrancan a unos 70 m de I4 (`:182`).
+
+**Por qué P3 y la 1.5, no la 1.4.2:**
+- **Hoy no afecta a ninguna pareja aseverada:** las 54 combinaciones dan «al tope 0 → 0» (QA-157 `:195`).
+- **Si una isla deja sin medir una aseverada, ahora se ve:** la condición de validez del #196 la tumba. Era la protección que faltaba.
+- **Lo que queda sin proteger** es que una isla frene un brazo sin llevarlo al tope y baje su cociente sin aviso. HIPÓTESIS sin dato a favor ni en contra: no se ha medido en ninguna pareja aseverada. Con la Balandra N1 contra el pirata, las distancias son las mismas con islas y sin ellas (`:174`).
+- **La 1.4.2 está en cierre,** y un PR más gasta CI y QA por una pareja de dato.
+
+**Hasta cuándo:** la 1.5, y como tarde antes de cualquier cambio de la economía o de las cifras de los pertrechos, el límite que tenía O-200 (`:7864`): es cuando AC-287 (a) decide algo.
+
+**Su criterio (1 PR de dev, solo de pruebas):**
+1. **Las parejas de AC-287 (a) del pirata, del mercante y del Capitán no se juegan junto a una isla,** como las de la Cañonera tras el #196. El cómo (otro arranque, o esas parejas en un mundo sin islas) lo elige dev, con su porqué en el PR.
+2. **QA corre las 78 parejas** (las 54 aseveradas y las de dato) con las islas del mapa y sin ellas, con una sonda como la P5 de QA-157 (`:88`). En cada brazo: las mismas hundidas y al tope, y el cociente a ≤ 0,5 puntos.
+3. **En el log del test de dato, la Goleta N1 con ligera contra el pirata da ≤ 10 al tope** (sin islas, 0; QA-157 `:173`).
+4. **V1 y V2 siguen cayendo por medida inválida** con `scripts/mutants/ac287-validity.mjs`. La CI sale en verde a la primera, con `verify` por debajo de los 28 min de O-196 (`:3460`).
+
+### 4. QA157-2: sin id
+El «~10 min por corrida» de `scripts/mutants/ac287-validity.mjs:3` es una estimación en un comentario, y peca por arriba: se midieron 4,7–5,9 min (QA-157 `:104-113`). Nadie planifica de menos con ella. **No mueve la cabeza del #196.** La corrige con la duración medida el PR de O-354, que corre ese script (§3, criterio 4), o el primer PR que toque antes el archivo.
+
+### 5. Las condiciones de fusión del #196
+**Producto acepta la fusión sin volver a preguntar en cuanto se cumplan las 2:**
+1. **La cabeza es `bf9f2406d787bb88c690d3e52bb3d2b894eb0f36`.** El texto de QA-157 solo da `bf9f240`; el SHA entero está en su evidencia (`qa-artifacts/qa157/logs/run-mutants.log:1`, «HEAD bf9f2406…», y `qa-artifacts/qa157/ci-50199904629-verify.log:208`, «Merge bf9f2406… into 1764f325…») y en `.git/FETCH_HEAD:112` (`fix/O-200-ac287-validity`). Es la última vez que se trajo, no GitHub ahora: el lead compara el SHA entero antes de fusionar. Si cambia por algo que no sea un rebase con el mismo `patch-id` (`ad0d99fddbdfecfa`, QA-157 `:60`), vuelve a QA.
+2. **La base es `1764f3259a0ad40864d7969029a627e809d10afb`,** la punta de `feat/release-1-4-2` la última vez que se trajo (`.git/FETCH_HEAD:106`) y la del merge que probó la CI (`ci-50199904629-verify.log:208`).
+   - Si no se ha movido, o lo que entró no comparte archivo con el #196 (`docs/game/TECH-ARCHITECTURE.md`, `scripts/mutants/ac287-validity.mjs` y `src/game/__map11__/ac287-sink.test.ts`) ni toca la simulación (`src/game/` fuera de `__tests__/` y `__map11__/`), basta con que la fusión salga limpia.
+   - Si solo comparte `TECH-ARCHITECTURE.md`, basta con que `merge-tree` salga limpio.
+   - Si toca la simulación o `ac287-sink.test.ts`, el #196 se rebasa y vuelve a dar la CI completa en verde, con `test:map11` dentro: esa corrida repite la validez y la cota con el código nuevo.
+
+**Ya cumplido:** los 9 criterios de QA-157 (`:14`), y sus 2 lecturas de §6, por §2 y §3 de esta sección.
+
+**Con el #196 fusionado:**
+- **O-200 se cierra.** La condición de validez queda como parte de AC-287 (a) para cualquier cambio de `ac287-sink` o de la economía.
+- **En el PR de la versión,** O-200 va en C1 (2), como pruebas, y en C6 (1), con QA-157 y esta sección (`:8011` y `:8016`), como O-353 (`:9533`). No va en el CHANGELOG.
+
+### 6. Quién hace qué
+**Nada de esta sección gasta máquina local ni ventanas de reposo.**
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección y fusiona el #196 con §5 |
+| **QA** | Nada que correr. Añade al principio de QA-157 una línea con esta decisión (§6.1, §6.2 y el veredicto global); no frena la fusión. En C6 (1), la fila de O-200 |
+| **dev** | Nada en el #196. Sigue el orden de `:9542` sin O-200: R, y después O-340 y O-344. O-354 va a la 1.5 (§3) |
+| **game-ux** | Nada |
+
+### 7. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-200** | **Hecho:** QA-157 (`bf9f240`), con la órbita de §2 | P3 | Se cierra con el #196 fusionado en `feat/release-1-4-2` (§5) |
+| **O-354** | QA157-1: las parejas de AC-287 (a) del pirata, del mercante y del Capitán se juegan junto a I4. La Goleta N1 con ligera contra el pirata llega al tope en 11 de 1 000 (dato, sin asertar) | P3 | La 1.5, como tarde antes de cualquier cambio de la economía o de las cifras de los pertrechos (§3) |
