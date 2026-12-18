@@ -348,6 +348,21 @@ class Verdict(unittest.TestCase):
         self.assertIn('verdict=NO_VERIFICADO', gh)
         self.assertIn('10-ab-1-B sin los poderes pintados (20 barcos con poder, 20 duelos con munición especial, halos 0)', out)
 
+    # O-355: cada condición de los poderes de B con su unitario, como los halos (QA-164, mutantes Q3 y Q4)
+    def test_punto_3_un_bloque_b_sin_barcos_con_poder_es_no_verificado(self):
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms(), scene=scenes(b={**POWERS, 'withPowers': 0}, only=('ab', 4, 'B')))
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+        self.assertIn('21-ab-4-B sin los poderes pintados (0 barcos con poder, 20 duelos con munición especial, halos 31)', out)
+
+    def test_punto_3_un_bloque_b_sin_duelos_con_municion_especial_es_no_verificado(self):
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms(), scene=scenes(b={**POWERS, 'specialDuels': 0}, only=('ab', 5, 'B')))
+        code, out, gh = self.run_main()
+        self.assertIn('verdict=NO_VERIFICADO', gh)
+        self.assertIn('26-ab-5-B sin los poderes pintados (20 barcos con poder, 0 duelos con munición especial, halos 31)', out)
+
     def test_punto_3_un_bloque_a_o_a2_con_los_poderes_es_no_verificado(self):
         for only in (('aa', 2, 'A2'), ('ab', 6, 'A')):
             with self.subTest(only=only):
