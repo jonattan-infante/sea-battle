@@ -10070,3 +10070,95 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 | Id | Qué | Severidad | Cuándo |
 |---|---|---|---|
 | **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. La bisección se paró con la salida del punto 6 (QA-160). Los perfiles de CPU reparten la parte uniforme de R3F de H (+51,0 µs por llamada) en 4 partes. **Q** (`reducedMotion`, AC-296) entra; la guarda de D151, D147, los uniforms del Viento y `fadedPowerLevel` se aceptan con su coste; R sale. Sigue el cierre, con las salidas de «O-333 tras QA-153…» §1.6 | P2 | **1.4.2, lo primero.** Frena el PR de la versión. El cierre empieza con Q fusionado, o sin él a las 12 h de esta sección (§4) |
+
+## O-333 tras QA-161: la decisión se sostiene, QA161-1 y QA161-2 se cierran como dato, y O-340 y O-344 salen de lo que hace dev
+*Lo decide producto el 2026-12-18, a pregunta del lead, sin medir ni correr nada. Se basa en `docs/game/qa/QA-REPORT-2026-12-18-161.md` (§5.2 a §8, `:229-331`), sin commitear, en la rama `docs/qa-1-4-2` (cabeza `4414067`, según el lead); en `qa-artifacts/release-1-4/o333/perfiles-salida-6/ATRIBUCION.md:55`, `:67-68`, `:92`, `:133`, `:137` y `:148` del clon principal; y en el código, leído con Read y Grep: en A (`sea-battle-o333-conf-a-24d6ace`, `v1.3.1`), `src/client/overlays.ts:371-382` y el `grep` de `reducedMotion` en `src/client/` (11 líneas); en H (`sea-battle-o333-perfil-h-093151f`, `093151f`), `src/client/overlays.ts:655-669` y `:840-877`, y el `grep` de `this.reducedMotion|host.reducedMotion` en `src/client/` (9 líneas). Son datos de QA que producto no ha repetido: el `blame`, las horas de `stat` y la validación de la búsqueda. La fusión del #191 (`c369f608a413e4488bff797aa467d6e75d1395d5`, 2026-12-15 20:57:27Z) es dato del lead. **Responde a QA-161 §8, levanta el freno de `:9979` y corrige 5 líneas de «O-333 tras QA-160…»: `:9877`, `:9908`, `:9957`, `:10025` y la fila de dev de `:10055` (§4).** Lo demás de esa sección no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La decisión de «O-333 tras QA-160…» (`:9842-10072`) se sostiene entera:** Q, lo aceptado con su coste, R fuera y el cierre. Ni QA161-1 ni QA161-2 tocan una cifra o una causa en la que se apoye (§1).
+- **QA161-1 y QA161-2 se cierran como dato, sin id y sin trabajo de dev.** Las citas buenas quedan aquí, y QA161-2 deja una regla para la próxima vez (§2).
+- **El freno de `:9979` se levanta:** la causa puede ir a los textos públicos, sin las HIPÓTESIS de QA-161 §7 (§3).
+- **O-340 y O-344 ya están hechos** (`:8460` y `:8514-8515`) y salen de lo que hace dev. Con ellos o sin ellos, el cierre no cambia (§4).
+
+### 1. ¿Cambia algo de la decisión? No
+
+| Parte de la decisión | En qué se apoya | QA161-1 | QA161-2 | ¿Cambia? |
+|---|---|---|---|---|
+| **Q entra** (§1.1, `:9870-9903`) | En el código: 2 lecturas por barco en `runtime.ts:1806-1807` (`blame` `dbfc2d6`, QA-161 `:211`). El +14,9 µs se repite byte a byte (QA-161 `:187`) | (c) toca `:9877`, que compara con `v1.3.1`, no la causa. Leído: los 5 lectores de `v1.3.1` siguen en H, y lo único que suma H son `:1806-1807`, en el bucle de barcos (§2) | No: Q no depende del perfil (`:9879`) | **No.** Se corrige `:9877` (§4) |
+| **La guarda de D151 y D147, con su coste** (§1.2) | +19,0 µs en `LabelLayer.frame`, repetido (QA-161 `:189`) | (b) da mal la línea de `anchor()`, no la función ni el commit (QA-161 `:242`) | No: H se simboliza por alineación; la búsqueda solo va en A, y en H da los mismos símbolos que la alineación (QA-161 `:262`) | **No.** Cambia el reparto entre D151 y D147 (§4, `:9908`), y §1.2 acepta las 2 |
+| **El `upload`, con su coste, y R sale** (§1.3) | R sale porque su condición, una confirmación ≥ 0,33, ya no puede cumplirse (`:9926`). No depende del perfil | No la toca | No la toca | **No.** QA-161 añade que `338fd9c` (≡ `cbcd2fd`) cambia también los uniforms de las balas (QA-161 `:278`): si parte del +7,6 es suyo, R quitaría aún menos |
+| **`fadedPowerLevel` y el resto** (§1.4) | +1,1 y +8,4 µs, repetidos (QA-161 `:188` y `:191`) | No la toca | No la toca | **No** |
+| **El cierre** (§4) | El frame entero con 24 pares, y salidas fijadas antes de medir (`:10034-10038`). No usa ATRIBUCION | No lo toca | No lo toca | **No** |
+
+- **Las 4 desviaciones de `:9954-9958` no cambian ningún veredicto REAL,** ahora verificado (QA-161 §6). Solo cambia la cifra de la 3.ª (§4).
+
+### 2. QA161-1 y QA161-2: se cierran como dato
+
+#### QA161-1 (P3): las 3 citas, corregidas aquí. Dev no toca ATRIBUCION
+**Por qué no se pide trabajo a dev:**
+- **Ninguna de las 3 va a un texto público ni a una decisión.** El texto cuenta las 4 partes y sus commits (§3), y eso está verificado (QA-161 `:271-277`).
+- **La cifra buena ya sale de un guion.** QA pedía uno de la entrega (`:292`); vale el de QA, `qa-161-reanalisis/validar_busqueda.py`, que usa `mapas.py` de la entrega sin cambios (QA-161 `:261` y `:293`).
+- **Cambiar ATRIBUCION después de QA-161 pediría otra pasada de QA,** que verificó su sha256 (QA-161 `:177-182`), por 3 citas que no mueven nada. Dev tiene el arnés del punto 3.
+
+**Las citas buenas.** Quien use ATRIBUCION después (el id de la 1.5, `:9932`) la lee con esta tabla:
+
+| ATRIBUCION | Decía | Lo bueno | Fuente |
+|---|---|---|---|
+| `:67-68` | La búsqueda, validada en 271 de 271 posiciones de H; en A, 270 de 270 | 155 de 155 en H y 134 de 134 en A, en las rondas; 156 y 135 con el calentamiento. 0 funciones sin mapa en los 32 bloques | QA-161 `:262-263` |
+| `:92` y `:137` | `anchor()` en `overlays.ts:663-665` (H) y `:379` (A) | `anchor()` está en `:667-669` en H, y llama a `plateAnchor` en `:668`; en A, en `:382`. `:663-665` es el final de `setHud` (`:655-664`) | Leído en las 2 copias |
+| `:133` | En `v1.3.1` solo lo leen `updateRings` (`:1668`), el golpe (`:1060`) y el marcador del clic (`:1743`) | Además, a través del host, `overlays.ts:374` (`setHud`, al entrar o salir una placa del HUD) y `edge-chip-layer.ts:236` (cada chip de atacante). Ninguno en el bucle de barcos. «1 vez por frame» vale en la escena del perfil, sin atacantes ni marcador (HIPÓTESIS de QA, QA-161 `:301`) | `grep` en A |
+
+**Lo que he comprobado leyendo:** en H, los lectores son esos 5 (`runtime.ts:1195`, `:1836` y `:1916`; `overlays.ts:658`; `edge-chip-layer.ts:236`) más `runtime.ts:1806-1807`. Lo único que suma la 1.4 son las 2 lecturas por barco, que es lo que ataca Q.
+
+**AC-296 no cambia.** Su lista de lectores (`:9892`) no es cerrada: manda «lo lea quien lo lea». Cubre `clickRings` (`:1916`) y `shake` (`:1195`), los 2 que QA-161 nombra para la QA de Q (`:328-331`).
+
+#### QA161-2 (P3): se cierra como dato, con una regla para la próxima vez
+**Por qué no cambia nada:** lo que protege `:8857`, fijar el análisis sin ver el resultado, se sostiene por las 3 razones de QA-161 (`:313-316`):
+- el criterio de REAL está en `PLAN.md` (07:56:05Z) y en `resumen.py` (07:59:47Z), los 2 de antes de medir;
+- `mapas.py` (08:28:20Z) y `atribuir.py` (08:28:34Z) cambian antes de cualquier salida sobre la medida (08:28:48Z);
+- y la búsqueda da los mismos símbolos que la alineación.
+- **HIPÓTESIS de producto, por las horas:** los 2 cambios arreglan el análisis contra los perfiles de la prueba, no de la medida. `atribuir.py` cambia a las 08:28:34Z y `analisis/prueba-bloques.jsonl` nace a las 08:28:34,4Z (QA-161 `:118` y `:309-311`).
+
+**Por qué no se pide a dev que lo cuente:** no hay versión anterior de los 2 archivos (QA-161 `:317`). Lo que dijera no se podría verificar, y no movería ninguna fila de §1.
+
+**La regla, sin id, para la próxima vez que un plan de dev haga de `REGLA.md`** (como en `:10007-10009`; el id de la 1.5 usa este método, `:9984`):
+- el plan fija las sha256 de los guiones del análisis, como `REGLA.md` §6 en la bisección (QA-160 §1);
+- lo que cambie en ellos después de medir va a las desviaciones, con su hora, su motivo y su diff.
+- **No toca el cierre:** sus medidas llevan el `REGLA.md` de QA (`:10056`, punto 4).
+
+### 3. El freno de `:9979`: se levanta
+- **QA verificó lo que pedía §2 (`:9967-9978`):** 14 de 14 (QA-161 `:26-30`), y los 2 P3 se cierran (§2).
+- **La causa puede ir a los textos públicos** (el CHANGELOG, C8 y `ROADMAP.md:12`; `:8022-8023` y `:8029`): las 4 partes y sus commits.
+- **No van como hecho las 3 HIPÓTESIS de QA-161 §7** (`:278-280`): qué uniform sube el `upload`, el reparto de `reducedMotion` por lectura y de quién es el +2,8 propio de `position()`. La 4.ª parte se cuenta como «el envío de uniforms (`WebGLUniforms.upload`) de `338fd9c`», no como «`uWind` y `uWindTint`».
+- **No adelanta los textos:** producto fija las frases cuando el cierre dé su salida (`:8022-8023`).
+
+### 4. Las correcciones a «O-333 tras QA-160…»
+
+| Línea | Decía | Dice ahora | Por qué |
+|---|---|---|---|
+| `:9877` | «`v1.3.1` lo leía 1 vez por frame, en `updateRings`» | `v1.3.1` lo leía en 5 sitios, ninguno en el bucle de barcos: `updateRings`, 1 vez por frame, y el golpe, el marcador del clic, `setHud` y el chip de atacante cuando ocurren. En la escena del perfil, 1 vez por frame (HIPÓTESIS de QA) | QA161-1 (c) (§2) |
+| `:9908` | El resto, unos +4,6, es de D147 (`83df2ca`): `plateAnchor` y `nearBlock` en lugar de `anchor` y `underHud`, «y las líneas nuevas de `position()`» | Las 2 líneas nuevas de `position()`, `:852` y `:876`, son de D151 (`47bee68`), no de D147 (`blame`; QA-161 `:280` y `:327`). D147 pone unos +2,0 netos (+4,7 + 2,1 − 3,0 − 1,8, ATRIBUCION `:91-94`). El +2,8 propio de `position()` es de las líneas de D151 o del inlining de `plateAnchor` (D147): el perfil no lo separa (HIPÓTESIS, ATRIBUCION `:148`). Así, D151 pone de +14,4 a +17,2 µs, y D147 de +2,0 a +4,8 (HIPÓTESIS calculada: las medianas no suman exacto) | Nota de QA-161 §8.3. No cambia §1.2, que acepta las 2 |
+| `:9957` | «validada en 271 de 271 posiciones de H» | 155 de 155 en H y 134 de 134 en A, en las rondas | QA161-1 (a) (§2) |
+| `:10025` | «O-340 y O-344 solo cambian pruebas» | Ya están en la rama: el #191 se fusionó en `feat/release-1-4-2` el 2026-12-15 a las 20:57:27Z (`c369f60`, según el lead), con QA-147 aceptado (`:8460` y `:8514-8515`). Lo que decía es cierto (solo cambian pruebas y CI, `:8473`), pero no queda nada pendiente | Dato del lead |
+| `:10055`, dev, punto 3 | «O-340 y O-344, que pueden ir después del cierre» | Se quita: están hechos | Dato del lead |
+
+- **Que `:10025` sea cierto o no, no cambia el cierre.** O-340 y O-344 no lo frenan en ningún caso, y el build de B es el mismo con el #191 o sin él: solo toca pruebas y CI (`:8473`), que no entran en el build.
+
+### 5. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección junto con QA-161. Q, su fusión y su plazo siguen como en `:10054` |
+| **dev** | 1. Q: lo que devuelva QA-162 sobre el #197, si devuelve algo. 2. El arnés del punto 3 (`:9116`): ya, solo código y sin navegador hasta que acabe la QA de Q. Nada de QA-161, de R ni de la guarda. Sustituye a la fila de dev de `:10055` |
+| **QA de O-333** | 1. Añade al principio de QA-161 una línea con esta decisión: QA161-1 y QA161-2, cerrados como dato (§2), y el freno de `:9979`, levantado (§3). 2. En QA-162, lee la lista de lectores de AC-296 como abierta (§2). 3. Lo demás de `:10056`, sin cambio; su punto 3 está hecho (QA-161) |
+| **game-ux** | Nada |
+| **Jonattan** | Nada |
+
+- **Nada de esto gasta máquina:** 0 ventanas, 0 builds y 0 runners.
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. La bisección se paró con la salida del punto 6 (QA-160). Los perfiles de CPU reparten la parte uniforme de R3F de H (+51,0 µs por llamada) en 4 partes, y QA-161 lo verifica (14 de 14; QA161-1 y QA161-2, cerrados como dato). **Q** (`reducedMotion`, AC-296) está en el #197, en QA (QA-162); la guarda de D151, D147, los uniforms de `338fd9c` y `fadedPowerLevel` se aceptan con su coste; R sale. La causa ya puede ir a los textos públicos, sin las HIPÓTESIS de QA-161 §7. Sigue el cierre, con las salidas de «O-333 tras QA-153…» §1.6 | P2 | **1.4.2, lo primero.** Frena el PR de la versión. El cierre empieza con Q fusionado, o sin él a las 20:45:56Z del 2026-12-18 (12 h desde `2f51e27`, según el lead y QA-161 `:70`; `:9900`) |
