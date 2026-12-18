@@ -11,7 +11,10 @@
 // al NPC en 120 s, o en el que se hunde el jugador, suma su tiempo y 0 de botín (sí lo gastado). El log da también, por
 // pareja, el cambio por segundo de combate (la medida de antes) y T*, el T_fuera con el que el cambio sería justo 1,05. El
 // combate es el de los duelos de AC-163 y AC-286 (atacar y seguir a ≤ 40 m, sin reparar); la ligera que puede, orbita al NPC
-// fuera de su alcance y dentro del suyo, con la corrección radial del bot de AC-163. Va en test:map11 por lo que tarda
+// fuera de su alcance y dentro del suyo, con la corrección radial del bot de AC-163. Va en test:map11 por lo que tarda.
+// O-200 (BACKLOG, triaje de QA-86 a QA-88, decisión 5): contra la Cañonera, esa ligera usa el bot de la fila 3 de AC-286, que arranca
+// en mar abierto, ya en su órbita y de costado (combat). Y cada pareja vale solo si, en cada brazo (sin el pertrecho y con él), como
+// mucho el 1 % de los 1 000 combates llega al tope de 120 s sin que se hunda nadie; si no, cae por medida inválida (invalid)
 import { AMMO_LOT, AMMO_PRICE, CANNON_LEVELS, PlayerShipClass, POWER_PRICE, SHIP_CLASSES, TICK_RATE, UPGRADE_LEVELS } from '../constants';
 import { GameEvent, Ship, Upgrades, World } from '../types';
 import { createRng, distance, forward } from '../vec';
@@ -49,10 +52,11 @@ interface Combat {
   time: number;
   loot: number; // recompensa + restos si lo hunde; 0 si no
   cost: number;
+  capped: boolean; // O-200: llega al tope de 120 s sin que se hunda nadie (que se hunda el jugador es un final válido)
 }
 
-function equip(world: World, side: Side): Ship {
-  const ship = placePlayer(world, 'a', 260, -380, 0);
+function equip(world: World, side: Side, x = 260, z = -380): Ship {
+  const ship = placePlayer(world, 'a', x, z, 0);
   const p = world.players.get('a')!;
   p.ships = { [side.classId]: { ...side.upgrades } };
   p.activeShip = side.classId;
@@ -75,14 +79,22 @@ function canKite(side: Side, npc: Npc): boolean {
 function combat(seed: number, side: Side, npc: Npc, store: Store): Combat {
   const world = npc === 'pirate' || npc === 'merchant' ? emptyWorld(seed) : i2World(seed);
   world.rng = createRng(seed * 7919 + 1);
-  const me = equip(world, side);
-  const foe = npc === 'pirate' ? placePirate(world, 260, -330) : npc === 'gunboat' ? placeGunboat(world, 260, -330) : npc === 'captain' ? placeCaptain(world, 260, -330) : placeMerchant(world, 260, -330);
+  const kite = store === 'light' && canKite(side, npc);
+  const keep = kite ? (SHIP_CLASSES[npc].cannon!.range + effectiveRange(CANNON_LEVELS[side.upgrades.cannons - 1].range, 'light')) / 2 : 0;
+  // O-200: contra la Cañonera, la ligera que puede arranca como el bot de la fila 3 de AC-286 (ships-1-1-duels.test.ts, kiteGunboat):
+  // la Cañonera primero, en mar abierto (0, −300: a más de 160 m de I3 e I4 y a 190 m del borde), y el jugador ya en su órbita, al
+  // sur y de costado (rumbo π/2). Con cañones N1 la órbita es la de la fila 3, 70 m. Antes, la Cañonera estaba en (260, −330), a 70 m
+  // del centro de I4 (constants.ts: (250, −260), radio 40), y la órbita pasaba por la isla: la Balandra N1 no la hundía en 120 s (0 de
+  // 1 000) y la pareja pasaba la cota sin medir nada
+  const row3 = kite && npc === 'gunboat';
+  const foeFirst = row3 ? placeGunboat(world, 0, -300) : null;
+  const me = row3 ? equip(world, side, 0, -300 - keep) : equip(world, side);
+  if (row3) me.heading = Math.PI / 2;
+  const foe = foeFirst ?? (npc === 'pirate' ? placePirate(world, 260, -330) : npc === 'gunboat' ? placeGunboat(world, 260, -330) : npc === 'captain' ? placeCaptain(world, 260, -330) : placeMerchant(world, 260, -330));
   if (npc === 'merchant') foe.ai!.state = 'route';
   if (store === 'calibrated' || store === 'light') selectAmmo(world, 'a', store);
   if (store === 'powder') usePower(world, 'a', 'powder');
   attack(world, 'a', foe.id);
-  const kite = store === 'light' && canKite(side, npc);
-  const keep = kite ? (SHIP_CLASSES[npc].cannon!.range + effectiveRange(CANNON_LEVELS[side.upgrades.cannons - 1].range, 'light')) / 2 : 0;
   const vmax = SHIP_CLASSES[side.classId].maxSpeed * UPGRADE_LEVELS.sails.multipliers[side.upgrades.sails - 1];
   let t = 0;
   let sunk = false;
@@ -110,7 +122,7 @@ function combat(seed: number, side: Side, npc: Npc, store: Store): Combat {
   }
   const stats = SHIP_CLASSES[npc];
   const cost = volleys * AMMO_COST + (store === 'powder' ? (1 - world.players.get('a')!.stock.powder) * POWER_PRICE : 0);
-  return { time: t, loot: sunk && !died ? stats.reward + stats.wreck : 0, cost };
+  return { time: t, loot: sunk && !died ? stats.reward + stats.wreck : 0, cost, capped: !sunk && !died };
 }
 
 // Medias de los 1 000 combates de una pareja con una variante
@@ -119,11 +131,19 @@ interface Measure {
   cost: number;
   time: number;
   sunk: number;
+  capped: number; // O-200: los combates que llegan al tope sin que se hunda nadie
 }
 function measure(side: Side, npc: Npc, store: Store): Measure {
   const r = SEEDS.map((s) => combat(s, side, npc, store));
   const mean = (f: (c: Combat) => number) => r.reduce((a, c) => a + f(c), 0) / r.length;
-  return { loot: mean((c) => c.loot), cost: mean((c) => c.cost), time: mean((c) => c.time), sunk: r.filter((c) => c.loot > 0).length };
+  return { loot: mean((c) => c.loot), cost: mean((c) => c.cost), time: mean((c) => c.time), sunk: r.filter((c) => c.loot > 0).length, capped: r.filter((c) => c.capped).length };
+}
+// O-200: un combate que no acaba da ~0 de oro por segundo y pasaría la cota del 105 % sin medir nada. La pareja vale solo si en cada
+// brazo llega al tope como mucho el 1 % de los combates; si no, el motivo (cae por medida inválida, nunca pasa)
+const CAPPED_MAX = 0.01;
+function invalid(base: Measure, w: Measure): string | null {
+  const arms = ([['sin el pertrecho', base], ['con él', w]] as const).filter(([, m]) => m.capped > CAPPED_MAX * SEEDS.length);
+  return arms.length ? `medida inválida (${arms.map(([k, m]) => `${k}, ${m.capped} de ${SEEDS.length} al tope de 120 s sin hundir`).join('; ')}; como mucho ${CAPPED_MAX * 100} %)` : null;
 }
 const net = (m: Measure) => m.loot - m.cost;
 const perSecond = (m: Measure, outside: number) => net(m) / (m.time + outside);
@@ -138,17 +158,18 @@ function tStar(w: Measure, b: Measure): string {
 }
 
 function pairs(sides: Side[], npcs: Npc[]) {
-  const rows: { label: string; store: Store; ratio: number }[] = [];
+  const rows: { label: string; store: Store; ratio: number; invalid: string | null }[] = [];
   for (const side of sides) {
     for (const npc of npcs) {
       const base = measure(side, npc, 'none');
       for (const store of ['calibrated', 'light', 'powder'] as const) {
         const w = measure(side, npc, store);
         const game = ratio(w, base, T_FUERA);
-        rows.push({ label: `${side.label} vs ${npc}`, store, ratio: game });
+        const bad = invalid(base, w);
+        rows.push({ label: `${side.label} vs ${npc}`, store, ratio: game, invalid: bad });
         const pc = (x: number) => (x === Infinity ? '∞' : `${(x * 100).toFixed(0)} %`);
         console.log(
-          `AC-287 ${side.label} vs ${npc}, ${store}${store === 'light' ? (canKite(side, npc) ? ' (fuera de su alcance)' : ' (sin kiting)') : ''}: por segundo de juego ${pc(game)} (sin ${perSecond(base, T_FUERA).toFixed(2)}, con ${perSecond(w, T_FUERA).toFixed(2)} oro/s) · por segundo de combate ${pc(ratio(w, base, 0))} · T* ${tStar(w, base)} · combate ${base.time.toFixed(1)} → ${w.time.toFixed(1)} s, gasto ${w.cost.toFixed(0)}, hundido ${base.sunk} → ${w.sunk}/1000`
+          `AC-287 ${side.label} vs ${npc}, ${store}${store === 'light' ? (canKite(side, npc) ? ' (fuera de su alcance)' : ' (sin kiting)') : ''}: por segundo de juego ${pc(game)} (sin ${perSecond(base, T_FUERA).toFixed(2)}, con ${perSecond(w, T_FUERA).toFixed(2)} oro/s) · por segundo de combate ${pc(ratio(w, base, 0))} · T* ${tStar(w, base)} · combate ${base.time.toFixed(1)} → ${w.time.toFixed(1)} s, gasto ${w.cost.toFixed(0)}, hundido ${base.sunk} → ${w.sunk}/1000, al tope ${base.capped} → ${w.capped}/1000${bad ? ` · ${bad.toUpperCase()}` : ''}`
         );
       }
     }
@@ -157,12 +178,12 @@ function pairs(sides: Side[], npcs: Npc[]) {
 }
 
 describe('E21 — AC-287 (a): los pertrechos no aceleran la curva contra los NPC comunes', () => {
-  test(`el oro neto por segundo de juego (T_fuera ${T_FUERA} s, ${T_FUERA_COMMIT}) con cada pertrecho es ≤ 1,05 × el de sin él, en las 18 parejas`, () => {
+  test(`el oro neto por segundo de juego (T_fuera ${T_FUERA} s, ${T_FUERA_COMMIT}) con cada pertrecho es ≤ 1,05 × el de sin él, en las 18 parejas, y cada medida es válida (O-200)`, () => {
     const rows = pairs(SIDES, ['pirate', 'gunboat', 'merchant']);
-    expect(rows.filter((r) => r.ratio > 1.05).map((r) => `${r.label}, ${r.store}: ${(r.ratio * 100).toFixed(0)} %`)).toEqual([]);
+    expect(rows.filter((r) => r.invalid || r.ratio > 1.05).map((r) => `${r.label}, ${r.store}: ${r.invalid ?? `${(r.ratio * 100).toFixed(0)} %`}`)).toEqual([]);
   }, 1_200_000);
 
-  test('dato, sin asertar: los NPC de evento (el Capitán), la Goleta y el Navío', () => {
+  test('dato, sin asertar (tampoco la validez de O-200, que va al log): los NPC de evento (el Capitán), la Goleta y el Navío', () => {
     pairs(SIDES.filter((s) => s.label.endsWith('N3')), ['captain']);
     pairs(DATA_SIDES, ['pirate', 'gunboat', 'merchant']);
   }, 1_200_000);
