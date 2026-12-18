@@ -9475,3 +9475,75 @@ Las 2 viñetas de (c) de la letra de AC-76 (`:8397-8398`) quedan así:
 | **O-350** | APROBADO en QA-154 | P3 | Se cierra con el #194 fusionado |
 | **O-352** | QA154-1: (b2) en 390×844 pasa de su cota en una variante de la partida dirigida, con el arreglo y sin él. (b1) en 0 | **P2 de proceso** (sin defecto demostrado en el juego) | **Firma en C2 desde ya** (§2.2). El arreglo de la partida, en la 1.5 |
 | **O-353** | QA154-2, QA154-3 y el límite de AC-295, de 1 000 a 2 000 ms | P3 | 1.4.2 si llega antes de H1, sin frenar; si no, la 1.5. Hasta entonces, sus 2 firmas en C2 (§2.3) |
+
+## El #195 (O-353): se acepta la desviación de QA154-2, M6 se da por cumplido en su fin, y las condiciones de fusión
+*Lo decide producto el 2026-12-18, hacia las 01:00Z, a pregunta del lead, sin correr nada. Se basa en `docs/game/qa/QA-REPORT-2026-12-17-156.md` (el #195, cabeza `046e2e3`, sobre `03730da`), en esta rama (`be29648`, `refs/heads/docs/qa-1-4-2`) y en `.git/FETCH_HEAD:106` y `:126` del clon principal. Son datos de QA que producto no ha comprobado: la lectura de las 211 ejecuciones (QA-156 §6), la corrida de M6 y su reproducción con la alarma de la base (§5). **Resuelve los criterios 6 y 11 de QA-156, que volvían a producto, y cambia la lectura de la regla de M6 (`:8075`) para los PR que vengan.** Lo demás no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La desviación de dev se acepta** (§1).
+- **M6 se da por cumplido en su fin, sin otra corrida** (§2). La regla de `:8075` se lee desde ahora con §2.2.
+- **El lead fusiona el #195 con §3,** sin volver a preguntar.
+
+### 1. QA154-2: se acepta la desviación
+**Se acepta:** sin una lectura completa antes, el cambio compacto no se juzga entero y va al log (`plate-swings.ts:216`; `plate-sides.spec.ts:497-500`, según QA-156 `:183`). La letra dejaba la elección a dev con su porqué (`:9381`), y el porqué se sostiene:
+- **El motivo es cierto.** Con la caja compacta (56 × 8), ship-1 cae también por la regla 2, porque «abajo» parece libre por la misma causa (QA-156 `:163-166` y `:186`). Saltar solo la regla 1 dejaría el mismo rojo falso por otra regla.
+- **No quita juicio en los datos.** De 98 cambios compactos en 211 ejecuciones, 97 tienen su lectura completa antes y se juzgan enteros. El otro, ship-15, llega desde «sin dibujar» y no se juzga en ningún caso (`viaOff`; QA-156 `:161-162` y `:188`).
+- **Es lo que ya hace (b3) con las compactas** (`plate-sides.spec.ts:310`, según QA-156 `:190`).
+
+**Lo que pierde:** una placa que se ve compacta desde su 1.ª lectura y cambia de sitio. Con la caja compacta ninguna regla la juzga bien, y la letra la juzgaba mal por la regla 2 (QA-156 `:192-193`).
+
+**Para que la pérdida se vea, en C2 y en la CI de la 1.4.2:** el log da por tamaño «sin juzgar (sin una lectura completa antes) N» (QA-156 `:103`). Si una ejecución da N ≥ 1 en un cambio que no llega desde «sin dibujar», QA lo apunta en C6 como dato y vuelve a producto. No es un rojo.
+
+**El matiz del log** (un vaivén con un cambio compacto sin juzgar sale «SIN DISTANCIAS (vuelve a producto)», QA-156 `:196-197`): sin id. Si sale, se lee como «compacta sin juzgar», con la regla de arriba. No mueve la cabeza del #195: dev cambia el texto la próxima vez que toque `plate-swings.ts`.
+
+### 2. M6 en vivo: cumplido en su fin, sin otra corrida
+**Se da por cumplido el criterio 6 de QA-156.** El #195 cumple lo que la regla de `:8075` quiere probar, aunque no su letra.
+
+#### 2.1 Por qué
+- **La regla pide que el arnés, con las 4 piezas nuevas, siga viendo M6 por la aserción de los cambios sin justificar** (`:8074`). La ve: 12 cambios de ship-18, en `plate-sides.spec.ts:536` (QA-156 `:116`). Es la 3.ª corrida en vivo de 3 en que esa aserción cae: QA-142 (`967a711`, `:8069`), QA-154 (`e12fe0a`, QA-154 `:232`) y esta.
+- **El «solo» buscaba que M6 no cayera por una aserción ajena a su defecto.** Las otras 2 son el mismo defecto:
+  - M6 es «el lado recalculado en cada pasada» (`:7104`, el 6.º mutante); la 2.ª frase de (b3) y la alarma de vaivenes son las partes de (b) que miran el lado y la vuelta (`:7105`).
+  - Las 3 son de ship-18, entre los 24,77 y los 40,77 s, con el casco en el centro de la pantalla (QA-156 `:114-122`).
+  - (b1), (b4) y AC-76 (b) dan 0, y (b2) queda en 2,64 %, bajo su cota de 8 % (`:117`).
+- **No viene del PR.** Sobre los mismos datos, la alarma de la base da los mismos 12 y 9, y (b3) es el mismo código en `03730da` y en `046e2e3` (QA-156 `:124-126`). Sin M6, (b3) da 0 en 38 ejecuciones de la CI (`:127`).
+- **La trayectoria es de la partida.** En QA-142 y QA-154, M6 dio 2 saltos sueltos (QA-156 `:123`): es la variación de O-352 (`:9347`).
+
+**Por qué no la corrida:** su resultado no cambia la decisión. Con 1 aserción cumpliría la letra sin decir nada nuevo del PR, porque las piezas son las mismas; con 3, se vuelve aquí. Correr hasta que salga la letra es elegir la corrida (QA-156 `:132`). Cuesta unos 3 min de Playwright más el turno de `cola.sh` (el último esperó unos 40 min por memoria, `:111`), sin información.
+
+#### 2.2 La regla de `:8075`, desde ahora
+*Se escribe después de ver estos datos. Por eso vale para el próximo PR; el #195 se acepta por §2.1, no por ella.*
+- **El PR que cambie alguna de las 4 piezas** lleva en su QA 1 corrida en vivo de M6 en 390×844. Las piezas de referencia pasan a ser las de `046e2e3`: `sampleInPage` `87669d0d0759`, `toChange` `6b139420678b`, `alarm()` `91b9a5822694` y la aserción `38021a6aee5b` (QA-156 `:63-68`).
+- **Cumple si** cae la aserción de los cambios sin justificar con ≥ 1 cambio. Pueden caer además (b3) y la alarma de vaivenes si todas sus entradas son de las placas y del tramo de esos cambios y, si el PR cambia `alarm()`, la de la base da lo mismo sobre los mismos datos.
+- **No se fusiona, y vuelve a producto con el log,** si esa aserción no cae, o si cae cualquier otra: (b1), (b2) por encima de su cota, (b4) o AC-76 (b).
+- QA la corre fuera de las ventanas de O-333 (`:8077`).
+
+### 3. Las condiciones de fusión del #195
+**Producto acepta la fusión sin volver a preguntar en cuanto se cumplan las 2:**
+1. **La cabeza es `046e2e34dcb60376039b807841295943807dce91`** (`.git/FETCH_HEAD:126`, `fix/O-353-plate-harness-falls`; QA-156 `:92`, «headSha 046e2e34dc…»). Es la última vez que se trajo, no GitHub ahora: el lead compara el SHA entero antes de fusionar. Si cambia por algo que no sea un rebase sin diff, vuelve a QA.
+2. **La base es `03730da9ff7a684dcd6ee0781a898534aec94a81`,** la punta de `feat/release-1-4-2` la última vez que se trajo (`.git/FETCH_HEAD:106`): el #194 rebasado, con el árbol de `e12fe0a` (QA-156 `:47`).
+   - Si no se ha movido, o lo que entró no comparte archivo con el #195, basta con que la fusión salga limpia (`:9422`).
+   - Si comparte archivo, QA lo mira con `merge-tree` antes de fusionar (`:9421`).
+   - Si toca `e2e/plate-swings.ts`, `e2e/plate-sides.spec.ts` o `e2e/__tests__/plate-swings.test.ts`, el #195 se rebasa con la CI completa en verde (`:9423`). Si además cambia el md5 de alguna de las 4 piezas frente a `046e2e3`, 1 corrida de M6 con §2.2.
+
+**Ya cumplido:** los criterios 1 a 5 y 7 a 10 de QA-156, APROBADOS (`QA-REPORT-2026-12-17-156.md:17-20`); el 6, por §2; el 11, por §1. No toca `src/` (QA-156 `:46`), así que no mueve el cierre de O-333 (C3 (8), `:8013`).
+
+**Con el #195 fusionado:**
+- **O-353 se cierra.**
+- **Las 2 firmas de O-353 dejan de valer en C2** (`:9398-9400`; QA-156 `:203`): un rojo de la regla 1 con la placa compacta, o de (b1) por el límite, es un rojo de verdad. **La de O-352 sigue** (`:9359-9371`).
+- **En el PR de la versión,** O-353 va en C1 (2), como pruebas, y en C6 (1), con QA-156 y esta sección (`:8011` y `:8016`), como O-342 (`:8085`). No va en el CHANGELOG.
+
+### 4. Quién hace qué
+**Nada de esta sección gasta máquina local ni ventanas de reposo.**
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección y fusiona el #195 con §3 |
+| **QA** | Nada que correr. Añade al principio de QA-156 una línea con esta decisión (criterios 6 y 11, y el veredicto global); no frena la fusión. En C2, la regla de §1 y, con el #195 dentro, sin las 2 firmas de O-353 |
+| **dev** | Nada en el #195. Sigue el orden de `:9454` sin O-353: R, y después O-340, O-344 y O-200 |
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-353** | **Hecho:** QA-156 (`046e2e3`), con la desviación de QA154-2 aceptada (§1) y M6 cumplido en su fin (§2) | P3 | Se cierra con el #195 fusionado en `feat/release-1-4-2` (§3) |
