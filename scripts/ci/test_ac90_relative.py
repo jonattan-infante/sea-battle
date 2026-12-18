@@ -313,6 +313,16 @@ class Verdict(unittest.TestCase):
         self.assertTrue(out.startswith('**O-333, punto 3: el mismo build en los 2 brazos; B con los poderes y la munición especial de la escena, A y A′ sin ellos.'), out[:200])
         self.assertIn('Para el informe del punto 3 de O-333: «A/B 1,050, A/A 1,010 (candidato frente a v1.3.0, el mismo build; medianas de 6 pares, intento 1 de 2)».', out)
         self.assertNotIn('Para el texto del PR de la versión', out)
+        # El resumen dice de qué es el dato, también en el aviso de NO VERIFICADO: no es el AC-235 (b) de la versión
+        self.assertIn('**O-333, punto 3 (dato): DATO, A/B 1,050, A/A 1,010** (intento 1 de 2;', out)
+        self.assertNotIn('AC-235 (b), informativo', out)
+
+    def test_punto_3_no_verificado_avisa_con_el_titulo_del_punto_3(self):
+        write_run(self.dir, b_powers=True)
+        self.attempt(work=arms(), scene=scenes(b=BASE, only=('ab', 3, 'B')))
+        code, out, gh = self.run_main()
+        self.assertIn('::warning title=O-333, punto 3 (dato)::NO VERIFICADO: **O-333, punto 3 (dato): NO VERIFICADO, sin A/B**', out)
+        self.assertNotIn('AC-235 (b), informativo', out)
 
     def test_punto_3_sin_etiquetas_nombra_los_brazos_por_su_escena(self):
         write_run(self.dir, b_powers=True)
