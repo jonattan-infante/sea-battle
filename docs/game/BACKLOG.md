@@ -10162,3 +10162,120 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 | Id | Qué | Severidad | Cuándo |
 |---|---|---|---|
 | **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. La bisección se paró con la salida del punto 6 (QA-160). Los perfiles de CPU reparten la parte uniforme de R3F de H (+51,0 µs por llamada) en 4 partes, y QA-161 lo verifica (14 de 14; QA161-1 y QA161-2, cerrados como dato). **Q** (`reducedMotion`, AC-296) está en el #197, en QA (QA-162); la guarda de D151, D147, los uniforms de `338fd9c` y `fadedPowerLevel` se aceptan con su coste; R sale. La causa ya puede ir a los textos públicos, sin las HIPÓTESIS de QA-161 §7. Sigue el cierre, con las salidas de «O-333 tras QA-153…» §1.6 | P2 | **1.4.2, lo primero.** Frena el PR de la versión. El cierre empieza con Q fusionado, o sin él a las 20:45:56Z del 2026-12-18 (12 h desde `2f51e27`, según el lead y QA-161 `:70`; `:9900`) |
+
+## Q y el #198 tras QA-162 a QA-164: AC-296, hecho; el #198 entra para el punto 3, y O-355
+*Lo decide producto el 2026-12-18, a pregunta del lead, sin medir ni correr nada: solo Read y Grep. Se basa en `docs/game/qa/QA-REPORT-2026-12-18-162.md` (`:5`, `:134`, `:310-337`), `-163.md` (`:3-6`, `:31-110`) y `-164.md` (`:3-8`, `:45-46`, `:84`, `:93`, `:145-171`), sin commitear, en la rama `docs/qa-1-4-2` (cabeza `a674c02`, según el lead). El código de B lo leo en la copia `sea-battle-o333-cierre-b1-5323383`: `src/client/overlays.ts:489-494`, `:719-729`, `:798` y `:988-997`; `src/client/edge-chip-layer.ts:176`, `:188-190`, `:333-341` y `:374-378`; `src/client/art.ts:233`; `src/components/hud/Hud.tsx:87-90`, y `docs/game/TECH-ARCHITECTURE.md:29`. Son datos del lead: la fusión de Q a las 11:47:18Z, que `5323383` tiene el árbol de `587f32e` y que el cierre empezó. **Responde a QA-162 §9, QA-163 §4 y QA-164 §6, y abre O-355.** Lo demás no cambia; en particular, las salidas del cierre (`:9080-9089`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Q y AC-296 se aceptan: hechos.** También el número de frames del test de `587f32e`. Los 2 datos de QA-163 no abren id (§1).
+- **El #198 se acepta, y el lead lo fusiona en `feat/release-1-4-2`** con las 2 condiciones de §2. El punto 3 va en un hueco del cierre, con ese arnés.
+- **Los hallazgos** (§3): QA164-1 abre O-355, P3, en la 1.4.2 sin frenar nada. Las lecturas de tamaño de `overlays.ts:721-727` son una excepción a la regla, que se escribe en O-355. `Hud.tsx:90` queda fuera de la regla. QA162-2 se cierra con una regla para la próxima vez.
+
+### 1. Q y AC-296: se aceptan
+**AC-296 y Q, hechos.**
+- **QA-163 lo da APROBADO** sobre `587f32eb213665010e07a07ae8254cb15490102c`, con los 5 puntos (`:3-6`). (1) y (5) los rehízo. (2), (3), (4) y la línea de TECH-ARCHITECTURE valen por QA-162, porque `587f32e` solo cambia el spec (`:31-36`).
+- **La fusión cumple §1.1** (`:9895`). QA-164 lo confirma por su lado: `5323383` solo toca `runtime.ts`, el spec de AC-296 y `TECH-ARCHITECTURE.md` (QA-164 `:46`). La regla está en B (`TECH-ARCHITECTURE.md:29`).
+- **El rechazo de QA-162 era del test, no del arreglo** (QA-162 `:5` y `:315`). QA162-1 (P1) queda resuelto (QA-163 `:103-106`).
+- **La condición 2 del cierre** (`:10019`) se cumple desde las 11:47:18Z. El plazo de `:9900` ya no corre.
+
+**El número de frames de `587f32e`: se acepta.** QA-162 lo dejaba a producto, porque AC-296 no fija ninguno (`:319`). Son 4 por paso, con ≥ 3 medidos, y 2 + 2 + 3 alrededor de los cambios, a 640×400 (QA-163 `:43-46`).
+- **Por qué basta:** la regresión que guarda sale en cada frame. Sin el arreglo, 83 lecturas en 10 de 10 frames (QA-163 `:80`): con 1 frame ya se distingue. El mutante 2 sigue teniendo frames tras cada cambio (`:82`).
+- **La escena no se recorta:** siguen los 41 barcos, con su aserción (`:50`). El modo móvil a 640 px no cambia la cuenta (`:65-67`).
+- **La letra de AC-296 no cambia.**
+
+**Los 2 datos de QA-163 (`:108-110`): sin id.**
+- **El margen, 55,9 s de 120 (el 47 %), de 1 sola corrida.**
+  - Cabe en la cota que se pidió a los tests partidos de O-323 y O-327: ≤ 50 % del tope (`:6209` y `:6217`).
+  - Con un runner 1,2 veces más lento, la razón entre las máquinas lentas y las rápidas de O-327 (`:6191-6192`), serían unos 67 s, el 56 % (HIPÓTESIS calculada: escala todo el test igual).
+  - **Lo vigila lo que ya hay, sin corridas nuevas:** en la CI de cada PR de la 1.4.2, un `timedOut` cuenta (`:9369`), y en C2 QA lee la duración frente al tope: si pasa del 75 %, vuelve a producto (`:6218`). La CI del PR de O-355 y las de H1 y H2 dan 3 datos más, sin coste.
+- **3-5 frames por paso en la CI.**
+  - Basta para lo que guarda el test: las lecturas en el bucle de barcos.
+  - Un lector ocasional nuevo (`shake`, un chip de atacante) podría escaparse en la CI. Para eso están la regla de `TECH-ARCHITECTURE.md:29` y la revisión de código (`:110`), y en local el test mide 8-12 frames por paso (`:64`).
+  - Más frames acercarían el test a su tope otra vez, que es lo que tumbó `d842d02` (QA-162 `:313`).
+
+### 2. El #198: se acepta, y entra en la rama
+**Se acepta por QA-164:** APROBADO sobre `3047d56e16df64ec86b9c3f4c16578828429c11d` (`:3`), con 5 de 5.
+- **Entra aunque el cierre ya empezó.**
+  - Solo toca `scripts/ci/` (QA-164 `:45`): es «pruebas» (`:10032`), y el diff de C3 (8) no lo ve (`:8013` y `:9116`).
+  - En C1 (2) va como «su arnés» (`:8011`), sin excepción nueva.
+- **No cambia las 4 medidas.** Sin el modo, el arnés hace en el navegador lo mismo que antes y da el mismo informe byte a byte (QA-164 `:4-8`). B sigue siendo `5323383` (`:10030`).
+
+**Las condiciones de fusión, sin volver a producto:**
+1. **La cabeza es `3047d56e16df64ec86b9c3f4c16578828429c11d`.** El lead la compara al fusionar.
+2. **Lo que entra en la rama son solo los 3 archivos de QA-164 `:45`:** `git diff --stat 5323383 <commit fusionado>` no da nada más. `merge-tree` ya sale limpio (QA-164 `:46`).
+   - Si hay que poner la rama del PR al día para fusionar, vale sin otra QA si `git diff 3047d56 <cabeza nueva> -- scripts/` sale vacío y la CI de esa cabeza sale en verde a la primera.
+
+**El punto 3, con este arnés:** 1 medida de 6 + 6 en un hueco entre 2 medidas del cierre (`:9096`), con `AC90_B_POWERS=1` y B = `5323383` en los 2 brazos (`:7935`; el modo exige el mismo build, QA-164 `:93`). QA lo fija en su `REGLA.md`.
+- **Si el arnés para porque B no pinta halos** en las 2 muestras (QA-164 `:169`), la medida es NO VERIFICADA, no un dato. Se repite 1 vez en otro hueco, si queda; si no, aplica `:9097`, y O-333 se cierra igual (`:9098`).
+- **No espera a O-355:** si B no trae barcos con poder o duelos especiales, el arnés ya para en rojo (QA-164 `:164`).
+
+### 3. Hallazgos y datos
+
+| Hallazgo o dato | Severidad | Decisión | Destino |
+|---|---|---|---|
+| **QA164-1:** sobreviven los mutantes Q3 y Q4, porque faltan 2 unitarios (QA-164 `:162-166`) | P3 | **Abre O-355** | 1.4.2 si llega antes de H1, sin frenar; si no, la 1.5 |
+| **`overlays.ts:721-727`:** `offsetWidth` y `offsetHeight` dentro del bucle de placas (QA-162 `:334-336`) | Sin severidad: no es un defecto | **Excepción a la regla de `TECH-ARCHITECTURE.md:29`,** escrita en la regla | La línea, en el PR de O-355 |
+| **`Hud.tsx:90`:** lee la preferencia por su cuenta (QA-162 `:333`) | Sin severidad | **Fuera de la regla,** sin excepción ni id | — |
+| **QA162-2:** (b) de `comparar.py` deja pasar un 6-13 % de píxeles (QA-162 `:322-328`) | P3 | **Se cierra con una regla para la próxima vez,** sin id | — |
+| **QA-164 §6.2** (`:168-171`): los halos a 0, el modo sin guarda en la CI y los campos nuevos | Sin severidad | **Datos, sin id** | — |
+
+**Las lecturas de tamaño: una excepción, no un id.**
+- **No son trabajo sin uso, que es lo que quita la regla** (`:9874`). Leído en B:
+  - van en `declutter`, la pasada a 10 Hz (`overlays.ts:489-494`; `art.ts:233`);
+  - solo leen las placas con `sizeDirty` en modo completo (`:722`);
+  - y van juntas, antes de escribir nada: «un solo layout» (`:719`). Fuerzan como mucho 1 layout por pasada (HIPÓTESIS de producto, leída y sin medir).
+- **Cambiarlas tocaría el refresco de las placas en pleno cierre,** y C3 (8) no lo deja.
+- **Sin escribir la excepción,** la siguiente QA volvería a preguntar lo mismo.
+- **Si el cierre abre el id de la 1.5** (`:9085`), estas lecturas van en su lista de candidatas, junto a la del refresco (ATRIBUCION §7, `:10039`), porque el p95 cae en esa pasada (`:7931`).
+
+**La línea que añade dev, junto a `TECH-ARCHITECTURE.md:29`:** «Excepción: en el bucle de placas o de chips se leen tamaños (`offsetWidth`, `offsetHeight`, `getBoundingClientRect`) solo cuando pueden haber cambiado: con `sizeDirty`, en la pasada a 10 Hz y todas juntas antes de escribir al DOM (`declutter`, `overlays.ts`), o la 1.ª vez de una caché (`pillWidth`, `edge-chip-layer.ts`). `readBlocks` (a 10 Hz, por bloque del HUD) y `visibleRects` (solo la llama el e2e) no son bucles por frame por barco ni por placa.»
+- `pillWidth` (`edge-chip-layer.ts:333-341`) y `visibleRects` (`overlays.ts:988-997`, `edge-chip-layer.ts:374-378`) no salen en QA-162. Los encontré con un `grep` de `getBoundingClientRect` en `src/client/` de B. QA los confirma leyendo, en la QA de O-355.
+
+**`Hud.tsx:90`: fuera de la regla.** Leído en B, lee en un `useEffect` de `[xp]` y solo si el jugador ha ganado XP (`Hud.tsx:87-90`). No es código por frame, y la regla es por frame (`:9896`). No hay trabajo sin uso que quitar, así que la regla no se amplía.
+
+**QA162-2: se cierra con una regla.**
+- **No cambia (4) de AC-296:** (a) compara los niveles de cada poder y la preferencia, y el criterio fino deja ≤ 0,1 % fuera del ruido, en bordes de velas (QA-162 `:325`).
+- **`comparar.py` es evidencia de Q en `qa-artifacts/`,** no un test que se vuelva a correr: no hay nada que arreglar.
+- **La regla:** el próximo AC que pida «nada de lo que se dibuja cambia» lleva un criterio de píxeles que detecta un cambio del tamaño de un halo. Puede ser el de `qa162/mascara.py` (QA-162 §7.5) o fijar la postura de los barcos, como la Tanda B de `hull-detail.spec.ts:928` (`:328`). Producto lo escribe en ese AC.
+
+**QA-164 §6.2:**
+- **Los halos a 0:** se leen como en §2.
+- **El modo sin guarda en la CI:** si el job lo encendiera, el arnés pararía antes de medir, porque exige las 2 URL iguales y el job las da distintas (QA-164 `:84` y `:170`). Falla cerrado, así que no hace falta un test.
+- **Los campos nuevos:** ningún lector depende de la lista (`:171`).
+
+**O-355 se cierra con 1 PR de dev, solo de `scripts/ci/` y `docs/`:**
+1. En `test_ac90_relative.py`, 2 casos de un bloque B con `powers` y halos: uno con `withPowers: 0` y otro con `specialDuels: 0`. Los 2 dan NO VERIFICADO (QA-164 `:166`).
+2. QA ve caer Q3 y Q4 (QA-164 `:145-146`), y los demás unitarios siguen en verde. Lo corre fuera de las ventanas, con `nice -n 19`.
+3. La línea de la excepción, que QA ve en el diff y contrasta con B, leyendo.
+4. `git diff --name-only` del PR solo da `scripts/ci/` y `docs/`, así que C3 (8) no lo ve.
+5. La CI, en verde a la primera, con la firma de O-352 mientras siga abierto (`:9359-9371`). QA apunta la duración de `reduced-motion-reads.spec.ts` (§1).
+- **Si no llega antes de H1,** pasa a la 1.5 con la línea. Ni el punto 3 ni el cierre lo esperan.
+
+**En el PR de la versión:**
+- Q va en C1 (2) como el arreglo de O-333, y en C6 (1) con QA-162, QA-163 y esta sección.
+- El #198 va en C1 (2) como su arnés, y en C6 (1) con QA-164.
+- O-355, si entra, va en C1 (2) como pruebas.
+
+### 4. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección con QA-162 a QA-164. Fusiona el #198 con §2 y anota el SHA. Abre la tarea de O-355 |
+| **dev** | O-355: los 2 unitarios y la línea (§3). Solo código; los unitarios, con `nice -n 19` y fuera de las ventanas. Nada más de O-333 |
+| **QA de O-333** | 1. Las 4 medidas, sin cambios. 2. El punto 3, en un hueco, con el arnés del #198 ya fusionado y su `REGLA.md` (§2). 3. La QA de O-355, fuera de las ventanas y sin navegador. 4. Añade al principio de QA-163 y de QA-164 una línea con esta decisión |
+| **game-ux** | Nada |
+| **Jonattan** | Nada |
+
+| Qué | Máquina local | Runners | Ventanas |
+|---|---|---|---|
+| La fusión del #198 | 0 | La CI de la rama | 0 |
+| El punto 3 | El build de B que fije su `REGLA.md`, fuera de las ventanas | 0 | 1, de unos 27 min, en un hueco (`:9106`) |
+| O-355 | Unos segundos de Python | La CI del PR | 0 |
+
+### 5. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. La bisección se paró con la salida del punto 6 (QA-160), y los perfiles de CPU reparten la parte uniforme de R3F en 4 partes (QA-161). **Q** (`reducedMotion`, AC-296) está **hecho:** QA-163 sobre `587f32e`, en la rama desde las 11:47:18Z del 2026-12-18 (`5323383`). La guarda de D151, D147, los uniforms de `338fd9c` y `fadedPowerLevel` se aceptan con su coste; R sale. **El cierre está en marcha,** con A = `v1.3.1` y B = `5323383`: 4 medidas con ≥ 2 h entre ellas, y las salidas de `:9080-9089`. El punto 3 va en un hueco, con el arnés del #198 | P2 | **1.4.2, lo primero.** Frena el PR de la versión hasta la salida del cierre |
+| **O-355** | QA164-1: 2 condiciones de `scene_problems` sin unitario (Q3 y Q4), y la excepción de las lecturas de tamaño en `TECH-ARCHITECTURE.md` | P3 | 1.4.2 si llega antes de H1, sin frenar; si no, la 1.5 (§3) |
