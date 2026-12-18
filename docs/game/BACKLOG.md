@@ -9838,3 +9838,235 @@ journalctl -u plocate-updatedb.service --since today --no-pager | grep -c 'Finis
 | **dev** | Nada nuevo. Si toca la salida, los 2 perfiles de CPU y la atribución por función (`:8282-8284`) |
 | **game-ux** | Nada |
 | **Jonattan** | Nada |
+
+## O-333 tras QA-160 y los perfiles de CPU: Q entra, el resto de la parte uniforme se acepta con su coste, R sale, y el cierre
+*Lo decide producto el 2026-12-18, a pregunta del lead, sin medir ni correr nada. Se basa en `docs/game/qa/QA-REPORT-2026-12-18-160.md` (§3 a §7), en la rama `docs/qa-1-4-2` (cabeza `6951dda`, según el lead); en `qa-artifacts/release-1-4/o333/perfiles-salida-6/ATRIBUCION.md` y `PLAN.md` del clon principal, leídos sin correr sus scripts; y en la copia de H, `sea-battle-o333-perfil-h-093151f` (`093151f`): `src/client/runtime.ts:938`, `:1082-1083`, `:1347-1350`, `:1806-1808` y `:1836`; `src/client/overlays.ts:227-233`, `:277`, `:658` y `:876-900`; `src/client/edge-chip-layer.ts:35` y `:236`; `src/client/vfx/powers.ts:106-121`; `src/client/models/ship-geometry.ts:1058-1059`; `e2e/powers-remote.spec.ts:347` y `e2e/hud-plates.spec.ts:641-643`. Son datos de dev que producto no ha comprobado: las cifras de los perfiles, la simbolización, la ventana y la atribución a commits (`git blame` y `patch-id`). Las cuentas marcadas como HIPÓTESIS calculada son de producto, a mano. **Responde a la salida del punto 6 (`:8284`) y a las 3 preguntas de QA-160 §7. Sustituye a R (`:9046-9066`, `:9112-9116` y `:9718-9721`) y a la condición 2 del cierre (`:9072` y `:9321`). Suma AC-296.** Lo demás no cambia; en particular, las salidas del cierre (`:9080-9089`). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **Por partes.** Es la parte uniforme de R3F de H sobre `v1.3.1`: +51,0 µs por llamada (ATRIBUCION §4).
+
+| Parte | H − A | Decisión |
+|---|---|---|
+| `get reducedMotion`: 2 lecturas por barco y frame (`0b9080a`) | +14,9 µs | **Se arregla: Q, en la 1.4.2, con AC-296** (§1.1) |
+| La guarda de D151 y las piezas de D147 en `LabelLayer.frame` | +19,0 µs | **Se acepta con su coste.** No pasa por `game-ux`, porque el diseño no cambia (§1.2) |
+| `WebGLUniforms.upload`, por `uWind` y `uWindTint` (`338fd9c`, HIPÓTESIS fuerte) | +7,6 µs | **Se acepta con su coste, y R sale de la 1.4.2** (§1.3) |
+| `fadedPowerLevel` (`0b9080a`), y el resto | +1,1 y unos +8,4 µs | El 1.º se acepta; el resto no se distingue del ruido (§1.4) |
+
+- **Se decide con la atribución de dev, sin esperar a QA.** Q se apoya en el código y no en la cifra, y aceptar no gasta nada. QA la verifica leyendo, sin medir, antes de que la causa vaya a un texto público. Los 16 perfiles por build se aceptan (§2).
+- **Las 3 preguntas de QA-160 §7** (§3):
+  1. R sale;
+  2. «se para» es «acaba», desde las 07:42:43Z del 2026-12-18, y la condición 1 del cierre queda cumplida;
+  3. la ventana es la de «La máquina en reposo» (`:7937`), con el guion, el chequeo de `updatedb` y el monitor, y el `PLAN.md` de dev hace de `REGLA.md`.
+- **El cierre empieza con Q fusionado, o sin él a las 12 h de comitear esta sección.** B es la cabeza de `feat/release-1-4-2` en ese momento, y sus salidas no cambian (§4).
+
+### 1. Arreglo o aceptación, por partes
+**Lo que pesa:**
+- a 60 fps el jugador no nota nada (`:6724`);
+- las 4 partes suman +42,6 µs, el 0,26 % de un frame de 16,7 ms;
+- y ningún arreglo de esta lista acerca la cota del cierre, p95 ≤ 1,05, que mira el frame entero.
+
+Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo visible.
+
+#### 1.1 Q: `reducedMotion`, 1 vez por frame. Entra en la 1.4.2, dentro de O-333
+**Qué es:** el runtime lee `matches` del `MediaQueryList` de `prefers-reduced-motion` como mucho 1 vez por frame, lo lea quien lo lea, y usa ese valor en todo el frame. Dev elige cómo: leerlo al principio del frame, o guardarlo y actualizarlo con su evento `change`.
+
+**Por qué entra:**
+- **Es trabajo que no sirve.**
+  - El valor solo cambia cuando el jugador cambia la preferencia del sistema.
+  - H lo lee 2 veces por barco y frame: 82 lecturas con 41 barcos (`runtime.ts:1806-1807`), a través de un getter que no es un campo (`:1082-1083`).
+  - `v1.3.1` lo leía 1 vez por frame, en `updateRings` (ATRIBUCION §6).
+- **Es la mayor parte de la 1.4.0:** 14,9 de los 23,6 µs que el perfil pone en commits de la 1.4.0 (el 63 %), en 16 de 16 rondas y con el 90 % en [+13,8, +16,2].
+- **La causa no depende del perfil.** Está en el código, y el lead y producto la han leído. Si la cifra fuera otra, Q seguiría quitando lecturas sin uso, sin cambiar nada visible.
+- **Cuesta poco:** un cambio local en `runtime.ts`, su test, su QA en el turno de `cola.sh` y 0 ventanas.
+
+**Lo que no hace: mover el p95.** Son unos 15 µs por frame, el 0,4 % del p95 de `v1.3.1` (3,66 ms en C6, `:6715`), frente al 8,4 % que subía la 1.4 (HIPÓTESIS calculada). Como T, es «mejora parcial; O-333 sigue abierto» (`:8299`).
+
+**Los 5 porqués de esta parte** (punto 1 de `:6734`):
+1. **¿Por qué R3F gasta +14,9 µs más por frame en `get reducedMotion`?** Porque `updateShips` lo lee 2 veces por barco (`runtime.ts:1806-1807`).
+2. **¿Por qué cuesta cada lectura?** Porque el getter lee `MediaQueryList.matches`, una llamada al navegador, en cada uso (`:938` y `:1082-1083`).
+3. **¿Por qué se lee dentro del bucle de barcos?** Porque AC-277 (c) (`0b9080a`, #161) pasó el valor como argumento de `fadedPowerLevel` en cada llamada, y en el código el getter parece un campo.
+4. **¿Por qué no lo vio ningún test?** Porque `@perf` cuenta commits de React, mensajes de red y draw calls, y C6 mide el frame entero, donde 15 µs se pierden en el ruido. Nada cuenta las llamadas al navegador por frame.
+5. **¿Por qué no hay esa regla?** Porque las reglas por frame del proyecto son de React (`CLAUDE.md`, regla 3), y no hablan de lo que se lee del navegador.
+- **La causa raíz es de proceso.** Q ataca la causa y no solo el síntoma: su test se queda como guarda, y TECH-ARCHITECTURE suma la regla (abajo, condición 2).
+
+> **AC-296** — Dado el runtime con la escena de AC-197 (41 barcos), cuando corre un frame, con poderes activos o sin ellos, entonces lee `matches` del `MediaQueryList` de `prefers-reduced-motion` como mucho 1 vez en ese frame, lo lea quien lo lea: `updateShips`, `updateRings`, la capa de placas y la de chips, que tienen el runtime como host (`runtime.ts:1347` y `:1350`; `overlays.ts:658`; `edge-chip-layer.ts:236`). Cuando la preferencia cambia, el frame siguiente ya usa el valor nuevo en todos esos lectores. Nada de lo que se dibuja cambia. Verificación: (1) un test escrito antes del arreglo (Jest, o un e2e que envuelve `matchMedia` con `addInitScript`; lo elige dev) que cuenta las lecturas de `matches`: ≤ 1 por frame con 41 barcos, con poderes y sin ellos, y el valor nuevo en el frame siguiente a cambiar la preferencia; en rojo sin el arreglo, y caen 2 mutantes: el que deja las lecturas en el bucle de barcos y el que lee el valor 1 vez al arrancar y no lo actualiza; (2) en verde, el e2e de AC-277 (c) (`e2e/powers-remote.spec.ts`, que pasa B a movimiento reducido a mitad de partida, `:347`) y el de AD-32 con movimiento reducido (`e2e/hud-plates.spec.ts:641`); (3) `@perf` (AC-83, AC-86 y AC-281 (b)) en verde, con 0 commits de React; (4) las capturas de las escenas de AC-277 con poderes, con movimiento reducido y sin él, en 1440×900 y en 390×844, iguales antes y después; (5) la CI en verde a la primera, con la firma de O-352 mientras siga abierto (`:9359-9371`).
+
+**Se fusiona sin volver a producto, con 2 condiciones:**
+1. **AC-296 APROBADO por QA** sobre la cabeza del PR, con el SHA entero en su informe. El lead lo compara al fusionar.
+2. **1 línea en `docs/game/TECH-ARCHITECTURE.md`, en el mismo PR:** en el código por frame de `src/client/`, lo que se lee del navegador (`matchMedia(…).matches`, `getComputedStyle`, `getBoundingClientRect`) se lee como mucho 1 vez por frame, y fuera de los bucles por barco o por placa. QA la ve en el diff.
+
+**Antes de empezar, dev da su estimación.** Si pasa de 2 h, o si Q necesita tocar algo más que cómo se obtiene el valor (`runtime.ts` y, si hace falta, el tipo del host en `overlays.ts:277` y `edge-chip-layer.ts:35`), Q pasa a la 1.5 sin volver a producto, como R (`:9054`).
+
+**El plazo: 12 h desde que el lead comitea esta sección.** Si a esa hora Q no está fusionado en `feat/release-1-4-2`, pasa a la 1.5, y el cierre empieza sin él (§4).
+- **Por qué 12 h y no las 24 de R (`:9065`):** Q vale unos 15 µs por frame, y cada hora de espera retrasa el cierre y el PR de la versión. Le bastan: el cambio es pequeño, y su QA no gasta ventanas.
+
+**Sin medida propia, como T** (`:8294-8299`). La prueba de que Q quita lo suyo es AC-296 (1), que es determinista. El cierre da la parte uniforme de R3F solo como dato (§4).
+
+#### 1.2 La guarda de D151 y D147: se aceptan con su coste
+**+19,0 µs por llamada en `LabelLayer.frame`** (16 de 16; 90 % en [+17,2, +22,8]; ATRIBUCION §4):
+- la guarda de D151 (`47bee68`, 1.4.2) pone +14,4;
+- el resto, unos +4,6, es de D147 (`83df2ca`, 1.4.1): `plateAnchor` y `nearBlock` en lugar de `anchor` y `underHud`, y las líneas nuevas de `position()`.
+- Ninguna es de la 1.4.0.
+
+**Por qué se aceptan:**
+- **Son el precio de 2 diseños que el jugador ve.** D151 evita que 2 placas visibles se solapen entre pasadas (O-343, aceptado en `:9275-9300`). D147 saca la placa de debajo del HUD: sin él, la placa se oculta en el 32-88 % de las lecturas junto al HUD (`:8323`).
+- **La letra ya lo dejó fijado:** D147 y D151 no se quitan para cerrar O-333 (`:8323` y `:9094`), y el coste de la guarda lo mide el cierre (`:9298`).
+- **Hacer la guarda más barata sin cambiar lo que hace** sería implementación y no diseño, y no pasaría por `game-ux`. Pero reabre el código con el que acaba de cerrarse O-343:
+  - su e2e es débil (p = 0,070, `:9295`), y su aceptación se apoya en el unitario;
+  - su QA serían AD-32, `test:perf`, `plate-drift.test.ts` y quizá M6 (`:9515-9517`);
+  - todo por ≤ 14,4 µs, el 0,09 % del frame. No compensa en la 1.4.2.
+- **`game-ux` no decide nada,** porque D151 no cambia.
+
+**El riesgo que se acepta:** la guarda compara cada placa con todas las ya dibujadas en el frame (`overlays.ts:885-900`, con `minBoxSep` en `:227-233`), así que crece con el cuadrado de las placas a la vista. Con 41 barcos son 14,4 µs. Si una versión sube los barcos a la vista, ese coste se mide entonces.
+
+#### 1.3 Los uniforms del Viento: se aceptan con su coste, y R sale de la 1.4.2
+**+7,6 µs en `WebGLUniforms.upload`** (13 de 16; 90 % en [+3,2, +11,4]). Dev lo atribuye a `uWind` y `uWindTint` de `338fd9c` en cada material de barco (`ship-geometry.ts:1058-1059`). Es HIPÓTESIS fuerte: el perfil da la función, no el uniform (ATRIBUCION §6).
+
+**R sale de la 1.4.2, y no pasa a la 1.5 como trabajo:**
+- **Su condición ya no puede cumplirse.** R se implementaba con una confirmación válida ≥ 0,33 (`:9053` y `:9719`), y la bisección se ha parado sin ella (QA-160 §4.1).
+- **De sus 4 candidatos (`:9048`), el perfil solo ve 1:**
+  - `halosOf` ya no asigna en H: devuelve 4 arrays fijos (`vfx/powers.ts:106-121`);
+  - las partículas y los pools no se distinguen del ruido: el resto de `GameRuntime.frame` y el del render dan +8,3 y +7,1 µs, con el 90 % sobre el 0;
+  - queda el `upload`.
+- **Quitar 2 uniforms sin poderes activos pide otro programa de shader** para el material del barco, y cambiar de programa al activarse un poder, en pleno combate: es justo cuando se notaría un tirón de compilación (HIPÓTESIS de producto, sin medir). Todo por 7,6 µs, el 0,05 % del frame, en el tinte del Viento (D130), que el jugador ve.
+- **Si el cierre abre el id de la 1.5** (`:9085`), la lista del perfil (ATRIBUCION §4 y §7) va en él como candidata, con estos uniforms. La estimación de R, si dev la hizo, queda como dato.
+
+#### 1.4 `fadedPowerLevel` y el resto
+- **`fadedPowerLevel`, +1,1 µs** (16 de 16; `0b9080a`): es el fundido de AC-277 (c) en 41 barcos, el coste del propio efecto. Se acepta.
+- **El resto, unos +8,4 µs** (51,0 − 42,6): el render de three.js sin `upload` y el resto de `GameRuntime.frame` salen en 9/7 y 10/6 rondas, con el 90 % sobre el 0 (ATRIBUCION §4). No hay nada que atribuir.
+
+### 2. La atribución de dev: se decide con ella, y QA la verifica sin medir
+
+**Se decide con ella, sin esperar a QA:**
+- **Q no depende de sus cifras:** la causa está en el código (§1.1), y AC-296 la prueba de forma determinista.
+- **Aceptar no gasta nada,** y lo aceptado lo vuelve a medir el cierre, con el frame entero y 24 pares (`:7905-7935`). O-333 lo decide el cierre, no el perfil.
+- **Las cifras cuadran con las de la bisección, medidas con otro método.**
+  - Las 3 partes de la 1.4.0 suman +23,6 µs (14,9 + 1,1 + 7,6).
+  - La B − A de la parte uniforme de R3F en las trazas, con B = `518abbf`, dio +25,1 µs en las 36 rondas de dato y +26,2 en la 1c-rep2 (QA-160 §3 y §3.2).
+  - Dev avisa de que el perfil y la traza no se comparan en valor absoluto (ATRIBUCION §7). Aquí se comparan diferencias, así que es un apoyo y no una prueba (HIPÓTESIS).
+
+**Los 16 perfiles por build, en lugar de 1: se aceptan.**
+- **La letra pedía 1 de cada build** (`:8282`) para atribuir por función (`:8283`). Con 1, el ruido de una sesión a otra se habría comido la señal: R3F entero varía hasta 61,6 µs entre 2 rondas de A y hasta 174,6 entre 2 de H, frente a una señal de 51 (ATRIBUCION §3).
+- **Es más estricto, no más blando.** Cada diferencia tiene que salir con el mismo signo en ≥ 13 de 16 rondas, con el 90 % sin el 0 y por encima del A/A y del H/H. Se fijó antes de medir (`PLAN.md` §4).
+- **Gasta lo mismo:** 1 ventana, de 30 min 26 s.
+- **«1 perfil de cada uno» se entrega igual,** como la suma de los 16 (`A-16.cpuprofile` y `H-16.cpuprofile`).
+
+**Las 4 desviaciones de ATRIBUCION §3 no cambian ningún veredicto REAL,** según dev:
+- el muestreo, a 167,7 µs y no a 100;
+- el vigilante, relanzado antes de medir;
+- la simbolización de A por contexto, validada en 271 de 271 posiciones de H;
+- y `grupos.py`, que solo agrupa.
+- QA lo comprueba (abajo).
+
+**Una precisión a ATRIBUCION §Conclusión.**
+- **La f de «~0,15» de `338fd9c` divide por H − A (+51).** La f de la bisección divide por B − A, con B = `518abbf`, que no lleva D147 ni D151 (`:8269`).
+- **Con las partes de la 1.4.0, la f sería ~0,32** si `338fd9c` solo lleva el `upload` (7,6 / 23,6). Pero el resto sin atribuir admite unos +16 µs más (sus 90 % llegan a +15,3 y +16,5), y en las 36 rondas de dato X − A dio +28,7 µs (QA-160 §3.2).
+- **La f de `338fd9c` sigue sin saberse, y nada depende de ella.**
+- **Lo que explica la parada es lo pequeña que es la señal.** Con unos +24 µs de B − A y un ruido por ronda de 21 a 44 µs (`:9018`), ≥ 10 de 12 rondas sale entre un 27 y un 81 % de las veces (HIPÓTESIS calculada, con la normal). Salió en 3 de las 6 medidas válidas (`:9016`; QA-159 y QA-160).
+
+**Lo que verifica QA, leyendo y sin medir,** en un QA-REPORT:
+1. **La ventana** (§3.3):
+   - `reposo-antes.txt`, `updatedb-antes.txt` y `monitor-veredicto.txt`, con CUMPLE;
+   - el veredicto, antes de cualquier cifra en `esperar-perfil.log`;
+   - `monitor_regla.py`, con la misma sha256 que el de `biseccion-1-4-2/`;
+   - y que `PLAN.md` es anterior a las 07:56:59Z (`stat`).
+2. **Los builds:** los `BUILD_ID` y la comprobación contra `git archive` de `medida/run.log`.
+3. **El análisis:** el comando de ATRIBUCION §9, con `nice -n 19`, fuera de las ventanas (unos 15 s) y en una carpeta nueva. `resumen-normal_sin_pista.md` y `grupos-normal_sin_pista.md` tienen que salir iguales.
+4. **Los commits:**
+   - `git blame` de `runtime.ts:1806-1807` y de `overlays.ts:885-900` en `093151f`;
+   - el `patch-id` de `0b9080a` y de `dbfc2d6`;
+   - y el `grep` vacío en `518abbf:src/client/overlays.ts`.
+- **No frena Q ni el cierre.** Frena que la causa vaya a un texto: el CHANGELOG, C8 o la línea de `ROADMAP.md` (`:8022-8023` y `:8029`). Si algo no cuadra, vuelve a producto.
+
+**Para la próxima vez, sin id: para el JS por frame, el perfil por función va antes que la bisección.**
+- Aquí atribuyó en 1 ventana lo que 6 puntos, unas 3 h 40 min, no pudieron.
+- El ruido por función es pequeño: A/A y H/H ≤ 3,3 µs en las partes 1 a 3. El de R3F entero vive en el render: de −54,7 a +83,4 µs por ronda (ATRIBUCION §5).
+- Es el método que ya pide el id de la 1.5 (`:9085` y `:7056`).
+
+### 3. Las 3 preguntas de QA-160 §7
+
+#### 3.1 R, sin una confirmación que decida: sale
+**R sale de la 1.4.2 por esta decisión** (§1.3). No espera a nada, ni pasa a la 1.5 como trabajo. Con eso:
+- el plazo de `:9065` deja de aplicarse;
+- la condición 2 del cierre (`:9072`) pasa a ser Q (§4);
+- dev no hace nada de R, y `:9112-9116` deja de valer.
+
+#### 3.2 «Se para» es «acaba»
+**Sí.** La parada por la salida del punto 6 (`:8281`) es el final de la bisección, para `:9065` y para la condición 1 del cierre (`:9071`).
+- **Por qué:** la condición 1 existe para que el cierre no compita por las ventanas con la bisección y para que B lleve el arreglo. Desde la parada no queda ningún punto por medir (QA-160 §4.1 y §5).
+- **Desde cuándo:** las 07:42:43Z del 2026-12-18, la 1.ª cifra de la 1c-rep2 (`esperar-1c-rep2.log:6`; QA-160 §1).
+- **La condición 1 del cierre queda cumplida.** El plazo de R ya no corre (§3.1).
+
+#### 3.3 La ventana de los perfiles
+- **«Una ventana de §4» (`:8282`) es la de «La máquina en reposo»** (`:7937`). QA lo lee bien (QA-160 §4.2).
+- **Lleva lo que lleva toda ventana de O-333:**
+  - el guion del reposo (`:7940-7961`);
+  - el chequeo de `updatedb` (`:9733-9744`);
+  - y el monitor con la regla de §1.1 de «O-333 tras QA-158» (`:9643-9652`), con el orden del vigilante (`:9754-9759`): primero el veredicto, y el análisis solo si cumple.
+- **No lleva las 3 condiciones de «otra ventana»** (`:9802-9805`). Son las de una repetición (`:8992`), y los perfiles no lo son. Sí lleva procesos nuevos, como toda medida.
+- **No lleva un `REGLA.md` de QA.** La letra dio los perfiles a dev (`:8282` y `:9838`).
+  - Lo que protege el `REGLA.md` es que el análisis se fije sin ver el resultado (`:8857`).
+  - Eso lo cumple un plan de dev escrito antes de medir. `PLAN.md` fija los builds, la medida, el monitor, el análisis y el criterio de REAL.
+- **No basta con lo que diga dev:** QA lo comprueba leyendo, sin medir (§2, punto 1).
+- **Según ATRIBUCION §2, la ventana lo cumplió:** el «sí» del guion y del chequeo a las 07:56:59Z, y el CUMPLE del monitor antes de cualquier cifra.
+
+### 4. El cierre de O-333
+**Empieza cuando se cumplen las 3 condiciones,** con la medida lista (`:9228`). Sustituye a `:9070-9074` y a `:9319-9321`.
+
+| # | Condición | Hoy |
+|---|---|---|
+| 1 | La bisección ha acabado | **Cumplida,** desde las 07:42:43Z del 2026-12-18 (§3.2) |
+| 2 | **Q está fusionado en `feat/release-1-4-2`, o ha salido:** por su estimación, o porque han pasado 12 h desde el commit de esta sección (§1.1) | Pendiente |
+| 3 | O-343, aceptado | **Cumplida** (`:9318`) |
+
+- **Nada más lo frena:**
+  - O-351 se cerró «no confirmado» en QA-151, así que su fase 2 no se aplica (`:8910`);
+  - el #194 ya está en la rama (`:9523`);
+  - O-340 y O-344 solo cambian pruebas (C3 (8), `:8013`).
+
+**Los builds:** 1 par por medida, con las condiciones 2 y 3 de `:7038-7039`.
+- **A es `v1.3.1` (`24d6ace`).** Sus 4 builds se pueden hacer ya, cada uno en una carpeta limpia, fuera de las ventanas y con `nice -n 19` (`:7030` y `:7981`).
+- **B es la cabeza de `feat/release-1-4-2` cuando el cierre empieza:** con Q si entró, y sin él si no.
+  - Es el mismo commit en las 4 medidas, y QA lo escribe con el SHA entero en el `REGLA.md` de la 1.ª.
+  - Lleva T, D147, D151 y el #194 (`:9069`).
+- **Desde que el cierre empieza, solo entran en la rama pruebas, documentación o la versión** (C3 (8), `:8013`). Si Q no ha entrado, pasa a la 1.5.
+
+**Las salidas no cambian** (`:9080-9089`):
+- p95 ≤ 1,05: se cierra;
+- de 1,05 a 1,10: producto acepta la causa con su coste, sin volver a preguntar, si el informe trae el desglose;
+- > 1,10, o la parada de `:7928`: vuelve a producto.
+- **Por qué no se tocan:** se fijaron antes de medir, y el perfil no mide el p95, que es lo que deciden. Moverlas con el perfil delante sería cambiar la regla a la vista de unas cifras (`:8857`).
+- **Lo que cabe esperar, sin cambiar nada (HIPÓTESIS):** el refresco de H gasta +103,5 µs por llamada más que `v1.3.1` (ATRIBUCION §7), y es donde cae el p95 (`:7931`). «> 1,10» es un resultado posible. Si sale, el desglose de `:7934` y la lista del refresco de ATRIBUCION §7 son lo primero que mirará producto.
+
+**El dato de `:9076-9078` cambia R por Q.** QA pasa `trace_r3f.py` y `trace_hud.py` por las trazas de las 4 medidas:
+- el ticker dice si T quitó lo suyo;
+- para Q, la prueba es AC-296 (1), y la B − A de la parte uniforme de R3F va como dato, sin cota.
+
+**Sin cambio:**
+- el punto 3, en un hueco del cierre (`:9096-9098`);
+- C1 (4) y C3 (8) (`:8011` y `:8013`);
+- que el PR de la versión espera a O-333 y al #189 en `main` (`:7989`).
+
+### 5. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección y anota la hora, porque el plazo de Q corre desde ahí. Abre la tarea de dev de Q. Hace ya los 4 builds de A, y los de B cuando se fije su cabeza (§4). Fusiona Q con AC-296 APROBADO y su SHA comprobado, sin volver a producto. Antes de cada medida del cierre, el guion y el chequeo de `updatedb` |
+| **dev** | 1. Q, ya: la estimación, el test de AC-296 antes del arreglo, el arreglo y la línea de TECH-ARCHITECTURE (§1.1). 2. El arnés del punto 3, si no está hecho (`:9116`). 3. O-340 y O-344, que pueden ir después del cierre. Nada de R ni de la guarda |
+| **QA de O-333** | 1. Añade al principio de QA-160 una línea con esta decisión: las 3 preguntas de §7 (§3) y R fuera. 2. La QA de Q, la 1.ª en el turno de `cola.sh`, en el lugar de la de R (`:9233`). 3. La verificación de la entrega de dev (§2), en un QA-REPORT y fuera de las ventanas. 4. El `REGLA.md` de cada medida del cierre (`:9646`), con B fijado (§4), y las 4 medidas; el punto 3, en un hueco, si el arnés está |
+| **game-ux** | Nada: D151 no cambia (§1.2) |
+| **Jonattan** | Nada |
+
+| Qué | Máquina local | Runners | Ventanas |
+|---|---|---|---|
+| Q | Su QA: los 2 e2e, `@perf` y las capturas | La CI del PR | 0 |
+| La verificación de la entrega | Unos 15 s de Python | 0 | 0 |
+| El cierre | 8 builds, fuera de las ventanas | 0 | 4, de unos 27 min (unas 1 h 50 min), en unas 8 h de reloj (`:7913`) |
+| El punto 3 | El arnés de dev | 0 | 1, de unos 27 min, en un hueco del cierre |
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambia esta fila.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. La bisección se paró con la salida del punto 6 (QA-160). Los perfiles de CPU reparten la parte uniforme de R3F de H (+51,0 µs por llamada) en 4 partes. **Q** (`reducedMotion`, AC-296) entra; la guarda de D151, D147, los uniforms del Viento y `fadedPowerLevel` se aceptan con su coste; R sale. Sigue el cierre, con las salidas de «O-333 tras QA-153…» §1.6 | P2 | **1.4.2, lo primero.** Frena el PR de la versión. El cierre empieza con Q fusionado, o sin él a las 12 h de esta sección (§4) |
