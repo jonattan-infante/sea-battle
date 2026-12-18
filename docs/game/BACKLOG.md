@@ -10514,3 +10514,95 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 | **O-333** | **Hecho: aceptado con su coste** (§1). El cierre da 1,0501 en el p95 frente a `v1.3.1`, con 24 pares en 4 medidas (QA-165), y su desglose en las 5 partes. T y Q quitaron lo suyo. D147, D151, los uniforms de `338fd9c` y `fadedPowerLevel` se aceptan con su coste. Lo que queda es O-356 | P2 | 1.4.2. **Ya no frena el PR de la versión.** Va en C1 (4), C6 (1) y C8, con las frases de §1.2 |
 | **O-355** | **Hecho:** QA-166 (`8576744`), sin hallazgos con severidad | P3 | Se cierra con el #199 fusionado en `feat/release-1-4-2` (§3) |
 | **O-356** | Lo que queda del p95 de la 1.4.2 frente a `v1.3.1` en la AMD, 1,0501 (QA165-1). Suma la cota con poderes, AC-297 (QA165-2), y el monitor (QA165-4) | P3 | **1.5,** sin frenar. Método de `:7056`, con el perfil por función primero. El PR de la 1.5 sigue comparando con `v1.3.1` (§1.4) |
+
+## El borrador de H1 de la 1.4.2: el CHANGELOG, revisado; E1 y E2 no son excepciones, y las 4 dudas
+*Lo decide producto el 2026-12-18, a pregunta del lead, sin correr nada: solo Read y Grep. Revisa el borrador de dev de `qa-artifacts/release-1-4/1-4-2/h1-borrador/` del clon principal (`CHANGELOG-1.4.2.md`, `pr-texto.md`, `textos-publicos.md`, `version.md` y `comprobaciones.md`), que no está en ninguna rama, como pide C1 («producto revisa el CHANGELOG», `:8011`). El código lo leo en la copia de B, `sea-battle-o333-cierre-b1-5323383`: `src/client/overlays.ts:382`, `:715` y `:960`, y `src/client/pw-painter.ts:7-11`. Las cifras de lecturas salen de QA-162 `:175` y QA-163 `:59` y `:82`. Son datos del lead: esta rama en `5a836de`, y el #199 en `feat/release-1-4-2` (`6d82957`). Son datos de dev, sin comprobar por mí: los 33 commits de `fab52c4..6d82957` y los diffs de `comprobaciones.md` §2 a §7. **Corrige 5 líneas de «O-333 tras QA-165 y QA-166…» y C1 (2) de `:8011` (§4).** Lo demás no cambia. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **E1 y E2 no van a Jonattan:** la documentación y O-349 y O-350 eran omisiones mías en C1 (2), y se corrigen aquí (§1).
+- **Las 4 dudas:**
+  1. la salvedad de O-345 y O-346 va en la propia línea del CHANGELOG, no en «Límites conocidos»;
+  2. O-348 se queda en el CHANGELOG, con su línea;
+  3. son 83 lecturas, no 82;
+  4. el p50 lleva sus pares (§2).
+- **El borrador se acepta con 12 correcciones literales** (§3). Una es quitar la línea de O-200, que la letra deja fuera del CHANGELOG (`:9610`). Lo demás queda revisado sin cambios (§5).
+
+### 1. E1 y E2: se corrige C1 (2), sin excepción
+**E1, la documentación: se suma a C1 (2).**
+- §5.1 la pide antes del commit de versión (`:8002`), y C1 (2) de la 1.4.2 la olvidó. La 1.4.1 la nombraba (`:7594`).
+- No es «otra cosa» que vaya a Jonattan: es lo que la propia lista manda meter en la rama.
+- Vale para los 5 commits de docs de la 1.4.1 que ya están en la rama (`d52f4ff`, `3504d8b`, `4fafbe3`, `5cf8cc3` y `dda68bf`). También para los 46 de `docs/qa-1-4-2` que entren antes de H1, en commits o en un PR de docs.
+
+**E2, O-349 y O-350: son pruebas.**
+- **O-350** es el log de (7) en `plate-drift.test.ts` (`:9255`).
+- **O-349** es el juicio por pasadas de AC-295 en el arnés, y su contador.
+  - **El contador está en `src/`, pero es instrumentación de prueba.** `overlays.ts:382` lo declara («solo lo lee el e2e, `platePasses()`»), `:715` lo sube 1 en cada `declutter()` y `:960` lo devuelve. Leído en B.
+  - **Su coste está medido:** B ya lo trae, porque el #194 entró antes del cierre (`:10024`).
+- Cuentan como O-342, O-353 y O-200 (`:8085`, `:9533` y `:9610`).
+
+**C1 (2) queda así, en lo que cambia** (sustituye a la frase «Por ser pruebas y CI…» de `:8011`):
+> «Por ser pruebas y CI, los que entren de O-342, O-340, O-344, O-200, O-349, O-350, O-353 y O-355. Por ser documentación, los commits de docs de §5.1 (`:8002`): los QA-REPORT y las decisiones de producto, con su PR si lo hay.»
+
+### 2. Las 4 dudas
+
+| # | Decisión | Por qué |
+|---|---|---|
+| **1. O-345 y O-346** | **La salvedad va en la línea de O-343, en 1 frase** (§3, C1). No se abre una fila en «Límites conocidos». El README y la hoja de ruta se quedan como están | Las 2 son excepciones de AC-76 (`:8368`) y son P3 de la 1.5 (`:8222` y `:8449`). La línea dice «ya no se montan», y sin la frase el CHANGELOG diría algo que no es del todo cierto. Va donde se afirma, como hizo la 1.4.1 con «Solo se esconde mientras…» (`CHANGELOG.md:13`). El README y la hoja de ruta resumen, y el detalle es del CHANGELOG (`:7612`), igual que en la 1.4.1 (`:7606`) |
+| **2. O-348** | **Se queda en el CHANGELOG, con su línea** (`CHANGELOG-1.4.2.md:17`), sin cambios. No va a C1 (2) | Es visible: lo que gana el jugador es la placa oculta cuando no cabe (`:9127`), y cambia el código que dibuja (`:9137`). C1 (2) es para lo que no se ve. `:10468` ya lo preveía. Lo que estaba mal era mi `:10456` (§4) |
+| **3. 82 o 83** | **83** | En H, 2 lecturas por barco con 41 barcos dan 82 en el bucle de barcos (`:9876`), más 1 de `updateRings`: 83 por frame, y 84 en algunos (QA-162 `:175`; QA-163 `:59` y `:82`). Lo que yo escribí en `:10324` y `:10338` es la cuenta del bucle, no la del frame |
+| **4. El p50** | **Lleva sus pares,** en el CHANGELOG y en C8 | §1.3 (`:10342`) es la regla, y mi frase de §1.2 la incumplía. Sin los pares, «1,0405 con el control en 1,0252» invita a restar, que es lo que §1.3 descarta |
+
+### 3. Las correcciones literales al borrador
+*Las aplica el lead al hacer H1 (o dev, si se lo encarga). Las líneas son las del borrador.*
+
+| # | Archivo y línea | Dice | Pasa a |
+|---|---|---|---|
+| C1 | `CHANGELOG-1.4.2.md:16` | «… se esconde en ese momento, como haría el reparto siguiente.» | «… se esconde en ese momento, hasta el reparto siguiente.» Es la letra de AC-76: «se oculta hasta la pasada siguiente» (`:8368`) |
+| C2 | `CHANGELOG-1.4.2.md:16`, al final, tras «… como mucho una décima de segundo después.» | — | Suma: «Quedan 2 casos para la versión siguiente: la etiqueta de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras, y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.» |
+| C3 | `CHANGELOG-1.4.2.md:18` | «… que con 41 barcos eran más de 80.» | «… que con 41 barcos eran 83.» |
+| C4 | `CHANGELOG-1.4.2.md:22` | La línea de O-200 entera | **Se quita:** «No va en el CHANGELOG» (`:9610`). O-200 sigue en C1 (2) como pruebas (`pr-texto.md:45`) |
+| C5 | `CHANGELOG-1.4.2.md:31` | «El p50 da 1,0405, con el control entre 2 copias de la 1.3.1 en 1,0252.» | «El p50 da 1,0405, con 19 de 24 pares por encima de 1; el control entre 2 copias de la 1.3.1 da 1,0252, con 14 de 24.» |
+| C6 | `pr-texto.md:46`, columna «Motivo» | «**EXCEPCIÓN E2** (ver abajo). Motivo propuesto: pruebas. …» | «Pruebas (`:8011`, con «El borrador de H1…» §1): O-350 es el log de (7) en `plate-drift.test.ts`, y O-349 el juicio por pasadas de AC-295 con su contador. El contador está en `src/client/overlays.ts`: suma 1 en cada `declutter()` y solo lo lee el e2e (`platePasses()`). B del cierre ya lo trae, así que su coste está medido (QA-165)» |
+| C7 | `pr-texto.md:47` y `:48`, columna «Motivo» | «**EXCEPCIÓN E1** (ver abajo). …» y «**EXCEPCIÓN E1**, igual que la fila de arriba. …» | «Documentación (`:8002` y `:8011`). …», con el resto de cada celda igual |
+| C8 | `pr-texto.md:54-56`, «Las 2 excepciones, para producto» | El bloque entero | **Se quita.** Ya no hay excepciones |
+| C9 | `pr-texto.md:73`, línea 1 de C8 | «El p50, 1,0405, como dato, con el A/A en 1,0252.» | «El p50, 1,0405 (19 de 24 por encima de 1), como dato, con el A/A en 1,0252 (14 de 24).» |
+| C10 | `pr-texto.md:74`, línea 2 de C8 | «82 lecturas de `reducedMotion` por frame» | «83 lecturas de `reducedMotion` por frame» |
+| C11 | `pr-texto.md:21` y `:76` | Las 2 `NOTA` de las dudas 2 y 3 | **Se quitan** |
+| C12 | `pr-texto.md:92`, tras la línea de O-346 | — | Suma: «- **O-345 (P3, 1.5):** la etiqueta de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Es la excepción 1 de AC-76.» |
+
+- **Los comentarios `<!-- … -->` y la tabla de dudas** de `CHANGELOG-1.4.2.md:37-44` se quitan antes de H1, como dice el propio borrador (`:3`).
+- **`textos-publicos.md` y `version.md` no cambian.** Las 5 frases de `textos-publicos.md` son las de §4.1, letra a letra (`:10460-10464`), y el `grep` de la guía da lo mismo que leí yo.
+
+### 4. Lo que se corrige de «O-333 tras QA-165 y QA-166…»
+
+| Línea | Decía | Dice ahora | Por qué |
+|---|---|---|---|
+| `:10324` | «82 lecturas por frame con 41 barcos» | «83 lecturas por frame con 41 barcos: 2 por barco y 1 de `updateRings`, a veces 84» | Duda 3 |
+| `:10332` | «El p50 da 1,0405, con el control entre 2 copias de la 1.3.1 en 1,0252.» | La frase de C5 | Duda 4 |
+| `:10337` | «El p50, 1,0405, como dato, con el A/A en 1,0252.» | La frase de C9 | Duda 4 |
+| `:10338` | «82 lecturas de `reducedMotion` por frame» | «83 lecturas de `reducedMotion` por frame» | Duda 3 |
+| `:10456` | «Lo demás no se ve: rendimiento, pruebas y CI (C1 (2)).» | «O-348 (AC-294) también se ve: la placa que no cabe en ningún sitio se oculta en la misma pasada. Va en el CHANGELOG con su línea, y el README y la hoja de ruta no lo suman (`:10468`). Lo demás no se ve: rendimiento, pruebas y CI (C1 (2)).» | Duda 2 |
+| `:8011`, C1 (2) | «Por ser pruebas y CI, los que entren de O-342, O-340, O-344 y O-200.» | La frase de §1 | E1 y E2 |
+
+- **`:9876` no cambia.** Dice «82 lecturas con 41 barcos» del bucle de barcos (`runtime.ts:1806-1807`), y eso es cierto.
+
+### 5. Lo revisado, sin cambios
+- **`CHANGELOG-1.4.2.md:17` (O-348)** cuadra con AC-294 (`:9148`): oculta en la misma pasada, y vuelve cuando abajo queda libre.
+- **`:18` (T y Q)** cuadra con el código de B. El pintor solo está en el ticker «con su poder activo o en enfriamiento […] o con una intención de munición sin confirmar» (`pw-painter.ts:7-8`). AC-296 da como mucho 1 lectura por frame.
+- **`:19`** (las pruebas de las placas: O-343, O-342 y el #194) y **`:20`** (O-340 y O-344) describen lo que dicen los asuntos de sus commits (`comprobaciones.md` §2). Son «Interno», y `:8085` solo deja fuera del CHANGELOG a O-342 como cambio visible. O-353 sale solo en el comentario de `:19`, no en el texto, así que `:9533` se cumple.
+- **`:21`** (el #198 y O-355) explica de dónde sale la cifra con poderes de «Límites conocidos». Se queda.
+- **«Operación»** (`:26-27`) es cierta con los diffs de dev de `server/features.ts` y `server/progress.ts` (`comprobaciones.md` §3, dato de dev).
+- **«Límites conocidos»:** `:31` es mi frase de `:10332` con C5. `:32` a `:34` son las líneas de la 1.4.1 con sus huecos, y siguen la regla de C2 (1) (`:8012`): (d) frente a `gpu-report-1.4.1.json`, y las cifras de (e3) de la 1.4.1 no se arrastran.
+- **H7 de dev** («cuando un barco desaparece y aparece otro»): vale como texto llano de AC-292 (`:8608`).
+
+### 6. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección. Aplica C1 a C12 al borrador, o se lo encarga a dev, antes de H1. Lo demás de §4.2 de «O-333 tras QA-165 y QA-166…» sigue igual: H1 en la rama espera al #189 |
+| **dev** | Nada, salvo C1 a C12 si el lead se lo encarga |
+| **QA** | Nada nuevo. En C6 (1), O-349 y O-350 van con QA-154 (`:9473-9475`) |
+| **game-ux** | Nada |
+| **Jonattan** | Nada: E1 y E2 ya no son excepciones |
+
+- **0 ventanas, 0 builds y 0 runners.**
