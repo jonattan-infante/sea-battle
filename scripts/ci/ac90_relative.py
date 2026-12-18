@@ -23,6 +23,13 @@
 # del A/A (V1: con el mismo código de juego es otro A/A), la estabilidad de A (el último tercio frente al primero, la
 # regla del plan B) y, si run.json lo dice, que es el control positivo (V2).
 #
+# O-333, punto 3 (run.json con bPowers, AC90_B_POWERS=1 en ac90-relative.ts): el mismo build en los 2 brazos, y B con los
+# poderes y la munición especial de la escena. Además de lo anterior, cada bloque que cuenta tiene que traer en blocks.jsonl
+# la escena de su brazo (scene_problems): B, `powers` con barcos con poder, duelos con munición especial y halos pintados;
+# A y A′, `base` sin barcos con poder ni duelos con munición especial. Si no, NO VERIFICADO. Sin el modo, un bloque que
+# diga `powers` también es NO VERIFICADO; los blocks.jsonl sin `scene` (el arnés de antes) valen como siempre. El informe
+# lo dice en su 1.ª línea, y la última es para el informe del punto 3, no para el texto del PR de la versión.
+#
 # Escribe las tablas (también para $GITHUB_STEP_SUMMARY), la línea para el texto del PR de la versión y, en $GITHUB_OUTPUT,
 # verdict=DATO|NO_VERIFICADO, aa, ab, attempts y launch_retries. Nunca sale con 1 por el A/B: NO VERIFICADO sale con 0 y un
 # aviso (::warning::). Sale con 1 solo si no existe la carpeta de la medida (el arnés no dejó nada).
@@ -162,8 +169,34 @@ def pairs_of(counted, phase):
     return out
 
 
-def verdict(attempt, k):
-    """(veredicto, aa, ab, motivo, pares por fase, aa fuera). El calentamiento solo se exige en el intento 1."""
+def scene_problems(attempt, powers):
+    """Los bloques que cuentan cuya escena (blocks.jsonl) no es la de su brazo. Con `powers` (el punto 3 de O-333), B lleva
+    los poderes (barcos con poder, duelos con munición especial y halos pintados) y A y A′ no (0 y 0); sin `powers`, ningún
+    bloque los lleva, y un bloque sin `scene` (el arnés de antes) vale."""
+    out = []
+    for n, phase, pair, arm, _, _ in attempt['blocks']:
+        if phase == 'warm':
+            continue
+        r = attempt['log'].get(n) or {}
+        name = f'{n:02d}-{phase}-{pair}-{arm}'
+        want = 'powers' if powers and arm == 'B' else 'base'
+        scene = r.get('scene')
+        if scene is None:
+            if powers:
+                out.append(f'{name} sin escena en blocks.jsonl')
+            continue
+        if scene != want:
+            out.append(f'{name} con la escena {scene}, y su brazo pide {want}')
+        elif want == 'powers' and not ((r.get('withPowers') or 0) > 0 and (r.get('specialDuels') or 0) > 0 and (r.get('halos') or 0) > 0):
+            out.append(f'{name} sin los poderes pintados ({r.get("withPowers")} barcos con poder, {r.get("specialDuels")} duelos con munición especial, halos {r.get("halos")})')
+        elif want == 'base' and ((r.get('withPowers') or 0) != 0 or (r.get('specialDuels') or 0) != 0):
+            out.append(f'{name} con poderes en la escena de siempre ({r.get("withPowers")} barcos con poder, {r.get("specialDuels")} duelos con munición especial)')
+    return out
+
+
+def verdict(attempt, k, powers=False):
+    """(veredicto, aa, ab, motivo, pares por fase, aa fuera). El calentamiento solo se exige en el intento 1. Con `powers`,
+    el punto 3 de O-333 (scene_problems)."""
     meta = attempt['meta']
     counted = [b for b in attempt['blocks'] if b[1] != 'warm']
     pairs = {phase: pairs_of(counted, phase) for phase in OTHER}
@@ -183,6 +216,9 @@ def verdict(attempt, k):
     seq = [(ph, pair, arm) for _, ph, pair, arm, _, _ in counted]
     if not short and seq != plan(max(pair for _, pair, _ in seq)):
         problems.append('el orden de los bloques no es el de v3 (fases intercaladas y orden alterno dentro del par)')
+    wrong = scene_problems(attempt, powers)
+    if wrong:
+        problems.append(f'la escena no es la de su brazo: {"; ".join(wrong)}')
     if problems:
         return 'NO_VERIFICADO', None, None, '; '.join(problems), pairs, False
     aa = statistics.median(r for *_, r in pairs['aa'])
@@ -238,9 +274,13 @@ def attempt_lines(k, attempt, result, aa, ab, why, pairs, retry, name):
 
 def report(root, labels=None):
     labels = labels or {}
-    name = {'A': labels.get('A', 'A (versión anterior)'), 'A2': labels.get('A2', 'A′ (la misma)'), 'B': labels.get('B', 'B (candidato)')}
     run = read_json(os.path.join(root, 'run.json'), {}) or {}
+    powers = bool(run.get('bPowers'))
+    default = ('A (sin poderes)', 'A′ (sin poderes, otra vez)', 'B (con los poderes)') if powers else ('A (versión anterior)', 'A′ (la misma)', 'B (candidato)')
+    name = {'A': labels.get('A', default[0]), 'A2': labels.get('A2', default[1]), 'B': labels.get('B', default[2])}
     lines = []
+    if powers:
+        lines += ['**O-333, punto 3: el mismo build en los 2 brazos; B con los poderes y la munición especial de la escena, A y A′ sin ellos. Es un dato del punto 3, no el A/B de la versión.**', '']
     if run.get('bExtraMs'):
         lines += [f'**Control positivo (V2): +{run["bExtraMs"]} ms de trabajo en cada frame del brazo B, puesto por el arnés. No es una medida del candidato.**', '']
     attempts = attempts_of(root) if os.path.isdir(root) else []
@@ -249,7 +289,7 @@ def report(root, labels=None):
     result, aa, ab, why, retries = 'NO_VERIFICADO', None, None, 'sin intentos', 0
     for k, folder in attempts:
         attempt = load_attempt(folder)
-        result, aa, ab, why, pairs, aa_out = verdict(attempt, k)
+        result, aa, ab, why, pairs, aa_out = verdict(attempt, k, powers)
         retries += sum(1 for r in attempt['log'].values() if r.get('launchRetries'))
         lines += attempt_lines(k, attempt, result, aa, ab, why, pairs, aa_out and k < ATTEMPTS, name) + ['']
     last = attempts[-1][0]
@@ -257,7 +297,10 @@ def report(root, labels=None):
     shown = f'A/B {comma(ab)}, A/A {comma(aa)}' if ab and aa else 'sin A/B'
     lines.append(f'**AC-235 (b), informativo: {result.replace("_", " ")}, {shown}** (intento {last} de {ATTEMPTS}; {why})')
     note = '' if result == 'DATO' else f'; NO VERIFICADO: {why}'
-    lines += ['', f'Para el texto del PR de la versión: «AC-235 (b), informativo (sin cota en la 1.4): {shown} ({name["B"]} frente a {name["A"]}; medianas de {len(pairs["ab"])} pares, intento {last} de {ATTEMPTS}{note})».']
+    if powers:
+        lines += ['', f'Para el informe del punto 3 de O-333: «{shown} ({name["B"]} frente a {name["A"]}, el mismo build; medianas de {len(pairs["ab"])} pares, intento {last} de {ATTEMPTS}{note})».']
+    else:
+        lines += ['', f'Para el texto del PR de la versión: «AC-235 (b), informativo (sin cota en la 1.4): {shown} ({name["B"]} frente a {name["A"]}; medianas de {len(pairs["ab"])} pares, intento {last} de {ATTEMPTS}{note})».']
     return lines, result, aa, ab, len(attempts), retries
 
 
@@ -268,7 +311,8 @@ def main(argv):
         return 0
     if args[:1] == ['--retry-check']:
         k = int(os.path.basename(os.path.normpath(args[1]))) if os.path.basename(os.path.normpath(args[1])).isdigit() else 1
-        _, _, _, _, _, aa_out = verdict(load_attempt(args[1]), k)
+        run = read_json(os.path.join(os.path.dirname(os.path.normpath(args[1])), 'run.json'), {}) or {}
+        _, _, _, _, _, aa_out = verdict(load_attempt(args[1]), k, bool(run.get('bPowers')))
         print(f'retry={"true" if aa_out and k < ATTEMPTS else "false"}')
         return 0
     if not args:
