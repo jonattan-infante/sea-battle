@@ -6,6 +6,9 @@
 // lecturas, la preferencia del navegador (leída por el prototipo, sin contar) y lo que usa el runtime (runtime.reducedMotion, sin
 // contar): la diferencia entre 2 frames seguidos son las lecturas de un frame del runtime (R3F llama a frame() 1 vez entre 2
 // llamadas del rAF propio).
+// En la CI de Linux, WebGL va por llvmpipe, y esta escena da ahí de 8 a 17 frames por bloque de 60 s a 1440×900 (ci.yml, job
+// ac90-relative). Por eso, pocos frames por paso (sin el arreglo, la cuenta sale 83 en cada frame, así que 1 frame ya lo
+// distingue) y un viewport pequeño, que llvmpipe pinta antes. La escena y sus 41 barcos no cambian.
 import { expect, Page, test } from '@playwright/test';
 import { enterGame } from './helpers';
 
@@ -94,7 +97,12 @@ const frames = (page: Page, n: number) =>
 
 const perFrame = (log: Tick[]) => log.slice(1).map((t, i) => t.reads - log[i].reads);
 
+const STEP_FRAMES = 4; // por paso, sin poderes y con ellos: ≥ 3 frames medidos
+const CHANGE_FRAMES = [2, 2, 3]; // al cambiar la preferencia: antes del 1.er cambio, entre los 2 y después del 2.º
+
 test.describe('AC-296: prefers-reduced-motion, como mucho 1 lectura por frame', () => {
+  test.use({ viewport: { width: 640, height: 400 } });
+
   test('41 barcos, sin poderes y con ellos: ≤ 1 lectura de matches por frame; el frame siguiente a cambiar la preferencia usa el valor nuevo', async ({ page }) => {
     test.setTimeout(120_000);
     await installProbe(page);
@@ -105,12 +113,14 @@ test.describe('AC-296: prefers-reduced-motion, como mucho 1 lectura por frame', 
     for (const powers of [false, true]) {
       await test.step(powers ? 'con los 2 poderes en los 20 jugadores' : 'sin poderes', async () => {
         await startScene(page, powers);
+        const t0 = Date.now();
         await startLog(page);
-        await frames(page, 120);
+        await frames(page, STEP_FRAMES);
         const log = await stopLog(page);
         const reads = perFrame(log);
-        console.log(`AC-296 (${powers ? 'con poderes' : 'sin poderes'}): ${reads.length} frames · lecturas por frame: máx. ${Math.max(...reads)}, total ${reads.reduce((s, x) => s + x, 0)}`);
-        expect(reads.length, 'frames medidos').toBeGreaterThanOrEqual(100);
+        const s = (Date.now() - t0) / 1000;
+        console.log(`AC-296 (${powers ? 'con poderes' : 'sin poderes'}): ${reads.length} frames en ${s.toFixed(1)} s · lecturas por frame: ${reads.join(' ')} (máx. ${Math.max(...reads)})`);
+        expect(reads.length, 'frames medidos').toBeGreaterThanOrEqual(STEP_FRAMES - 1);
         expect(Math.max(...reads), 'lecturas de matches en un frame').toBeLessThanOrEqual(1);
         await page.evaluate(() => window.__SEA_BATTLE__!.runtime().stopScene());
       });
@@ -118,17 +128,19 @@ test.describe('AC-296: prefers-reduced-motion, como mucho 1 lectura por frame', 
 
     await test.step('al cambiar la preferencia, con poderes', async () => {
       await startScene(page, true);
+      const t0 = Date.now();
       await startLog(page);
-      await frames(page, 30);
+      await frames(page, CHANGE_FRAMES[0]);
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await frames(page, 30);
+      await frames(page, CHANGE_FRAMES[1]);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
-      await frames(page, 30);
+      await frames(page, CHANGE_FRAMES[2]);
       const log = await stopLog(page);
       const reads = perFrame(log);
+      const s = (Date.now() - t0) / 1000;
       // Los frames en que cambia la preferencia del navegador; en el siguiente, el runtime ya usa el valor nuevo
       const changes = log.map((t, k) => k).filter((k) => k > 0 && log[k].native !== log[k - 1].native);
-      console.log(`AC-296 (cambio de preferencia): ${log.length} frames · cambios en los frames ${changes.join(', ')} · lecturas por frame: máx. ${Math.max(...reads)}`);
+      console.log(`AC-296 (cambio de preferencia): ${log.length} frames en ${s.toFixed(1)} s · cambios en los frames ${changes.join(', ')} · lecturas por frame: ${reads.join(' ')} (máx. ${Math.max(...reads)})`);
       expect(changes.length, 'la preferencia cambia 2 veces').toBe(2);
       for (const k of changes) {
         expect(k + 1, 'hay un frame después del cambio').toBeLessThan(log.length);
