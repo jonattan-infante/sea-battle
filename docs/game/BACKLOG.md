@@ -10279,3 +10279,238 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 |---|---|---|---|
 | **O-333** | Un 6,5 % más de trabajo por frame que la 1.3.1 en la AMD. La bisección se paró con la salida del punto 6 (QA-160), y los perfiles de CPU reparten la parte uniforme de R3F en 4 partes (QA-161). **Q** (`reducedMotion`, AC-296) está **hecho:** QA-163 sobre `587f32e`, en la rama desde las 11:47:18Z del 2026-12-18 (`5323383`). La guarda de D151, D147, los uniforms de `338fd9c` y `fadedPowerLevel` se aceptan con su coste; R sale. **El cierre está en marcha,** con A = `v1.3.1` y B = `5323383`: 4 medidas con ≥ 2 h entre ellas, y las salidas de `:9080-9089`. El punto 3 va en un hueco, con el arnés del #198 | P2 | **1.4.2, lo primero.** Frena el PR de la versión hasta la salida del cierre |
 | **O-355** | QA164-1: 2 condiciones de `scene_problems` sin unitario (Q3 y Q4), y la excepción de las lecturas de tamaño en `TECH-ARCHITECTURE.md` | P3 | 1.4.2 si llega antes de H1, sin frenar; si no, la 1.5 (§3) |
+
+## O-333 tras QA-165 y QA-166: aceptado con su coste, abre O-356 y AC-297, el #199 entra, y las frases públicas
+*Lo decide producto el 2026-12-18, a pregunta del lead, sin medir ni correr nada: solo Read, Grep y Glob. Se basa en `docs/game/qa/QA-REPORT-2026-12-18-165.md` (`:3-22`, `:112-152`, `:154-232`, `:234-259`, `:261-294` y `:308-314`) y `-166.md` (`:3-9`, `:63-78`, `:80-97`), sin commitear, en la rama `docs/qa-1-4-2` (cabeza `ede8e4d`, según el lead). Del clon principal leo `qa-artifacts/release-1-4/o333/cierre/juntas-1-4.md:121-129`, `desglose-1-4.md:149-221`, `medida-1/REGLA.md:111-151` y `punto3-1/analisis/lectura.md:11-31`. De esta rama, `README.md:25`, `ROADMAP.md:3-12`, `docs/GUIA-DEL-JUGADOR.md:5` y `CHANGELOG.md:29`. Son datos del lead: su recálculo de la mediana (1,0427 con 3 medidas y la cifra de `juntas-1-4.md:125` con las 4) y que el #189 sigue sin fusionar en `main`. **Aplica la salida del medio de `:9085`, responde a QA-165 §6 y a QA-166, y fija las frases de §5.4 (`:8021-8023`).** No reabre nada de lo fijado antes de medir (`:9080-9089` y §3.4). Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **O-333 se acepta con su coste y queda hecho** (§1). Su p95 da 1,0501 frente a `v1.3.1`, y QA-165 trae el desglose de las 4 medidas en las 5 partes. Lo que queda abre **O-356, P3, para la 1.5,** con el método de `:7056`.
+- **La cifra y la causa, en una frase** que copian el CHANGELOG y C8 (§1.2). El p50 se escribe con su A/A al lado, sin restarlo (§1.3).
+- **Los hallazgos** (§2): QA165-2 abre **AC-297**, una cota de regresión con poderes, que se mide desde la 1.5 dentro de O-356. QA165-3 se cierra como dato. QA165-4 va a O-356 como trabajo de QA.
+- **El #199 se acepta, y el lead lo fusiona** en `feat/release-1-4-2` (§3). O-355 queda hecho, y QA-166 §3.3 queda como dato.
+- **Las frases públicas,** en §4.1. Lo que queda de la 1.4.2 antes del #189: el #199, los docs, el aviso a Jonattan y el borrador de H1 fuera de la rama. H1 en la rama, el rebase y el PR esperan al #189 (§4.2).
+
+### 1. O-333: se acepta con su coste
+
+#### 1.1 La salida, tal como se fijó
+**Toca la fila del medio de `:9085`:** 1,05 < 1,0501319560327942 ≤ 1,10.
+- **La cifra:** `juntas-1-4.md:125`, sin redondear. La confirma un 2.º lector, `verificar_mediana.py`, hasta el último dígito (QA-165 `:137-141`).
+- **Las 4 medidas son VÁLIDAS,** con el monitor CUMPLE (QA-165 `:5` y `:13-19`). La parada de `:7928` no tocó: 1,0307 con 12 pares (`:142`).
+
+**La condición de la fila se cumple: el desglose de las 4 medidas por parte está en QA-165 §4.**
+- **D1 trae las 5 partes de `:9085` con su nombre:** ticker, R3F uniforme, refresco de las placas, Layerize y el resto (QA-165 `:159-166`). Cada una con m1 a m4, las 24 juntas y su A/A.
+- **Están definidas antes de medir** (`medida-1/REGLA.md:138-151`). En D1 suman el frame entero (`:140-143`), y el refresco se separa con el corte de 0,05 ms de estilo y layout forzados, el de `r3f.py` y `p50.py` (`:143`).
+- **También van D2 y D3,** que la regla hace obligatorios en esta salida (`REGLA.md:151`). Están en QA-165 `:172-191`, y por medida en `desglose-1-4.md:200-221`.
+- La regla se escribió a las 12:02:39Z, antes de la medida 1 (12:04:59Z). Es dato de QA (QA-165 `:43` y `:15`), no lo he comprobado con `stat`.
+
+**El margen de 0,00013 no se discute.**
+- Que quede dentro del error de la mediana (QA-165 `:275`) vale para los 2 lados de 1,05.
+- §3.4 ya lo sabía al elegir N: ningún N practicable separa un resultado de esta zona (`:7920`). Por eso se fijaron las 2 salidas antes de medir (`:9089` y `:10038`).
+- La diferencia entre las 2 salidas es pequeña: con las 2, O-333 sale de la 1.4.2. La del medio añade el id nuevo y la causa en los textos.
+
+**Lo que manda la fila:**
+1. **O-333 queda hecho, aceptado con su coste** (punto 2 de `:6738`).
+2. **Lo que queda del p95 abre O-356, P3, para la 1.5** (§1.4).
+3. **El CHANGELOG y C8 dan la cifra y la causa** (`:8029`), con la frase de §1.2.
+4. **El PR de la 1.5 sigue comparando con `v1.3.1`** (punto 4 de `:6740`).
+- **AC-281 (c) cumple:** 1,0501 ≤ 1,10 (`:3158`). Sigue siendo informativo (`:6722`).
+
+#### 1.2 La cifra y la causa: la frase de C8 y del CHANGELOG
+**Qué se sabe de la causa, y con qué:**
+
+| Parte | Lo que se sabe | Fuente | Decisión |
+|---|---|---|---|
+| El ticker del HUD | T quitó su parte uniforme: −0,0000 ms en las 24, frente a +0,0006 del A/A. Queda la parte de 10 Hz, de +0,0017 a +0,0091 ms por frame | QA-165 `:202-203` | Arreglado por T. El resto se acepta |
+| `reducedMotion` | 82 lecturas por frame con 41 barcos, ahora ≤ 1 | AC-296, QA-163 | Arreglado por Q |
+| D147 y D151, en `LabelLayer.frame` | +19,0 µs por llamada en H | QA-161, 14 de 14 | Se acepta (`:9905-9920`) |
+| `WebGLUniforms.upload` de `338fd9c` y `fadedPowerLevel` | +7,6 y +1,1 µs por llamada en H, en la escena sin poderes | QA-161 | Se acepta (`:9922-9935`) |
+| Lo que queda en los frames del p95 | Estilo y layout forzados, +0,0435 ms frente a −0,0116 del A/A. La fracción de refresco, +3,3 puntos frente a −1,7. Layerize, +0,0389 (21 de 24) | QA-165 `:177-180` y `:226-231` | **HIPÓTESIS de QA** (`:309`): apunta al refresco de las placas, sin perfil. Es O-356 |
+
+- **En los textos solo van como hecho las 4 primeras filas.** La 5.ª va como lo que se mirará primero, no como causa. La regla de `:10132` vale igual: el envío de uniforms se cuenta como «de `338fd9c`», no como «`uWind` y `uWindTint`».
+
+**Para el CHANGELOG `[1.4.2]`, en «Límites conocidos».** Sustituye a la línea de O-333 de la 1.4.1 (`CHANGELOG.md:29`). El lead puede ajustarla a la letra del resto cuando producto revise el borrador (C1), sin cambiar las cifras:
+> «**En el equipo con tarjeta AMD en el que lo medimos, la 1.4.2 da al navegador un 5 % más de trabajo que la 1.3.1 en las imágenes más costosas.** A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse. Una parte es el precio de cosas que se ven: que la etiqueta de cada barco no se esconda tras los botones ni se monte sobre otra, y preparar en cada barco los efectos de los poderes, aunque nadie lleve uno. Lo que queda se seguirá buscando en la versión siguiente, empezando por cómo se recolocan las etiquetas. Detalle técnico: es el p95 del trabajo por frame del hilo principal, 1,0501 veces el de la 1.3.1 (mediana de 24 pares en 4 medidas separadas, de 6 pares cada una; 21 de 24 por encima de 1). Con este método no se distingue de la cifra de la 1.4.1 (1,065). El p50 da 1,0405, con el control entre 2 copias de la 1.3.1 en 1,0252. Con 21 barcos con un poder y 8 duelos con munición especial en pantalla, el p95 es 1,23 veces el de la misma versión sin ellos: de 4,3 a 5,4 ms por frame.»
+
+- **«No se distingue de la 1.4.1»** es una HIPÓTESIS calculada con la fórmula de §3.4 (`:7908`). El error de la mediana es de unos 3,6 puntos con 12 pares en 2 medidas, y de unos 2,5 con 24 en 4 (τ = 3,5). La diferencia de 1,5 puntos queda por debajo de 1 error. Sin esa frase, el lector leería que el 6,5 % de la 1.4.1 bajó al 5 %.
+
+**Para C8, punto 3 (`:8029`), las 2 líneas:**
+1. «**O-333, aceptado con su coste** (QA-165). En la AMD, el p95 del trabajo por frame es 1,0501 veces el de `v1.3.1` (mediana de 24 pares en 4 medidas, 21 de 24 por encima de 1). Queda por encima de la cota del arreglo (1,05) y dentro de AC-281 (c) (1,10). El p50, 1,0405, como dato, con el A/A en 1,0252. Con poderes, 1,2294 veces el mismo build sin ellos: es un dato, y AC-297 lo vigila desde la 1.5.»
+2. «**La causa y su coste.** T y Q quitaron el trabajo sin uso de la 1.4.0: los pintores del HUD y 82 lecturas de `reducedMotion` por frame. En la parte uniforme de R3F quedan unos +28 µs por llamada en el perfil de H (QA-161): D147 y D151, que evitan que las placas se escondan tras el HUD o se solapen, y los efectos de los poderes (`fadedPowerLevel` y el envío de uniforms de `338fd9c`). Se aceptan. Lo que queda del p95 lo busca O-356 en la 1.5, empezando por el refresco de las placas a 10 Hz.»
+- Los +28 µs son 19,0 + 7,6 + 1,1 (`:9848-9853`).
+
+#### 1.3 El p50: dato, con su A/A al lado y sin restarlo
+**Se escribe así:** «el p50 da 1,0405 (19 de 24 pares por encima de 1), con el A/A en 1,0252 (14 de 24)». En el texto llano, sin porcentaje: ni «un 4 %» ni «un 1,5 %».
+- **Lo que manda la letra:** ningún AC le pone cota (`:7055`), y en esta salida no decide nada (`:9085`). El «NO CUMPLE» de `juntas-1-4.md:126` se refiere al 1,02 de dato (`:7927`).
+
+**Por qué no se resta el A/A** (QA165-3 propone leer el p50 frente a ese suelo, QA-165 `:287`):
+- **El A/A no se comporta como un suelo.** Sus 24 pares van de 0,934 a 1,102 (QA-165 `:118-121`). Que 14 de 24 den > 1 es lo que da el azar: prueba del signo, p ≈ 0,54 a 2 colas (HIPÓTESIS calculada).
+- **Su mediana cae en un hueco,** entre los pares 12.º y 13.º (1,023 y 1,027). Por debajo de 1 hay 10 pares, de 0,934 a 0,999. Restarla sería tomar el ruido por un sesgo.
+
+**Por qué tampoco se da «un 4 %» como medida:**
+- **El error de esa mediana es de unos 1,2 puntos,** con la desviación por par del A/A del p50, ~4,8 % (HIPÓTESIS calculada).
+- **La media de todos los frames dice algo parecido:** +0,1095 ms en B − A frente a +0,0482 en el A/A (QA-165 `:166`).
+
+**Lo que sí se sostiene es el signo:** la 1.4.2 es algo más lenta también en el frame típico. Lo dicen 19 de 24 pares (p ≈ 0,003 a 1 cola; HIPÓTESIS calculada) y Layerize, con 23 de 24 (`:164`).
+
+#### 1.4 O-356: lo que queda del p95, P3, para la 1.5
+**Qué es:** lo que queda del p95 de la 1.4.2 frente a `v1.3.1` en la AMD, 1,0501 (QA165-1). Suma el coste con poderes (QA165-2, §2) y la mejora del monitor (QA165-4, §2).
+
+**El método es el de `:7056`:** las trazas de los frames largos y el perfil de CPU, no una bisección.
+- **El perfil por función va primero** (`:9981-9984`).
+- **El plan de medida fija las sha256 de sus guiones antes de medir** (`:10124-10126`).
+
+**Las candidatas, por este orden:**
+1. **El refresco de las placas a 10 Hz** (`declutter`, `overlays.ts`):
+   - en H, +103,5 µs por llamada (ATRIBUCION §7, `:10039`);
+   - en los frames del p95 del cierre, el estilo y layout forzados y la fracción de refresco se apartan del A/A (§1.2);
+   - con poderes, +0,405 ms por llamada (QA-165 `:257`);
+   - dentro van las lecturas de tamaño de `overlays.ts:721-727` (`:10229`) y el ancho 0 de `pillWidth` (§3).
+2. **Layerize:** +0,0329 ms por frame, en 23 de 24 pares, frente a +0,0067 del A/A (QA-165 `:164`).
+3. **La lista del perfil** (ATRIBUCION §4 y §7), con el envío de uniforms de `338fd9c` (`:9932`).
+4. **`hintObstacles`, para el p50** (`:8310-8316`).
+
+**Se cierra con:**
+1. la causa de lo que queda, con su evidencia;
+2. un arreglo con p95 ≤ 1,05 frente a `v1.3.1`, con el método de §3.4 (24 pares en 4 medidas de 6), o la aceptación de producto con la causa y su coste. Producto fija las salidas antes de medir, como en `:9080-9089`;
+3. AC-297 sobre el mismo B, en un hueco del cierre (§2);
+4. el monitor con QA165-4 (§2).
+
+**Las trazas no se borran hasta cerrar O-356,** como las de C6 con O-333 (`:6735`). Son `ac90/` y `analisis/` de las 4 medidas y del punto 3 (QA-165 `:319-322`). QA-165 ya las deja para este id (`:222`).
+
+### 2. Los hallazgos de QA-165 (§6)
+
+| Hallazgo | Severidad | Decisión | Destino |
+|---|---|---|---|
+| **QA165-1:** lo que queda del p95, 1,0501 | P3 | **Abre O-356** (§1.4) | 1.5 |
+| **QA165-2:** con los poderes, el p95 sube 1,2294 y el p50 1,1240, en el mismo build | P3 | **Abre AC-297,** una cota de regresión. En la 1.4.2 no hay cota ni medida | 1.5, dentro de O-356; después, en cada versión que toque lo que pinta los poderes o las placas |
+| **QA165-3:** el A/A es ancho | P3, de método | **Se cierra como dato,** sin id, con una regla para la próxima vez | — |
+| **QA165-4:** 2 muestras de `chrome` al 28,3 % sin atribuir | P3, de proceso | **Va a O-356** como trabajo de QA, antes de su 1.ª ventana | 1.5 |
+
+#### QA165-2: hace falta una cota, de regresión y no de nivel, desde la 1.5
+**Por qué hace falta:**
+- **La medida de siempre no ve los poderes.** La escena de AC-197 va sin ellos (`:6726`), y es donde la 1.4 suma lo que se ve.
+- **El 1,23 es el 1.er dato con poderes y su coste cae donde mirará O-356:**
+  - en los frames del p95, más estilo y layout forzados (+0,37 ms) y más script de R3F (+0,32);
+  - el refresco cuesta +0,405 ms más por llamada (QA-165 `:257`);
+  - es el refresco de las placas con la fila de poderes (HIPÓTESIS de QA, QA-165 `:280`).
+- **Un arreglo del refresco puede mover ese coste en cualquier sentido,** y sin cota nadie lo vería.
+
+**Por qué no es de nivel:**
+- **El jugador no lo nota:** 5,36 ms del p95 frente a los 16,7 de un frame a 60 fps (QA-165 `:249`).
+- **No hay con qué comparar:** `v1.3.1` no tiene poderes, y el arnés del #198 exige el mismo build en los 2 brazos (QA-164 `:93`).
+
+**Por qué no en la 1.4.2:**
+- O-333 se cierra sin él (`:9098`).
+- Tras el cierre solo entran pruebas, documentación o la versión (C3 (8), `:8013`).
+- No hay ninguna regresión que detectar: es la 1.ª medida.
+
+> **AC-297 — El coste de pintar los poderes no sube** — Dado el build candidato, en la AMD de QA y en una ventana de reposo (`:7937`), cuando el arnés de AC-90 corre el modo del punto 3 (`AC90_B_POWERS=1`, el #198), con el mismo build en los 2 brazos, B con barcos con poder, duelos con munición especial y halos, y A y A′ sin ellos, entonces la mediana del p95 de los 6 pares B / A es ≤ 1,35, con el A/A en [1/1,05, 1,05], A estable, el monitor CUMPLE y la escena de cada brazo comprobada por el arnés. Verificación: métrica, 1 medida de 6 + 6 (unos 27 min), con su `REGLA.md` escrito antes de medir. El informe da también el p50 y el p95 de B en ms. La referencia es la 1.4.2: 1,2294, de 4,277 a 5,356 ms (QA-165 §5).
+
+- **Cuándo se mide:**
+  - en la 1.5, en un hueco del cierre de O-356 y sobre su B, como el punto 3 (`:9096`);
+  - después, en el PR de cada versión en el que `git diff --name-only <versión anterior> H1 -- src/client/overlays.ts src/client/edge-chip-layer.ts src/client/vfx src/client/models/ship-geometry.ts` no salga vacío.
+- **Si da > 1,35:** vuelve a producto con la medida y su desglose, como `:9086`. No se repite para mejorar el resultado (`:7044`).
+- **Por qué 1,35** (HIPÓTESIS calculada, con σ = 7,1 % por par y τ de 0 a 3,5, la cuenta de `:7908`):
+  - entre 2 medidas de 6 pares del mismo código, la mediana se mueve de 5,1 a 7,1 puntos. Con 12 puntos de margen, la falsa alarma queda entre el 1 y el 4,5 %;
+  - una subida del coste de los poderes hasta 1,45 se ve en ≥ 97 % de las veces;
+  - los 6 pares de la 1.4.2 van de 1,216 a 1,334 (`punto3-1/analisis/lectura.md:11-16`), menos dispersos que ese σ. La cuenta peca por arriba.
+
+#### QA165-3: se cierra como dato, con una regla
+- **No invalida nada:** la banda del A/A por medida se cumple en las 4 (QA-165 `:5`). Cuando no se cumplió, el arnés repitió la medida 1 (`:125`).
+- **El p50 se lee como dice §1.3.**
+- **La regla, sin id, para O-356 y cualquier A/B de este método:** junto a cada mediana A/B, el informe da la del A/A y cuántos pares > 1 tiene cada una. QA-165 da la cuenta del A/B (`:19`), pero no la del A/A.
+
+#### QA165-4: a O-356, como trabajo de QA
+- **Lo que hace QA:** el monitor apunta, en cada muestra con un proceso > 20 %, su línea de comando (truncada) y su padre (PPID).
+- **La regla del veredicto no cambia** (`monitor_regla.py`, `:9643-9652`): solo suma campos al registro.
+- **Cuándo:** antes de la 1.ª ventana de O-356, con su `REGLA.md`.
+- **Por qué no antes:** no quedan ventanas en la 1.4.2. Una suelta no invalida (`:9647`).
+- Las 2 muestras dan el mismo 28,3 %, a 7 h 28 min de distancia (QA-165 `:291`). Puede ser el mismo proceso periódico (HIPÓTESIS).
+
+### 3. O-355 y el #199: se acepta, y entra en la rama
+**Se acepta por QA-166:** APROBADO sobre `8576744f4c8377308fea23896e22f00a53d81f36`, con los 5 puntos de `:10246-10252` (QA-166 `:3-8`) y sin hallazgos con severidad (`:100`). **O-355 queda hecho.**
+- **Entra aunque el cierre ya acabó.** Solo toca `scripts/ci/test_ac90_relative.py` y `docs/game/TECH-ARCHITECTURE.md` (QA-166 `:82-89`), que son pruebas y documentación (C3 (8), `:8013`, y `:10250`). Llega antes de H1 (`:10216`).
+- **El dato de duración:** `reduced-motion-reads.spec.ts` tarda 44,6 s de 120, el 37 % (QA-166 `:96`). Es el 1.º de los 3 datos de `:10190`. Las CI de H1 y H2 dan los otros 2.
+
+**Las condiciones de fusión, sin volver a producto:**
+1. **La cabeza es `8576744f4c8377308fea23896e22f00a53d81f36`.** El lead la compara al fusionar, con `sb-merge-release-pr`.
+2. **`git diff --name-only <cabeza de la rama antes de fusionar> <commit fusionado>`** solo da los 2 archivos de QA-166 `:82-84`.
+   - Si hay que poner el PR al día, vale sin otra QA si `git diff 8576744 <cabeza nueva> -- scripts/ docs/game/TECH-ARCHITECTURE.md` sale vacío y la CI de esa cabeza sale en verde a la primera, como en `:10206`.
+
+**QA-166 §3.3: dato, sin id. No pide nada.**
+- **`pillWidth` no guarda un ancho 0** y vuelve a medir en la llamada siguiente, dentro de `put()` (`edge-chip-layer.ts:338`; QA-166 `:76`).
+  - Nadie lo ha visto pasar, y QA lo lee como imposible en el orden de `put()`, después de mostrar el chip (`:77`, HIPÓTESIS de QA).
+  - Cambiar `edge-chip-layer.ts` no cabe tras el cierre (C3 (8)) y obligaría a medir otra vez.
+  - Si pasa, el perfil por función de O-356 lo verá como un `getBoundingClientRect` por frame y chip, así que va en su lista de candidatas (§1.4).
+  - **La línea de la excepción no cambia:** «la 1.ª vez de una caché» describe lo que hace el código (`:77`).
+- **`readBlocks` en `onResize` y al cambiar los bloques** (QA-166 `:70`): no es código por frame. Cabe en la regla tal como está (`:9896`: «como mucho 1 vez por frame, y fuera de los bucles por barco o por placa») y en la excepción (`:10231`).
+
+**En el PR de la versión:** O-355 va en C1 (2) como pruebas (`:10257`), y en C6 (1) con QA-166 y esta sección.
+
+### 4. Los textos públicos, y el camino al PR de la versión
+
+#### 4.1 Las frases (§5.4, `:8021-8023`)
+**Lo que nota el jugador en la 1.4.2** son las placas:
+- O-343 (D151, AC-76): 2 placas visibles ya no se solapan entre 2 pasadas (`:9471`);
+- O-347 (AC-292): una placa reutilizada ya no se dibuja con el nombre de otro barco (`:8608` y `:9472`).
+- Lo demás no se ve: rendimiento, pruebas y CI (C1 (2)).
+
+| Archivo | Hoy | Pasa a |
+|---|---|---|
+| **`README.md:25`** | «**Versión actual: 1.4.1.** Arregla la 1.4.0: la etiqueta de un barco ya no se esconde cuando los botones tapan su sitio, y en el móvil el botón Zarpar ya no tapa el final de la portada. La 1.4.0 trajo los pertrechos: …» | «**Versión actual: 1.4.2.** Las etiquetas de los barcos ya no se montan una sobre otra, ni enseñan durante un instante el nombre de otro barco. La 1.4.1 hizo que la etiqueta no se escondiera cuando los botones tapan su sitio, y la 1.4.0 trajo los pertrechos: 2 poderes de 15 s y 2 municiones especiales que se compran en el puerto. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).» |
+| **`ROADMAP.md:5`** | «La versión que se juega hoy es la **1.4.1**, que arregla la 1.4.0: […]. La 1.4.0 trajo los pertrechos: …» | «La versión que se juega hoy es la **1.4.2**: las etiquetas de los barcos ya no se montan una sobre otra, ni enseñan durante un instante el nombre de otro barco. La 1.4.1 hizo que la etiqueta de un barco no se escondiera cuando los botones tapan su sitio, y que en el móvil el botón Zarpar no tapara el final de la portada.» Desde «La 1.4.0 trajo los pertrechos…», sin cambios |
+| **`ROADMAP.md:12`,** la línea de O-333 (`:8023`) | «**Encontrar por qué la 1.4 le da más trabajo al navegador.** En el equipo con tarjeta AMD en el que lo medimos, las imágenes más costosas le cuestan un 6,5 % más que en la 1.3.1. A 60 imágenes por segundo no se nota, pero queremos saber de dónde sale.» | «**Buscar lo que queda del trabajo de más que la 1.4 le da al navegador.** En el equipo con tarjeta AMD en el que lo medimos, las imágenes más costosas le cuestan un 5 % más que en la 1.3.1. Una parte ya sabemos de dónde sale: es el precio de cosas que se ven, que la etiqueta de cada barco no se esconda tras los botones ni se monte sobre otra, y los efectos de los poderes. A 60 imágenes por segundo no se nota. Lo siguiente que miraremos es cómo se recolocan las etiquetas.» Se queda en «Ahora»: es O-356, de la 1.5 |
+| **`ROADMAP.md:3`** | «Última actualización: 14 de diciembre de 2026.» | La fecha del commit de versión, como en `:7610` |
+| **`docs/GUIA-DEL-JUGADOR.md:5`** | «Esta guía es de la versión 1.4.1.» | «Esta guía es de la versión 1.4.2.» **Solo esa línea.** |
+
+- **«Una parte ya sabemos de dónde sale»** se apoya en las 4 filas verificadas de §1.2, no en la HIPÓTESIS del refresco. Por eso el refresco va como «lo siguiente que miraremos».
+- **La guía no cita nada que cambie:** `grep -n 'etiqueta\|placa\|solap'` en la guía solo da `:76`, que describe cómo se ve un poder, y la 1.4.2 no lo cambia. El lead lo repite antes de cambiar la línea, como en `:7611`.
+- **Si el CHANGELOG nombra otro cambio visible** (AC-294, la placa que se oculta en la misma pasada, `:9148`), el README y la hoja de ruta no lo suman (`:7612`).
+
+#### 4.2 Qué queda de §5.1, y qué espera al #189
+**«La rama espera tal como está» (`:7995`), con la letra:**
+- Vale cuando «la 1.4.2 está lista y el #189 sigue sin fusionar» (`:7993`).
+- C1 va «después de §5.1» (`:8011`), y §5.1 empieza por la 1.4.1 en `main` y el rebase (`:7989-7990`).
+- Así que la rama no recibe el commit de versión hasta el rebase. El borrador de H1 sí se puede escribir fuera de ella, porque no cambia la rama.
+
+| Paso | ¿Ya? | Por qué |
+|---|---|---|
+| Fusionar el #199 (§3) | **Sí** | Pruebas y docs (C3 (8)), antes de H1 (`:10216`) |
+| Los commits de docs: QA-165, QA-166 y esta sección, con las líneas de QA (§5) | **Sí** | Van antes del commit de versión (`:8002`) |
+| **El aviso a Jonattan de `:7996`, literal** | **Sí, con las 2 filas de arriba hechas** | Es cuando la 1.4.2 «está lista»: lo de «Fusionados» (`:7998-8001`) ya está en la rama: O-333 aceptado, O-343 hecho (`:9471`) y los P3 aceptados. Solo falta la lista C |
+| **El borrador de H1, fuera de la rama:** `package.json` y el lock en 1.4.2, el CHANGELOG `[1.4.2]` con sus huecos y las frases de §1.2 y §4.1, y el texto del PR con C1 (1) a (4) | **Sí** | No cambia la rama. C1 es del lead (`:8011`): lo escribe él, o dev si se lo encarga, y producto revisa el CHANGELOG ya. En el borrador, `<1.4.1>` es `fab52c4` hasta que exista en `main` (`:7986`) |
+| El rebase (`:7990`) y la comprobación de los árboles (`:7991`) | **No:** espera al #189 | `:7989-7991` |
+| El commit H1 en la rama, el PR y la etiqueta de staging | **No:** espera al rebase | 1. «La rama espera tal como está» y nada va a staging (`:7994-7995`). 2. El rebase cambia todos los SHA: la CI de C2 y la regresión de C3 son sobre el H1 rebasado, así que un H1 de antes gastaría una CI que no vale |
+
+- **Lo demás de la 1.4.2 ya está decidido y no pide nada antes de H1:**
+  - O-349 se cierra con un tramo de > 120 ms en cualquier CI; si no sale en H2, pasa a la 1.5 (`:9474`);
+  - la firma de O-352 vale en C2 (`:9476`);
+  - O-354 es de la 1.5 (`:9628`).
+- **Si el #195 (O-353) o el #196 (O-200) no estuvieran en la rama,** C1 (2) lo verá con `git log --first-parent`. Pueden entrar antes de H1 con sus condiciones (`:9520-9528` y `:9598-9606`), porque solo cambian pruebas. Que están dentro es una HIPÓTESIS: no lo he comprobado.
+- **C3 (8) no cambia con el #199:** el diff de `5323383` a H1 sigue sin tocar `src`, `server`, `public` ni la configuración.
+
+### 5. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **lead** | 1. Comitea esta sección con QA-165 y QA-166. 2. Fusiona el #199 con §3 y anota el SHA. 3. Con las 2 cosas hechas, le da a Jonattan el dato de `:7996`, literal y sin pregunta. 4. El borrador de H1 fuera de la rama (§4.2), o se lo encarga a dev, y se lo manda a producto. 5. Abre la tarea de O-356 para la 1.5, sin dueño hasta que la 1.5 empiece. 6. Con el #189 en `main`: el rebase, los árboles y la lista C (`:7990-7992` y `:8009-8019`) |
+| **dev** | Nada de código en la 1.4.2. Si el lead se lo encarga, el borrador de H1, sin tocarlo en la rama. Nada de O-356 hasta la 1.5 |
+| **QA de O-333** | 1. Añade al principio de QA-165 y de QA-166 una línea con esta decisión: O-333 aceptado con su coste y O-356 abierto; QA165-2 a QA165-4 con su destino (§2); el #199 aceptado (§3). 2. Deja el turno de `cola.sh` de O-333: no quedan ventanas en la 1.4.2. 3. No borra las trazas del cierre ni las del punto 3 (§1.4). 4. QA165-4, en la 1.5, antes de la 1.ª ventana de O-356. 5. En C2 a C6, lo de la lista C |
+| **game-ux** | Nada |
+| **Jonattan** | Nada por esta sección. Fusiona el #189 cuando quiera (`:7989`). El lead le da el dato |
+
+| Qué | Máquina local | Runners | Ventanas |
+|---|---|---|---|
+| La fusión del #199 | 0 | La CI de la rama | 0 |
+| El borrador de H1 | 0 | 0 | 0 |
+| O-356 y AC-297 | 0 en la 1.4.2 | 0 | 0 en la 1.4.2. En la 1.5, las del cierre de O-356 y 1 más de AC-297, en un hueco |
+| **Lo que queda de la 1.4.2 hasta el #189** | **0** | **La CI de la rama** | **0** |
+
+### 6. La lista de la 1.4.x, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-333** | **Hecho: aceptado con su coste** (§1). El cierre da 1,0501 en el p95 frente a `v1.3.1`, con 24 pares en 4 medidas (QA-165), y su desglose en las 5 partes. T y Q quitaron lo suyo. D147, D151, los uniforms de `338fd9c` y `fadedPowerLevel` se aceptan con su coste. Lo que queda es O-356 | P2 | 1.4.2. **Ya no frena el PR de la versión.** Va en C1 (4), C6 (1) y C8, con las frases de §1.2 |
+| **O-355** | **Hecho:** QA-166 (`8576744`), sin hallazgos con severidad | P3 | Se cierra con el #199 fusionado en `feat/release-1-4-2` (§3) |
+| **O-356** | Lo que queda del p95 de la 1.4.2 frente a `v1.3.1` en la AMD, 1,0501 (QA165-1). Suma la cota con poderes, AC-297 (QA165-2), y el monitor (QA165-4) | P3 | **1.5,** sin frenar. Método de `:7056`, con el perfil por función primero. El PR de la 1.5 sigue comparando con `v1.3.1` (§1.4) |
