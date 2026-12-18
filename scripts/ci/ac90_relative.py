@@ -272,10 +272,17 @@ def attempt_lines(k, attempt, result, aa, ab, why, pairs, retry, name):
     return lines
 
 
+def title_of(root):
+    """El título del resumen y de los avisos: el punto 3 de O-333 (run.json con bPowers) o el AC-235 (b) de la versión."""
+    run = read_json(os.path.join(root, 'run.json'), {}) or {}
+    return 'O-333, punto 3 (dato)' if run.get('bPowers') else 'AC-235 (b), informativo'
+
+
 def report(root, labels=None):
     labels = labels or {}
     run = read_json(os.path.join(root, 'run.json'), {}) or {}
     powers = bool(run.get('bPowers'))
+    title = title_of(root)
     default = ('A (sin poderes)', 'A′ (sin poderes, otra vez)', 'B (con los poderes)') if powers else ('A (versión anterior)', 'A′ (la misma)', 'B (candidato)')
     name = {'A': labels.get('A', default[0]), 'A2': labels.get('A2', default[1]), 'B': labels.get('B', default[2])}
     lines = []
@@ -285,7 +292,7 @@ def report(root, labels=None):
         lines += [f'**Control positivo (V2): +{run["bExtraMs"]} ms de trabajo en cada frame del brazo B, puesto por el arnés. No es una medida del candidato.**', '']
     attempts = attempts_of(root) if os.path.isdir(root) else []
     if not attempts:
-        return lines + ['**AC-235 (b), informativo: sin medida** (no hay ningún intento: el arnés no dejó medida)'], None, None, None, 0, 0
+        return lines + [f'**{title}: sin medida** (no hay ningún intento: el arnés no dejó medida)'], None, None, None, 0, 0
     result, aa, ab, why, retries = 'NO_VERIFICADO', None, None, 'sin intentos', 0
     for k, folder in attempts:
         attempt = load_attempt(folder)
@@ -295,7 +302,7 @@ def report(root, labels=None):
     last = attempts[-1][0]
     comma = lambda x: f'{x:.3f}'.replace('.', ',')
     shown = f'A/B {comma(ab)}, A/A {comma(aa)}' if ab and aa else 'sin A/B'
-    lines.append(f'**AC-235 (b), informativo: {result.replace("_", " ")}, {shown}** (intento {last} de {ATTEMPTS}; {why})')
+    lines.append(f'**{title}: {result.replace("_", " ")}, {shown}** (intento {last} de {ATTEMPTS}; {why})')
     note = '' if result == 'DATO' else f'; NO VERIFICADO: {why}'
     if powers:
         lines += ['', f'Para el informe del punto 3 de O-333: «{shown} ({name["B"]} frente a {name["A"]}, el mismo build; medianas de {len(pairs["ab"])} pares, intento {last} de {ATTEMPTS}{note})».']
@@ -322,14 +329,15 @@ def main(argv):
     lines, result, aa, ab, attempts, retries = report(args[0], labels)
     print('\n'.join(lines))
     if result is None:
-        print(f'::error title=AC-235 (b)::{lines[-1]}')
+        title = title_of(args[0])
+        print(f'::error title={"AC-235 (b)" if title.startswith("AC-235") else title}::{lines[-1]}')
         return 1
     output = os.environ.get('GITHUB_OUTPUT')
     if output:
         with open(output, 'a', encoding='utf-8') as f:
             f.write(f'verdict={result}\naa={aa or ""}\nab={ab or ""}\nattempts={attempts}\nlaunch_retries={retries}\n')
     if result == 'NO_VERIFICADO':
-        print(f'::warning title=AC-235 (b), informativo::NO VERIFICADO: {lines[-3]}')
+        print(f'::warning title={title_of(args[0])}::NO VERIFICADO: {lines[-3]}')
     return 0
 
 
