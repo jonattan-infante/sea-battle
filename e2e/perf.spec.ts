@@ -27,6 +27,29 @@ test.describe('Rendimiento @perf', () => {
     expect(socket.sent).toEqual([]);
   });
 
+  test('AC-190 (h), AC-83 y AC-86: con la pantalla de niveles abierta y sin eventos, 0 commits de React y 0 mensajes en 10 s; abrirla y cerrarla no envía nada', async ({ page }) => {
+    await installCommitCounter(page);
+    const socket = trackSocket(page);
+    await enterGame(page, EMPTY);
+    await page.mouse.move(5, 450);
+    await clerkSettled(page, 'AC-190 (h)'); // O-295
+    await closePwWelcome(page);
+    await page.waitForTimeout(2000);
+    socket.reset();
+    await page.keyboard.press('KeyN');
+    await expect(page.getByTestId('levels')).toBeVisible();
+    await page.waitForTimeout(1000);
+    const c0 = await commits(page);
+    await page.waitForTimeout(10_000);
+    const c1 = await commits(page);
+    await page.keyboard.press('KeyN');
+    await expect(page.getByTestId('levels')).toHaveCount(0);
+    await page.waitForTimeout(500);
+    console.log(`AC-190 (h): ${c1 - c0} commits en 10 s con la pantalla abierta · ${socket.sent.length} mensajes enviados`);
+    expect(c1 - c0).toBe(0);
+    expect(socket.sent).toEqual([]);
+  });
+
   // AC-280 (a) y AC-281 (b) (E21): con los pertrechos y el Viento activo, la cuenta atrás de la ranura se pinta por ref (≤ 1
   // commit/s; se espera 0) y el cliente no envía nada en 10 s, con el fin del poder dentro de la ventana: acabar no envía nada.
   // Servidor propio con el escenario "pertrechos" (la Fragata con 3 cargas de Viento), sin NPC más que el mercante anclado
