@@ -979,6 +979,43 @@ test.describe('Capturas @capture', () => {
     });
   }
 
+  // AC-190 (ART-DIRECTION §12.11, D78): la pantalla de niveles con 0, 2400 y 36 000 XP en los 3 tamaños, y con 1240 (la XP de
+  // la lámina de escritorio). Las láminas: 1440×900 con 1240, 390×844 con 2400 y 844×390 con 36 000. Con 2400, además, cómo
+  // se abre desde el panel del jugador (D78-niveles-acceso.png): normal, al pasar el ratón y al tocar
+  for (const vp of [...VIEWPORTS, { name: 'landscape', width: 844, height: 390, mobile: true }]) {
+    test(`pantalla de niveles en ${vp.name} (AC-190)`, async ({ browser }) => {
+      test.setTimeout(240_000);
+      for (const [xp, scenario] of [[0, null], [1240, 'xp-7'], [2400, 'xp-9'], [36_000, 'xp-20']] as const) {
+        const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', ...(scenario ? { SEA_BATTLE_SCENARIO: scenario } : {}) });
+        const page = await newPage(browser, vp);
+        try {
+          await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3')); // pistas vistas
+          await enterGame(page, server.url);
+          await closePwWelcome(page);
+          if (xp === 2400) {
+            const clip = { x: 0, y: 0, width: vp.mobile ? vp.width : 340, height: vp.mobile ? 76 : 116 };
+            const access = (name: string) => page.screenshot({ path: path.join(OUT, `${vp.name}-levels-access${name}.png`), clip });
+            await access('');
+            const block = page.getByTestId('open-levels');
+            await block.hover();
+            if (vp.mobile) await page.mouse.down();
+            await access(vp.mobile ? '-press' : '-hover');
+            if (vp.mobile) await page.mouse.up();
+            await page.mouse.move(5, vp.height / 2);
+            if (vp.mobile) await page.keyboard.press('Escape');
+          }
+          await page.keyboard.press('KeyN');
+          await expect(page.getByTestId('levels')).toBeVisible();
+          await page.waitForTimeout(600);
+          await shot(page, vp, `levels-${xp}`);
+        } finally {
+          await page.context().close();
+          await server.kill();
+        }
+      }
+    });
+  }
+
   // AC-227 (a, e): las 5 clases del jugador sin familia y en las 2 familias, como las pinta el juego (LOD y DPR del juego, las
   // KTX2 ya transcodificadas), de una en una en el foco de la galería, de costado (rumbo E) y a 3/4 (rumbo SE), para cotejarlas
   // con D91 y D95 (las familias), D102 (sin familia) y D104 (como en el juego). Archivos: <vp>-familia-<clase>-<familia>-<rumbo>.png
