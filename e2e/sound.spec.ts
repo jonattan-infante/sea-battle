@@ -10,7 +10,8 @@ import { fleetCombat } from '../src/client/sound/__tests__/fleet';
 import { SOUND_KINDS, SoundKind } from '../src/client/sound/cues';
 import type { Outcome, SoundRecord } from '../src/client/sound/engine';
 import type { MixCue } from '../src/client/sound/graph';
-import { SAMPLE_RATE } from '../src/client/sound/synth';
+import { planVoices } from '../src/client/sound/mix';
+import { SAMPLE_RATE, synthesize } from '../src/client/sound/synth';
 import { createRng } from '../src/game/vec';
 import { clickWater, closePwWelcome, commits, enterGame, entryOf, envNoise, installCommitCounter, me, trackSocket, waitFor } from './helpers';
 import { intentNames, sailTo } from './net';
@@ -376,12 +377,16 @@ test.describe('Sonido (E22)', () => {
   test('AC-299 (c): con 12 a la vez y el volumen a 100, ninguna muestra de la mezcla llega a ±1', async ({ page }) => {
     await enterGame(page, EMPTY);
     const twelve = (kind: (i: number) => SoundKind): MixCue[] => Array.from({ length: 12 }, (_, i) => ({ kind: kind(i), own: true, d: 0, t: SETTLED }));
-    const { cues, center } = fleetCombat(10);
+    const fleet = (spread: boolean): MixCue[] => {
+      const { cues, center } = fleetCombat(10, { spread });
+      return cues.map((c) => ({ kind: c.kind, own: c.own, d: Math.hypot(c.x - center.x, c.z - center.z), t: SETTLED + c.t }));
+    };
     // El compresor de Chrome arranca con su detector a 0 y atenúa los primeros ~100 ms: antes de eso, el caso sería más fácil
     const cases: [string, MixCue[], number][] = [
       ...SOUND_KINDS.map((k) => [`12 ${k}`, twelve(() => k), 3.7] as [string, MixCue[], number]),
       ['12 mezclados', twelve((i) => SOUND_KINDS[i % 5]), 3.7],
-      ['20 jugadores y 13 NPC', cues.map((c) => ({ kind: c.kind, own: c.own, d: Math.hypot(c.x - center.x, c.z - center.z), t: SETTLED + c.t })), 11.5]
+      ['20 jugadores y 13 NPC a la vez', fleet(false), 11.5],
+      ['20 jugadores y 13 NPC, repartidos', fleet(true), 11.5]
     ];
     for (const [name, list, seconds] of cases) {
       const m = await mixPeak(page, list, seconds);
@@ -394,7 +399,8 @@ test.describe('Sonido (E22)', () => {
     expect(Math.abs(alone.peak - 0.9)).toBeLessThanOrEqual(0.01);
   });
 
-  // Lo que escucha Jonattan (AC-304): los 5 sonidos seguidos y 10 s del combate de 20 jugadores, con la mezcla del juego
+  // Lo que escucha Jonattan (AC-304): los 5 sonidos seguidos y 10 s de un combate de 20 jugadores ya empezado, con la mezcla del
+  // juego y el volumen a 100 (el juego sale en 60)
   test('AC-304: sonidos.wav @capture', async ({ page }) => {
     await enterGame(page, EMPTY);
     const rng = createRng(22);
@@ -405,7 +411,7 @@ test.describe('Sonido (E22)', () => {
       t += gap;
     }
     const start = t;
-    const { cues, center } = fleetCombat(10);
+    const { cues, center } = fleetCombat(10, { spread: true });
     for (const c of cues) list.push({ kind: c.kind, own: c.own, d: Math.hypot(c.x - center.x, c.z - center.z), t: start + c.t, rate: 0.95 + rng() * 0.1 });
     const seconds = start + 12;
     const base64 = await page.evaluate(
@@ -437,7 +443,18 @@ test.describe('Sonido (E22)', () => {
     const file = path.join(__dirname, '..', 'qa-artifacts', 'release-1-5', 'sonidos.wav');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, Buffer.concat([head, pcm]));
-    console.log(`AC-304: ${file}, ${(pcm.length / 2 / SAMPLE_RATE).toFixed(1)} s; el combate empieza en ${start.toFixed(1)} s, con ${cues.length} sonidos pedidos`);
+    const lengths = Object.fromEntries(SOUND_KINDS.map((k) => [k, synthesize(k).length / SAMPLE_RATE])) as Record<SoundKind, number>;
+    const fight = planVoices(list, lengths).filter((v) => v.start >= start);
+    const peaks = Array.from({ length: 20 }, (_, i) => {
+      let peak = 0;
+      for (let k = Math.round((start + i / 2) * SAMPLE_RATE); k < (start + (i + 1) / 2) * SAMPLE_RATE; k++) peak = Math.max(peak, Math.abs(pcm.readInt16LE(k * 2)) / 32767);
+      return peak;
+    });
+    console.log(
+      `AC-304: ${file}, ${(pcm.length / 2 / SAMPLE_RATE).toFixed(1)} s; el combate empieza en ${start.toFixed(1)} s: ${cues.length} sonidos pedidos, ` +
+        `${fight.filter((v) => v.end === v.start).length} sin sitio y ${fight.filter((v) => v.cut && v.end > v.start).length} cortados por el tope; pico por 0,5 s: ${peaks.map((p) => p.toFixed(2)).join(' ')}`
+    );
+    for (const p of peaks) expect(p).toBeGreaterThan(0.1); // un combate, no salvas con silencio entre medias
     expect(pcm.length / 2).toBe(Math.round(seconds * SAMPLE_RATE));
   });
 });
