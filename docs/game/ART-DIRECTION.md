@@ -2130,6 +2130,7 @@ Jonattan delegó en producto y UX lo que antes era su juicio («No necesitas de 
 | D105 | La entrega de las 10 combinaciones, ya con los sockets y los extras que no llevaban las medidas de ASSET-SPEC §13, suma 1 029 624 B en archivo, 9 624 por encima de la cota de 1 020 000 (dev, `entrega-familias.json`; los sockets suman ≈ 18 KB en las 8 clases). El orden de salidas de producto (BACKLOG `:361`) empieza por (a), comprimir más la KTX2 de la Fragata, si ux da por buena la calidad. Además, 2 sockets de fuego no pasan AS-V17: `socket_fire_01` de la Fragata española (mínimo 5,17 % en ±6 m; la británica, 4,99 %) y del Navío sin familia de D102 (14,6 % sobre el castillo de proa) | **(1) La Fragata va con la KTX2 de paleta 512** (`_a512`), en las 2 familias: 1 015 687 B las 10, dentro de la cota. Medido (lead como ux, 2026-11-16, nivel 0 decodificado frente a la KTX2 base): ΔE76 medio 1,07 (es) y 0,79 (gb), p95 5,34 y 4,96. Lo que cambia está en los puntos dorados de las tallas de la popa española, que a 6,2 px/m y con mips quedan por debajo del píxel; el resto del atlas, igual a la vista. El 4,902 de los cantos frente al tope de 4,9 (0,04 % por encima) se acepta como redondeo de la métrica. **(2) Los 2 sockets** van con el mecanismo de D22 (como la Fragata de hoy): se mueven a donde el solape quede ≤ 5 %, o a la tapa de la superestructura + 0,3 m, como dice AS-V17; la excepción del Navío sin familia que propuso dev (`_01` a z 9,6 y `_03` a z −12,0 sobre el alcázar) queda aprobada si su medida da ≤ 5 % | Descartadas: (b) subir otra vez la cota, porque (a) cabe con una diferencia que no se ve en el juego; la paleta 256 (`_a256`), porque su fidelidad baja a 29,7 dB (tope 30,5); y redondear los sockets a 4 decimales, que se queda a 2 060 B |
 | D107 | Adenda de QA-78 del 2026-11-16 (`docs/game/qa/QA-REPORT-2026-11-16-78.md:307`; el lead, 2026-11-16). **H-D106-1 (P1):** en 390×844 y en grises, 3 de 5 evaluadores cambian la Goleta y el Bergantín británicos (`clases-mobile-gb`, 2 de 5; `respuestas.md:806-888`). Con la misma disposición, la española y sin familia dan 10 de 10, y 1440×900, 15 de 15. **H-D106-2 (P2, material):** 13 respuestas con «no sé» en barcos cuyo centro cae a 0,0–8,7 px de una línea de la rejilla. **H-D106-3 (P3):** la instrucción de AC-165 (clases) no pide «columna-fila» | **(1) Diagnóstico medido: no es la familia, es el balanceo.** Las velas y los palos de la Goleta LOD1 son idénticos en las 2 familias (38 de 38 triángulos de vela y 80 de 80 de palo, en los npz de la entrega). A 45° y en LOD1, lo que la separa del Bergantín se reduce a «2 cangrejas frente a 1»: la camareta del Bergantín (S4) queda tapada en un 88–90 % por su cangreja mayor (60–71 de ≈ 600 px a la vista; a 225°, el rumbo de la tira de referencia, se ve en un 85–88 %), y sus 3 cuadras se ven de canto, como la gavia de la Goleta (413–553 px, un tercio de su cangreja). Lo único que separa las 2 cangrejas de la Goleta es el palo mayor, que asoma entre ellas como una costura de 1 px. En las capturas que vieron los evaluadores, esa costura (L\* < 70) mide 9 filas en la española, 10 sin familia y **0 en la británica**, donde las 2 velas forman una sola mancha con L\* ≥ 78: es «la vela cuadrada más grande» de e02. Que asome depende del balanceo (`runtime.ts:1614-1616`: roll de ±3° y pitch de ±1,5°, con una fase aleatoria por barco, `:1574`). Con la cámara del juego (ortográfica a 55°, `art.ts:153`), la costura pasa de 17 filas con roll −3° a 0 desde +1,5°. El ajuste de la captura británica da roll +3° (IoU 0,906). En 200 momentos del balanceo, las 2 velas quedan fundidas (costura de ≤ 1 fila) en el **40,5 %**, y la costura nunca llega a 2 px. La hipótesis del lead (2 velas claras en la española y 1 en la británica) se confirma en la captura, pero no viene de la familia: son las 2 cangrejas y el palo, y le puede tocar a cualquier aspecto. **(2) Propuesta: la relinga de la Goleta.** Una franja de 0,4 m del color de los palos (`#6B4426`) en la baluma de la cangreja de trinquete, por las 2 caras, solo en LOD1 y en las 2 familias (`scripts/ux/barcos/relinga_d107.py`). Va pegada a la vela de delante, así que la costura sale con cualquier fase. Medido con 200 momentos: 0 % fundidas, y ≥ 16 filas de costura de ≥ 2 px en los 200 (mediana 21). El candidato, medido en la cadena (UX_OUT del scratchpad, sin tocar la entrega), daba +4 triángulos de LOD1 (372 y 332), +76 y +80 B y 1 015 843 B las 10 frente a 1 020 000; la entrega, con la franja antes de la bandera, da 1 015 807 (abajo). `gltf-transform validate` sin errores, «FALLOS: ninguno», y los otros 8 GLB salen idénticos. No toca AD-10 (no es lona, como la cruz de Borgoña), AD-21 (la mejora), AD-28 (la cubierta), AD-37 (a) (S1–S6), AS-V14 (mide el procedural sin familia, que no cambia; los GLB no se miden, ASSET-SPEC `:766`) ni AS-V21 (los paños de LOD0). **Lámina** `docs/game/art/D107-goleta-relinga.png` (sha256 `7c8e530b854d99e0e03d72362abb90a11efaab583fe41cbb2c56e0d5ed0e6196`), fuente `scripts/ux/laminas/lamina_d107.py` (sus medidas, en `$UX_OUT/d107-medidas.json`). **Aprobada por Jonattan** el 2026-11-16 a las 15:16:17Z, en la página de diseños (pieza `goleta-relinga`, sin comentario). La firma, `7c8e530b854d99e0e03d72362abb90a11efaab583fe41cbb2c56e0d5ed0e6196`, es la sha256 de la lámina, y la pieza decía: «Si apruebas: la llevan las 3 Goletas, la británica, la española y la sin familia». **Entregada el mismo día** (ux; ASSET-SPEC §13, «D107: la relinga de la Goleta»). `clase_curvo.build()` la añade a la Goleta en LOD1. Antes se comprobó que la cadena reproduce la entrega anterior byte a byte. `entregar.py familias` da «FALLOS: ninguno» y `validate` sin errores, con las 10 KTX2 y los otros 8 GLB idénticos. GLB de entrega: `ship_schooner_gb` de 59 404 B (sha256 `bbe749937fc43ec90e0daf33d440eba4b7abe16d995c06ad8808c6ff162135d1`) y `ship_schooner_es` de 61 020 B (`88bad513fe47697cf8556c38c0d84a97a33cce6e110d6e88d723dfb0058e399b`). Tienen 372 y 332 triángulos de LOD1, y el LOD0 no cambia. **En archivo, 1 015 807 B las 10** (+52 y +68), 4 193 por debajo de 1 020 000. AD-37 (d) da 16 filas como mínimo en las 2. **Lo que queda, de dev:** (i) el paso 4c con los 2 GLB de `qa-artifacts/ux-entrega-d107/dentro/`; (ii) la misma franja en el LOD1 del procedural sin familia, que hoy acierta por suerte: `fanSail` de la cangreja de trinquete en `src/client/models/ship-geometry.ts`, con los números de ASSET-SPEC §8.4 (`ship_schooner`, fila «Relinga»), y AD-37 (d) en test. Después, QA repite AC-165 (clases) entera, con las 6 imágenes. **(3) H-D106-2:** `scripts/ux/rejilla.py` mide la distancia del centro de cada barco preguntado a la línea más cercana y no da la imagen por válida por debajo de ⅛ de celda (`--estricto` sale con código 2). El umbral sale de los datos: los 14 elementos sin celda de las 13 respuestas con «no sé» estaban a ≤ 0,073 de celda, y ningún barco a ≥ 0,112 tuvo un «no sé». `--origen auto` desplaza la rejilla sobre la misma captura con una regla fija que no mira las respuestas (§18.1, «Lejos de las líneas»). Con ella valen las 14 capturas de eval13 y de QA-78, con el peor caso a 0,140 de celda. Con el origen de siempre no vale ninguna: tienen barcos a 0,000–0,03 de celda. Sin `--origen`, las imágenes salen idénticas a las de antes (15 de 15 PNG byte a byte, y `aec531e4…` la de `clases-mobile-gb`). **(4) H-D106-3:** la instrucción de AC-165 (clases) de §18.2 lleva la frase del formato, como las de §21 | Descartadas: **el palo mayor más grueso** (×1,6: < 6 filas de costura de 2 px en el 33 % de los momentos; ×1,3, en el 60 %; además engorda el aparejo del generador, que es de la clase); **la relinga en el grátil de la mayor**, porque la tapa la cangreja de trinquete (14 % fundidas); **una relinga de 0,3 m** (< 6 filas en el 10 %; *precisado el 2026-11-16 por dev:* con la definición final de AD-37 (d), 0,3 m da 6 filas como mínimo, justo en el umbral, y el script de ux da lo mismo; se queda 0,4 m, la aprobada, por margen: 16 filas como mínimo); **achicar la cangreja de trinquete** para que no tape el palo, porque baja la vela (AS-V14 de la Goleta, 0,252 frente a ≥ 0,25) y cambia la clase; **otro tono de lona en esa vela** (`#C2BBAC`, sin medir): saca la vela de L\* ≥ 80 (AD-10) y da ≈ 10 de ΔL\* frente a ≈ 40 de la relinga; **abrir las velas de cuchillo al otro lado o a 35°**: cambia el generador, mueve el problema a otros rumbos, y §8.3 reserva los 35° para cuando AS-V14 baja de 0,25; **quitar el balanceo en la escena de captura**: el juego seguiría igual y la prueba mediría otra cosa; **cambiar la librea británica**: la familia no es la causa. Para H-D106-2, **¼ de celda como puerta**: ningún origen lo da en las 14 capturas (máximo entre 0,14 y 0,25), y moverlas pide escenas nuevas de dev; queda como objetivo de las escenas nuevas. **Rehacer las capturas** para corregir el material, porque saldrían con otras fases del balanceo | §9.2, §18.1, §18.2, §21, AD-37; ASSET-SPEC §13; QA-78 (adenda) |
 | D98 | Jonattan (2026-10-25, E18): «El sistema tiene un comportamiento raro, ahora solo me puede mover en el mapa con las fechas, deberia poder ser configurable, fijo (como antes) con una opción en el menu algo como "centrar" y que se pueda elegir que teclas son las de navegación a modo de configuracion». Producto fijó 2 modos de cámara («Centrada», la de la 1.0 y la de por defecto, y «Libre», la de E13) y 6 teclas a elegir, en un panel nuevo (AC-205 a AC-209) | **Un botón de engranaje en el HUD y un panel de opciones** (§20). En escritorio, el panel cuelga del botón (424 × 600), con las 2 cámaras como 2 tarjetas y las 6 teclas en 2 grupos: «Vista», con la nota «Solo con la cámara Libre», y «Barco». En táctil, solo la cámara, en una hoja desde abajo (390×844) o junto al botón (844×390). La caja del 10 % central queda fuera del panel en los 3 tamaños, a 16, 94,8 y 43,8 px. Las flechas van como iconos, porque la Barlow no las trae. **Lámina** `docs/game/art/D98-opciones.png` (sha256 `bbf52e6e…d9b5ca`), **aprobada por Jonattan** el 2026-11-01 a las 18:30:10Z (pieza `opciones-camara`). Fuente: `scripts/ux/laminas/lamina_opciones.py` | §20; §11.4, §12.1–§12.3, §12.6 y §13; BACKLOG AC-205 a AC-209 |
+| D153 | Producto (2026-12-21; GDD §18, BACKLOG AC-300): el panel de Opciones necesita un conmutador de sonido y el volumen, de 10 a 100. ¿Con qué forma, y dónde caben en el móvil? | **Interruptor «Sonido» y volumen con − y +, en una fila bajo las cámaras** (§20.9). En 390×844, las 2 cámaras pasan a ir una al lado de la otra, y la hoja crece 13,5 px; en 844×390, sus descripciones se quedan en 1 línea, y el panel no crece. **Lámina** `docs/game/art/D153-opciones-sonido.png`, pendiente de Jonattan |
 
 **Abiertas:**
 
@@ -2143,6 +2144,8 @@ Jonattan delegó en producto y UX lo que antes era su juicio («No necesitas de 
 ## 20. Opciones: cámara y teclas (1.1.1; E18; D98; AC-205 a AC-209)
 
 Lo pidió Jonattan el 2026-10-25 (BACKLOG E18; frase literal): «El sistema tiene un comportamiento raro, ahora solo me puede mover en el mapa con las fechas, deberia poder ser configurable, fijo (como antes) con una opción en el menu algo como "centrar" y que se pueda elegir que teclas son las de navegación a modo de configuracion». **Qué debe comunicar** (E18): qué hace cada modo, de un vistazo, y cómo volver a «Centrada» sin buscar: 1 clic en el engranaje y 1 en «Centrada».
+
+**Desde la 1.5, el panel lleva también el sonido (D153, §20.9).** Cambian la caja del panel en 1440×900 y 390×844 y las tarjetas de la cámara en 390×844 y 844×390: donde §20.2 a §20.8 digan otra cifra o texto, vale §20.9.
 
 **Lámina** (AC-192): `docs/game/art/D98-opciones.png`, 1950 × 5300, sha256 `bbf52e6ea83502ac78c1903da793a7e709a1aa206754a2e45d5ae1e3f2d9b5ca`. **Aprobada por Jonattan** el 2026-11-01 a las 18:30:10Z (pieza `opciones-camara`). Dibuja lo nuevo sobre capturas reales del candidato `486b7a2`: las 7 de entrada y su sha256 están en el campo `fuentes` del JSON de medidas. **Fuente**: `scripts/ux/laminas/lamina_opciones.py`, con `fragata_panel.py` al lado. Reutiliza el dibujo de D89 y escribe `D98-opciones-medidas.json`, que se guarda en `scripts/ux/regenerar/d98/`. Uso, desde la raíz: `UX_FONTS=… UX_OUT=… UX_D98_B1=<capturas-11b/png> UX_D98_B2=<capturas-11/png> python3 -I scripts/ux/laminas/lamina_opciones.py scripts/ux/laminas`. Las cifras de esta sección salen de ese guion (se cita `:línea`) o del JSON. Los anchos de texto están medidos con la Barlow del juego.
 
@@ -2330,6 +2333,96 @@ Todos ≥ 20, y además cada estado lleva su aviso escrito.
 - 0 triángulos y 0 llamadas de dibujo: son elementos de la página;
 - 0 mensajes al servidor, salvo el `viewAt(null)` de AC-207;
 - los 3 iconos nuevos: 1072 B de SVG sin comprimir. Es el contenido de los 6 `svg` de la lámina (engranaje, «Libre» y las 4 flechas) sin la etiqueta `<svg>` (`:466`).
+
+### 20.9 Sonido (1.5; D153; AC-300)
+
+**Una fila bajo las cámaras: el interruptor «Sonido» y el volumen, de 10 a 100, con − y +.** El interruptor dice si hay sonido; el número y sus 10 barras, cuánto. El HUD no cambia.
+
+**Lámina** (AC-192): `docs/game/art/D153-opciones-sonido.png`, 1950 × 5110, sha256 `b933714b4cddee901f9f7d37304adac9c9ec22bb199acfd0e2385a51d61a2457`. **Pendiente del visto bueno de Jonattan.** Pinta el panel con el `globals.css` del juego y las reglas nuevas, sobre 3 capturas reales de la 1.4.2. **Fuente:** `scripts/ux/opciones-sonido/`: `lamina.mjs` mide y compone, `panel.mjs` lleva el marcado, `color.mjs` el contraste y `medidas.json` las cifras de aquí. Uso, desde la raíz: `UX_FONTS=<Barlow .woff2> UX_CAPS=<capturas de qa:capture> node scripts/ux/opciones-sonido/lamina.mjs`. El mismo guion, sin lo nuevo, da al píxel las 3 cajas de §20.2.
+
+**La otra forma, descartada:** un deslizador baja de 100 a 10 de un gesto. Pero en 844×390 cada paso mediría unos 15 px (160 de ancho menos un tirador de 24, entre 9 pasos), y el dedo taparía el valor.
+
+#### Qué se recoloca
+| | 1440×900 | 390×844 | 844×390 |
+|---|---|---|---|
+| Panel, hoy → 1.5 | 424 × 600 → **424 × 660** (y1 724). Con un aviso, 424 × 682 (y1 746) | 390 × 285 → **390 × 298,5** (y0 545,5) | 264 × 290, **igual** |
+| Hasta la caja del 10 % central | 16, igual | 94,8 → **81,3**; con `safe-area` de 34, 60,8 → 47,3 | 43,8, igual |
+| Las 2 cámaras | Igual | **Una al lado de la otra:** 175 × 116,5, en x 16 y 199, y 643,5. Descripción en 2 y 3 líneas | Una sobre otra, de 97 a **67** de alto, en y 160 y 235. Descripción en **1 línea** |
+| Textos que cambian | Ninguno | Ninguno | El título, «Opciones». «La cámara sigue siempre a tu barco.» (203,8 px de 208) y «Arrastra para mover la vista.» (159,3) |
+| Lo demás | «Teclas» y lo que sigue bajan 60 | Igual | Igual |
+
+- **390×844:** con las cámaras apiladas, la hoja mediría 345 y quedaría a 34,8 px del centro (0,8 con `safe-area`). En un iPhone 14 con Safari, que deja 390×664 (descriptor de Playwright), taparía 46 px de la caja central. Así queda a 0,3.
+- **844×390:** crecer 60 px hacia arriba taparía tu vida y el objetivo, y a la derecha no hay sitio para otra columna sin tapar tu barco. Desplazar por dentro escondería el sonido. De los textos se pierden «como antes» y «Centrar vuelve al barco», que ya dice el propio botón Centrar.
+- **Sin rótulo «Sonido» encima:** lo lleva el interruptor, y ahorra 26 px.
+- **Escritorio, ventanas bajas:** con menos de 728 px de alto (750 con un aviso), el panel se desplaza por dentro. Hoy, por debajo de 664, «Restablecer» se sale de la pantalla y no se alcanza.
+
+#### Medidas de la fila
+| | 1440×900 | 390×844 | 844×390 |
+|---|---|---|---|
+| Alto, y hueco con las cámaras | 40 y 20 | 48 y 12 | 48 y 12 |
+| Interruptor (x, y, ancho, alto) | 828, 288, 186, 40 | 16, 772, 175, 48 | 88, 314, 64, 48 |
+| − | 1026, 288, 40, 40 | 199, 772, 48, 48 | 160, 314, 48, 48 |
+| Número y barras | 1066, 288, 106, 40 | 247, 772, 79, 48 | 208, 314, 64, 48 |
+| + | 1172, 288, 40, 40 | 326, 772, 48, 48 | 272, 314, 48, 48 |
+| Altavoz · «Sonido» · palanca | 22 · 15/600 · 32 × 18, en línea | 24 · 16/600 · 32 × 18, en línea | 20 y 28 × 16; debajo, «Sonido» 10/500 |
+| Número · barras | 14/600 · 10 de 6, con 3 entre ellas | 15/600 · 10 de 4, con 2 | 15/600 · 10 de 4, con 2 |
+
+La barra k mide 5 + k px (de 6 a 15); las que pasan del volumen, 2. − y + llevan un icono de 20 (22 en táctil).
+
+#### Estados
+| Estado | Interruptor | Volumen |
+|---|---|---|
+| **Con sonido** | Altavoz con ondas (`volume-2`), icono y texto `--ui-gold-hi`, fondo oro al 12 %, borde de 2 `--ui-gold`. Palanca llena, con la bola a la derecha | Número `--ui-text`. Barras del volumen llenas, `--ui-gold`; las demás, un punto de 2 `--ui-text-dim` |
+| **Silenciado** | Altavoz tachado (`volume-x`), `--ui-text`, blanco al 3 %, borde de 1 `--ui-line`. Palanca vacía, con la bola a la izquierda | El mismo número, en `--ui-text-dim`, y las mismas barras, huecas (borde de 1 `--ui-text-dim`). − y + siguen activos |
+| **Foco en el volumen** | Igual | Anillo de 2 px `--ui-text`, a 2 px, alrededor de −, número y + |
+| **En 10 o en 100** | Igual | El − o el +, a 0,4 de opacidad y con `aria-disabled` |
+
+Sin color se distinguen por el altavoz, la bola, el borde y las barras llenas o huecas (lámina, §3).
+
+#### Comportamiento
+1. **Un clic en − o + es un paso de 10.** Mantenerlo pulsado no repite. «Al soltar» (AC-300 b) es ese clic o, con el teclado, soltar la flecha.
+2. **Tocar las barras solo da el foco.** Si pusieran el volumen, un toque que falla el + por poco lo subiría a 100.
+3. **Silenciado, − y + cambian el volumen y sigue silenciado,** sin cañonazo.
+4. **El foco llega con un clic o un toque en −, + o las barras,** y va siempre al elemento «Volumen». `Tab` no sirve: en el juego es Objetivo (`GameApp.tsx:622`). Hay que ponerlo a mano, porque [Safari no enfoca un botón al pulsarlo](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus), y el anillo va con `:focus-within`, no con `:focus-visible`.
+5. **Con el foco,** ↑ y → suben 10, ↓ y ← bajan 10, e Inicio y Fin ponen 10 y 100 ([patrón *slider* del W3C](https://www.w3.org/WAI/ARIA/apg/patterns/slider/)). Solo se retiene el `keydown` de esas teclas, también si alguna está asignada a una acción. El `keyup` y las demás (`S`, Espacio, `Esc`…) llegan al juego como hoy (AC-205). Por eso **no vale un `<input type="range">` sin más:** `GameApp.tsx:574` descarta todas las teclas de un `INPUT`, también `Esc`.
+6. **El foco se va** al pulsar otra cosa o al cerrar el panel, y las flechas vuelven a la vista.
+7. **Tocar el sonido es una acción en el panel** (§20.4): cancela una espera de tecla y quita el aviso, como cambiar de cámara.
+
+#### Nombres accesibles
+| Pieza | Marcado |
+|---|---|
+| La fila | `role="group"`, «Sonido», `data-testid="options-sound"` |
+| Interruptor | `<button role="switch" aria-checked>`, «Sonido» en los 2 estados, `sound-switch` |
+| Número y barras | `role="slider"`, `tabindex="0"`, «Volumen», `aria-valuemin` 10, `aria-valuemax` 100 y `aria-valuenow`. Silenciado, además, `aria-valuetext` «60, silenciado». `volume` |
+| − y + | `<button tabindex="-1">`, «Bajar el volumen» y «Subir el volumen», `volume-down` y `volume-up` |
+
+#### Contraste (medido; `color.mjs`, espuma / océano / arena)
+| Pieza | Escritorio | Táctil | Mínimo |
+|---|---|---|---|
+| Encendido: altavoz y «Sonido» | 8,2 / 9,2 / 8,4 | 8,6 / 9,3 / 8,8 | 4,5 |
+| Apagado: altavoz y «Sonido». Número, − y + | 12,5 / 13,9 / 12,7 | 13,1 / 14,1 / 13,4 | 4,5 |
+| Silenciado: el número | 6,9 / 7,7 / 7,1 | 7,2 / 7,8 / 7,4 | 4,5 |
+| Palanca encendida (la bola sobre el oro, 10,5) | 7,1 / 7,9 / 7,2 | 7,4 / 8,0 / 7,6 | 3 |
+| Palanca apagada, barras huecas y puntos | 6,9 / 7,7 / 7,1 | 7,2 / 7,8 / 7,4 | 3 |
+| Barras llenas | 8,4 / 9,4 / 8,6 | 8,8 / 9,5 / 9,0 | 3 |
+| Anillo del foco | 13,5 / 15,1 / 13,9 | 14,2 / 15,2 / 14,5 | 3 |
+
+**Daltonismo** (ΔE76; normal / protan / deutan / tritan): encendido y apagado, 53 / 55 / 53 / 24; barras llenas y huecas, 70 / 71 / 70 / 41; foco y borde de elegido, 59 / 61 / 58 / 33. Todos ≥ 20. El − o el + del tope va atenuado, como todo control desactivado: el tope lo dice el número.
+
+#### Para dev
+- `scripts/ux/opciones-sonido/opciones-sonido.css` va tal cual en `globals.css`, detrás de los `@media` de «Opciones»; sustituye a las reglas de `:398`, `:399`, `:404` y `:405`.
+- 4 iconos nuevos en `icons.tsx`: `volume-2`, `volume-x`, `minus` y `plus` de Lucide (ISC, 0.469.0). Los trazos están en `panel.mjs`.
+- Cambian con la pieza las cajas de `e2e/camera-options.spec.ts:292-296` y, en `OptionsPanel.tsx`, el título de `:120` y los 2 textos en 844×390.
+
+#### Qué mide QA
+1. El panel y las piezas ocupan las cajas de las 2 tablas, ±1 px, con sonido, silenciado y con el foco: ninguna se mueve al cambiar de estado. Con un aviso, 424 × 682.
+2. AC-205: dentro de la pantalla, sin scroll de la página, y a 16, 81,3 y 43,8 px (±1) de la caja central. En los 3 tamaños, el panel tampoco se desplaza por dentro (`scrollHeight ≤ clientHeight`).
+3. En 390×844 y 844×390, interruptor, −, número y + miden ≥ 48 × 48.
+4. Con volumen V hay V / 10 barras altas, y el número y `aria-valuenow` dicen V. Silenciado, igual, y las barras altas no tienen fondo.
+5. Tras un clic en +, el foco está en `volume` y el anillo mide 2 px. Con la cámara «Libre», las 4 flechas cambian el volumen, la vista no se mueve y salen 0 `viewAt`; `S` detiene el barco y `Esc` cierra el panel. Tras un clic en «Sonido», las flechas vuelven a mover la vista.
+6. En 10, − no hace nada; en 100, + tampoco. Tocar las barras no cambia el volumen.
+7. En 1366×633, el panel acaba en y ≤ 629 y «Restablecer» se alcanza desplazándolo.
+8. Captura frente a la lámina: los 3 estados en los 3 tamaños.
 
 ---
 
