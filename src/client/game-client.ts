@@ -53,6 +53,8 @@ export interface GameClientOptions {
 }
 
 type Listener<T> = (value: T) => void;
+// late: los segundos que lleva de retraso sobre su hora. Con la pestaña oculta no hay frames y los sucesos se acumulan (AC-302)
+type GameEventListener = (event: GameEvent, late: number) => void;
 
 const MAX_SAMPLES = 8;
 const DELAY_S = INTERPOLATION_DELAY_MS / 1000;
@@ -102,7 +104,7 @@ export class GameClient {
   private readonly powerSent: Partial<Record<PowerId, { at: number; cd: number }>> = {};
   private loadAttempt: { promise: Promise<boolean>; settle: (ok: boolean) => void } | null = null;
 
-  private eventListeners = new Set<Listener<GameEvent>>();
+  private eventListeners = new Set<GameEventListener>();
   private playerListeners = new Set<Listener<PlayerView>>();
   private noticeListeners = new Set<Listener<Notice>>();
   private stateListeners = new Set<Listener<ConnectionState>>();
@@ -348,7 +350,7 @@ export class GameClient {
     return () => this.frameListeners.delete(l);
   }
   // Eventos del juego, reproducidos en el instante de servidor que les toca (alineados con la interpolación)
-  onEvent(l: Listener<GameEvent>): () => void {
+  onEvent(l: GameEventListener): () => void {
     this.eventListeners.add(l);
     return () => this.eventListeners.delete(l);
   }
@@ -461,7 +463,8 @@ export class GameClient {
     if (this.pendingEvents.length > 0) {
       let i = 0;
       while (i < this.pendingEvents.length && this.pendingEvents[i].t - EVENT_LEAD_S <= renderTime) {
-        this.dispatch(this.pendingEvents[i].event);
+        const { t, event } = this.pendingEvents[i];
+        this.dispatch(event, renderTime - (t - EVENT_LEAD_S));
         i++;
       }
       if (i > 0) this.pendingEvents.splice(0, i);
@@ -479,14 +482,14 @@ export class GameClient {
     if (removed) this.emitMembership();
   }
 
-  private dispatch(event: GameEvent) {
+  private dispatch(event: GameEvent, late: number) {
     if (event.type === 'wreck') {
       this.wrecks.set(event.wreckId, { id: event.wreckId, x: event.pos.x, z: event.pos.z, gold: event.gold, expiresAt: event.expiresAt });
       this.wreckListeners.forEach((l) => l([...this.wrecks.values()]));
     } else if (event.type === 'wreckGone' && this.wrecks.delete(event.wreckId)) {
       this.wreckListeners.forEach((l) => l([...this.wrecks.values()]));
     }
-    this.eventListeners.forEach((l) => l(event));
+    this.eventListeners.forEach((l) => l(event, late));
   }
 }
 

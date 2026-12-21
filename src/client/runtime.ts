@@ -28,6 +28,8 @@ import { DAMAGE_FX, Effects, RENDER_ORDER, rgba } from './vfx/effects';
 import { makeRing, RING_MODE, RingSpec } from './vfx/rings';
 import { VolleyRandom, volleySide } from './vfx/volley';
 import { BallStyle } from './vfx/balls';
+import { cueOf, resultKind, SoundKind } from './sound/cues';
+import type { SoundEngine } from './sound/engine';
 import { fadedPowerLevel, halosOf, newPowerFade, POWER_FX, PowerFade, specialTrail, VOLLEY_FX, volleyArc } from './vfx/powers';
 import { damageScene, galleryScene, heroScene, islandsForScene, SceneName, showcaseScene, standardScene, SyntheticSource } from './synthetic-scene';
 
@@ -69,7 +71,7 @@ export interface RenderSource {
   getShip(id: string | null | undefined): RenderShip | undefined;
   onMembership(l: (list: RenderShip[]) => void): () => void;
   onWrecks(l: (list: WreckView[]) => void): () => void;
-  onEvent(l: (e: GameEvent) => void): () => void;
+  onEvent(l: (e: GameEvent, late?: number) => void): () => void;
   myAmmo?(): AmmoId; // 1.4: la munición cargada con la intención pendiente (GameClient); sin ella, la del jugador
   numberJitter?(): number; // O-311: el jitter del número de daño con la semilla de la escena sintética; sin él, Math.random
 }
@@ -168,6 +170,7 @@ interface VolleyRecord {
   expires: number; // s del reloj de VFX
   hitIndex: number;
   pf: boolean; // 1.4: andanada con la Pólvora (el barril delante del número, §17.4)
+  late: number; // s de retraso con que llegó (AC-302): su resultado tampoco suena
 }
 
 interface Flight {
@@ -235,12 +238,15 @@ export class VfxDirector {
     this.volleys.length = 0;
   }
 
-  onEvent(e: GameEvent): void {
+  onEvent(e: GameEvent, late = 0): void {
     const rt = this.rt;
     const now = performance.now();
+    // El cañonazo, el hundimiento y el botín suenan con su suceso; el resultado de la andanada, al dibujarse (AC-298)
+    const cue = cueOf(e, rt.src.myShipId, rt.src.player?.id ?? rt.src.welcome?.playerId);
+    if (cue) rt.playSound(cue.kind, cue.own, cue.x, cue.z, late);
     switch (e.type) {
       case 'volley':
-        this.volley(e);
+        this.volley(e, late);
         break;
       case 'impact': {
         const target = rt.view(e.shipId);
@@ -257,10 +263,11 @@ export class VfxDirector {
         const record = this.volleys.find((r) => !r.impact && r.shooterId === e.byShipId && r.targetId === e.shipId);
         if (record) {
           record.impact = { damage: e.damage, hits: e.hits };
+          record.late = Math.max(record.late, late);
           if (record.hits > 0 ? record.arrivedHit : record.arrivedAny) this.showNumber(record);
         } else {
           // Andanada anterior a nuestra llegada al área: el número sale ya
-          this.showNumber({ shooterId: e.byShipId, targetId: e.shipId, hits: e.hits, arrivedHit: true, arrivedAny: true, impact: { damage: e.damage, hits: e.hits }, shown: false, expires: 0, hitIndex: 0, pf: false });
+          this.showNumber({ shooterId: e.byShipId, targetId: e.shipId, hits: e.hits, arrivedHit: true, arrivedAny: true, impact: { damage: e.damage, hits: e.hits }, shown: false, expires: 0, hitIndex: 0, pf: false, late });
         }
         break;
       }
@@ -291,7 +298,7 @@ export class VfxDirector {
     }
   }
 
-  private volley(e: Extract<GameEvent, { type: 'volley' }>): void {
+  private volley(e: Extract<GameEvent, { type: 'volley' }>, late: number): void {
     const rt = this.rt;
     const myId = rt.src.myShipId;
     const shooter = rt.view(e.shipId);
@@ -300,7 +307,7 @@ export class VfxDirector {
     if (e.shipId === myId) rt.onOwnVolley();
     const record: VolleyRecord = {
       shooterId: e.shipId, targetId: e.targetId, hits: e.hits, arrivedHit: false, arrivedAny: false, impact: null, shown: false,
-      expires: t + e.duration + e.cannons * 0.045 + 1.5, hitIndex: 0, pf: e.pf === true
+      expires: t + e.duration + e.cannons * 0.045 + 1.5, hitIndex: 0, pf: e.pf === true, late
     };
     this.volleys.push(record);
     if (this.volleys.length > 64) this.volleys.shift();
@@ -393,6 +400,7 @@ export class VfxDirector {
     if (mineShot) kind = r.impact.damage >= DAMAGE_TEXT.heavyRatio * s.maxHp ? 'heavy' : 'dealt';
     else if (mineHit) kind = 'taken';
     rt.floating?.spawn(kind, `−${r.impact.damage}`, s.x, label.y, s.z, r.targetId, now, r.pf);
+    rt.playSound(resultKind(r.impact.hits), mineShot || mineHit, s.x, s.z, r.late);
   }
 
   // Por frame: balas en vuelo
@@ -525,6 +533,7 @@ export class VfxDirector {
       rt.vfxCounters.splashes++;
     }
     if (!record) return;
+    if (record.hits === 0 && !record.arrivedAny) rt.playSound(resultKind(0), f.mine, f.tx, f.tz, record.late);
     record.arrivedAny = true;
     if (f.hit) record.arrivedHit = true;
     if (record.impact && (record.hits > 0 ? record.arrivedHit : record.arrivedAny)) this.showNumber(record);
@@ -830,6 +839,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
   floating: FloatingTextLayer | null = null;
   chips: EdgeChipLayer | null = null; // indicadores de borde (E13, §12.8)
   private readonly attackTracker = new AttackerTracker(); // quién te dispara (AC-124)
+  sound: SoundEngine | null = null; // E22: lo pone GameApp; sin él, el juego va en silencio
   lowQuality = false;
 
   // Cámara
@@ -973,8 +983,8 @@ export class GameRuntime implements OverlayHost, ChipHost {
     this.unsubscribe.push(
       src.onMembership((list) => this.syncShips(list)),
       src.onWrecks((list) => this.syncWrecks(list)),
-      src.onEvent((e) => {
-        this.director.onEvent(e);
+      src.onEvent((e, late) => {
+        this.director.onEvent(e, late);
         if (e.type === 'volley') this.attackTracker.volley(e.shipId, e.targetId, src.myShipId, performance.now());
         else if (e.type === 'impact') this.attackTracker.impact(e.shipId, e.byShipId, e.damage, src.myShipId, performance.now());
       })
@@ -1193,6 +1203,11 @@ export class GameRuntime implements OverlayHost, ChipHost {
 
   onOwnVolley(): void {
     this.lastVolleyAt = performance.now();
+  }
+
+  // Un sonido en un punto del mundo: su volumen sale de la distancia al centro de la vista, no al barco (GDD §18)
+  playSound(kind: SoundKind, own: boolean, x: number, z: number, late: number): void {
+    this.sound?.play(kind, own, Math.hypot(x - this.focusX, z - this.focusZ), late, this.vfxClock.frames);
   }
 
   shake(now: number): void {
@@ -2081,6 +2096,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
   }
 
   dispose(): void {
+    this.sound?.dispose();
     this.unsubscribe.forEach((u) => u());
     this.stopViewReturn();
     this.stopWelcome();

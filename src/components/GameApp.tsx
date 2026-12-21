@@ -42,6 +42,8 @@ import { predictedShip, rememberShip } from '../client/own-ship-memory';
 import { ammoForKey, ammoOutText, ammoRanOut, loadedAmmo, nextAmmo, powerBlock, powerFacts, powerRefusal, serverPwRefusal } from '../client/pertrechos';
 import { NO_SPECIAL_AMMO_TEXT, noChargesText, powerSeconds } from '../game/pertrechos-texts';
 import { glbKey } from '../client/models/ship-glb';
+import type { SoundEngine } from '../client/sound/engine';
+import { startSound } from '../client/sound/sound-store';
 import { attachOverlays, createRuntime, disposeRuntime, GameRuntime } from '../client/runtime';
 import GameCanvas from './game/GameCanvas';
 import Hud, { HudActions } from './hud/Hud';
@@ -136,6 +138,7 @@ interface SeaBattleDebug {
   hud: () => unknown;
   renderInfo: () => unknown;
   runtime: () => GameRuntime;
+  sound: () => SoundEngine | null; // E22: stats() es el registro de sonidos
   select: (id: string | null) => void; // un objetivo elegido sin teclado ni ratón (e2e de O-54, bajo la portada)
 }
 
@@ -372,6 +375,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
     const syncId = setInterval(sync, HUD_SYNC_MS);
     syncRef.current = sync;
     client.connect();
+    rt.sound = startSound(browserStorage()); // E22: prepara los sonidos mientras conecta; los cierra rt.dispose()
     setRuntime(rt);
 
     return () => {
@@ -715,6 +719,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
       },
       renderInfo: () => ({ ...runtime.renderInfo }),
       select: (id) => useHud.getState().select(id),
+      sound: () => runtime.sound,
       runtime: () => runtime
     };
     return () => {
