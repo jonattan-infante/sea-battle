@@ -96,6 +96,13 @@ export const ChevronLeft = (p: IconProps) => (
   </Svg>
 );
 
+// «check» de Lucide (ISC): el nivel ya pasado en la pantalla de niveles (AC-190, §12.11)
+export const Check = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M20 6 9 17l-5-5" />
+  </Svg>
+);
+
 export const Shield = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 3 5 6v5c0 4.6 3 8.4 7 10 4-1.6 7-5.4 7-10V6Z" />
