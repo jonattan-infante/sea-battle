@@ -116,6 +116,12 @@ interface HudState {
   pushFeed: (tone: FeedLine['tone'], text: string, reward?: Reward) => void;
 }
 
+// La tarjeta de muerte o el aviso de desconexión están en pantalla (el de Overlays.tsx no sale con 'connected',
+// 'connecting' ni 'full'): mandan sobre el panel de opciones (AC-205) y la pantalla de niveles (AC-190 a)
+export function overlayShown(h: { player: { death?: unknown } | null; connection: ConnectionState }): boolean {
+  return !!h.player?.death || (h.connection !== 'connected' && h.connection !== 'connecting' && h.connection !== 'full');
+}
+
 let nextId = 1;
 export const TOAST_MS = 3500; // ART-DIRECTION §12.5
 export const ACHIEVEMENT_MS = 5000; // el aviso de nivel es un logro y pasa pocas veces (§12.9)
@@ -161,10 +167,10 @@ export const useHud = create<HudState>((set) => ({
     // Abrir el puerto cierra la bienvenida de los pertrechos (D143): ya está donde se compran
     set(open ? { shopOpen: true, levelsOpen: false, ...(useHud.getState().pwWelcome === 'open' ? { pwWelcome: 'none' as const } : {}) } : { shopOpen: false, shopNotice: null, familyIntent: null });
   },
-  // Se abre en cualquier sitio, también en combate, y cierra la tienda; con el barco hundido manda la tarjeta de muerte (AC-190 a)
+  // Se abre en cualquier sitio, también en combate, y cierra la tienda; hundido o desconectado, no (AC-190 a)
   setLevelsOpen: (open) => {
     const s = useHud.getState();
-    if (open && s.player?.death) return;
+    if (open && overlayShown(s)) return;
     if (open && s.shopOpen) s.setShopOpen(false);
     set({ levelsOpen: open });
   },
