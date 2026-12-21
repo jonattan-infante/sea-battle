@@ -8,7 +8,8 @@ import { C2S, S2C } from '../src/game/protocol';
 import type { ServerFrame, ShipSnapshot } from '../src/game/types';
 import { EDGE_ATTACK, VIEW_RETURN } from '../server/scenarios';
 import { PORTS } from '../playwright.config';
-import { clerkSettled, enterGame, hud, me, presetOptions, ships, trackSocket, waitFor } from './helpers';
+import { cadence, msBound } from './frame-rule';
+import { clerkSettled, enterGame, hud, me, MIN_FRAME_MS, presetOptions, ships, slowFrames, trackSocket, waitFor } from './helpers';
 import { intents } from './net';
 import { startOwnServer } from './own-server';
 import { test } from './gpu-cadence'; // AC-235 (d): la cadencia de los @gpu en el runner macOS
@@ -260,6 +261,7 @@ test.describe('Vista libre (E13)', () => {
 
   test('AC-119 (daño, muerte y reaparición): cada uno devuelve la cámara al barco en ≤ 300 ms @gpu', async ({ page }) => {
     test.setTimeout(120_000);
+    if (MIN_FRAME_MS > 0) await slowFrames(page, MIN_FRAME_MS); // el control de O-357 (1): frames largos, como el runner
     const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'view-return' });
     try {
       await enterGame(page, server.url);
@@ -291,57 +293,57 @@ test.describe('Vista libre (E13)', () => {
         }
         throw new Error('no entró en vista libre');
       };
-      // Espera en el navegador a que el barco cumpla la condición y mide la vuelta desde ese frame
-      type Cond = { kind: 'below'; hp: number } | { kind: 'down' } | { kind: 'alive' };
-      const measure = (label: string, cond: Cond) =>
-        page
-          .evaluate(
-            (c: Cond) =>
-              new Promise<{ firstInMs: number | null; stayed: boolean; mode: string }>((resolve) => {
-                const dbg = window.__SEA_BATTLE__!;
-                const ok = () => {
-                  const s = dbg.me() as { hp: number; state: string } | null;
-                  if (!s) return false;
-                  return c.kind === 'below' ? s.state === 'alive' && s.hp < c.hp : c.kind === 'down' ? s.state !== 'alive' : s.state === 'alive';
+      // Cada frame de los 800 ms desde el suceso, como en pressAndWatchCentred. O-357 (1): t0 es el mensaje del servidor que lo
+      // trae (este listener corre después del de runtime.ts, que ya empezó la vuelta: t0 ≥ returnAt), y no el primer frame en que
+      // se ve: el daño y la muerte se ven 100 ms después (INTERPOLATION_DELAY_MS); la reaparición, en el frame siguiente, porque
+      // el barco vuelve con una sola muestra. Se aserta siempre la regla en frames (O-64); los ≤ 300 ms, solo si la ventana pasa
+      // la vara de O-280, y si no, van a una anotación «NO VERIFICADA en ms»
+      type Cause = 'daño' | 'muerte' | 'reaparición';
+      const measure = async (cause: Cause) => {
+        const frames = await page.evaluate(
+          (what: Cause) =>
+            new Promise<CentredFrame[]>((resolve) => {
+              const dbg = window.__SEA_BATTLE__!;
+              const { client } = dbg.runtime();
+              const hp = client.ownSample()?.hp ?? 0;
+              const stop = client.onFrame(() => {
+                const own = client.ownSample();
+                if (!own || (what === 'muerte') === (own.state === 'alive') || (what === 'daño' && own.hp >= hp)) return;
+                stop();
+                const t0 = performance.now();
+                const seen: CentredFrame[] = [];
+                const tick = (ts: number) => {
+                  const s = dbg.me() as { x: number; z: number } | null;
+                  const p = s && dbg.runtime().project(s.x, s.z);
+                  const inside = !!p && Math.abs(p.sx - innerWidth / 2) <= 0.05 * innerWidth && Math.abs(p.sy - innerHeight / 2) <= 0.05 * innerHeight;
+                  seen.push({ t: ts - t0, inside, mode: dbg.runtime().freeView.mode });
+                  if (ts - t0 < 800) requestAnimationFrame(tick);
+                  else resolve(seen);
                 };
-                const wait = () => {
-                  if (!ok()) return void requestAnimationFrame(wait);
-                  const t0 = performance.now();
-                  let firstInMs: number | null = null;
-                  let stayed = true;
-                  const tick = () => {
-                    const s = dbg.me() as { x: number; z: number } | null;
-                    const p = s && dbg.runtime().project(s.x, s.z);
-                    const inside = !!p && Math.abs(p.sx - innerWidth / 2) <= 0.05 * innerWidth && Math.abs(p.sy - innerHeight / 2) <= 0.05 * innerHeight;
-                    const t = performance.now() - t0;
-                    if (inside && firstInMs === null) firstInMs = t;
-                    if (!inside && firstInMs !== null) stayed = false;
-                    if (t < 800) requestAnimationFrame(tick);
-                    else resolve({ firstInMs, stayed, mode: dbg.runtime().freeView.mode });
-                  };
-                  requestAnimationFrame(tick);
-                };
-                wait();
-              }),
-            cond
-          )
-          .then((r) => {
-            console.log(`AC-119 (${label}): el barco entra en el 10 % central a los ${r.firstInMs?.toFixed(0)} ms y sigue dentro: ${r.stayed}; modo ${r.mode}`);
-            expect(r.firstInMs).not.toBeNull();
-            expect(r.firstInMs!).toBeLessThanOrEqual(300);
-            expect(r.stayed).toBe(true);
-            expect(r.mode).toBe('follow');
-          });
+                requestAnimationFrame(tick);
+              });
+            }),
+          cause
+        );
+        console.log(`AC-119 (${cause}): ${describeFrames(frames)}`);
+        expect(offFrames(frames), `${cause}: desde los 300 ms, frames con el barco fuera del 10 % central o sin seguirlo`).toEqual([]);
+        expect(frames.filter((f) => f.t >= 300).length, `${cause}: frames desde los 300 ms`).toBeGreaterThan(0);
+        expect(frames.at(-1)!.mode).toBe('follow');
+        // Los ms, hasta el primer frame desde el que el barco ya no sale del 10 % central. La ventana cuenta también lo que tarda
+        // el primer frame: una parada justo tras el suceso deja la medida sin la vara
+        const back = frames[frames.map((f) => f.inside).lastIndexOf(false) + 1].t;
+        msBound(`AC-119 (${cause}), de vuelta en el 10 % central`, back, 300, cadence([{ p: 0 }, ...frames.map((f) => ({ p: f.t }))]));
+      };
 
       await goFree();
-      await measure('daño', { kind: 'below', hp: (await me(page))!.hp });
+      await measure('daño');
       await goFree();
-      await measure('muerte', { kind: 'down' });
+      await measure('muerte');
       await waitFor(async () => ((await hud(page)).me as { state: string } | null)?.state, (st) => st === 'dead', 15_000, 100);
       await goFree();
       await page.waitForTimeout(8500); // la cuenta atrás de la reaparición (DEATH_COUNTDOWN, 8 s)
       expect((await camera(page)).mode).toBe('free');
-      const respawned = measure('reaparición', { kind: 'alive' });
+      const respawned = measure('reaparición');
       await page.keyboard.press('Space');
       await respawned;
     } finally {
