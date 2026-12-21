@@ -167,6 +167,12 @@ test.describe('Pantalla de niveles e insignias (AC-190)', () => {
         expect((await hud(page)).levelsOpen).toBe(true);
         await page.keyboard.press('Escape');
         await expect(levels(page)).toHaveCount(0);
+        // Ya cerrada y sin el ratón encima, el clic no deja el foco en el panel: ni marco ni subrayado al seguir con las teclas
+        if (!touch) {
+          await page.mouse.move(...OUTSIDE.desktop);
+          await page.keyboard.press('Tab');
+          expect({ ...(await frame()), focus: await page.evaluate(() => document.activeElement?.tagName) }).toMatchObject({ opacity: '0', focus: 'BODY' });
+        }
 
         // Con ✕ (≥ 48 × 48 en móvil), abierta desde «Nivel 9» en escritorio
         await press(touch ? 'open-levels' : 'player-level');
@@ -301,7 +307,7 @@ test.describe('Pantalla de niveles e insignias (AC-190)', () => {
     }
   });
 
-  test('AC-190 (a): una sola ventana a la vez, con la tienda y con el panel de opciones', async ({ browser }) => {
+  test('AC-190 (a): una sola ventana a la vez, con la tienda y con el panel de opciones en los 2 órdenes; N no abre nada mientras el panel espera una tecla', async ({ browser }) => {
     test.setTimeout(90_000);
     const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: 'xp-9' });
     const { ctx, page, net } = await newPage(browser, 'desktop', server.url);
@@ -317,10 +323,22 @@ test.describe('Pantalla de niveles e insignias (AC-190)', () => {
       await step('KeyN', { levels: 1, shop: 0, options: 0 });
       await step('KeyP', { levels: 0, shop: 1, options: 0 });
       await step('Escape', { levels: 0, shop: 0, options: 0 });
-      await page.getByTestId('options-button').click();
-      await expect(page.getByTestId('options-panel')).toBeVisible();
+      // Opciones y luego N: la abre y cierra el panel. Mientras el panel espera una tecla, N se rechaza como tecla fija (AC-209)
+      const options = page.getByTestId('options-button');
+      await options.click();
+      await page.getByTestId('key-viewUp').click();
+      await page.keyboard.press('KeyN');
+      await expect(page.getByTestId('options-notice')).toHaveText('Esa tecla es de Niveles.');
+      expect(await open()).toEqual({ levels: 0, shop: 0, options: 1 });
       await step('KeyN', { levels: 1, shop: 0, options: 0 });
-      await step('Escape', { levels: 0, shop: 0, options: 0 });
+      // N y luego Opciones: ni con el botón, que está tapado, ni con un clic encima de él, que solo cierra la de niveles
+      await options.evaluate((el: HTMLElement) => el.click());
+      await page.waitForTimeout(200);
+      expect(await open()).toEqual({ levels: 1, shop: 0, options: 0 });
+      const at = (await options.boundingBox())!;
+      await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      await page.waitForTimeout(200);
+      expect(await open()).toEqual({ levels: 0, shop: 0, options: 0 });
       expect(net.sent).toEqual([]);
     } finally {
       await ctx.close();
