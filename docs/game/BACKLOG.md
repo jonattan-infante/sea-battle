@@ -10876,3 +10876,50 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 - **La letra se contradice.** AC-192 (`:342`) pide su visto bueno a cada lámina. `CLAUDE.md:25` dice que el arte lo decide `game-ux` sin esperarlo. Su delegación escrita en `game-ux` es solo para la 1.4.x (ART-DIRECTION `:1179` y `:2615`).
 - **Recomendación:** delega la de «Sonido», que es una sección más de un panel que ya aprobó, y mira él la portada, que es lo primero que ve cualquier visitante.
 - **Hasta que conteste, vale AC-192:** el control de sonido y la portada esperan. La pantalla de niveles y el motor del sonido no.
+
+## La 1.5: AC-190 ACEPTADO (QA-169, PR #202) y el triaje del 2026-12-21
+*Lo decide producto el 2026-12-21, a pregunta del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-21-169.md` y sus evidencias, en el código del sonido (`sea-battle-1-4-2-ticker`; sus rutas de abajo son de ahí) y en `e2e/` de esta rama. Son datos del lead o de dev, sin comprobar por producto: los 12 checks del #202, los 43-80 ms del audio, lo del #203 y los 2 defectos de `islands.glb`. Los hallazgos siguen a O-358.*
+
+**AC-190 se acepta sobre `a877172`,** con las 8 letras y las 4 precisiones de `:10774-10784`. Ningún hallazgo amplía la 1.5.
+
+**Antes de fusionar el #202 falta 1 lectura, sin CI nueva.** `:4056` exige que QA atribuya el flaky con la traza («Sin la traza leída, el PR espera a que QA la lea»), y QA-169 §4 no la cita. Está en el artefacto `e2e-blob-9` del run 50815050533 (`ci/e2e9.log:676` y `:731`). QA mira lo de O-362 y lo añade a QA-169. Salga lo que salga, no cuenta contra el #202, que no toca la capa ni ese arnés.
+
+### 1. Los 5 hallazgos de QA-169
+
+| Id | Severidad | Cuándo | Por qué, y con qué se cierra |
+|---|---|---|---|
+| **QA169-1 → O-359** | P3 | Espera | En vertical se ve bien, también a 320×568 (`T6-tamanos.json:11`): basta girar el móvil. El arreglo parece pequeño, las 2 columnas de 844×390 también por debajo de 700 px (`levels.css:99` y `:108` del #202), que a 740×360 caben sin recortes (`T6-tamanos.json:13`). A 667 está sin medir, y ese corte es el de todo el HUD. **Se cierra** si en 667×375 la fila del nivel actual se ve entera al abrir, sin textos recortados |
+| **QA169-2 → O-360** | P3 | Espera | Cumple la letra, y otro toque la abre. **Se cierra** si el velo no la cierra en los 300 ms siguientes a abrirla: 2 toques separados 0, 80 y 200 ms la dejan abierta, y uno en el velo a los 400 ms la cierra. `N`, `Esc` y ✕ no cambian |
+| **QA169-3 → O-361** | P3 | Espera, y antes `game-ux` | Taparlos es el precio de abrirla en combate, y se cierra con 1 pulsación. Lo que falla es que `P` no diga por qué no abre. **Se cierra** si, con ella abierta y bajo fuego, `P` enseña su motivo sin cerrarla |
+| **QA169-4 → O-362** | P3 de proceso | Espera; la firma, en C2 de la 1.5 | §2 |
+| **QA169-5** | P3 | **Hecho en el GDD** (`:7`, `:322` y `:869`) | La guía nombra la pantalla y la tecla `N` en el PR de la versión |
+
+**O-359, O-360 y O-361 van juntos** en el primer PR que toque `levels.css` o `Levels.tsx`. Un PR propio ahora costaría otra CI y otro informe por 3 molestias con salida. O-359 va en «Límites conocidos» del CHANGELOG de la 1.5: «en un móvil apaisado de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical».
+
+### 2. O-362: O-348 no se reabre
+- **Su arreglo sigue bien:** AC-294 y AC-295 tienen sus tests deterministas, y este caso es otro.
+- **La causa, HIPÓTESIS:** es del arnés. ship-2 se oculta a los 44,24 s con 13,2 px libres, justificado; la lectura de los 44,7 s da 17 px, y a los 44,74 s la capa la saca a la derecha (`ci/e2e9.log:512-513` y `:531`). `hadPass` pide una pasada desde que se ocultó (`e2e/plate-swings.ts:262`), no desde que hubo sitio.
+- **Lo que mira QA en la traza:** si entre las 2 lecturas de (b1) hubo una pasada con un costado a ≥ 16 px. Si no la hubo, es el arnés. Si la hubo, es la capa, y vuelve a producto.
+- **Si es el arnés, vuelve la firma,** solo en C2 de la 1.5 y leída como en `:8753-8756`: ship-2 en 390×844, entre los 43 y los 49 s, solo por (b1), y con su cambio siguiente sacándola ≤ 200 ms después. Si tarda más, es un rojo de verdad.
+- **Se cierra** con (b1) contando desde la primera lectura con sitio, y un unitario con estos números. Va en el próximo PR que toque ese arnés.
+
+### 3. El sonido
+- **Confirmado: sin daño, no hay sonido de impacto.** El impacto dice «le has hecho daño», y ahí no lo hay. Vale también si el blanco queda protegido: el servidor descarta los 2 casos en el mismo sitio (`src/game/world.ts:1103-1105`). GDD §18, al día. **AC-298 (a) (`:10787`) suma:** «si el blanco se hunde o queda protegido antes de que llegue, solo suena el cañonazo». El código de dev no cambia.
+- **O-358: el test de AC-14 no cambia, y se suma otro que ya existe.** En la misma sesión de la AMD, QA corre 5 veces el de `e2e/sound.spec.ts:187`, que da un clic de verdad en una página sin gestos y escribe cuándo sale la marca y cómo está el audio.
+  - **Pasa** con 5 de 5: la marca en ≤ 50 ms y el audio en «none». Si cae alguna, vuelve a producto antes del botón.
+  - **Por qué no basta la CI:** ese test solo aserta el orden si la marca sale en < 50 ms (`:222`). En un runner lento no prueba nada. El orden sí lo fija Jest (`engine.test.ts:196`).
+  - **El movimiento (≤ 350 ms) no hace falta medirlo:** el bloqueo acaba hacia los 130 ms del clic (50 + 80, calculado).
+  - Desde la portada no hay coste en el clic: el audio ya está creado (`engine.ts:62-64`).
+
+### 4. O-357 y el #203
+- **(1), sí, como está:** una caída de la regla en frames sin cadencia válida es NO VERIFICADO y no tumba el job. Es lo que ya pasa con AD-32 (`:10682`), y no se pierde: sale en «Las aserciones que caen» y `:10707` la lleva a la AMD, donde una caída con la vara es un rojo de verdad. `gpuVerdict` no se toca.
+- **El dato del mutante va a (2),** que sigue esperando. Apoya su hipótesis (`:10694`): si el daño y la muerte pasan con la vuelta a 600 ms, es que ya venía empezada por la andanada. La letra de (1) se cumple, porque el test cae por la reaparición.
+
+### 5. `islands.glb`: 2 defectos que ya están en prod
+
+| Id | Severidad | Cuándo | Se cierra con |
+|---|---|---|---|
+| **O-363:** juntas finas en el terreno cada 6 m | P3 | **Fuera de la 1.5,** como propone el lead | Ninguna junta visible a 1,0× en 1440×900 y 390×844 |
+| **O-364:** un hueco en el cráter de I3 deja ver agua (12 × 2 px en la portada de móvil) | P3 | **Fuera de la 1.5** | 0 px de agua dentro del cráter en esa misma imagen |
+
+**Los 2 van en la próxima regeneración del modelo,** con la portada recapturada. AC-305 no los cuenta como fallo: pide el modelo del juego, y es ese. Si la lámina sigue abierta, `game-ux` puede esquivar el hueco con el encuadre, sin obligación.
