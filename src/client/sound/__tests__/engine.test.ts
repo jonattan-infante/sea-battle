@@ -180,6 +180,16 @@ describe('AC-301: el primer gesto', () => {
     delete (navigator as unknown as Record<string, unknown>).userActivation;
   });
 
+  test('sin gesto, ni ocultar y mostrar la pestaña ni los ajustes guardados crean el AudioContext', () => {
+    setHidden(true);
+    setHidden(false);
+    engine.setMix({ on: true, volume: 80 });
+    expect(contexts).toHaveLength(0);
+    gesture();
+    expect(contexts).toHaveLength(1);
+    expect(engine.stats().masterGain).toBeCloseTo(0.64, 6);
+  });
+
   test('los gestos siguientes no crean nada más', () => {
     for (let i = 0; i < 20; i++) gesture();
     expect(contexts).toHaveLength(1);
