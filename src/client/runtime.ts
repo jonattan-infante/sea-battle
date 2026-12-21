@@ -1435,7 +1435,7 @@ export class GameRuntime implements OverlayHost, ChipHost {
     const view = name === 'standard'
       ? { w: 1440, h: 900, ppm: computePpm0(1440, 900, MAX_CANNON_RANGE), sinT: this.sinT }
       : { w: this.viewW, h: this.viewH, ppm: this.targetPpm(), sinT: this.sinT };
-    // AC-210: las islas que pinta y usa la escena (islandsForScene): las de la bienvenida en las de prueba; las de la 1.0 en la portada
+    // AC-210: las islas que pinta y usa la escena (islandsForScene): las de la bienvenida en las de prueba; las de GAME_MAP en la portada
     const islands = islandsForScene(name, this.client.welcome);
     const spec = name === 'hero' ? heroScene(view) : name === 'showcase' ? showcaseScene({ powers: options.powers }) : name === 'damage' ? damageScene() : name === 'gallery' ? galleryScene({ families: options.families }) : standardScene(view, { i2: options.i2, islands, families: options.families, powers: options.powers });
     const source = new SyntheticSource(options.myShipId ? { ...spec, myShipId: options.myShipId } : spec, islands);
