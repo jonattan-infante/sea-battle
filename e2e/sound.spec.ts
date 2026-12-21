@@ -16,6 +16,10 @@ import { clickWater, closePwWelcome, commits, enterGame, entryOf, envNoise, inst
 import { intentNames, sailTo } from './net';
 import { startOwnServer } from './own-server';
 
+// Sin traza: la de Playwright evalúa en la página como si fuera un gesto del jugador, y con eso el navegador ya deja sonar
+// (navigator.userActivation.hasBeenActive es true sin haber tocado nada). Ver untouched()
+test.use({ trace: 'off' });
+
 const EMPTY = `http://localhost:${PORTS.empty}`;
 const SILENCE = 1e-4; // −80 dB
 const SETTLED = 0.5; // s: el limitador, ya en su sitio
@@ -51,14 +55,26 @@ const clock = (page: Page) => page.evaluate(() => performance.now());
 const peakIn = (h: Heard, from: number, to: number) => h.filter((x) => x.at >= from && x.at <= to).reduce((m, x) => Math.max(m, x.peak), 0);
 
 // Un cobro propio que llega por el socket, como si lo mandara el servidor: un suceso cuando el test lo necesita
-const payMe = (page: Page) =>
-  page.evaluate(() => {
-    const { client } = window.__SEA_BATTLE__!.runtime();
-    const ship = client.getShip(client.myShipId)!;
-    const frame = { t: client.serverTime(), e: [{ type: 'loot', playerId: client.player!.id, gold: 1, pos: { x: ship.x, z: ship.z }, source: 'wreck' }] };
-    client.socket.listeners('frame').forEach((l: (f: unknown) => void) => l(frame));
-    return performance.now();
-  });
+const PAY_ME = () => {
+  const { client } = window.__SEA_BATTLE__!.runtime();
+  const ship = client.getShip(client.myShipId)!;
+  const frame = { t: client.serverTime(), e: [{ type: 'loot', playerId: client.player!.id, gold: 1, pos: { x: ship.x, z: ship.z }, source: 'wreck' }] };
+  client.socket.listeners('frame').forEach((l: (f: unknown) => void) => l(frame));
+  return performance.now();
+};
+const payMe = (page: Page) => page.evaluate(PAY_ME);
+
+// Leer la página sin tocarla. page.evaluate y waitForFunction de Playwright cuentan como un gesto del jugador (userGesture: true
+// en playwright-core/lib/server/chromium/crExecutionContext.js:77): con ellos, el navegador ya dejaría sonar y la prueba del
+// primer gesto no probaría nada
+async function untouched(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  return async <T>(f: () => T): Promise<T> => {
+    const r = await cdp.send('Runtime.evaluate', { expression: `(${f.toString()})()`, returnByValue: true, userGesture: false });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+    return r.result.value as T;
+  };
+}
 
 function watchConsole(page: Page) {
   const all: string[] = [];
@@ -82,7 +98,7 @@ test.describe('Sonido (E22)', () => {
       const net = trackSocket(page);
       await enterGame(page, server.url);
       const before = await stats(page);
-      expect(before).toMatchObject({ context: 'none', prepared: 5, active: 0 });
+      expect(before).toMatchObject({ prepared: 5, active: 0 });
       expect(before.bytes).toBeLessThanOrEqual(1.5e6);
       const { firstFrameAt } = await entryOf(page);
       console.log(`AC-303 (c): los 5 listos a los ${before.preparation.at.toFixed(0)} ms de la carga (${before.preparation.ms.toFixed(1)} ms de trabajo); el primer frame, a los ${firstFrameAt.toFixed(0)}`);
@@ -168,19 +184,22 @@ test.describe('Sonido (E22)', () => {
   });
 
   test('AC-301: antes del primer gesto no suena nada ni hay avisos; ese gesto navega y el suceso siguiente suena', async ({ page }) => {
+    test.setTimeout(150_000);
     const out = watchConsole(page);
     await installEar(page);
     const net = trackSocket(page);
-    await enterGame(page, EMPTY);
-    await payMe(page);
+    await page.goto(`${EMPTY}/game`);
+    const read = await untouched(page);
+    await waitFor(() => read(() => window.__SEA_BATTLE__?.ready() === true), (ok) => ok, 120_000, 100);
+    await read(PAY_ME);
     await page.waitForTimeout(700);
-    const before = await stats(page);
-    expect(before.context).toBe('none');
-    expect(before.counts.coin).toEqual({ locked: 1 });
-    expect(await heard(page)).toEqual([]);
-    net.reset();
+    const before = await read(() => {
+      const s = window.__SEA_BATTLE__!.sound()!.stats();
+      return { active: navigator.userActivation.hasBeenActive, context: s.context, coin: s.counts.coin, heard: (window as unknown as { __heard: unknown[] }).__heard.length };
+    });
+    expect(before).toEqual({ active: false, context: 'none', coin: { locked: 1 }, heard: 0 });
     // En qué estado está el audio cuando se pinta la marca del destino de ese clic (AC-14)
-    await page.evaluate(() => {
+    const at = await read(() => {
       const rt = window.__SEA_BATTLE__!.runtime();
       const w = window as unknown as { __mark?: { ms: number; context: string } };
       const onUp = () => {
@@ -192,23 +211,42 @@ test.describe('Sonido (E22)', () => {
         requestAnimationFrame(poll);
       };
       window.addEventListener('pointerup', onUp, { capture: true, once: true });
+      return { now: performance.now(), screen: (window.__SEA_BATTLE__!.me() as { screen: { sx: number; sy: number } }).screen };
     });
-    const t0 = await clock(page);
-    await clickWater(page, 260, 120);
+    net.reset();
+    await page.mouse.click(at.screen.sx + 260, at.screen.sy + 120); // el primer gesto, de verdad
     await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
     await waitFor(async () => intentNames(net), (n) => n.includes('moveTo'), 3000, 50); // el clic hace lo suyo
     const mark = await page.evaluate(() => (window as unknown as { __mark?: { ms: number; context: string } }).__mark!);
     if (mark.ms < 50) expect(mark.context).toBe('none'); // crearlo bloquea el hilo: va después de la marca
     await page.waitForTimeout(700);
     const t1 = await clock(page);
-    expect(peakIn(await heard(page), t0, t1)).toBeLessThan(SILENCE); // lo de antes no suena después
+    expect(peakIn(await heard(page), at.now, t1)).toBeLessThan(SILENCE); // lo de antes no suena después
     await payMe(page);
     await waitFor(() => stats(page), (s) => s.counts.coin.played === 1, 3000, 20);
     await page.waitForTimeout(300);
     const loud = peakIn(await heard(page), t1, Infinity);
-    console.log(`AC-301: pico antes ${peakIn(await heard(page), 0, t1)}, tras el suceso siguiente ${loud.toFixed(3)}; mensajes de audio en la consola: ${out.audio().length}; marca del destino a los ${mark.ms.toFixed(0)} ms, con el audio en «${mark.context}»; crearlo después costó ${(await stats(page)).wakeMs.toFixed(1)} ms`);
+    console.log(
+      `AC-301: pico antes ${peakIn(await heard(page), 0, t1)}, tras el suceso siguiente ${loud.toFixed(3)}; mensajes de audio en la consola: ${out.audio().length}; ` +
+        `marca del destino a los ${mark.ms.toFixed(0)} ms, con el audio en «${mark.context}»; crearlo después costó ${(await stats(page)).wakeMs.toFixed(1)} ms`
+    );
     expect(loud).toBeGreaterThan(0.05);
     expect(out.audio()).toEqual([]);
+  });
+
+  test('AC-301, el control: crear el audio sin gesto sí deja un aviso en la consola, y este test lo vería', async ({ page }) => {
+    const out = watchConsole(page);
+    await page.goto(EMPTY);
+    const read = await untouched(page);
+    await read(() => {
+      const ctx = new AudioContext();
+      const tone = ctx.createOscillator();
+      tone.connect(ctx.destination);
+      tone.start();
+    });
+    await waitFor(async () => out.audio(), (l) => l.length > 0, 5000, 50);
+    console.log(`AC-301, el control: ${out.audio()[0].slice(0, 140)}`);
+    expect(await read(() => navigator.userActivation.hasBeenActive)).toBe(false);
   });
 
   test('AC-301: entrando desde la portada, el audio se crea tras el telón, y no suena hasta el primer gesto en el juego', async ({ page }) => {
