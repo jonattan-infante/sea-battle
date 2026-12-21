@@ -321,12 +321,12 @@ function focusFor(view: SceneView, isle: IslandDef, fx: number, fy: number): { x
   return { x: isle.x - ((fx - 0.5) * view.w) / view.ppm, z: isle.z - ((fy - 0.5) * view.h) / (view.ppm * view.sinT) };
 }
 
-// ART-DIRECTION §16.1 (D14; D152, con el mapa y los barcos de la 1.5): una Fragata española y el Capitán pirata
+// ART-DIRECTION §16.1 (D14; D152, con el mapa y los barcos de la 1.5): una Fragata española y un pirata
 // intercambiando andanadas con humo, con una isla en una esquina. La Fragata navega al oeste-suroeste con la banda de babor
-// (sur) hacia el Capitán, que navega al este-nordeste más abajo: con ±18–20° de rumbo se ven las velas de los dos.
+// (sur) hacia el pirata, que navega al este-nordeste más abajo: con ±18–20° de rumbo se ven las velas de los dos.
 // La acción queda a la derecha en escritorio (el logo y el lema van a la izquierda, x = 120…680) y en la mitad
 // inferior en móvil (texto en y = 30 % y botones fijos abajo). Las posiciones son las del instante de captura.
-// Coreografía para T = 7,3 s: andanada de la Fragata en T − 1,05 (su humo ya creció), la del Capitán en T − 0,85
+// Coreografía para T = 7,3 s: andanada de la Fragata en T − 1,05 (su humo ya creció), la del pirata en T − 0,85
 // (salpicaduras junto a la Fragata) y otra de la Fragata en T − 0,34 (sus 8 cañones ya han disparado: humo en toda la banda,
 // los últimos fogonazos y balas en vuelo). Con 45 ms entre cañones, las dos primeras terminan de impactar antes de T − 0,12 y
 // la tercera no llega hasta después de T: ningún casco sale con el destello de impacto (120 ms).
@@ -336,10 +336,12 @@ export function heroScene(view: SceneView): SceneSpec {
   const portrait = view.h > view.w;
   // El volcán, I3, arriba: al sur y al oeste solo hay mar, donde van el texto y la acción. En escritorio, en la esquina
   // derecha, con la lava asomando por el borde; en vertical, con el cráter en cuadro y la costa por encima del logo de la
-  // portada, y selva y roca, no espuma, detrás del logo del inicio de sesión, que lleva el mismo fondo (§16.3)
+  // portada, y selva y roca, no espuma, detrás del logo del inicio de sesión, que lleva el mismo fondo (§16.3). El pirata es
+  // uno que puede estar ahí en una partida (AC-305 b): el Capitán en escritorio, a 133 m del arco de su guarida (su correa,
+  // 150), y la Cañonera en móvil, a 169 m de su anillo (200), donde el Capitán no llega
   const layout = portrait
-    ? { at: [0.62, 0.115], frigate: [0.44, 0.57], pirate: [0.6, 0.72] }
-    : { at: [0.88, 0.125], frigate: [0.6, 0.455], pirate: [0.81, 0.615] };
+    ? { at: [0.62, 0.115], frigate: [0.44, 0.57], pirate: [0.6, 0.72], foe: 'gunboat' }
+    : { at: [0.88, 0.125], frigate: [0.6, 0.455], pirate: [0.81, 0.615], foe: 'captain' };
   const isle = island('I3', GAME_MAP.islands);
   const focus = focusFor(view, isle, layout.at[0], layout.at[1]);
   const speed = 3;
@@ -355,7 +357,7 @@ export function heroScene(view: SceneView): SceneSpec {
     captureAt: HERO_CAPTURE_S,
     ships: [
       ship('hero-frigate', 'player', 'frigate', 'Fragata', layout.frigate[0], layout.frigate[1], 290, 0.62, 'es'),
-      ship('hero-pirate', 'pirate', 'captain', 'Capitán pirata', layout.pirate[0], layout.pirate[1], 108, 0.22)
+      ship('hero-pirate', 'pirate', layout.foe, SHIP_CLASSES[layout.foe].label, layout.pirate[0], layout.pirate[1], 108, 0.22)
     ],
     duels: [
       { shooter: 'hero-frigate', target: 'hero-pirate', period: 2.6, offset: HERO_CAPTURE_S - 1.05 - 2 * 2.6, accuracy: 0.75 },

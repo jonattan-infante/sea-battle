@@ -8,7 +8,7 @@
 // falla, para no publicar las versiones sencillas. La espuma y las partículas llevan azar: 2 corridas no dan los mismos bytes.
 //
 // Por defecto usa el build de producción de .next-e2e (`npm run qa:hero` lo genera antes). Con QA_HERO_DEV=1
-// arranca el servidor de desarrollo (sin build). Siempre cierra Chrome y el servidor, también si falla.
+// arranca el servidor de desarrollo (sin build). QA_HERO_ONLY=<archivo .webp> regenera solo esa imagen. Siempre cierra Chrome y el servidor, también si falla.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -164,7 +164,10 @@ try {
   server = await startServer();
   browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome', headless: true, args: GPU_ARGS });
   const results = [];
-  for (const shot of SHOTS) results.push(await shoot(browser, shot));
+  const only = process.env.QA_HERO_ONLY;
+  const shots = SHOTS.filter((shot) => !only || shot.file === only);
+  if (!shots.length) throw new Error(`QA_HERO_ONLY=${only}: las imágenes son ${SHOTS.map((shot) => shot.file).join(' y ')}`);
+  for (const shot of shots) results.push(await shoot(browser, shot));
   for (const r of results) {
     console.log(`${r.file}: ${r.width}×${r.height} · ${(r.bytes / 1024).toFixed(1)} KB (máx. ${r.maxBytes / 1024} KB) · calidad ${r.quality} · t = ${r.at.toFixed(3)} s · ppm ${r.ppm.toFixed(3)} = ${(r.ppm / r.ppm0).toFixed(2)}·ppm₀ · ${r.calls} draw calls · ${r.triangles} triángulos`);
   }
