@@ -1,12 +1,15 @@
 // El reproductor (E22, AC-299 a AC-303; GDD §18): Web Audio detrás de play(). No conoce React ni la red, y no hace nada por frame:
 // solo trabaja cuando algo suena, cuando el jugador toca los ajustes y al ocultar o mostrar la pestaña.
-// El AudioContext se crea con el primer gesto del jugador: antes, el navegador no deja y lo dice en la consola
+// El AudioContext no se crea antes del primer gesto del jugador en la página: el navegador no deja, y lo dice en la consola.
+// Crearlo bloquea el hilo decenas de ms (80 medidos en el e2e): nunca dentro del gesto, que tiene que pintar lo suyo (AC-14)
 import { SOUND_KINDS, SoundKind } from './cues';
 import { buildMixer, CUT_S, cutVoice, MixCue, preparation, renderMix, SoundBank, soundBank, startVoice, VoiceNodes } from './graph';
 import { cueGain, isLate, LATE_S, Voice, VoicePool } from './mix';
 import { masterGain, SoundSettings } from './settings';
 
-const GESTURES = ['mousedown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+// Al soltar, no al pulsar: el juego navega y selecciona al soltar
+const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+const WAKE_DELAY_MS = 50; // del gesto a crear el audio: su primer frame ya se pintó
 const PITCH = 0.05; // cada repetición varía el tono ±5 %
 const FADE_TAU = 0.005; // s: el volumen llega a su valor en unos 25 ms, sin chasquido
 const SUSPEND_MS = 80; // después del fundido: el navegador suelta la salida de audio
@@ -26,6 +29,9 @@ export interface SoundRecord {
   ms: number; // lo que costó pedirlo
 }
 
+// ¿Hubo ya un gesto en esta página? undefined: el navegador no lo dice
+const userActivated = () => (navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
+
 interface LiveVoice extends Voice {
   at: number;
   nodes: VoiceNodes | null;
@@ -39,8 +45,10 @@ export class SoundEngine {
   private gestured = false;
   private disposed = false;
   private wokenAt = -Infinity; // ms en que se pidió arrancar el audio
-  private wakeMs = 0; // lo que costó crear el AudioContext, dentro del primer gesto
+  private wakeMs = 0; // lo que costó crear el AudioContext
   private suspendTimer: ReturnType<typeof setTimeout> | undefined;
+  private wakeTimer: ReturnType<typeof setTimeout> | undefined; // puesto: el audio está a punto de crearse
+  private readonly waiting: (() => void)[] = []; // lo que se pide mientras tanto
   private cuts = 0;
   private maxActive = 0;
   private readonly pool = new VoicePool<LiveVoice>((v) => this.cut(v));
@@ -51,11 +59,18 @@ export class SoundEngine {
     // En la fase de captura: el gesto sigue su camino y hace lo suyo en el juego
     for (const g of GESTURES) window.addEventListener(g, this.onGesture, { capture: true, passive: true });
     document.addEventListener('visibilitychange', this.refresh);
+    // Quien entra con un clic en la portada ya hizo su gesto en la página: el audio se crea aquí, tras el telón de la entrada.
+    // Sigue parado, y sin sonar, hasta su primer gesto en el juego
+    if (settings.on && userActivated() === true && this.open()) void this.ctx?.suspend().catch(() => {});
   }
 
   // d: metros al centro de la vista. late: s de retraso del suceso. frame: para el registro
   play(kind: SoundKind, own: boolean, d: number, late = 0, frame = -1): void {
     const start = performance.now();
+    if (this.wakeTimer !== undefined) {
+      this.waiting.push(() => this.play(kind, own, d, late + (performance.now() - start) / 1000, frame));
+      return;
+    }
     const gain = cueGain(own, d);
     const outcome = this.tryPlay(kind, own, gain, late, start);
     this.counts[kind][outcome] = (this.counts[kind][outcome] ?? 0) + 1;
@@ -97,40 +112,53 @@ export class SoundEngine {
   }
 
   private readonly onGesture = () => {
-    // Esc o el inicio de un toque no cuentan como gesto para el navegador: intentarlo dejaría un aviso en la consola
-    const active = (navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation;
-    if (active && !active.hasBeenActive) return;
+    // Esc, por ejemplo, no cuenta como gesto para el navegador: intentarlo dejaría un aviso en la consola
+    if (userActivated() === false) return;
     this.gestured = true;
-    // También después: en iOS, al volver a la página el audio espera un toque
-    if (this.ctx?.state !== 'running') this.refresh();
+    // También después del primero: en iOS, al volver a la página el audio espera un toque
+    if (this.ctx) {
+      if (this.ctx.state !== 'running') this.refresh();
+    } else if (this.wakeTimer === undefined && this.settings.on && this.bank && !this.broken) {
+      this.wakeTimer = setTimeout(() => {
+        this.wakeTimer = undefined;
+        this.refresh();
+        for (const ask of this.waiting.splice(0)) ask();
+      }, WAKE_DELAY_MS);
+    }
   };
+
+  // false: el navegador no deja
+  private open(): boolean {
+    if (this.ctx) return true;
+    if (!this.bank || this.broken) return false;
+    const start = performance.now();
+    try {
+      this.ctx = new AudioContext();
+      this.mixer = buildMixer(this.ctx, masterGain(this.settings));
+    } catch {
+      this.broken = true;
+      return false;
+    }
+    this.wakeMs = performance.now() - start;
+    this.ctx.onstatechange = () => {
+      // Lo que esperaba desde hace más de 0,5 s ya no suena
+      const now = performance.now();
+      if (this.ctx?.state === 'running') this.pool.evictIf((v) => now - v.at > LATE_S * 1000);
+    };
+    return true;
+  }
 
   // Pone el audio como tiene que estar: en marcha si hay sonido, la pestaña se ve y ya hubo un gesto; si no, callado y parado
   private readonly refresh = () => {
-    if (this.disposed || !this.bank || this.broken) return;
+    if (this.disposed) return;
     clearTimeout(this.suspendTimer);
     if (!this.settings.on || document.hidden || !this.gestured) return this.quiet();
-    const level = masterGain(this.settings);
-    if (!this.ctx) {
-      const start = performance.now();
-      try {
-        this.ctx = new AudioContext();
-        this.mixer = buildMixer(this.ctx, level);
-        this.wakeMs = performance.now() - start;
-      } catch {
-        this.broken = true;
-        return;
-      }
-      this.ctx.onstatechange = () => {
-        // Lo que esperaba desde hace más de 0,5 s ya no suena
-        const now = performance.now();
-        if (this.ctx?.state === 'running') this.pool.evictIf((v) => now - v.at > LATE_S * 1000);
-      };
-    }
-    this.mixer!.master.gain.setTargetAtTime(level, this.ctx.currentTime, FADE_TAU);
-    if (this.ctx.state === 'running') return;
+    if (!this.open()) return;
+    const { ctx, mixer } = this;
+    mixer!.master.gain.setTargetAtTime(masterGain(this.settings), ctx!.currentTime, FADE_TAU);
+    if (ctx!.state === 'running') return;
     this.wokenAt = performance.now();
-    this.ctx.resume().catch(() => {}); // sin permiso, lo intenta el gesto siguiente
+    ctx!.resume().catch(() => {}); // sin permiso, lo intenta el gesto siguiente
   };
 
   private quiet(): void {
@@ -167,6 +195,8 @@ export class SoundEngine {
   dispose(): void {
     this.disposed = true;
     clearTimeout(this.suspendTimer);
+    clearTimeout(this.wakeTimer);
+    this.wakeTimer = undefined;
     for (const g of GESTURES) window.removeEventListener(g, this.onGesture, { capture: true });
     document.removeEventListener('visibilitychange', this.refresh);
     if (this.ctx) {
