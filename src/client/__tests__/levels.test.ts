@@ -5,6 +5,7 @@ import { PlayerView } from '../../game/types';
 import { rankLabel, rankOf } from '../../game/xp';
 import { useHud } from '../hud-store';
 import { levelGroups, levelTitle, nextLevelText, nextRankText } from '../levels-logic';
+import { closeOnOtherWindows } from '../options-store';
 
 const cells = (xp: number) => levelGroups(xp).flatMap((g) => g.cells);
 
@@ -79,8 +80,13 @@ describe('Los 20 niveles en 5 grupos (AC-190 d, f)', () => {
 describe('Una sola ventana a la vez (AC-190 a)', () => {
   const player = { xp: 0 } as unknown as PlayerView;
   const windows = () => ({ levels: useHud.getState().levelsOpen, shop: useHud.getState().shopOpen });
-  beforeEach(() => useHud.setState({ levelsOpen: false, shopOpen: false, player }));
-  afterAll(() => useHud.setState({ levelsOpen: false, shopOpen: false, player: null }));
+  let stop: () => void;
+  beforeEach(() => {
+    useHud.setState({ levelsOpen: false, shopOpen: false, player, connection: 'connected' });
+    stop = closeOnOtherWindows(); // como GameApp al crear el runtime
+  });
+  afterEach(() => stop());
+  afterAll(() => useHud.setState({ levelsOpen: false, shopOpen: false, player: null, connection: 'connecting' }));
 
   test('abrirla cierra la tienda, con su aviso, y abrir la tienda la cierra', () => {
     useHud.getState().setShopOpen(true);
@@ -97,9 +103,27 @@ describe('Una sola ventana a la vez (AC-190 a)', () => {
     expect(windows()).toEqual({ levels: false, shop: false });
   });
 
-  test('con el barco hundido manda la tarjeta de muerte: no se abre', () => {
-    useHud.setState({ player: { ...player, death: { by: 'Pirata', goldLost: 0, respawnAt: 5 } } as unknown as PlayerView });
+  // Producto, «La 1.5», §2 (3): hundido o desconectado no se abre, y si estaba abierta se cierra
+  const dead = { ...player, death: { by: 'Pirata', goldLost: 0, respawnAt: 5 } } as unknown as PlayerView;
+  const overlays = [
+    ['hundido', () => useHud.setState({ player: dead })],
+    ...(['reconnecting', 'failed', 'kicked', 'unauthorized', 'load-failed'] as const).map((connection) => [`desconectado (${connection})`, () => useHud.setState({ connection })])
+  ] as [string, () => void][];
+  test.each(overlays)('%s: si estaba abierta, se cierra, y no se abre', (_, show) => {
     useHud.getState().setLevelsOpen(true);
-    expect(windows()).toEqual({ levels: false, shop: false });
+    const open = windows().levels;
+    show();
+    const closed = windows().levels;
+    useHud.getState().setLevelsOpen(true);
+    expect({ open, closed, again: windows().levels }).toEqual({ open: true, closed: false, again: false });
+  });
+
+  test('al reaparecer o reconectar, se abre otra vez, y no sola', () => {
+    useHud.getState().setLevelsOpen(true);
+    useHud.setState({ connection: 'reconnecting', player: dead });
+    useHud.setState({ connection: 'connected', player });
+    const back = windows().levels;
+    useHud.getState().setLevelsOpen(true);
+    expect({ back, open: windows().levels }).toEqual({ back: false, open: true });
   });
 });

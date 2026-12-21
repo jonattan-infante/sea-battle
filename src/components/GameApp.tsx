@@ -343,8 +343,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
         // AC-271: la munición especial se acabó con la última andanada y vuelve la rasa. El aviso sale en la misma llamada en
         // que llega el estado, con el HUD ya en la rasa (D139)
         const ranOut = ammoRanOut(before, player);
-        // Hundido manda la tarjeta de muerte: la pantalla de niveles se va en el mismo commit que la trae (AC-190 a)
-        useHud.setState(player.death ? { player, levelsOpen: false } : { player });
+        useHud.setState({ player });
         if (up) hud.pushToast('achievement', levelUpText(up), up.rank);
         if (ranOut) hud.pushToast('warn', ammoOutText(ranOut), undefined, { key: AMMO_OUT_TOAST_KEY, pw: ranOut });
         // AC-132: el aviso llega en el mismo commit que el estado del servidor. Lo decide el servidor (autoritativo): a un
@@ -394,7 +393,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
 
   // Opciones (E18): el modo de cámara pasa a la vista en el acto (AC-207: a «Centrada», vuelve al barco con su
   // viewAt(null)). Con otra tabla de teclas, una tecla de la vista pulsada ya no tendría su keyup: se sueltan todas. La
-  // tienda, la muerte o la desconexión cierran el panel (AC-205: nunca 2 ventanas a la vez)
+  // tienda, la muerte o la desconexión cierran el panel (AC-205: nunca 2 ventanas a la vez), y las 2 últimas, la pantalla de niveles (AC-190)
   useEffect(() => {
     if (!runtime) return;
     const stopWindows = closeOnOtherWindows();

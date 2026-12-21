@@ -110,6 +110,10 @@ function XpBar({ progress, xp }: { progress: XpProgress; xp: number }) {
   );
 }
 
+// Un clic no deja el foco en lo que abre la pantalla de niveles: tras cerrarla con Esc, el marco y el contorno, que son del foco
+// del teclado (§12.11), se quedarían puestos mientras se juega con las teclas
+const keepFocus = (e: React.MouseEvent) => e.preventDefault();
+
 function PlayerPanel({ client, actions }: { client: GameClient; actions: HudActions }) {
   const me = useHud((s) => s.me);
   const xp = useHud((s) => s.player?.xp ?? 0);
@@ -167,7 +171,7 @@ function PlayerPanel({ client, actions }: { client: GameClient; actions: HudActi
   const desktop = layout === 'desktop';
   // AC-190 (§12.11, «Cómo se abre»): el bloque del icono abre la pantalla de niveles; en escritorio, también «Nivel N»
   const level = desktop ? (
-    <button type="button" className="hud-player__level" onClick={actions.toggleLevels} title={LEVELS_HINT} aria-label={`${levelText(progress)}. ${LEVELS_HINT}`} data-testid="player-level">
+    <button type="button" className="hud-player__level" onMouseDown={keepFocus} onClick={actions.toggleLevels} title={LEVELS_HINT} aria-label={`${levelText(progress)}. ${LEVELS_HINT}`} data-testid="player-level">
       {levelText(progress)}
     </button>
   ) : (
@@ -176,7 +180,7 @@ function PlayerPanel({ client, actions }: { client: GameClient; actions: HudActi
   const xpBar = <XpBar progress={progress} xp={xp} />;
   return (
     <section className={`panel hud-player ${low ? 'is-low' : ''}`} data-testid="player-frame" data-hud-block="">
-      <button type="button" className="hud-player__open" onClick={actions.toggleLevels} title={LEVELS_HINT} aria-label={LEVELS_HINT} aria-description={rankLabel(progress.rank)} data-testid="open-levels">
+      <button type="button" className="hud-player__open" onMouseDown={keepFocus} onClick={actions.toggleLevels} title={LEVELS_HINT} aria-label={LEVELS_HINT} aria-description={rankLabel(progress.rank)} data-testid="open-levels">
         <span className="hud-class-icon">
           <Sailboat size={30} />
           <span className="hud-player__badge" data-testid="player-badge" data-rank={progress.rank} aria-label={rankLabel(progress.rank)} role="img">

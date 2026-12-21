@@ -2,7 +2,7 @@
 // estado del panel. Solo cambia por una acción del jugador, nunca por frame; el teclado lo lee con getState()
 import { create } from 'zustand';
 import type { ConnectionState } from './game-client';
-import { useHud } from './hud-store';
+import { overlayShown, useHud } from './hud-store';
 import { assignKey, Bindable, Bindings, FixedAction, Mods, rejectedLabel } from './key-bindings';
 import { CameraMode, DEFAULT_OPTIONS, loadOptions, saveOptions } from './options';
 
@@ -32,10 +32,9 @@ interface OptionsState {
 }
 
 // Nunca 2 ventanas a la vez (AC-205, precisado el 2026-11-01): la tienda, la pantalla de niveles (AC-190), la tarjeta de
-// muerte y el aviso de desconexión (el de Overlays.tsx, que no sale con 'connected', 'connecting' ni 'full') cierran el
-// panel, y con una de ellas en pantalla no se abre. Así Esc tiene un solo dueño
+// muerte y el aviso de desconexión cierran el panel, y con una de ellas en pantalla no se abre. Así Esc tiene un solo dueño
 export function otherWindowOpen(h: { shopOpen: boolean; levelsOpen: boolean; player: { death?: unknown } | null; connection: ConnectionState }): boolean {
-  return h.shopOpen || h.levelsOpen || !!h.player?.death || (h.connection !== 'connected' && h.connection !== 'connecting' && h.connection !== 'full');
+  return h.shopOpen || h.levelsOpen || overlayShown(h);
 }
 
 let storage: StorageLike | undefined;
@@ -102,9 +101,11 @@ export const useOptions = create<OptionsState>((set, get) => ({
   }
 }));
 
-// Cierra el panel (y cancela su espera sin cambiar nada) en cuanto se abre otra ventana. Devuelve cómo dejar de mirar
+// Cierra el panel (y cancela su espera sin cambiar nada) en cuanto se abre otra ventana, y la pantalla de niveles al hundirse
+// o desconectarse (AC-190 a). Devuelve cómo dejar de mirar
 export function closeOnOtherWindows(): () => void {
   return useHud.subscribe((h) => {
     if (useOptions.getState().open && otherWindowOpen(h)) useOptions.getState().setOpen(false);
+    if (h.levelsOpen && overlayShown(h)) h.setLevelsOpen(false);
   });
 }
