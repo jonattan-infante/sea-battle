@@ -4,7 +4,7 @@
 > Los números de este documento son la **fuente única de verdad** del juego. Deben vivir en un único módulo de constantes de la simulación, de modo que cambiar el balance no exija tocar la lógica.
 > **«(1.1)»** marca lo que entra en la versión 1.1.0 (BACKLOG, «Release 1.1.0»). Lo que no lo lleva ya está en la 1.0.2, salvo lo marcado «I2», que también entra en la 1.1.0 (Q12).
 > **Citas de código:** salvo que digan otra cosa, las `ruta:línea` de `src/` y `server/` son del código de la 1.0.2 (tag `v1.0.2`), y las de `sea-battle-i2/`, de la rama I2. El desarrollo de la 1.1 mueve esas líneas; donde importa, la cita dice también la línea en la 1.0.3.
-> **«(1.4)»** marca lo que entra en la versión 1.4: los poderes y la munición especial (§7b; BACKLOG E21 y «Release 1.4.0»). Sus citas de código son de `020e0d4`, la 1.3.0.
+> **«(1.4)»** marca lo que entra en la versión 1.4: los poderes y la munición especial (§7b; BACKLOG E21 y «Release 1.4.0»). Sus citas de código son de `020e0d4`, la 1.3.0. **«(1.5)»** marca lo que entra en la 1.5: el sonido (§18; BACKLOG E22). Sus citas de código son de `feat/release-1-5` antes de su primera feature, es decir, el código de la 1.4.2.
 
 ## 0. Resumen
 
@@ -81,7 +81,7 @@
 | Chat, gremios, grupos, ranking | P3 |
 | Varias salas o servidores y emparejamiento | P2 |
 | Colisión barco-barco, viento, clima, día/noche | P3 |
-| Sonido | P2 (efectos mínimos) |
+| Música, sonido ambiente y sonidos de la interfaz | Fuera (§18, «Lo que no suena»). **1.5:** entran 5 efectos, los del combate y el botín, con volumen y silencio (§18). Hasta la 1.4, el juego no suena |
 | Predicción del lado del cliente | Con navegación por clic al estilo RTS se tolera la latencia (§13) |
 
 ---
@@ -319,7 +319,7 @@ Lo que miden con la tabla de la lámina, antes de los 2 cm, según ux (turno P3,
 | Bala calibrada / Bala ligera (1.4) | `3` / `4` o su ranura | **Alterna:** si no está cargada, la carga; si ya lo está, vuelve a la bala rasa. Así cualquier munición está a 1 pulsación. Sin cargas de ese tipo no envía nada |
 | Zoom | Rueda del ratón | 3 niveles de **extensión visible**: 0,7× (más cerca), 1,0× (por defecto) y 1,5× (más lejos). Con el panel de opciones abierto, la rueda no hace zoom (1.1.1, BACKLOG AC-205) |
 | Puerto | `P` o botón **Puerto** | Solo dentro de la zona segura |
-| Niveles e insignias (1.1) | `N` o clic en la insignia o el nivel del panel del jugador | Abre y cierra la pantalla de niveles (§14), en cualquier momento, también en combate. Un clic fuera la cierra y no hace nada más. No pausa el juego ni genera tráfico de red (BACKLOG AC-190). *2026-11-15 (producto):* **no está en la 1.2.0.** En `801c185`, `N` está reservada y no hace nada (`src/client/key-bindings.ts:21-22` y `:30`), y no hay pantalla de niveles; tampoco el toque de móvil de su fila. La lámina D78 está aprobada, y AC-190 pasa a la 1.2.x (BACKLOG, «AC-190 a la 1.2.x») |
+| Niveles e insignias (1.1) | `N` o clic en la insignia o el nivel del panel del jugador | Abre y cierra la pantalla de niveles (§14), en cualquier momento, también en combate. Un clic fuera la cierra y no hace nada más. No pausa el juego ni genera tráfico de red (BACKLOG AC-190). *2026-11-15 (producto):* **no está en la 1.2.0.** En `801c185`, `N` está reservada y no hace nada (`src/client/key-bindings.ts:21-22` y `:30`), y no hay pantalla de niveles; tampoco el toque de móvil de su fila. La lámina D78 está aprobada, y AC-190 pasa a la 1.2.x (BACKLOG, «AC-190 a la 1.2.x»). *2026-12-21 (producto):* **entra en la 1.5.** Abrirla cierra también el panel de Opciones, y con ella abierta ese panel no se abre (BACKLOG, «La 1.5», §2) |
 | Mover la vista (I2; desde la 1.1.1, solo con la cámara «Libre») | Arrastrar en el agua (> 12 px), clic o arrastre en el minimapa, o las 4 teclas de la vista (por defecto, las flechas; se cambian en Opciones) | Con «Libre», entra en vista libre. Un clic sin arrastre sigue navegando. Con «Centrada», la de partida, la vista no se separa del barco: arrastrar es un clic al soltar (navega hasta donde se suelta), el minimapa solo se mira y las teclas de la vista no mueven nada (BACKLOG AC-206) |
 | Centrar en mi barco (I2; solo con «Libre») | `C` (por defecto; se cambia en Opciones) o botón **Centrar** | Vuelve al seguimiento, y la cámara sigue en «Libre». Con «Centrada» no hace falta: no salen ni el botón ni el chip del barco propio (BACKLOG AC-206) |
 
@@ -1369,4 +1369,68 @@ El layout, la paleta y la forma los define `game-ux`. Aquí solo se fija qué de
 | Q43 | **Para Jonattan (1.4).** ¿Cuánto duran los poderes, cada cuánto se pueden usar y se pueden juntar? | **Respondida (Jonattan, 2026-11-28, dato del lead): «2. Respuesta si a lo que se recomienda».** *Lectura del lead, que producto sigue:* la recomendación, **15 s, una activación de cada poder cada 45 s, y los 2 poderes a la vez sí** (el mismo, no: no se alarga). ~~Abierta. Recomendación~~. Los 15 s son los tuyos. Con 45 s entre activaciones, cada poder dura un tercio del tiempo como mucho, así que es una decisión de *cuándo* y no una mejora permanente. Juntar Viento y Pólvora es el momento «todo o nada» de un combate, y cuesta 2 cargas. **Descartadas:** (a) **30 s entre activaciones** (como Seafight, S36): la mitad del tiempo con el poder, más presencia y más gasto; (b) **sin enfriamiento**: con 5 cargas, 75 s seguidos de Viento, que es pagar por unas Velas mejores; (c) **un solo poder a la vez**: más fácil de leer en el barco, pero obliga a esperar a que acabe uno para usar el otro |
 | Q44 | **Para Jonattan (1.4).** ¿Los pertrechos valen en PvP? | **Respondida (Jonattan, 2026-11-28, dato del lead): «2. Respuesta si a lo que se recomienda».** *Lectura del lead, que producto sigue:* la recomendación, **sí, igual que contra los NPC (opción A de §7b, «Uso en PvP»).** ~~Abierta. Recomendación~~. Una regla para todo, y cada pertrecho tiene un contrario, así que el duelo pasa a ser también de cuándo gastar. **Lo que cuesta, en llano:** entre 2 barcos iguales, quien gasta Pólvora y Bala calibrada gana casi siempre (§7b, duelo 7), y quien ha jugado más tiene más oro. Lo acotan los topes y el precio, y el oro se gana jugando, no con dinero (Q5). **Descartadas:** (B) **los de ataque solo contra NPC** (el Viento sí vale siempre): el PvP se decide como en la 1.3, pero la misma andanada sigue 2 reglas según a quién se dispare; (C) **nada en PvP**: el PvP de la 1.3 intacto, pero quita la huida con el Viento justo cuando más sirve |
 | Q45 | **Para Jonattan (1.4).** Pediste que el poder de velocidad «ponga el barco de otro color». ¿Es literal (el casco entero de otro color) o vale que se vea claramente distinto? | **Respondida (Jonattan, 2026-11-28, dato del lead): «2. Respuesta si a lo que se recomienda».** *Lectura del lead, que producto sigue:* la recomendación, **que se vea claramente distinto sin teñir el casco entero, y que `game-ux` busque la forma más parecida a «otro color» que no rompa nada,** con su lámina para el visto bueno de Jonattan (AC-192). ~~Abierta. Recomendación~~. **Descartado:** el casco entero teñido. **Por qué no el casco entero:** el color del casco ya dice la familia (la española es roja; la británica, azul marino; §6) y la relación (propio, otro jugador, pirata, mercante; AC-72). Teñirlo podría hacer que una española con Viento se lea como británica, o que un barco parezca de otra relación. Lo que sí se pide es que se vea a 1,0× en escritorio y en móvil, también en grises, y que los demás jugadores lo vean (§7b, «Qué debe comunicar», punto 1) |
+
+## 18. Sonido (1.5)
+
+**Suenan 5 cosas, las del combate y el botín. Lo tuyo suena siempre a su volumen, y lo de los demás, según lo lejos que esté.** Se ajusta en Opciones, sale encendido y no usa la red. Los criterios están en BACKLOG E22 (AC-298 a AC-304). Las cifras son valores de partida de producto (HIPÓTESIS hasta que alguien lo escuche).
+
+**Contraste con Seafight.** Sus ajustes tienen una pestaña de sonido con casillas y deslizadores: «You can turn your sound on or off by clicking the check boxes.» / «If you wish to have sound, you can lower the volume by using the slider controls.» ([foro oficial, «Options Overview», Seren, Team Leader, 2013-12-01](https://board-en.seafight.com/threads/options-overview.1858)). De ahí salen el silencio y el volumen. **Qué efectos suenan en Seafight, y si tiene música, no lo hemos podido verificar:** ninguna fuente encontrada lo describe. La lista de abajo es una decisión nuestra, no una copia.
+
+### Qué suena
+
+| Sonido | Cuándo | Quién lo oye | Dura | A qué suena | Centro del espectro |
+|---|---|---|---|---|---|
+| **Cañonazo** | 1 por andanada, no por cañón, con su primer fogonazo | Todos, por distancia al que dispara | 0,8–1,2 s | Golpe grave y seco, con cola | 250–900 Hz, y ≥ 20 % de la energía por encima de 400 Hz |
+| **Impacto** | 1 por andanada con algún acierto, en el frame de su número de daño | Todos, por distancia al blanco | 0,3–0,6 s | Madera que se parte | 1 000–2 500 Hz |
+| **Salpicadura** | 1 por andanada sin ningún acierto, al llegar la primera bala | Igual | 0,4–0,8 s | Agua | ≥ 3 000 Hz |
+| **Hundimiento** | 1 por barco, cuando empieza a hundirse | Todos, por distancia | 2,0–3,0 s | Crujido y burbujeo | 200–900 Hz |
+| **Botín** | Al cobrar oro, de un hundimiento o de unos restos | Solo quien lo cobra | 0,2–0,5 s | Moneda: 2 notas, la 2.ª más aguda | 1 000–2 500 Hz |
+
+- **Cada andanada da 2 sonidos:** el cañonazo y su resultado. Así se oye si has acertado sin mirar el número.
+- **El 20 % por encima de 400 Hz** es por el móvil: un altavoz pequeño apenas da graves (HIPÓTESIS), y un cañonazo solo grave no se oiría.
+- **Cada repetición varía el tono ±5 %,** al azar y solo en el cliente, para que una andanada cada 3 s no canse.
+
+### Mezcla
+
+| Regla | Valor |
+|---|---|
+| Sonido propio | El de una andanada que disparas o recibes, tu hundimiento y tu botín. Ganancia 1, a cualquier distancia |
+| Sonido ajeno | Ganancia 0,6 × f(d). f es 1 hasta 60 m, baja en línea recta y llega a 0 a 200 m. Desde 200 m no se crea |
+| d | Del suceso al centro de la vista, no al barco: con la cámara «Libre» se oye lo que se mira. El zoom no la cambia |
+| Tope | **12 sonidos a la vez.** Con los 12 ocupados, uno propio quita el sitio al ajeno más flojo; uno ajeno entra solo si suena más que el más flojo de los ajenos. Si los 12 son propios, cae el más antiguo, y nunca tu hundimiento |
+| Suma | Un limitador al final: con los 12 al 100 %, la mezcla no se recorta |
+| Volumen | De 10 a 100, de 10 en 10. Ganancia general = (volumen / 100)². **De partida, 60 y con sonido** |
+
+- **Por qué 200 m:** el servidor ya manda las andanadas a ≤ 360 m (`server/game-server.ts:120` y `:414`), pero en pantalla se ve bastante menos (§5, «Encuadre»). Un cañonazo de un barco que no puedes ver confunde.
+- **Por qué 12:** con los 20 jugadores disparando cada 3 s y los NPC a su ritmo (8 piratas, 4 cañoneras y el Capitán) salen unas 9,5 andanadas por segundo, 19 sonidos. Todos a ≤ 200 m, serían unos 14 a la vez (HIPÓTESIS calculada con `src/game/constants.ts:252-302`). El tope recorta solo ese caso.
+- **Por qué sale encendido:** es la regla de publicación de §3, y el silencio está a 2 pulsaciones.
+
+### Reglas
+- **El control va en el panel de Opciones** (§5), en los 3 tamaños: un conmutador de sonido y el volumen. No hay botón nuevo en el HUD ni tecla: una tecla fija más invalidaría las teclas de quien ya la usa, como pasó con `1` a `4` (§5).
+- **Se guarda en el navegador, como la cámara y las teclas, pero en su propia clave.** El registro de Opciones se descarta entero si trae un campo de más (`src/client/options.ts:30`): meter ahí el sonido borraría la cámara y las teclas al volver a la 1.4.2.
+- **Suena desde el primer gesto** (clic, toque o tecla). Antes, el navegador no deja ([Chrome, «Web Audio, Autoplay Policy and Games»](https://developer.chrome.com/blog/web-audio-autoplay)). No se pide nada al jugador, y lo que pasó antes no suena después.
+- **Con la pestaña oculta, silencio.** El cliente reparte los sucesos una vez por frame (`src/client/game-client.ts:456-468`), y sin frames se acumulan. Al volver, los de hace más de 0,5 s no suenan. **Lo que se pierde:** no oyes que te atacan mientras miras otra pestaña.
+- **En el móvil, los mismos sonidos y números.** En iOS, al salir de la página el audio queda «interrupted» y hay que reanudarlo ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/state)): vuelve, como tarde, con el toque siguiente.
+- **Todo pasa en el cliente,** con los sucesos que ya llegan: ni mensajes, ni campos, ni cambios en el servidor.
+
+### De dónde salen
+**Se sintetizan en el juego (recomendado y decidido).** 0 archivos, 0 bytes de descarga y ninguna licencia de terceros en un repo público.
+
+| | **Sintetizados (elegida)** | Grabaciones CC0 |
+|---|---|---|
+| Licencia | Son código del repo | CC0 permite copiar, modificar y distribuir sin pedir permiso ([Creative Commons](https://creativecommons.org/publicdomain/zero/1.0/)), pero hay que comprobar y anotar el origen de cada archivo |
+| Descarga | 0 B | Un archivo por sonido |
+| Cambiarlos | Un número en el código | Buscar otra grabación |
+| En contra | Pueden sonar menos reales, sobre todo el hundimiento (HIPÓTESIS) | — |
+
+**La salida:** si uno no convence al oírlo, se cambia solo ese por una grabación CC0 1.0 de ≤ 40 KB, con su fila aquí: URL, autor, fecha y sha256. Ninguna otra licencia vale, tampoco CC BY.
+
+### Lo que no suena
+| Fuera | Por qué |
+|---|---|
+| **Música** | Pide un bucle largo que no canse en partidas de 45–70 min, y con él un archivo, otra licencia y otro control de volumen. No dice nada del combate |
+| Mar de fondo y viento | Suena también en reposo: mantiene el audio despierto y gasta batería sin que pase nada |
+| Interfaz (botones, tienda, avisos) y subida de nivel | Ya se ven, y no son del bucle de combate |
+| Pertrechos, reparación y recarga lista | Se decide con el sonido ya en prod |
+| Izquierda y derecha (estéreo) | En el móvil no se nota, y el chip del borde ya dice de dónde viene el ataque (§14) |
 

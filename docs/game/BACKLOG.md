@@ -10741,3 +10741,138 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 | **O-349** | 0 tramos de > 120 ms en la CI de H1 y de H2 (en H2, el más largo, 100 ms) | P3 | **1.5.** Se cierra con `:8802` cuando salga uno |
 | **O-357** | AC-119 con daño, muerte y reaparición: la regla en frames, su disparador y el frame largo al hundirse (§4) | P3 | **1.5,** antes del PR de la versión |
 | O-345, O-346, O-352, O-354 y O-356 (con AC-297) | Sin cambios | P3; O-352, P2 de proceso | 1.5 |
+
+## La 1.5: pantalla de niveles, portada y sonido. El alcance, la épica E22 y los criterios que faltaban
+*Lo decide producto el 2026-12-21, a encargo del lead, sin correr nada: solo lectura de esta rama (`docs/1-5-scope`, con el código de la 1.4.2) y búsqueda web. Los números del sonido están en GDD §18. Los AC siguen a AC-297 y los hallazgos a O-357: `grep` de AC-298 en adelante y de O-358 en adelante en todos los worktrees `sea-battle*` da 0. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión de Jonattan (2026-12-21, dato del lead).** A «¿Quieres que lleve yo la 1.5 con ese alcance: pantalla de niveles, portada y sonido?» contestó «Trabaja en la nueva versión entonces».
+
+**En corto:**
+- **Entran las 3 piezas de Jonattan, 1 arreglo de pruebas y 1 medida.** Nada más (§1).
+- **De la deuda de la 1.4.2, nada frena el PR de la versión.** Con el PR abierto y antes del botón hace falta 1 medida: AC-14 en la GPU AMD (O-358). Lo demás espera, con su motivo (§5).
+- **El sonido son 5 efectos sintetizados en el juego,** sin archivos, sin licencias de terceros y sin red. Sin música (§3).
+- **La pantalla de niveles sí nombra la Goleta y el Navío,** y le faltaba una regla con el panel de Opciones (§2).
+
+### 1. El alcance
+
+| Orden | Pieza | Prioridad | Quién | Espera a | Criterio |
+|---|---|---|---|---|---|
+| 1 | Pantalla de niveles | P1 | dev-niveles; QA | Nada: D78 está aprobada (`:2203`) | AC-190 y §2 |
+| 1 | Lámina del control de sonido | P1 | game-ux | Nada | §3, «Lo que necesita game-ux» |
+| 1 | Láminas de la portada | P2 | ux-portada | Nada | AC-305 |
+| 2 | Sonido: el motor y su control, en 1 PR | P1 | dev; QA | El motor, a nada; el control, a su lámina | AC-298 a AC-304 |
+| 3 | Portada: la escena y las 2 imágenes | P2 | dev (la escena) y ux (las imágenes); QA | Su lámina | AC-305 |
+| 3 | O-357 (1): AC-119 con su regla en frames | P3, sin frenar | dev, solo en `e2e/`; QA | Nada | §5 |
+| 4 | PR de la versión, con O-358 | — | lead; QA | Las 3 piezas de Jonattan y la 1.4.2 en `main` | La lista C de siempre |
+
+- **El sonido no se fusiona sin su control.** Sale encendido, y un juego que suena sin poder callarlo es peor que uno mudo.
+- **Ninguna de las 3 piezas se cae sin Jonattan,** porque el alcance es suyo. Si una se atasca con las otras listas, el lead se lo pregunta.
+- **Ninguna puerta nueva.** Los AC de abajo se prueban en el PR de su pieza, con Jest y e2e. Ninguno pide ventana en la AMD, evaluadores ni una corrida larga.
+
+**Fuera de la 1.5:** la música y lo demás de GDD §18, «Lo que no suena»; O-345, O-346, O-352, O-354 y O-356 con AC-297 (§5); el tirón al entrar, jugar sin tarjeta gráfica y el resto de `:2179-2193`; y cualquier cambio de la economía, del combate, del servidor o de la fila guardada.
+
+### 2. AC-190: lo que se confirma y lo que faltaba
+**La letra de AC-190 (`:1396-1404`) vale entera, con estas precisiones para dev-niveles:**
+1. **Las filas 5 y 9 dicen «Goleta» y «Navío de línea».** Los 2 barcos están en el juego y la tienda los pide por nivel: `SHIP_MIN_LEVEL` es `{ schooner: 5, line: 9 }` (`src/game/constants.ts:287`). Es lo que pide (d) y dibuja D78 (ART-DIRECTION `:1473`). **La viñeta de `:2208` («las filas 5 y 9 no dicen nada») deja de valer:** era de la 1.2. El nivel sale de esa constante y el nombre, de `SHIP_CLASSES`, como las demás cifras en (f).
+2. **Con el panel de Opciones, una sola ventana a la vez.** AC-190 es anterior a ese panel y no lo nombra; la regla ya existe para la tienda (AC-205, `:1914`). Abrir la pantalla de niveles cierra Opciones. Con ella abierta, Opciones no se abre. Mientras Opciones espera una tecla, `N` no abre nada: se rechaza como tecla fija (`src/client/key-bindings.ts:31` y `:69`).
+3. **Hundido o desconectado, no se abre,** y si estaba abierta se cierra, como la tienda (`src/components/GameApp.tsx:222` y `:387`).
+4. **Las constantes de (f) están ahora en** `src/game/constants.ts:460` (`LEVEL_XP`) y `:463` (`RANKS`).
+
+*Verificación de 2 y 3:* el mismo e2e de AC-190, con `N` y Opciones en los 2 órdenes, y unitario para la muerte y la desconexión.
+
+### 3. E22 — Sonido (GDD §18) · P1 de la 1.5
+**Lo que había:** una línea, «efectos mínimos, con volumen y silencio» (`:1876`), y nada de audio en `src/`. **Orden:** primero la lógica (qué suena, a qué ganancia y a quién le toca sitio), que se prueba en Jest sin audio; después, el control.
+
+- **AC-298 — Qué suena.** Dado un jugador con sonido, cuando ocurre uno de los 5 sucesos de la tabla de GDD §18, entonces empieza su sonido ≤ 50 ms después de dibujarse su efecto, y solo ese:
+  - (a) una andanada da 1 cañonazo, tenga los cañones que tenga, y después 1 impacto si acierta alguna bala o 1 salpicadura si no acierta ninguna;
+  - (b) un hundimiento da 1 sonido por barco, y el botín, 1 por cobro propio. El botín de otro no suena;
+  - (c) nada más suena: ni navegar, ni la tienda, ni los avisos, ni subir de nivel.
+
+  Verificación: Jest, con una lista de sucesos de entrada y los sonidos pedidos de salida; e2e de un combate contra un pirata hasta cobrar, con el registro de sonidos del puente de pruebas (`window.__SEA_BATTLE__`) frente a los sucesos recibidos: mismo número y mismo tipo.
+- **AC-299 — Distancia y tope.** Dado un combate, cuando se pide un sonido, entonces:
+  - (a) su ganancia es la de GDD §18, «Mezcla»: propio, 1 a cualquier distancia; ajeno, 0,6 a 0 y a 60 m, 0,3 a 130 m, y a 200 m o más no se crea (±0,01);
+  - (b) nunca hay más de 12 a la vez. Con 20 jugadores y 13 NPC disparando a ≤ 200 m durante 30 s, ningún ajeno le quita el sitio a uno propio, y los ajenos que caen son los más flojos. Uno propio solo cae si los 12 lo son, y es el más antiguo;
+  - (c) con 12 a la vez y el volumen a 100, ninguna muestra de la mezcla llega a ±1.
+
+  Verificación: Jest para (a) y (b), con 30 s de sucesos de la simulación y semilla fija; e2e con `OfflineAudioContext` para (c).
+- **AC-300 — Volumen y silencio.** Dado el panel de Opciones abierto en 1440×900, 390×844 y 844×390, entonces tiene un conmutador de sonido y el volumen, de 10 a 100 de 10 en 10. Sin nada guardado, están en «con sonido» y 60. Y además:
+  - (a) al silenciar, en ≤ 100 ms no suena nada, tampoco lo que ya sonaba. Al volver, el volumen es el de antes;
+  - (b) al soltar el volumen en un valor nuevo suena 1 cañonazo a ese volumen, para ajustarlo de oído. Silenciado, no;
+  - (c) tras recargar, y en una pestaña nueva, siguen los elegidos. Se guardan en `sea-battle-sound`, con su versión, y `sea-battle-options` no cambia ni un byte. Un valor roto da los de partida, sin error en la consola. Sin almacenamiento, valen hasta recargar;
+  - (d) «Restablecer», el de las teclas, no los cambia, y todo ello envía 0 mensajes;
+  - (e) con el foco en el volumen, las flechas solo cambian el volumen: no mueven la vista ni envían `viewAt`;
+  - (f) el panel sigue cumpliendo AC-205: dentro de la pantalla, sin scroll de la página y sin tapar la caja del 10 % central. En táctil, cada control mide ≥ 48×48 px.
+
+  Verificación: e2e en los 3 tamaños, unitario de la lectura del valor guardado, y captura frente a la lámina.
+- **AC-301 — El primer gesto.** Dado un jugador recién entrado que no ha tocado nada, entonces no suena nada, no sale ningún aviso y la consola da 0 mensajes sobre audio. Cuando hace el primer clic, toque o pulsación, entonces ese gesto hace lo suyo (navega, selecciona…) y el suceso siguiente ya suena; los anteriores no suenan después. Si el navegador no tiene Web Audio o no deja usarlo, el juego sigue igual, en silencio y con 0 errores. Verificación: e2e con la política de reproducción de serie del navegador, y otro con `AudioContext` borrado antes de cargar.
+- **AC-302 — Pestaña oculta.** Dado un combate con sonido, cuando la pestaña se oculta, entonces en ≤ 250 ms no suena nada. Cuando vuelve tras 20 s, entonces los sucesos de hace más de 0,5 s no suenan, y los nuevos sí, sin otro gesto. En iOS, como tarde tras el toque siguiente. Verificación: Jest con sucesos atrasados, y e2e con la visibilidad simulada. **Lo de iOS queda NO VERIFICADO** si nadie lo prueba en un iPhone: no hay runner, y no frena.
+- **AC-303 — Sin coste.** Dado el juego con sonido, entonces:
+  - (a) **red:** 0 mensajes nuevos y 0 descargas de audio. `git diff --name-only` del PR no toca `server/` ni `src/game/`;
+  - (b) **React:** un sonido no provoca ningún commit; AC-83 y AC-85 siguen en verde con sonido;
+  - (c) **trabajo:** los 5 sonidos se preparan 1 vez, antes del primer frame del mundo, y ocupan ≤ 1,5 MB (son 1,2 con las duraciones máximas, a 48 kHz y en mono). Disparar no sintetiza nada: tras 60 s de combate siguen siendo 5;
+  - (d) **limpieza:** 4 s después del último suceso hay 0 sonidos activos.
+
+  Verificación: `test:perf` y e2e, con los contadores del puente de pruebas. QA da como dato, sin cota, el tiempo que gasta lanzar sonidos en el frame que más gasta.
+- **AC-304 — De dónde salen y cómo se distinguen.** Dado el repo, entonces no tiene ningún archivo de audio, salvo una grabación CC0 1.0 con su fila en GDD §18. Dados los 5 sonidos, entonces cada uno cumple la duración y el centro del espectro de la tabla de GDD §18, con el pico ≤ 0,9. Verificación: `git ls-files` sin `mp3`, `ogg`, `wav`, `m4a` ni `webm`; Jest sobre las muestras.
+  - **Que un cañonazo suene a cañonazo no lo puede decir un agente,** porque ninguno oye. Dev deja `qa-artifacts/release-1-5/sonidos.wav`, con los 5 sonidos seguidos y 10 s de combate de 20 jugadores. QA lo da NO VERIFICABLE y comprueba que existe.
+  - **No es una puerta:** Jonattan puede oírlo ahí o en staging antes de su botón. Si pide un cambio antes de H1, entra; si es después, va a una 1.5.x.
+
+**Para dev:** el código del sonido no va en `src/client/vfx/` ni toca `overlays.ts`, `edge-chip-layer.ts` ni `ship-geometry.ts`. Son las rutas que obligan a medir AC-297 (`:10411`), y el sonido no las necesita: los sucesos se reparten en `src/client/runtime.ts:238`. El A/B frente a la 1.3.1 no mide el sonido, porque sus escenas no tienen gesto; lo cubre AC-303.
+
+#### Lo que necesita `game-ux`: 1 lámina
+**La sección «Sonido» del panel de Opciones, en los 3 tamaños,** con 3 estados: con sonido, silenciado (con el volumen elegido a la vista, pero apagado) y con el foco en el volumen. Debe comunicar de un vistazo si hay sonido y cuánto. La forma del volumen (deslizador, o botones − y +) es suya.
+- **El sitio es el problema** (ART-DIRECTION §20.2):
+  - en 390×844, la hoja solo puede crecer 94,8 px hasta la caja central, y 60,8 con `safe-area` de 34;
+  - en 844×390, el panel ya mide 290 de 390 y le quedan 43,8 px a la derecha. O se reordena, o se desplaza por dentro;
+  - en escritorio sobra: acaba en y 664, o en 686 con un aviso.
+- **El HUD no cambia:** ni botón de silencio ni icono nuevo fuera del panel.
+- Los sonidos no llevan lámina. Lo que tiene que comunicar cada uno está en GDD §18.
+
+### 4. AC-305, la portada con el juego de ahora · P2 de la 1.5
+- **AC-305** — Dado un visitante sin sesión, cuando abre `/` en 1440×900, 390×844 y 844×390, entonces:
+  - (a) **el fondo es el juego de ahora:** las islas del encuadre son las del mapa del juego, con su modelo de `islands.glb` y no con la versión sencilla, y los barcos, modelos que hoy se ven en partida;
+  - (b) **la escena podría pasar en una partida:** ningún barco pisa el círculo de una isla ni el de otro barco, los que combaten están a > 110 m del centro del puerto (la zona segura) y no se ve el borde del mapa;
+  - (c) **se lee:** con el velo puesto, el lema da ≥ 4,5:1 y el logo ≥ 3:1 en el 95 % de los píxeles de fondo de su caja;
+  - (d) **pesa lo de siempre:** 1920×1080 en ≤ 220 KB y 828×1792 en ≤ 120 KB, sin WebGL ni imágenes externas (ART-DIRECTION §16.1);
+  - (e) **lo demás no se mueve:** textos, botones y tarjetas, en su sitio ±1 px (D149 y D150). `/sign-in` y `/sign-up` comparten ese fondo (`src/components/LandingBackdrop.tsx:5-7`) y su tarjeta se sigue leyendo;
+  - (f) la captura coincide con su lámina.
+
+  Verificación: Jest para (a) y (b), sobre la escena `hero`; `npm run qa:hero`, que falla si captura sin el modelo de las islas o si se pasa de peso; e2e y captura para (c), (e) y (f).
+- **No basta con las imágenes: hace falta dev.** La escena de la portada tiene fijado el mapa de la 1.0 (`src/client/synthetic-scene.ts:95-97` y `:340`), y un test lo aserta (`src/client/__tests__/standard-scene.test.ts:95-106`). Era a propósito, por `:1936`; ese test cambia ahora a propósito, con este AC (regla de AC-187 a). ux fija el encuadre, los barcos y las posiciones; dev los pone en la escena y captura.
+- **`scripts/qa-hero.mjs:123` pide Chrome y `--use-angle=metal`,** que es de macOS. En el Linux de Jonattan no arranca tal cual (HIPÓTESIS, sin probar). Lo resuelve dev en ese PR.
+
+### 5. La deuda de la 1.4.2: qué entra y qué espera
+
+| Id | En la 1.5 | Por qué |
+|---|---|---|
+| **QA168-1 → O-358 (P3)** | **Sí: es lo único de esta tabla que hace falta antes del botón.** Se mide sobre H1, con el sonido dentro | AC-14 lleva 3 versiones sin comprobar, y AC-301 pone trabajo nuevo justo en el primer clic. Cuesta unos 30 s por corrida (QA-168 `:228`) |
+| **O-357 (1)** | Entra si llega antes de H1; no frena | Es pequeño y solo de `e2e/`. Si no llega, sigue la regla de `:10707`: AC-119 se mide en la AMD |
+| O-357 (2) y (3) | Espera | Ninguno es un fallo que se vea en la AMD (`:10692`). El lead conserva las trazas |
+| O-349 | Sin trabajo | Se cierra solo con cualquier CI que dé un tramo de > 120 ms (`:8802`). Mientras, `:8796` |
+| O-352 (P2 de proceso) | Espera | Ninguna pieza de la 1.5 toca las etiquetas. En los PR vale `:4056`, y en C2 de la 1.5, su firma (`:9359-9368`), que se prorroga |
+| O-345 y O-346 (P3) | Espera | No frenan nada (`:8187` y `:8363`), y piden letra y diseño de `game-ux` antes que código. Cambian el reparto de las etiquetas, que lleva sus tandas de e2e (`:8704`) |
+| O-354 (P3) | Espera | Su límite es el próximo cambio de la economía o de los pertrechos (`:9587`), y la 1.5 no trae ninguno |
+| O-356 y AC-297 (P3) | Espera | Son varias ventanas de medida por un 5 % que no se nota a 60 fps. AC-297 solo se mide si el diff toca sus rutas (`:10411`) |
+
+**O-358, la lectura fijada antes de medir.** AC-14 (a) y (c) se corren sobre H1 en la GPU AMD: 5 corridas válidas (≥ 90 % del tiempo en frames de ≤ 34 ms) en 10 intentos como mucho, como AC-119 en `:10678`.
+- **Pasa** si las 5 cumplen: la marca del destino en ≤ 50 ms y el primer movimiento en ≤ 350.
+- **Si cae una válida,** es un fallo de verdad y vuelve a producto antes del botón.
+- **Si no salen 5 válidas,** queda NO VERIFICADO y declarado, como hasta ahora.
+
+**Cambia lo que decía `:10699`:** O-357 entero iba antes del PR de la versión. Ahora solo (1) y (4), y sin frenar.
+
+**Los textos públicos lo dicen.** El CHANGELOG de la 1.4.2 promete para «la versión siguiente» los 2 casos de las etiquetas (`CHANGELOG.md:13`) y el 5 % (`:27`). El de la 1.5 los lleva en «Límites conocidos», sin prometer versión, y `ROADMAP.md:12` baja de «Ahora» a «Próximo».
+
+### 6. Quién hace qué, y lo que es de Jonattan
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección. Le pasa §2 a dev-niveles ya, porque la regla de Opciones no está en D78. Reparte §1 |
+| **game-ux** | La lámina de «Sonido» (§3) y las de la portada (§4) |
+| **dev** | AC-190 con §2; E22; la escena de la portada; O-357 (1) |
+| **QA** | Un informe por PR, como siempre, y O-358 sobre H1 |
+
+**De Jonattan, 1 decisión: quién da el visto bueno a las láminas de la 1.5.**
+- **La letra se contradice.** AC-192 (`:342`) pide su visto bueno a cada lámina. `CLAUDE.md:25` dice que el arte lo decide `game-ux` sin esperarlo. Su delegación escrita en `game-ux` es solo para la 1.4.x (ART-DIRECTION `:1179` y `:2615`).
+- **Recomendación:** delega la de «Sonido», que es una sección más de un panel que ya aprobó, y mira él la portada, que es lo primero que ve cualquier visitante.
+- **Hasta que conteste, vale AC-192:** el control de sonido y la portada esperan. La pantalla de niveles y el motor del sonido no.
