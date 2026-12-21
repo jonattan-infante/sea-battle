@@ -1,8 +1,11 @@
 // U6-a (ART-DIRECTION §16.1): portada de la landing generada con el motor. Arranca un servidor invitado en el
-// puerto 3200, abre Chrome con GPU, pone la cámara de presentación (40°, ppm = 1,6·ppm₀) con la escena sintética
-// 'hero' (src/client/synthetic-scene.ts) y escribe public/landing-hero.webp (1920×1080, ≤ 220 KB) y
-// public/landing-hero-mobile.webp (828×1792, ≤ 120 KB). Sin dependencias nuevas: WebP con el codificador del canvas
-// de Chrome (Playwright no exporta WebP). Copias PNG sin pérdida en qa-artifacts/render/ para revisión.
+// puerto 3200, abre Chrome con GPU (con PW_CHANNEL=chromium, el Chromium de Playwright, como en playwright.config.ts),
+// pone la cámara de presentación (40°, ppm = 1,6·ppm₀) con la escena sintética 'hero' (src/client/synthetic-scene.ts) y
+// escribe public/landing-hero.webp (1920×1080, ≤ 220 KB) y public/landing-hero-mobile.webp (828×1792, ≤ 120 KB). Sin
+// dependencias nuevas: WebP con el codificador del canvas de Chrome (Playwright no exporta WebP). Copias PNG sin pérdida,
+// con y sin efectos, en qa-artifacts/render/.
+// D152: la escena se ensaya una vez y solo se captura con las islas y los barcos en GLB y con su textura KTX2; si falta algo,
+// falla, para no publicar las versiones sencillas. La espuma y las partículas llevan azar: 2 corridas no dan los mismos bytes.
 //
 // Por defecto usa el build de producción de .next-e2e (`npm run qa:hero` lo genera antes). Con QA_HERO_DEV=1
 // arranca el servidor de desarrollo (sin build). Siempre cierra Chrome y el servidor, también si falla.
@@ -18,8 +21,12 @@ const DEV = process.env.QA_HERO_DEV === '1';
 const BASE = `http://localhost:${PORT}`;
 const PREVIEWS = path.join(ROOT, 'qa-artifacts', 'render');
 
+// Los mismos argumentos que playwright.config.ts: Metal en macOS y EGL en Linux
+const GPU_ARGS = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'];
+
 const SHOTS = [
-  { file: 'landing-hero.webp', viewport: { width: 1920, height: 1080 }, scale: 1, size: [1920, 1080], maxBytes: 220 * 1024 },
+  // Escritorio a 2× y reducido a la mitad: suaviza la jarcia, los bordes y las juntas de la textura del terreno
+  { file: 'landing-hero.webp', viewport: { width: 1920, height: 1080 }, scale: 2, size: [1920, 1080], maxBytes: 220 * 1024 },
   // 414×896 CSS a 2× = 828×1792: el layout vertical del juego (reserva de HUD de móvil) con la densidad de un teléfono
   { file: 'landing-hero-mobile.webp', viewport: { width: 414, height: 896 }, scale: 2, size: [828, 1792], maxBytes: 120 * 1024 }
 ];
@@ -68,7 +75,20 @@ async function shoot(browser, shot) {
     await page.evaluate(() => {
       const rt = window.__SEA_BATTLE__.runtime();
       rt.setCameraPreset('presentation');
-      window.__heroScene = rt.startScene('hero');
+      rt.startScene('hero'); // el ensayo: pide los GLB de sus barcos
+    });
+    await page.waitForFunction(() => {
+      const rt = window.__SEA_BATTLE__.runtime();
+      const ktx2 = (map) => map?.isCompressedTexture === true;
+      const isles = [...rt.islandRoots.values()];
+      const shapes = new Set(rt.islandList.map((c) => c.id.split('.')[0]));
+      let ready = isles.length === shapes.size && rt.views.size > 0;
+      for (const root of isles) root.traverse((o) => { if (o.isMesh && !ktx2(o.material.map)) ready = false; });
+      for (const v of rt.views.values()) if (!ktx2(v.mesh.material.map)) ready = false;
+      return ready;
+    }, null, { timeout: 30_000 }).catch(() => { throw new Error(`${shot.file}: las islas o los barcos no llegaron en GLB con su KTX2 en 30 s`); });
+    await page.evaluate(() => {
+      window.__heroScene = window.__SEA_BATTLE__.runtime().startScene('hero');
     });
     // La coreografía vive en la escena (HERO_CAPTURE_S): se captura en el primer frame que llega a ese instante
     const capture = await page.evaluate(async () => {
@@ -79,18 +99,36 @@ async function shoot(browser, shot) {
         tick();
       });
       const png = rt.captureImage('image/png');
-      return { png, at: scene.serverTime(), info: rt.lastFrameInfo(), stats: rt.stats() };
+      const info = rt.lastFrameInfo();
+      // El mismo frame sin efectos y las bocas de la banda de la Fragata (px CSS), para medir el humo (VFX-21, D152)
+      rt.setVfxVisible(false);
+      const plain = rt.captureImage('image/png');
+      rt.setVfxVisible(true);
+      const frigate = rt.views.get('hero-frigate');
+      const muzzles = frigate.model.sockets.cannonsPort.map((p) => {
+        const w = p.clone().applyMatrix4(frigate.mesh.matrixWorld);
+        const at = { sx: 0, sy: 0 };
+        rt.projectInto(w.x, w.y, w.z, at);
+        return [at.sx, at.sy];
+      });
+      return { png, plain, muzzles, at: scene.serverTime(), info, stats: rt.stats() };
     }, null);
     if (!capture.png) throw new Error('captureImage devolvió null');
     // Un único frame, codificado con calidades decrecientes hasta caber en el presupuesto
-    const encoded = await page.evaluate(async ({ png, maxBytes }) => {
-      const img = new Image();
-      img.src = png;
-      await img.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      canvas.getContext('2d').drawImage(img, 0, 0);
+    const encoded = await page.evaluate(async ({ png, plain, size, maxBytes }) => {
+      const load = async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = size;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return { canvas, width: img.naturalWidth, height: img.naturalHeight };
+      };
+      const { canvas, ...from } = await load(png);
+      const plainPng = (await load(plain)).canvas.toDataURL('image/png');
       const bytes = (url) => {
         const b64 = url.slice(url.indexOf(',') + 1);
         return (b64.length * 3) / 4 - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
@@ -98,18 +136,22 @@ async function shoot(browser, shot) {
       for (let q = 0.95; q >= 0.3; q -= 0.05) {
         const url = canvas.toDataURL('image/webp', q);
         if (!url.startsWith('data:image/webp')) return { error: 'El navegador no codifica WebP' };
-        if (bytes(url) <= maxBytes) return { url, quality: Math.round(q * 100) / 100, width: img.naturalWidth, height: img.naturalHeight };
+        if (bytes(url) <= maxBytes) return { url, png: canvas.toDataURL('image/png'), plain: plainPng, quality: Math.round(q * 100) / 100, ...from };
       }
       return { error: `Ninguna calidad ≥ 0,3 cabe en ${maxBytes} bytes` };
-    }, { png: capture.png, maxBytes: shot.maxBytes });
+    }, { png: capture.png, plain: capture.plain, size: shot.size, maxBytes: shot.maxBytes });
     if (encoded.error) throw new Error(`${shot.file}: ${encoded.error}`);
-    if (encoded.width !== shot.size[0] || encoded.height !== shot.size[1]) {
-      throw new Error(`${shot.file}: ${encoded.width}×${encoded.height}, se esperaba ${shot.size[0]}×${shot.size[1]}`);
+    const [w, h] = [shot.viewport.width * shot.scale, shot.viewport.height * shot.scale];
+    if (encoded.width !== w || encoded.height !== h) {
+      throw new Error(`${shot.file}: el lienzo mide ${encoded.width}×${encoded.height}, se esperaba ${w}×${h}`);
     }
     const webp = Buffer.from(encoded.url.slice(encoded.url.indexOf(',') + 1), 'base64');
     fs.writeFileSync(path.join(ROOT, 'public', shot.file), webp);
-    fs.writeFileSync(path.join(PREVIEWS, shot.file.replace('.webp', '.png')), Buffer.from(capture.png.slice(capture.png.indexOf(',') + 1), 'base64'));
-    return { file: shot.file, width: encoded.width, height: encoded.height, bytes: webp.length, maxBytes: shot.maxBytes, quality: encoded.quality, at: capture.at, ...capture.info, ppm: capture.stats.ppm, ppm0: capture.stats.ppm0 };
+    const preview = (ext, data) => fs.writeFileSync(path.join(PREVIEWS, shot.file.replace('.webp', ext)), data);
+    preview('.png', Buffer.from(encoded.png.slice(encoded.png.indexOf(',') + 1), 'base64'));
+    preview('-sin-vfx.png', Buffer.from(encoded.plain.slice(encoded.plain.indexOf(',') + 1), 'base64'));
+    preview('.json', JSON.stringify({ at: capture.at, viewport: shot.viewport, ppm: capture.stats.ppm, muzzles: capture.muzzles }));
+    return { file: shot.file, width: shot.size[0], height: shot.size[1], bytes: webp.length, maxBytes: shot.maxBytes, quality: encoded.quality, at: capture.at, ...capture.info, ppm: capture.stats.ppm, ppm0: capture.stats.ppm0 };
   } finally {
     await context.close();
   }
@@ -120,7 +162,7 @@ let browser = null;
 try {
   fs.mkdirSync(PREVIEWS, { recursive: true });
   server = await startServer();
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'] });
+  browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome', headless: true, args: GPU_ARGS });
   const results = [];
   for (const shot of SHOTS) results.push(await shoot(browser, shot));
   for (const r of results) {
