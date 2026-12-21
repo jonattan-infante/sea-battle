@@ -4,6 +4,12 @@
 import { ceiling, MAX_VOICES } from '../mix';
 import { SAMPLE_RATE } from '../synth';
 
+// Aquí solo importa cuánto dura cada uno; las muestras las prueba synth.test.ts
+jest.mock('../synth', () => {
+  const seconds = { cannon: 1.05, hit: 0.45, splash: 0.7, sink: 2.7, coin: 0.45 };
+  return { SAMPLE_RATE: 48_000, synthesize: (k: keyof typeof seconds) => new Float32Array(Math.round(seconds[k] * 48_000)) };
+});
+
 type Engine = InstanceType<typeof import('../engine').SoundEngine>;
 
 let now = 0;
@@ -124,7 +130,13 @@ const setHidden = (v: boolean) => {
   hidden = v;
   document.dispatchEvent(new Event('visibilitychange'));
 };
-const gesture = (type = 'mousedown') => window.dispatchEvent(new Event(type));
+// Un gesto y lo que tarda en pedirse el audio después
+const gesture = (type = 'pointerup') => {
+  window.dispatchEvent(new Event(type));
+  now += 60;
+  jest.advanceTimersByTime(60);
+};
+const activation = (hasBeenActive: boolean) => Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { hasBeenActive } });
 const outcomes = () => engine.stats().log.map((r) => r.outcome);
 const wait = async (seconds: number) => {
   contexts[contexts.length - 1]?.advance(seconds);
@@ -148,6 +160,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   engine.dispose();
+  delete (navigator as unknown as Record<string, unknown>).userActivation;
   jest.useRealTimers();
   jest.restoreAllMocks();
 });
@@ -165,19 +178,49 @@ describe('AC-301: el primer gesto', () => {
     expect(outcomes()).toEqual(['locked', 'locked', 'played']);
   });
 
-  test.each(['mousedown', 'pointerup', 'touchend', 'click', 'keydown'])('vale con %s', (type) => {
+  test.each(['pointerup', 'touchend', 'click', 'keydown'])('vale con %s', (type) => {
     gesture(type);
     expect(contexts).toHaveLength(1);
   });
 
   test('si el navegador aún no lo cuenta como gesto (Esc, el inicio de un toque), no se intenta: ni aviso en la consola', () => {
-    Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { hasBeenActive: false } });
+    activation(false);
     gesture('keydown');
     expect(contexts).toHaveLength(0);
-    Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { hasBeenActive: true } });
+    activation(true);
     gesture('keydown');
     expect(contexts).toHaveLength(1);
-    delete (navigator as unknown as Record<string, unknown>).userActivation;
+  });
+
+  // Crear el AudioContext bloquea el hilo decenas de ms, y ese clic tiene que pintar la marca del destino en ≤ 50 (AC-14)
+  test('no se crea dentro del gesto, sino cuando lo suyo ya se pintó; lo que ocurre mientras tanto espera y suena', () => {
+    window.dispatchEvent(new Event('pointerup'));
+    window.dispatchEvent(new Event('click'));
+    expect(contexts).toHaveLength(0);
+    now += 30;
+    jest.advanceTimersByTime(30);
+    expect(contexts).toHaveLength(0);
+    engine.play('cannon', true, 0);
+    engine.play('hit', true, 0, 0.49); // ya venía tarde: con la espera, pasa de 0,5 s
+    now += 30;
+    jest.advanceTimersByTime(30);
+    expect(contexts).toHaveLength(1);
+    expect(engine.stats().log.map((x) => [x.kind, x.outcome])).toEqual([['cannon', 'played'], ['hit', 'late']]);
+  });
+
+  test('quien llega con un clic en la portada lo tiene creado al entrar, parado y sin sonar hasta su primer gesto en el juego', () => {
+    activation(true);
+    engine.dispose();
+    engine = new SoundEngine({ on: true, volume: 60 });
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0].state).toBe('suspended');
+    engine.play('cannon', true, 0);
+    expect(contexts[0].sources).toHaveLength(0);
+    window.dispatchEvent(new Event('pointerup'));
+    expect(contexts[0].state).toBe('running'); // reanudarlo no bloquea: en el mismo gesto
+    engine.play('cannon', true, 0);
+    expect(outcomes()).toEqual(['locked', 'played']);
+    expect(contexts).toHaveLength(1);
   });
 
   test('sin gesto, ni ocultar y mostrar la pestaña ni los ajustes guardados crean el AudioContext', () => {
