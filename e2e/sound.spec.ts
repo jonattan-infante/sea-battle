@@ -179,10 +179,26 @@ test.describe('Sonido (E22)', () => {
     expect(before.counts.coin).toEqual({ locked: 1 });
     expect(await heard(page)).toEqual([]);
     net.reset();
+    // En qué estado está el audio cuando se pinta la marca del destino de ese clic (AC-14)
+    await page.evaluate(() => {
+      const rt = window.__SEA_BATTLE__!.runtime();
+      const w = window as unknown as { __mark?: { ms: number; context: string } };
+      const onUp = () => {
+        const from = performance.now();
+        const poll = () => {
+          if (rt.clickMarker) w.__mark = { ms: performance.now() - from, context: rt.sound!.stats().context };
+          else requestAnimationFrame(poll);
+        };
+        requestAnimationFrame(poll);
+      };
+      window.addEventListener('pointerup', onUp, { capture: true, once: true });
+    });
     const t0 = await clock(page);
     await clickWater(page, 260, 120);
     await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
     await waitFor(async () => intentNames(net), (n) => n.includes('moveTo'), 3000, 50); // el clic hace lo suyo
+    const mark = await page.evaluate(() => (window as unknown as { __mark?: { ms: number; context: string } }).__mark!);
+    if (mark.ms < 50) expect(mark.context).toBe('none'); // crearlo bloquea el hilo: va después de la marca
     await page.waitForTimeout(700);
     const t1 = await clock(page);
     expect(peakIn(await heard(page), t0, t1)).toBeLessThan(SILENCE); // lo de antes no suena después
@@ -190,8 +206,31 @@ test.describe('Sonido (E22)', () => {
     await waitFor(() => stats(page), (s) => s.counts.coin.played === 1, 3000, 20);
     await page.waitForTimeout(300);
     const loud = peakIn(await heard(page), t1, Infinity);
-    console.log(`AC-301: pico antes ${peakIn(await heard(page), 0, t1)}, tras el suceso siguiente ${loud.toFixed(3)}; mensajes de audio en la consola: ${out.audio().length}; despertar el audio en ese clic, ${(await stats(page)).wakeMs.toFixed(1)} ms`);
+    console.log(`AC-301: pico antes ${peakIn(await heard(page), 0, t1)}, tras el suceso siguiente ${loud.toFixed(3)}; mensajes de audio en la consola: ${out.audio().length}; marca del destino a los ${mark.ms.toFixed(0)} ms, con el audio en «${mark.context}»; crearlo después costó ${(await stats(page)).wakeMs.toFixed(1)} ms`);
     expect(loud).toBeGreaterThan(0.05);
+    expect(out.audio()).toEqual([]);
+  });
+
+  test('AC-301: entrando desde la portada, el audio se crea tras el telón, y no suena hasta el primer gesto en el juego', async ({ page }) => {
+    const out = watchConsole(page);
+    await installEar(page);
+    await page.goto(EMPTY);
+    await page.getByTestId('cta-guest').click();
+    await page.waitForFunction(() => window.__SEA_BATTLE__?.ready() === true, null, { timeout: 120_000 });
+    await payMe(page);
+    await page.waitForTimeout(500);
+    const before = await stats(page);
+    expect(before.context).toBe('suspended');
+    expect(before.counts.coin).toEqual({ locked: 1 });
+    expect(peakIn(await heard(page), 0, Infinity)).toBeLessThan(SILENCE);
+    await clickWater(page, 260, 120);
+    await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
+    await payMe(page);
+    await page.waitForTimeout(400);
+    const after = await stats(page);
+    console.log(`AC-301 desde la portada: crear el audio, ${before.wakeMs.toFixed(1)} ms tras el telón; suena ${JSON.stringify(after.counts.coin)}, pico ${peakIn(await heard(page), 0, Infinity).toFixed(3)}`);
+    expect(after.counts.coin).toEqual({ locked: 1, played: 1 });
+    expect(peakIn(await heard(page), 0, Infinity)).toBeGreaterThan(0.05);
     expect(out.audio()).toEqual([]);
   });
 
