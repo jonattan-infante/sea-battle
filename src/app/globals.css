@@ -34,6 +34,10 @@
   --ocean: #1a5f86;
   /* 1.1 (D69, D70): experiencia e insignias. Las insignias llevan sus colores en el SVG exacto (src/client/badges.ts) */
   --ui-xp: #b79cff;
+  /* 1.5 (AC-190, D78, §12.11): la XP sobre papel, el fondo del nivel actual y la pista de la barra sobre la tarjeta oscura */
+  --ui-xp-ink: #5d49ac;
+  --paper-current: #f3d98c;
+  --ui-track: #23394a;
 }
 
 @theme inline {

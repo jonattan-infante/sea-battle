@@ -91,6 +91,7 @@ interface HudState {
   selectedId: string | null;
   target: TargetHud | null;
   shopOpen: boolean;
+  levelsOpen: boolean; // la pantalla de niveles e insignias (AC-190): nunca a la vez que la tienda
   toasts: Toast[];
   feed: FeedLine[];
   hint: number | null; // pista de primera sesión (0 navegar, 1 seleccionar, 2 atacar)
@@ -108,6 +109,7 @@ interface HudState {
   entryShown: boolean;
   select: (id: string | null) => void;
   setShopOpen: (open: boolean) => void;
+  setLevelsOpen: (open: boolean) => void;
   setFreeView: (free: boolean) => void;
   pushToast: (kind: Toast['kind'], text: string, rank?: Rank, options?: ToastOptions) => void;
   dismissToast: (id: number) => void;
@@ -137,6 +139,7 @@ export const useHud = create<HudState>((set) => ({
   selectedId: null,
   target: null,
   shopOpen: false,
+  levelsOpen: false,
   toasts: [],
   feed: [],
   hint: null,
@@ -156,7 +159,14 @@ export const useHud = create<HudState>((set) => ({
       clearTimeout(familyTimer);
     }
     // Abrir el puerto cierra la bienvenida de los pertrechos (D143): ya está donde se compran
-    set(open ? { shopOpen: true, ...(useHud.getState().pwWelcome === 'open' ? { pwWelcome: 'none' as const } : {}) } : { shopOpen: false, shopNotice: null, familyIntent: null });
+    set(open ? { shopOpen: true, levelsOpen: false, ...(useHud.getState().pwWelcome === 'open' ? { pwWelcome: 'none' as const } : {}) } : { shopOpen: false, shopNotice: null, familyIntent: null });
+  },
+  // Se abre en cualquier sitio, también en combate, y cierra la tienda; con el barco hundido manda la tarjeta de muerte (AC-190 a)
+  setLevelsOpen: (open) => {
+    const s = useHud.getState();
+    if (open && s.player?.death) return;
+    if (open && s.shopOpen) s.setShopOpen(false);
+    set({ levelsOpen: open });
   },
   setFreeView: (free) => set((s) => (s.freeView === free ? s : { freeView: free })),
   pushToast: (kind, text, rank, options) => {
