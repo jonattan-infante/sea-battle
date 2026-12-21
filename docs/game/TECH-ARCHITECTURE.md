@@ -332,6 +332,27 @@ Balance (H-2108): las 9 filas de duelos de §7b (AC-286 a) y la tabla de DPS rec
 
 **Tick con pertrechos (AC-281 d).** `architecture.test.ts` corre el método de AC-03 (2 000 ticks tras 200 de calentamiento, el menor de 3 p99, cota de 4 ms, con los 2 mapas) también con los 20 jugadores usando pertrechos: `pertrechosDriver` les da el tope de cargas, activa cada poder en cuanto se puede (los 40 a la vez cada 45 s, el peor caso) y carga siempre munición especial, alternando calibrada y ligera, con un generador propio para no tocar la secuencia de AC-03. El test aserta además que los pertrechos se usan de verdad: cada jugador activa y acaba los 2 poderes dentro de lo medido, hay andanadas con la Pólvora, y hay ≥ 20 ticks con los 40 poderes activos y ≥ 20 con una andanada especial. Con ≥ 20 de 2 000, un coste por poder activo o por andanada especial entra en el p99. El log da la carga, para la regla de AC-03 (un rojo con carga > ~12 no cuenta).
 
+### 2.8 Sonido (E22, 1.5; GDD §18; AC-298 a AC-304)
+
+Todo pasa en el cliente, en `src/client/sound/`, con los sucesos que ya llegan. No toca `server/` ni `src/game/`, y no envía ni descarga nada.
+
+| Archivo | Qué hace |
+|---|---|
+| `cues.ts` | Puro. Qué suceso da qué sonido (`cueOf`) y el resultado de una andanada (`resultKind`) |
+| `mix.ts` | Puro. La ganancia por distancia al centro de la vista, los 12 sitios (`VoicePool`), lo que llega tarde (`isLate`) y el techo del limitador (`ceiling`). `planVoices` aplica las mismas reglas a una lista con horas |
+| `synth.ts` | Puro. Los 5 sonidos, a 48 kHz y en mono, siempre iguales. Para cambiar cómo suena algo, se cambia aquí |
+| `settings.ts` | `sea-battle-sound` (`{ v: 1, on, volume }`). `sea-battle-options` no cambia: su lector descarta el registro entero si trae un campo de más |
+| `graph.ts` | El grafo de Web Audio: búferes (uno por página), limitador, inicio y corte de un sonido, y la mezcla fuera de tiempo real |
+| `engine.ts` | `SoundEngine`: `play()`, el primer gesto, la pestaña oculta, el silencio y el registro para las pruebas |
+| `sound-store.ts` | Lo que usa el control de Opciones: `useSound` (`on`, `volume`, `setOn`, `setVolume`, `testSound`) |
+
+- **Dónde se pide cada sonido:** en `VfxDirector` (`runtime.ts`), en el mismo frame en que se dibuja su efecto. El cañonazo, el hundimiento y el botín, con su suceso; el impacto, en `showNumber`, con el número de daño; la salpicadura, en `arrive`, con la primera bala de una andanada sin aciertos. `GameRuntime.playSound` le pone la distancia. Una andanada con aciertos contra un barco que se hunde antes de que llegue no tiene número (AC-33), así que tampoco impacto.
+- **La señal:** cada sonido → su ganancia → compresor (solo baja las sumas de más de −1 dB) → techo (`WaveShaper`, ninguna muestra pasa de 0,98) → volumen → salida. Un sonido solo pasa sin cambios.
+- **El `AudioContext` se crea en el primer gesto,** nunca antes: el navegador lo bloquea y deja un aviso en la consola. Los búferes sí están listos antes, porque no necesitan contexto. Los escuchas de gestos siguen puestos: en iOS, al volver a la página el audio puede esperar un toque.
+- **Lo atrasado:** `GameClient.onEvent` pasa los segundos de retraso de cada suceso. Con más de 0,5 no suena, ni tampoco el resultado de esa andanada.
+- **Sin React:** un sonido no toca ningún store. `useSound` solo cambia cuando el jugador toca los ajustes.
+- **Pruebas:** `src/client/sound/__tests__/` y `e2e/sound.spec.ts`. `window.__SEA_BATTLE__.sound().stats()` da el estado, las cuentas por sonido y los últimos 256 pedidos con su resultado, su frame y su coste. `npx playwright test e2e/sound.spec.ts --grep @capture` deja `qa-artifacts/release-1-5/sonidos.wav`.
+
 ## 3. Capitán pirata (H-305, GDD §9)
 
 | Pieza | Dónde | Regla |
@@ -445,5 +466,4 @@ Las variables de `test:remote` van en `.env.remote.local` (lo ignora `.env*` en 
 
 - Persistencia por `userId` (AC-97 y AC-129 a AC-133): Postgres en Railway (GDD Q2, §2.1). Falta validarla en staging tras un redeploy (AC-135).
 - El ping del HUD (solo si es > 200 ms) necesita medir la latencia sin enviar mensajes en reposo (AC-86); está pendiente de diseño.
-- Munición especial y sonido: P2.
 - AC-227 (c) en el equipo de referencia: aquí, con SwiftShader, el Δ del p95 de la entrada sale de 4 a 12 ms con el mapa por defecto (el GLB propio llega dentro de la espera del puerto) y de 120 a 166 ms sin el puerto, con el GLB propio a tiempo en 20 de 20 y las 10 combinaciones en caché en ≤ 3,5 s por el hotspot. Falta medir la compresión de Railway: en local, el servidor del juego sirve los `.glb` con gzip y los `.ktx2` sin comprimir (821 879 B transferidos de 1 015 687 en archivo).
