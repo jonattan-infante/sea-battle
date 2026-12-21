@@ -1791,7 +1791,7 @@ Nota: «Solo cambia el aspecto: la vida, la velocidad y los cañones son los mis
 ### 16.1 Landing (`/`)
 | Elemento | Escritorio 1440×900 | Móvil 390×844 |
 |---|---|---|
-| Fondo | Captura del motor en WebP de 1920×1080, ≤ 220 KB (hoy, 168,5): cámara de presentación (elevación 40°, **`ppm = 1,6 · ppm₀(R = 80 m)` calculado para el viewport de la captura**: 10,25 px/m en 1920×1080 y 3,90 en 414×896). No cambia con U8 (D28, corregido en D29). La Fragata española y el Capitán pirata intercambian andanadas con humo al sur del volcán (I3), que llena la esquina de arriba a la derecha: composición, medidas y regeneración en «El fondo con el mapa de la 1.5 (D152)», abajo. Se genera con `npm run qa:hero`. `priority` (LCP). **Estado: propuesta de `game-ux` (D152), pendiente de QA y de producto.** Sustituye a la provisional de D14 | La misma escena en vertical, con el volcán arriba: 828×1792, ≤ 120 KB (hoy, 99,1) |
+| Fondo | Captura del motor en WebP de 1920×1080, ≤ 220 KB (hoy, 168,5): cámara de presentación (elevación 40°, **`ppm = 1,6 · ppm₀(R = 80 m)` calculado para el viewport de la captura**: 10,25 px/m en 1920×1080 y 3,90 en 414×896). No cambia con U8 (D28, corregido en D29). La Fragata española y un pirata (el Capitán en escritorio y la Cañonera en móvil) intercambian andanadas con humo al sur del volcán (I3), que llena la esquina de arriba a la derecha: composición, medidas y regeneración en «El fondo con el mapa de la 1.5 (D152)», abajo. Se genera con `npm run qa:hero`. `priority` (LCP). **Estado: propuesta de `game-ux` (D152) para AC-305; falta que Jonattan vea la lámina, y después QA y producto.** Sustituye a la provisional de D14 | La misma escena en vertical, con el volcán arriba: 828×1792, ≤ 120 KB (hoy, 98,7) |
 | Velo | `linear-gradient(180deg, rgba(6,17,26,.15) 0%, rgba(6,17,26,.55) 60%, #06111A 100%)` | Igual |
 | Logo | "Sea Battle" en Pirata One 88 `--ui-gold` con `text-shadow: 0 3px 0 #6B3A1A, 0 8px 24px rgba(0,0,0,.5)`, alineado a la izquierda en x = 120, centrado en vertical | 52 px, centrado, y = 30 % |
 | Lema | Barlow 22/500 `--ui-text`, máx. 520 px: "Navega, hunde piratas y conviértete en el terror de los mares." | 17 px, máx. 342 px |
@@ -1801,35 +1801,51 @@ Nota: «Solo cambia el aspecto: la vida, la velocidad y los cañones son los mis
 | Bajo el pliegue | Franja `--wood-dark` con 3 tarjetas de 320×220 (**Navega**, **Combate**, **Mejora**), cada una con una captura del motor de 320×160 y 2 líneas de texto. **Las capturas no están hechas** (visto en D152): `page.tsx` pinta un degradado azul con el nombre en Pirata One, así que las tarjetas no enseñan islas ni barcos viejos | Tarjetas apiladas de 358 de ancho. Padding de la franja: 48 arriba y, abajo, el sitio de la barra de CTA (D150) |
 | Prohibido | Imágenes externas de stock y WebGL en la landing | — |
 
-**El fondo con el mapa de la 1.5 (D152).** Hasta la 1.4 la portada enseñaba las islas y los barcos de la 1.0. Conserva la idea de D14 (una andanada con humo entre una Fragata y un pirata, y una isla en una esquina) con lo que el jugador se encuentra hoy: las islas con selva de D83 y los barcos con modelo.
+**El fondo con el mapa de la 1.5 (D152; AC-305).** Hasta la 1.4 la portada enseñaba las islas y los barcos de la 1.0. Conserva la idea de D14 (una andanada con humo entre una Fragata y un pirata, y una isla en una esquina) con lo que el jugador se encuentra hoy: las islas con selva de D83 y los barcos con modelo.
 
 | | Escritorio (1920×1080) | Móvil (414×896, a 2×) |
 |---|---|---|
 | Isla | I3, el volcán: su centro en (0,88; 0,125) del cuadro, con la lava asomando por el borde de arriba | I3, con el centro en (0,62; 0,115): el cráter en cuadro y la costa por encima del logo |
 | Fragata española (`frigate`, familia `es`), 62 % de vida, rumbo 290° | (0,60; 0,455) | (0,44; 0,57) |
-| Capitán pirata (`captain`), 22 % de vida, con humo y fuego, rumbo 108° | (0,81; 0,615) | (0,60; 0,72) |
+| Pirata, 22 % de vida, con humo y fuego, rumbo 108° | El Capitán (`captain`), en (0,81; 0,615) | La Cañonera (`gunboat`), en (0,60; 0,72) |
 
 - **Por qué I3.** Al sur y al oeste solo tiene mar, que es donde van el texto y la acción, y enseña selva, playa y volcán a la vez. Descartadas: **I1**, porque los escollos E1 caen donde van los textos; **I4**, porque en escritorio la aldea T1 cae donde van el lema y «Zarpar», y en móvil su espuma queda detrás del logo de `/sign-in` (contraste p5 de 1,6 a 2,4 con la tarjeta de acceso); y **T1**, porque entra la línea de la zona segura, donde no se combate.
-- **Por qué estos barcos.** El casco rojo y las velas blancas de la Fragata destacan sobre el azul, y las velas negras y rojas del Capitán son lo contrario de las suyas: se distinguen por la claridad, no solo por el tono. Los rumbos se apartan 18–20° del través para que se vean las velas de los dos: a 270° y 90° quedaban de canto.
+- **Por qué estos barcos.** El casco rojo y las velas blancas de la Fragata destacan sobre el azul, y las velas negras de los piratas son lo contrario de las suyas: se distinguen por la claridad, no solo por el tono. **En móvil va la Cañonera** (decisión del lead, 2026-12-21) porque el Capitán no se aleja más de 150 m de su guarida (`HOSTILE_AI.captain`) y en ese punto estaría a 209; la Cañonera sí llega. Los rumbos se apartan 18–20° del través para que se vean las velas de los dos: a 270° y 90° quedaban de canto.
 - **La coreografía** es la de D14, con la última andanada de la Fragata en T − 0,34 s en vez de T − 0,2: sus 8 cañones ya han disparado y ninguna bala ha llegado, así que ningún casco sale con el destello de impacto.
-- **Cómo se regenera:** `npm run qa:hero`. En una máquina sin Google Chrome, con `PW_CHANNEL=chromium`; el build necesita la clave de Clerk ficticia de `ci.yml:205-206`. El guion ensaya la escena y solo captura cuando las 16 formas del mapa y los 2 barcos están en GLB con su KTX2; si no llegan en 30 s, falla, en vez de publicar las versiones sencillas. En escritorio captura a 2× y reduce a la mitad. La espuma y las partículas llevan azar: 2 corridas dan la misma composición, no los mismos bytes.
-- **Cuándo se regenera:** si cambian I3, la Fragata española, el Capitán, el agua o el humo.
+- **Cómo se regenera:** `npm run qa:hero`. En una máquina sin Google Chrome, con `PW_CHANNEL=chromium`; el build necesita la clave de Clerk ficticia de `ci.yml:205-206`. Con `QA_HERO_ONLY=landing-hero-mobile.webp` regenera solo la de móvil, sin tocar la de escritorio. El guion ensaya la escena y solo captura cuando las 16 formas del mapa y los 2 barcos están en GLB con su KTX2; si no llegan en 30 s, falla, en vez de publicar las versiones sencillas. En escritorio captura a 2× y reduce a la mitad. La espuma y las partículas llevan azar: 2 corridas dan la misma composición, no los mismos bytes.
+- **Cuándo se regenera:** si cambian I3, la Fragata española, el Capitán, la Cañonera, el agua o el humo.
+
+**La escena podría pasar en una partida (AC-305 b).** En el instante de la captura, calculado con `heroScene` y `GAME_MAP`:
+
+| | Pide | Escritorio | Móvil |
+|---|---|---|---|
+| Del casco a la costa más cercana | > 0 m | Fragata 11,3 · Capitán 17,3 | Fragata 99,7 · Cañonera 128,9 |
+| Entre los 2 barcos (de centro a centro) | más que la suma de sus radios | 47,3 m (suma: 18) | 56,2 m (suma: 17) |
+| Al centro del puerto | > 110 m | 353,9 y 307,0 | 266,4 y 231,1 |
+| Lo que se ve del mapa (x; z), con el borde en ±500 | sin borde | −385 a −198; −300 a −137 | −286 a −180; −321 a 36 |
+| Del pirata a donde vive | menos que su correa | 133 m del arco de la guarida (150) | 169 m del anillo de la Cañonera (200); el Capitán estaría a 209 de su guarida |
+
+**Lo que falta en el test, para `game-developer`.** Para poder sacar la lámina, D152 ya cambió la escena y el test que fijaba el mapa de la 1.0 (`src/client/__tests__/standard-scene.test.ts`). Hoy comprueba, en los 2 encuadres, que la portada usa `GAME_MAP`, que solo se ve I3, que los barcos están en cuadro y que guardan su margen de navegación con las islas. Para cerrar AC-305 (a) y (b) faltan 5 aserciones: que los barcos no se pisen entre sí, que estén a más de `SAFE_ZONE_RADIUS` del centro del puerto, que la vista no pase de `MAP_HALF_SIZE`, que cada barco tenga su modelo en `SHIP_GLB` y que el pirata esté dentro de su correa (`HOSTILE_AI[clase].leash`). Falta también el e2e de (c) y (e), en los 3 tamaños.
 
 | Medida (`scripts/ux/portada-fondo/medidas.json`) | Antes | D152 |
 |---|---|---|
-| Peso, escritorio y móvil | 97,3 y 73,8 KB | **168,5 y 99,1 KB** |
+| Peso, escritorio y móvil | 97,3 y 73,8 KB | **168,5 y 98,7 KB** |
 | Contraste del logo con el fondo, 1440×900: peor píxel / mediana | 3,69 / 6,36 | **5,48 / 6,34** |
 | Contraste del lema, 1440×900 | 9,33 / 10,46 | **9,44 / 10,45** |
-| Contraste del logo, 390×844 | 5,00 / 5,90 | **4,35 / 6,01** |
-| Contraste del lema, 390×844 | 8,38 / 9,70 | **6,98 / 9,53** |
+| Contraste del logo, 390×844 | 5,00 / 5,90 | **4,29 / 6,05** |
+| Contraste del lema, 390×844 | 8,38 / 9,70 | **6,77 / 9,52** |
+| Contraste del logo, 844×390 | 1,25 / 5,73 | **2,95 / 5,89** |
+| Contraste del lema, 844×390 | 3,17 / 10,29 | **2,98 / 10,34** |
 | Logo de `/sign-in` y de `/sign-up`, 1440×900: percentil 5 | 4,89 y 4,93 | **4,55 y 3,88** |
-| Logo de `/sign-in` y de `/sign-up`, 390×844: percentil 5 | 4,81 y 3,33 | **4,47 y 4,34** |
+| Logo de `/sign-in` y de `/sign-up`, 390×844: percentil 5 | 4,81 y 3,33 | **4,46 y 4,33** |
 
+- **Lo que da el 95 % del fondo (AC-305 c; pide 3 en el logo y 4,5 en el lema):** en 1440×900, 5,8 y 9,7; en 390×844, 5,0 y 8,6; en 844×390, 5,0 y 7,0.
+- **En 844×390** no hay imagen propia: `next/image` pone la de escritorio y `object-fit: cover` le quita un 9 % por arriba y otro por abajo. Se ven enteros los 2 barcos y, de la isla, la playa, la selva y la falda del volcán; la lava queda fuera. El texto llega a x = 634 de 844, así que el lema cruza la parte baja del costado de la Fragata: es el tamaño más cargado, y por eso el contraste del lema baja ahí. `/sign-in` y `/sign-up` no llevan logo en este tamaño (§16.3), así que el fondo no les afecta a la lectura.
 - **Los textos no se mueven:** sus cajas son idénticas antes y después. El logo es texto grande (WCAG pide 3:1) y el lema, normal (4,5:1). «Zarpar» lleva su propio fondo.
-- **Las 2 condiciones de D14.** *Humo (VFX-21):* las 8 bocas de la banda tienen humo, de 19,9 a 29,7 px en escritorio y de 9,1 a 11,7 px CSS en móvil, con L\* máxima ≥ 78,9. La parte con L\* ≥ 70 mide de 9,4 a 17,6 px en escritorio y, en móvil, de 5,8 a 7,5: por debajo de 8 si QA lo mide así. *Rejilla:* las únicas líneas rectas del agua son las de los sectores de 100 m; en ±50 m, donde salían las falsas, el salto de L\* es ≤ 0,04.
-- **Lo que no convence.** (1) El terreno de las islas enseña unas juntas finas cada 6 m, y (2) el cráter de I3 tiene un hueco sobre la lava por el que se ve agua (en móvil, unos 12 × 2 px; en escritorio queda fuera de cuadro). Los dos son del modelo de D83 y también se ven con la cámara del juego. *HIPÓTESIS* para (1): el filtrado de la textura toma color de la región vecina del atlas, y se arregla con un margen alrededor de cada región. (3) El velo oscurece al Capitán, como al pirata de D14.
+- **Las 2 condiciones de D14.** *Humo (VFX-21):* las 8 bocas de la banda tienen humo, de 19,9 a 29,7 px en escritorio y de 9,4 a 11,3 px CSS en móvil, con L\* máxima ≥ 78,7. La parte con L\* ≥ 70 mide de 9,4 a 17,6 px en escritorio y, en móvil, de 5,4 a 7,6: por debajo de 8 si QA lo mide así. *Rejilla:* las únicas líneas rectas del agua son las de los sectores de 100 m; en ±50 m, donde salían las falsas, el salto de L\* es ≤ 0,07.
+- **Lo que no convence.** (1) El terreno de las islas enseña unas juntas finas cada 6 m, y (2) el cráter de I3 tiene un hueco sobre la lava por el que se ve agua (en móvil, unos 12 × 2 px; en escritorio queda fuera de cuadro). Los dos son del modelo de D83 y también se ven con la cámara del juego. *HIPÓTESIS* para (1): el filtrado de la textura toma color de la región vecina del atlas, y se arregla con un margen alrededor de cada región. (3) El velo oscurece al pirata, como en D14. (4) En 844×390 el lema cruza la parte baja del costado de la Fragata.
 
-**Lámina:** `docs/game/art/D152-portada-1-5.png` (3000 × 2506, sha256 `83abef56…c2c9`; de `scripts/ux/portada-fondo/capturas.mjs` y `lamina.py`). Son capturas de la portada real, sin invitado, en 1440×900 y 390×844. **QA** compara la suya con ella: la composición, los topes de peso y las cajas del texto (±1 px).
+**Lámina:** `docs/game/art/D152-portada-1-5.png` (3000 × 3271, sha256 `651fa51f…8cc6`; de `scripts/ux/portada-fondo/capturas.mjs` y `lamina.py`). Son capturas de la portada real, sin invitado, en 1440×900, 390×844 y 844×390. **QA** compara la suya con ella: la composición, los topes de peso y las cajas del texto (±1 px).
 
 **El texto de la tarjeta «Mejora» (D149; 1.4.x; O-329).** `game-ux` confirma el de producto, el 2026-12-13: **«Invierte el botín en cañones, casco y velas, y pasa de la Balandra al Navío de línea.»** Sustituye a «… y pasa a Bergantín y Fragata.» (`src/app/page.tsx:11`), que deja fuera la Goleta y el Navío desde la 1.3. Nombra el primer barco y el último, con su nombre de pantalla («Navío de línea», `constants.ts:245`), y deja entre medias los otros 3 sin listarlos. «Cañones, casco y velas» son las 3 mejoras por barco, y los pertrechos no entran: son opcionales (D142), y esta tarjeta dice cómo se progresa. **No cambia nada visible además del texto,** así que no lleva lámina. Medido con la Barlow del juego (500, 14 px): ocupa 2 líneas en los 2 tamaños, como hoy y como las otras 2 tarjetas. En 1440×900, con 290 px de texto, las líneas miden 266,6 y 221,0 px; en 390×844, con 328, 316,5 y 171,0. QA lo lee en la portada en los 2 tamaños: el texto literal, en 2 líneas (el alto de `.feature__text` de «Mejora» es el de «Navega», ±1 px).
 
