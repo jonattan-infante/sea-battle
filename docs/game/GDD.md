@@ -4,7 +4,7 @@
 > Los números de este documento son la **fuente única de verdad** del juego. Deben vivir en un único módulo de constantes de la simulación, de modo que cambiar el balance no exija tocar la lógica.
 > **«(1.1)»** marca lo que entra en la versión 1.1.0 (BACKLOG, «Release 1.1.0»). Lo que no lo lleva ya está en la 1.0.2, salvo lo marcado «I2», que también entra en la 1.1.0 (Q12).
 > **Citas de código:** salvo que digan otra cosa, las `ruta:línea` de `src/` y `server/` son del código de la 1.0.2 (tag `v1.0.2`), y las de `sea-battle-i2/`, de la rama I2. El desarrollo de la 1.1 mueve esas líneas; donde importa, la cita dice también la línea en la 1.0.3.
-> **«(1.4)»** marca lo que entra en la versión 1.4: los poderes y la munición especial (§7b; BACKLOG E21 y «Release 1.4.0»). Sus citas de código son de `020e0d4`, la 1.3.0. **«(1.5)»** marca lo que entra en la 1.5: el sonido (§18; BACKLOG E22). Sus citas de código son de `feat/release-1-5` antes de su primera feature, es decir, el código de la 1.4.2.
+> **«(1.4)»** marca lo que entra en la versión 1.4: los poderes y la munición especial (§7b; BACKLOG E21 y «Release 1.4.0»). Sus citas de código son de `020e0d4`, la 1.3.0. **«(1.5)»** marca lo que entra en la 1.5: el sonido (§18; BACKLOG E22). La pantalla de niveles también entra en la 1.5, aunque su fila de §14 lleve «(1.1)», que es cuando se diseñó (BACKLOG AC-190). Sus citas de código son de `feat/release-1-5` antes de su primera feature, es decir, el código de la 1.4.2.
 
 ## 0. Resumen
 
@@ -319,7 +319,7 @@ Lo que miden con la tabla de la lámina, antes de los 2 cm, según ux (turno P3,
 | Bala calibrada / Bala ligera (1.4) | `3` / `4` o su ranura | **Alterna:** si no está cargada, la carga; si ya lo está, vuelve a la bala rasa. Así cualquier munición está a 1 pulsación. Sin cargas de ese tipo no envía nada |
 | Zoom | Rueda del ratón | 3 niveles de **extensión visible**: 0,7× (más cerca), 1,0× (por defecto) y 1,5× (más lejos). Con el panel de opciones abierto, la rueda no hace zoom (1.1.1, BACKLOG AC-205) |
 | Puerto | `P` o botón **Puerto** | Solo dentro de la zona segura |
-| Niveles e insignias (1.1) | `N` o clic en la insignia o el nivel del panel del jugador | Abre y cierra la pantalla de niveles (§14), en cualquier momento, también en combate. Un clic fuera la cierra y no hace nada más. No pausa el juego ni genera tráfico de red (BACKLOG AC-190). *2026-11-15 (producto):* **no está en la 1.2.0.** En `801c185`, `N` está reservada y no hace nada (`src/client/key-bindings.ts:21-22` y `:30`), y no hay pantalla de niveles; tampoco el toque de móvil de su fila. La lámina D78 está aprobada, y AC-190 pasa a la 1.2.x (BACKLOG, «AC-190 a la 1.2.x»). *2026-12-21 (producto):* **entra en la 1.5.** Abrirla cierra también el panel de Opciones, y con ella abierta ese panel no se abre (BACKLOG, «La 1.5», §2) |
+| Niveles e insignias (1.1) | `N` o clic en la insignia o el nivel del panel del jugador | Abre y cierra la pantalla de niveles (§14), en cualquier momento, también en combate. Un clic fuera la cierra y no hace nada más. No pausa el juego ni genera tráfico de red (BACKLOG AC-190). **Entra en la 1.5;** hasta la 1.4.2, `N` está reservada y no hace nada. Abrirla cierra la tienda y el panel de Opciones, y con ella abierta ese panel no se abre. Hundido o desconectado no se abre, y si estaba abierta se cierra (BACKLOG, «La 1.5», §2) |
 | Mover la vista (I2; desde la 1.1.1, solo con la cámara «Libre») | Arrastrar en el agua (> 12 px), clic o arrastre en el minimapa, o las 4 teclas de la vista (por defecto, las flechas; se cambian en Opciones) | Con «Libre», entra en vista libre. Un clic sin arrastre sigue navegando. Con «Centrada», la de partida, la vista no se separa del barco: arrastrar es un clic al soltar (navega hasta donde se suelta), el minimapa solo se mira y las teclas de la vista no mueven nada (BACKLOG AC-206) |
 | Centrar en mi barco (I2; solo con «Libre») | `C` (por defecto; se cambia en Opciones) o botón **Centrar** | Vuelve al seguimiento, y la cámara sigue en «Libre». Con «Centrada» no hace falta: no salen ni el botón ni el chip del barco propio (BACKLOG AC-206) |
 
@@ -866,7 +866,7 @@ El tesoro que cruza el mar de los mercantes: rico, lento, **pasivo y armado**. N
 
 ## 10b. Experiencia, niveles e insignias (1.1)
 
-**Una sola barra de experiencia (XP).** Hundir un NPC da XP según su vida y su peligro. Hundir a un jugador da 100, más que cualquier NPC común, con reglas que quitan el premio de cazar novatos y de intercambiar hundimientos. La XP nunca se pierde. Hay 20 niveles en 5 insignias: Marinero hacia el Bergantín (~17 min), Contramaestre hacia «todo comprado» (~45 min), Almirante hacia las 4 h y el nivel 20 hacia las 6–7 h, solo contra NPC (estimación; la mide BACKLOG AC-158). Se guarda con el resto del progreso (§13); el invitado no guarda nada. Los niveles, las insignias y lo que falta se consultan en la pantalla de niveles (§14). *2026-11-15 (producto):* en la 1.2.0 esa pantalla todavía no existe (`N` está reservada en `src/client/key-bindings.ts:21-22` y `:30` de `801c185`). Hoy se ven la insignia, el nivel y la barra del panel del jugador, y las cifras de la barra solo en su `title` (`src/components/hud/Hud.tsx:66-67`). Va a la 1.2.x con AC-190 (BACKLOG). Seafight separa la experiencia del PvE y un rango PvP aparte: aquí se unen porque lo pidió Jonattan y porque una barra se lee de un vistazo (REFERENCE §16 y §19).
+**Una sola barra de experiencia (XP).** Hundir un NPC da XP según su vida y su peligro. Hundir a un jugador da 100, más que cualquier NPC común, con reglas que quitan el premio de cazar novatos y de intercambiar hundimientos. La XP nunca se pierde. Hay 20 niveles en 5 insignias: Marinero hacia el Bergantín (~17 min), Contramaestre hacia «todo comprado» (~45 min), Almirante hacia las 4 h y el nivel 20 hacia las 6–7 h, solo contra NPC (estimación; la mide BACKLOG AC-158). Se guarda con el resto del progreso (§13); el invitado no guarda nada. Los niveles, las insignias y lo que falta se consultan en la pantalla de niveles (§14). **Esa pantalla entra en la 1.5** (BACKLOG AC-190). Hasta la 1.4.2 solo se ven la insignia, el nivel y la barra del panel del jugador, y las cifras de la barra, solo en su `title`. Seafight separa la experiencia del PvE y un rango PvP aparte: aquí se unen porque lo pidió Jonattan y porque una barra se lee de un vistazo (REFERENCE §16 y §19).
 
 ### Reglas
 | Regla | Valor |
@@ -1381,12 +1381,12 @@ El layout, la paleta y la forma los define `game-ux`. Aquí solo se fija qué de
 | Sonido | Cuándo | Quién lo oye | Dura | A qué suena | Centro del espectro |
 |---|---|---|---|---|---|
 | **Cañonazo** | 1 por andanada, no por cañón, con su primer fogonazo | Todos, por distancia al que dispara | 0,8–1,2 s | Golpe grave y seco, con cola | 250–900 Hz, y ≥ 20 % de la energía por encima de 400 Hz |
-| **Impacto** | 1 por andanada con algún acierto, en el frame de su número de daño | Todos, por distancia al blanco | 0,3–0,6 s | Madera que se parte | 1 000–2 500 Hz |
+| **Impacto** | 1 por andanada con algún acierto, en el frame de su número de daño. Si el blanco se hunde o queda protegido antes de que llegue, no hay daño (BACKLOG AC-33), ni número, ni sonido | Todos, por distancia al blanco | 0,3–0,6 s | Madera que se parte | 1 000–2 500 Hz |
 | **Salpicadura** | 1 por andanada sin ningún acierto, al llegar la primera bala | Igual | 0,4–0,8 s | Agua | ≥ 3 000 Hz |
 | **Hundimiento** | 1 por barco, cuando empieza a hundirse | Todos, por distancia | 2,0–3,0 s | Crujido y burbujeo | 200–900 Hz |
 | **Botín** | Al cobrar oro, de un hundimiento o de unos restos | Solo quien lo cobra | 0,2–0,5 s | Moneda: 2 notas, la 2.ª más aguda | 1 000–2 500 Hz |
 
-- **Cada andanada da 2 sonidos:** el cañonazo y su resultado. Así se oye si has acertado sin mirar el número.
+- **Cada andanada da 2 sonidos:** el cañonazo y su resultado, salvo la que no llega a dañar (fila «Impacto»), que solo da el cañonazo. Así se oye si has acertado sin mirar el número.
 - **El 20 % por encima de 400 Hz** es por el móvil: un altavoz pequeño apenas da graves (HIPÓTESIS), y un cañonazo solo grave no se oiría.
 - **Cada repetición varía el tono ±5 %,** al azar y solo en el cliente, para que una andanada cada 3 s no canse.
 
