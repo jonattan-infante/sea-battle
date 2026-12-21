@@ -173,13 +173,20 @@ export const CAPTAIN_DOWN_POINT = { x: 0, z: -160 };
 // suya de la fila, que gana, como con el oro. "xp": a 10 XP del nivel 9 (Contramaestre: el aviso más largo, «¡Nivel 9!
 // Ahora eres Contramaestre», ART-DIRECTION §12.9) y un cebo (pirata quieto, sin IA y con 1 de vida, que da 30 XP) a tiro
 // desde el borde de la zona segura. "xp-13": nivel 13 (Teniente). "xp-12": nivel 12 (Contramaestre) con el oro del
-// Bergantín, para el caso más largo del panel del objetivo, «Bergantín · Nivel 12 · Contramaestre»
+// Bergantín, para el caso más largo del panel del objetivo, «Bergantín · Nivel 12 · Contramaestre». Las de la pantalla de
+// niveles (AC-190, e2e/levels.spec.ts): "xp-5", nivel 5, con la línea más larga de lo que falta, «Te faltan 1900 XP para
+// Contramaestre (nivel 9)»; "xp-7", la de la lámina de escritorio de D78; "xp-9", nivel 9, y "xp-20", el máximo
 export const XP_BAIT_POINT = { x: 0, z: 150 };
 const XP_SCENARIOS = {
   xp: { xp: LEVEL_XP[8] - 10 },
+  'xp-5': { xp: LEVEL_XP[4] },
+  'xp-7': { xp: 1240 },
+  'xp-9': { xp: LEVEL_XP[8] },
   'xp-13': { xp: LEVEL_XP[12] },
-  'xp-12': { xp: LEVEL_XP[11], gold: SHIP_CLASSES.brig.price }
+  'xp-12': { xp: LEVEL_XP[11], gold: SHIP_CLASSES.brig.price },
+  'xp-20': { xp: LEVEL_XP[19] }
 } as const;
+const isXpScenario = (name: string): name is keyof typeof XP_SCENARIOS => name in XP_SCENARIOS;
 
 // Vuelta de la vista libre (AC-119, E13): un pirata quieto con puntería entera a 40 m de la zona segura (y fuera de la
 // exclusión del puerto) y el jugador entra con el casco al 30 %. Al atacarlo (atacar quita la protección) llegan 3
@@ -265,7 +272,7 @@ export const PERTRECHOS = {
   stockStarter: STARTER_STOCK
 } as const;
 
-export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'targets-toggle', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-13', 'xp-12', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire', 'pertrechos', 'pertrechos-out', 'pertrechos-starter'] as const;
+export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'targets-toggle', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-5', 'xp-7', 'xp-9', 'xp-13', 'xp-12', 'xp-20', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire', 'pertrechos', 'pertrechos-out', 'pertrechos-starter'] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 // Escenarios con NPC del I2: con el I2 apagado no existen (AC-187), así que no arrancan con SEA_BATTLE_I2=0
 export const I2_SCENARIOS: readonly ScenarioName[] = ['captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'combat-i2'];
@@ -296,7 +303,7 @@ export function applyScenario(world: World, name: ScenarioName, options: { requi
 }
 
 function placeScenario(world: World, name: ScenarioName): void {
-  if (name === 'xp' || name === 'xp-13' || name === 'xp-12') {
+  if (isXpScenario(name)) {
     const s: { xp: number; gold?: number } = XP_SCENARIOS[name];
     world.startingXp = s.xp;
     if (s.gold !== undefined) world.startingGold = s.gold;

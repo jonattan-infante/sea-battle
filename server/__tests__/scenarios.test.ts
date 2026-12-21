@@ -962,6 +962,16 @@ describe('escenarios de la XP (AC-151, AC-153)', () => {
     expect([t.world.ships.size, c.world.ships.size]).toEqual([1, 1]);
     expect([parseScenario('xp'), parseScenario('xp-13'), parseScenario('xp-12')]).toEqual(['xp', 'xp-13', 'xp-12']);
   });
+
+  test.each([
+    ['xp-5', 500, 5],
+    ['xp-7', 1240, 7],
+    ['xp-9', 2400, 9],
+    ['xp-20', 36_000, 20]
+  ] as const)('"%s", de la pantalla de niveles (AC-190): entra con %i de XP, nivel %i, sin NPC', (name, xp, level) => {
+    const { world, player } = enter(name);
+    expect({ xp: player.xp, level: levelOf(player.xp), ships: world.ships.size, name: parseScenario(name) }).toEqual({ xp, level, ships: 1, name });
+  });
 });
 
 describe('escenario "under-fire" (E20, H-2005)', () => {
