@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Lámina D152: la portada con el mapa y los barcos de la 1.5, antes y después, en 1440×900 y 390×844 (ART-DIRECTION §16.1).
+# Lámina D152: la portada con el mapa y los barcos de la 1.5, antes y después, en 1440×900, 390×844 y 844×390 (ART-DIRECTION §16.1; AC-305).
 #   UX_FONTS=.next-e2e/static/media python3 -I scripts/ux/portada-fondo/lamina.py <capturas antes> <capturas después> \
 #     <PNG de qa:hero (qa-artifacts/render)> <dir de salida>
 # Las capturas son las de capturas.mjs, tal cual, y no van a git: su sha256 sale en medidas.json, con el contraste de cada texto
@@ -46,7 +46,8 @@ def lstar(c):
 
 
 def contrast(d):
-    """Contraste WCAG de cada texto con cada píxel del fondo (con velo) dentro de sus cajas: mínimo, percentil 5 y mediana."""
+    """Contraste WCAG de cada texto con cada píxel del fondo (con velo) dentro de sus cajas de línea: mínimo, percentil 5 (lo que
+    da el 95 % de los píxeles: AC-305 c pide 4,5 en el lema y 3 en el logo) y mediana."""
     boxes = json.loads((d / 'cajas.json').read_text())
     out = {}
     for key, texts in boxes.items():
@@ -139,7 +140,9 @@ MW, MH = 585, 1266  # móvil a 1,5 px por px CSS
 W = 2 * PAD + 2 * 1440 + GAP
 y1 = 190
 y2 = y1 + 900 + 110
-H = y2 + MH + PAD
+y3 = y2 + MH + 100
+LH = 665  # 844×390 a 1440 px de ancho
+H = y3 + LH + PAD
 im = Image.new('RGB', (W, H), BG)
 d = ImageDraw.Draw(im)
 
@@ -148,8 +151,8 @@ def text(x, y, s, px=24, w=500, fill=TXT):
     d.text((x, y), s, font=ImageFont.truetype(F[w], px), fill=fill)
 
 
-def c3(v):
-    return ' / '.join(f'{x:.1f}'.replace('.', ',') for x in v[:1] + v[2:])
+def c5(v):
+    return f'{v[1]:.1f}'.replace('.', ',')
 
 
 text(PAD, 34, 'D152 · La portada con el mapa y los barcos de la 1.5', 40, 600)
@@ -165,6 +168,10 @@ for i, (name, dd, col) in enumerate((('ANTES', BEFORE, RED), ('DESPUÉS', AFTER,
     text(xm + 130, y2 - 42, '390×844', 26)
     im.paste(Image.open(dd / '390x844.png').convert('RGB').resize((MW, MH), Image.LANCZOS), (xm, y2))
     d.rectangle((xm - 1, y2 - 1, xm + MW, y2 + MH), outline=(74, 90, 100))
+    text(x, y3 - 42, name, 26, 600, col)
+    text(x + 130, y3 - 42, '844×390, la imagen de escritorio recortada', 26)
+    im.paste(Image.open(dd / '844x390.png').convert('RGB').resize((1440, LH), Image.LANCZOS), (x, y3))
+    d.rectangle((x - 1, y3 - 1, x + 1440, y3 + LH), outline=(74, 90, 100))
 
 ct = M['contraste_min_p5_mediana']
 x = PAD + 2 * (MW + GAP) + 30
@@ -172,12 +179,12 @@ y = y2 - 8
 rows = [
     ('Qué cambia', None),
     ('Islas', 'el volcán del mapa del juego (I3), con su modelo: selva, playa y el cráter con lava'),
-    ('Barcos', 'la Fragata española y el Capitán pirata, con su modelo, a 290° y 108°: se ven las velas de los dos'),
-    ('Humo', 'toda la banda de la Fragata echa humo; el Capitán, al 22 % de vida, humea y arde'),
+    ('Barcos', 'la Fragata española contra el Capitán pirata; en móvil, contra la Cañonera, porque el Capitán no llega ahí'),
+    ('Humo', 'toda la banda de la Fragata echa humo; el pirata, al 22 % de vida, humea y arde'),
     ('Qué se conserva', None),
     ('Cámara', '40° y 10,25 px por metro (3,90 en móvil), como en D14'),
-    ('Textos', 'mismo sitio y mismo tamaño; a su espalda solo hay agua'),
-    ('Contraste del texto con el fondo: el peor píxel / la mediana', None),
+    ('Textos', 'mismo sitio y mismo tamaño'),
+    ('Contraste que da el 95 % del fondo de cada texto (AC-305)', None),
 ]
 for k, v in rows:
     if v is None:
@@ -196,15 +203,17 @@ for k, v in rows:
         else:
             line = f'{line} {w}'.strip()
     y += 6
-cols = [x, x + 420, x + 720]
-for cx, h in zip(cols[1:], ('Antes', 'Después')):
-    text(cx, y, h, 24, 600, RED if h == 'Antes' else GOLD)
+cols = [x, x + 420, x + 620, x + 820]
+for cx, h, col in zip(cols[1:], ('Pide', 'Antes', 'Después'), (DIM, RED, GOLD)):
+    text(cx, y, h, 24, 600, col)
 y += 38
-for label, key, name in (('Logo, 1440×900', '1440x900', 'logo'), ('Lema, 1440×900', '1440x900', 'lema'), ('Logo, 390×844', '390x844', 'logo'), ('Lema, 390×844', '390x844', 'lema')):
-    text(cols[0], y, label)
-    text(cols[1], y, c3(ct['antes'][key][name]), 24, 500, DIM)
-    text(cols[2], y, c3(ct['despues'][key][name]), 24, 500, TXT)
-    y += 36
+for key in ('1440x900', '390x844', '844x390'):
+    for name, need in (('logo', '3'), ('lema', '4,5')):
+        text(cols[0], y, f"{name.capitalize()}, {key.replace('x', '×')}")
+        text(cols[1], y, need, 24, 500, DIM)
+        text(cols[2], y, c5(ct['antes'][key][name]), 24, 500, DIM)
+        text(cols[3], y, c5(ct['despues'][key][name]))
+        y += 36
 y += 22
 text(x, y, 'Peso', 30, 600, GOLD)
 y += 46
@@ -212,12 +221,13 @@ text(x, y, f"Escritorio, 1920×1080: {str(kb['landing-hero.webp']).replace('.', 
 y += 60
 text(x, y, 'En contra', 30, 600, RED)
 y += 46
-for s in ('El velo oscurece al Capitán: está más abajo que la Fragata, como en D14.',
+for s in ('El velo oscurece al pirata: está más abajo que la Fragata, como en D14.',
+          'En 844×390 el lema cruza la parte baja del costado de la Fragata, y la lava queda fuera de cuadro.',
           'El terreno de las islas lleva unas juntas finas cada 6 m. También se ven en el juego.',
           'El cráter tiene un hueco sobre la lava por el que se ve agua. En escritorio queda fuera de cuadro; en móvil mide unos 12 × 2 px.'):
     text(x, y, f'· {s}', 24, 500, DIM)
     y += 36
-assert y < H - PAD / 2, (y, H)
+assert y < y2 + MH, (y, y2 + MH)
 OUT.mkdir(parents=True, exist_ok=True)
 im.save(OUT / 'D152-portada-1-5.png', optimize=True)
 M['lamina'] = {'png': 'D152-portada-1-5.png', 'size': [W, H], 'sha256': sha(OUT / 'D152-portada-1-5.png')}

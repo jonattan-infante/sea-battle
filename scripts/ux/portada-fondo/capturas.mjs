@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const OUT = process.argv[2];
 const BASE = 'http://localhost:3200';
-const SIZES = { '1440x900': [{ width: 1440, height: 900 }, 1], '390x844': [{ width: 390, height: 844 }, 2] };
+const SIZES = { '1440x900': [{ width: 1440, height: 900 }, 1], '390x844': [{ width: 390, height: 844 }, 2], '844x390': [{ width: 844, height: 390 }, 2] };
 const GPU = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'];
 const up = () => fetch(`${BASE}/healthz`).then((r) => r.ok, () => false);
 
