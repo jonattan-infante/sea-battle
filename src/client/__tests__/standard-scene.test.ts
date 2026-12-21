@@ -3,7 +3,7 @@
 // mismas posiciones, rumbos, vidas y duelos, para que la diferencia entre las dos sea solo la de las clases
 import { CAMERA, computePpm0 } from '../art';
 import { GAME_MAP, IslandDef, MAP_1_0, MAP_1_1, MAX_CANNON_RANGE, navClearance } from '../../game/constants';
-import { damageScene, galleryScene, islandsForScene, SceneName, sceneIslands, SceneSpec, showcaseScene, standardScene } from '../synthetic-scene';
+import { damageScene, galleryScene, HERO_CAPTURE_S, heroScene, islandsForScene, SceneName, sceneIslands, SceneSpec, showcaseScene, standardScene } from '../synthetic-scene';
 
 const VIEW = { w: 1440, h: 900, ppm: computePpm0(1440, 900, MAX_CANNON_RANGE), sinT: Math.sin(CAMERA.elevation) };
 // Lo que le falta al punto de la órbita más cercano a cada círculo para estar a su margen (radio + navClearance de su clase),
@@ -89,19 +89,30 @@ describe('La escena estándar de AC-89', () => {
     }
   });
 
-  // AC-210 (producto, BACKLOG :1936): en la 1.2 la portada (hero) no cambia de islas: sigue con los círculos de la 1.0, los
-  // mismos ids y círculos que en 4cd8c45, aunque la bienvenida traiga los de la 1.1. Las escenas de prueba (la estándar y las
-  // que abre la puerta de pruebas) siguen el mapa del juego: la bienvenida de la 1.1, o GAME_MAP (la 1.1) sin ella
-  test('AC-210: la portada no cambia de islas; las escenas de prueba siguen el mapa del juego', () => {
-    const map10 = [
-      ['PORT', 0, 0, 30], ['I1', 260, 200, 45], ['I2', -300, 170, 35], ['I3', -220, -280, 55],
-      ['I4', 250, -260, 40], ['I5', 20, 360, 30], ['I6', -410, -30, 28]
-    ];
-    const circles = (list: readonly IslandDef[]) => list.map((i) => [i.id, i.x, i.z, i.radius]);
+  // D152 (ART-DIRECTION §16.1): la portada (hero) va con las islas de GAME_MAP, con las que se compone, traiga lo que traiga la
+  // bienvenida; hasta la 1.4 iba con los círculos de la 1.0 (AC-210, BACKLOG :1936). Las escenas de prueba siguen la bienvenida
+  test('D152: la portada va con las islas del mapa del juego; las escenas de prueba, con las de la bienvenida', () => {
     const testScenes: SceneName[] = ['standard', 'gallery', 'damage', 'showcase'];
-    for (const welcome of [{ islands: MAP_1_1.islands }, null]) {
-      expect(circles(islandsForScene('hero', welcome))).toEqual(map10);
-      for (const name of testScenes) expect([name, circles(islandsForScene(name, welcome))]).toEqual([name, circles(MAP_1_1.islands)]);
+    for (const welcome of [{ islands: MAP_1_1.islands }, { islands: MAP_1_0.islands }, null]) {
+      expect(islandsForScene('hero', welcome)).toBe(GAME_MAP.islands);
+      for (const name of testScenes) expect(islandsForScene(name, welcome)).toBe(sceneIslands(welcome));
     }
+  });
+
+  // Los 2 encuadres de scripts/qa-hero.mjs, con la cámara de presentación (40° y 1,6 · ppm₀). En el instante de la captura los
+  // barcos están fuera del margen de las islas y se ven la isla del encuadre y ninguna otra (sin contar el resplandor de la costa)
+  test.each([
+    ['escritorio', 1920, 1080],
+    ['móvil', 414, 896]
+  ])('D152: la portada de %s, con los barcos en el agua y solo el volcán (I3) en cuadro', (_, w, h) => {
+    const view = { w, h, ppm: 1.6 * computePpm0(w, h, MAX_CANNON_RANGE), sinT: Math.sin((40 * Math.PI) / 180) };
+    const spec = heroScene(view);
+    const [dx, dz] = [Math.sin, Math.cos].map((f) => (a: number) => f(a) * HERO_CAPTURE_S);
+    const ships = spec.ships.map((s) => ({ ...s, x: s.x + dx(s.heading) * s.speed, z: s.z + dz(s.heading) * s.speed }));
+    expect(worstGap({ ...spec, ships }, GAME_MAP.islands).gap).toBeGreaterThanOrEqual(0);
+    const [hw, hh] = [w / (2 * view.ppm), h / (2 * view.ppm * view.sinT)];
+    const inFrame = GAME_MAP.islands.filter((i) => Math.hypot(Math.max(0, Math.abs(i.x - spec.focus.x) - hw), Math.max(0, Math.abs(i.z - spec.focus.z) - hh)) < i.radius);
+    expect([...new Set(inFrame.map((i) => i.id.split('.')[0]))]).toEqual(['I3']);
+    for (const s of ships) expect([s.id, Math.abs(s.x - spec.focus.x) < hw, Math.abs(s.z - spec.focus.z) < hh]).toEqual([s.id, true, true]);
   });
 });
