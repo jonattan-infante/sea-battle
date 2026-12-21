@@ -31,11 +31,11 @@ interface OptionsState {
   learnLayout: (entries: Iterable<[string, string]>) => void;
 }
 
-// Nunca 2 ventanas a la vez (AC-205, precisado el 2026-11-01): la tienda, la tarjeta de muerte y el aviso de desconexión
-// (el de Overlays.tsx, que no sale con 'connected', 'connecting' ni 'full') cierran el panel, y con una de ellas en
-// pantalla no se abre. Así Esc tiene un solo dueño
-export function otherWindowOpen(h: { shopOpen: boolean; player: { death?: unknown } | null; connection: ConnectionState }): boolean {
-  return h.shopOpen || !!h.player?.death || (h.connection !== 'connected' && h.connection !== 'connecting' && h.connection !== 'full');
+// Nunca 2 ventanas a la vez (AC-205, precisado el 2026-11-01): la tienda, la pantalla de niveles (AC-190), la tarjeta de
+// muerte y el aviso de desconexión (el de Overlays.tsx, que no sale con 'connected', 'connecting' ni 'full') cierran el
+// panel, y con una de ellas en pantalla no se abre. Así Esc tiene un solo dueño
+export function otherWindowOpen(h: { shopOpen: boolean; levelsOpen: boolean; player: { death?: unknown } | null; connection: ConnectionState }): boolean {
+  return h.shopOpen || h.levelsOpen || !!h.player?.death || (h.connection !== 'connected' && h.connection !== 'connecting' && h.connection !== 'full');
 }
 
 let storage: StorageLike | undefined;

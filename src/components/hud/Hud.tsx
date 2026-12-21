@@ -25,6 +25,7 @@ import {
   zoneSlotOf
 } from '../../client/hud-logic';
 import { dismissPwWelcome, MeHud, openPwWelcome, Relation, startPwWelcomeTimer, TargetHud, useHud } from '../../client/hud-store';
+import { LEVELS_HINT } from '../../client/levels-logic';
 import { PW_KEYS } from '../../client/pertrechos';
 import { AMMO_ICONS, mountAmmoButtonPainter, mountPwPainter, PwRefs } from '../../client/pw-painter';
 import { PW_SHORT } from '../../game/pertrechos-texts';
@@ -37,6 +38,7 @@ import { Alert, Close, CloudOff, Coins, Crosshair, Flame, PwIcon, Recenter, Sail
 import Minimap, { ViewRect } from './Minimap';
 import { KeyCap, OptionsButton, OptionsPanel, useKeyText } from './OptionsPanel';
 import { useHudLayout, useTouchButtons } from './layout';
+import Levels from './Levels';
 import RelationIcon from './RelationIcon';
 import Shop from './Shop';
 import { DeathOverlay } from './Overlays';
@@ -47,6 +49,7 @@ export interface HudActions {
   toggleRepair: () => void;
   stop: () => void;
   togglePort: () => void;
+  toggleLevels: () => void; // AC-190: la pantalla de niveles e insignias; no envía nada
   deselect: () => void;
   respawn: () => void;
   buy: (itemId: string, ship?: PlayerShipClass) => void; // una mejora lleva su barco (1.3)
@@ -107,7 +110,7 @@ function XpBar({ progress, xp }: { progress: XpProgress; xp: number }) {
   );
 }
 
-function PlayerPanel({ client }: { client: GameClient }) {
+function PlayerPanel({ client, actions }: { client: GameClient; actions: HudActions }) {
   const me = useHud((s) => s.me);
   const xp = useHud((s) => s.player?.xp ?? 0);
   const layout = useHudLayout();
@@ -162,16 +165,25 @@ function PlayerPanel({ client }: { client: GameClient }) {
   // la fila del nombre
   const progress = xpProgress(xp);
   const desktop = layout === 'desktop';
-  const level = <span className="hud-player__level" data-testid="player-level">{levelText(progress)}</span>;
+  // AC-190 (§12.11, «Cómo se abre»): el bloque del icono abre la pantalla de niveles; en escritorio, también «Nivel N»
+  const level = desktop ? (
+    <button type="button" className="hud-player__level" onClick={actions.toggleLevels} title={LEVELS_HINT} aria-label={`${levelText(progress)}. ${LEVELS_HINT}`} data-testid="player-level">
+      {levelText(progress)}
+    </button>
+  ) : (
+    <span className="hud-player__level" data-testid="player-level">{levelText(progress)}</span>
+  );
   const xpBar = <XpBar progress={progress} xp={xp} />;
   return (
     <section className={`panel hud-player ${low ? 'is-low' : ''}`} data-testid="player-frame" data-hud-block="">
-      <div className="hud-class-icon">
-        <Sailboat size={30} />
-        <span className="hud-player__badge" data-testid="player-badge" data-rank={progress.rank} aria-label={rankLabel(progress.rank)} role="img">
-          <RankBadge rank={progress.rank} size={desktop ? 24 : 18} />
+      <button type="button" className="hud-player__open" onClick={actions.toggleLevels} title={LEVELS_HINT} aria-label={LEVELS_HINT} aria-description={rankLabel(progress.rank)} data-testid="open-levels">
+        <span className="hud-class-icon">
+          <Sailboat size={30} />
+          <span className="hud-player__badge" data-testid="player-badge" data-rank={progress.rank} aria-label={rankLabel(progress.rank)} role="img">
+            <RankBadge rank={progress.rank} size={desktop ? 24 : 18} />
+          </span>
         </span>
-      </div>
+      </button>
       <div className="hud-player__body">
         <div className="hud-player__name">
           <strong data-testid="player-name">{me.name}</strong>
@@ -847,11 +859,12 @@ export default function Hud({
 }) {
   const dead = useHud((s) => s.me?.state !== undefined && s.me.state !== 'alive');
   const shopOpen = useHud((s) => s.shopOpen);
+  const levelsOpen = useHud((s) => s.levelsOpen);
   const touch = useTouchButtons(); // O-333: los botones táctiles, solo donde se ven (layout.ts)
   return (
     <>
       <div className={`hud ${dead ? 'is-dead' : ''}`} data-testid="hud">
-        <PlayerPanel client={client} />
+        <PlayerPanel client={client} actions={actions} />
         <TargetPanel actions={actions} />
         <GoldPanel />
         <OptionsButton />
@@ -865,6 +878,7 @@ export default function Hud({
         <PwWelcome />
       </div>
       {shopOpen && <Shop actions={actions} />}
+      {levelsOpen && <Levels />}
       <OptionsPanel />
       <DeathOverlay client={client} actions={actions} />
     </>

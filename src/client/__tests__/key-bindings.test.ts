@@ -89,7 +89,7 @@ describe('Asignar una tecla (AC-208, AC-209)', () => {
     expect(assignKey(DEFAULT_BINDINGS, 'viewDown', code, false)).toEqual({ ok: false, reason: 'fixed', fixed });
   });
 
-  test('las fijas son las de los manejadores de teclado: Espacio, Tab, Enter, R, P y N (reservada para niveles, AC-190)', () => {
+  test('las fijas son las de los manejadores de teclado: Espacio, Tab, Enter, R, P y N (la pantalla de niveles, AC-190)', () => {
     expect(Object.keys(FIXED_KEYS).sort()).toEqual(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Enter', 'KeyN', 'KeyP', 'KeyR', 'Space', 'Tab']);
   });
 
