@@ -89,22 +89,26 @@ describe('AC-299 (b): como mucho 12 a la vez', () => {
     expect(out).toEqual([]);
   });
 
-  test('20 jugadores y 13 NPC a ≤ 200 m durante 30 s: nunca más de 12, los propios no pierden su sitio y caen los más flojos', () => {
-    const { cues, center, volleys, ships, farthest } = fleetCombat(30);
+  test.each([
+    ['todos a la vez', false],
+    ['repartidos, como en una partida', true]
+  ])('20 jugadores y 13 NPC a ≤ 200 m durante 30 s, %s: nunca más de 12, los propios no pierden su sitio y caen los más flojos', (name, spread) => {
+    const { cues, center, volleys, ships, farthest } = fleetCombat(30, { spread });
     expect(ships).toBe(33);
     expect(farthest).toBeLessThanOrEqual(200);
     const heard = planVoices(cues.map((c) => ({ kind: c.kind, own: c.own, t: c.t, d: Math.hypot(c.x - center.x, c.z - center.z) })), SECONDS);
     const own = heard.filter((v) => v.own);
     const dropped = heard.filter((v) => v.end === v.start);
     const cut = heard.filter((v) => v.cut && v.end > v.start);
-    let max = 0;
+    // Cuántos suenan en cada instante, cada 10 ms
+    const busy = Array.from({ length: 3000 }, (_, i) => heard.filter((v) => v.start <= i / 100 && v.end > i / 100).length);
+    const max = Math.max(...busy);
     for (const v of heard) {
       if (v.end === v.start) continue;
-      const together = heard.filter((o) => o.start <= v.start && o.end > v.start);
-      max = Math.max(max, together.length);
+      expect(heard.filter((o) => o.start <= v.start && o.end > v.start).length).toBeLessThanOrEqual(MAX_VOICES);
       // Quien pierde su sitio es el más flojo de los ajenos que suenan en ese instante
       if (v.cut) {
-        const rivals = heard.filter((o) => o !== v && !o.own && o.start <= v.end && o.end > v.end && o.start < v.end);
+        const rivals = heard.filter((o) => o !== v && !o.own && o.start < v.end && o.end > v.end);
         for (const r of rivals) expect(v.gain).toBeLessThanOrEqual(r.gain);
       }
     }
@@ -113,14 +117,21 @@ describe('AC-299 (b): como mucho 12 a la vez', () => {
       const rivals = heard.filter((o) => o !== v && !o.own && o.start < v.start && o.end > v.start);
       for (const r of rivals) expect(v.gain).toBeLessThanOrEqual(r.gain);
     }
+    const full = busy.filter((n) => n === MAX_VOICES).length / busy.length;
+    const silent = busy.filter((n) => n === 0).length / busy.length;
+    const shots = cues.filter((c) => c.kind === 'cannon').map((c) => c.t);
+    const pause = Math.max(...shots.slice(1).map((t, i) => t - shots[i]));
     console.log(
-      `AC-299 (b): ${volleys} andanadas en 30 s (${(volleys / 30).toFixed(1)}/s), ${cues.length} sonidos pedidos, ${own.length} propios; máximo ${max} a la vez; ` +
-        `ajenos sin sitio ${dropped.length}, ajenos cortados ${cut.length}, propios cortados o sin sitio ${own.filter((v) => v.cut || v.end === v.start).length}`
+      `AC-299 (b), ${name}: ${volleys} andanadas en 30 s (${(volleys / 30).toFixed(1)}/s; la pausa más larga, ${pause.toFixed(2)} s), ${cues.length} sonidos pedidos, ${own.length} propios; máximo ${max} a la vez, ` +
+        `${(busy.reduce((a, b) => a + b, 0) / busy.length).toFixed(1)} de media, los 12 ocupados el ${(100 * full).toFixed(0)} % del tiempo y silencio el ${(100 * silent).toFixed(0)} %; ajenos sin sitio ${dropped.length}, ajenos cortados ${cut.length}, propios cortados o sin sitio ${own.filter((v) => v.cut || v.end === v.start).length}`
     );
     expect(volleys / 30).toBeGreaterThan(8); // el caso de GDD §18: unas 9,5 por segundo
     expect(own.length).toBeGreaterThan(10);
     expect(dropped.length + cut.length).toBeGreaterThan(0); // el tope actúa: si no, este caso no probaría nada
     expect(max).toBe(MAX_VOICES);
     expect(own.filter((v) => v.cut || v.end === v.start)).toEqual([]);
+    // Repartido, es un combate continuo: ni salvas juntas ni silencios. Es el que se graba en sonidos.wav
+    if (spread) expect(silent).toBeLessThan(0.01);
+    else expect(silent).toBeGreaterThan(0.2);
   });
 });
