@@ -10606,3 +10606,138 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 | **Jonattan** | Nada: E1 y E2 ya no son excepciones |
 
 - **0 ventanas, 0 builds y 0 runners.**
+
+## La 1.4.2, ACEPTADA por producto con una condición (C6): el QA-168. AC-119 y AD-32 en local, y O-357
+*Lo decide producto el 2026-12-21, a pregunta del lead, sin correr nada: solo Read y Grep. Se basa en `docs/game/qa/QA-REPORT-2026-12-21-167.md` (C3), en esta rama, y en `qa-artifacts/release-1-4/1-4-2/` del clon principal: `c2/` (H1, con `LEEME.md` y `qa/NOTAS-QA.md`), `c2-h2/` (H2) y `ac119-amd/` (la medida local). El CHANGELOG y los textos públicos los lee en la carpeta `sea-battle-1-4-2`. Son datos del lead o de QA, sin comprobar por producto: que el PR es el #201, las fusiones de los PR #190 a #199, y que `main` y prod están en `f897006`. Los nombres de log de abajo son relativos a `1-4-2/`. El id sigue a O-356. Va al final del archivo, sin notas en otras líneas.*
+
+**La 1.4.2 se acepta para publicarla con H2 (`38ebf8c0d81842b18b6a6c117befe9b0526864cf`), con la condición de §1.** Por producto no hay nada que frene. **Publicar lo decide Jonattan:** esta aceptación no lo sustituye.
+
+**En corto:**
+- **Falta el QA-168,** que espera a `entry-staging` de H2. Si sale como dice §1, la aceptación queda firme sin volver a producto.
+- **AC-119 y AD-32 en 1440×900 quedan verificados en la AMD,** 5 de 5 cada uno, con la regla fijada antes de medir. El CHANGELOG no cambia (§3).
+- **AC-119 cae en 3 de sus 5 corridas de la 1.4.2 en el runner de macOS,** y ya caía antes. Abre **O-357, P3, para la 1.5** (§4).
+- **`gpu-report-1.4.2.json` tiene su regla de lectura para la 1.5** (§5).
+- **O-349 pasa a la 1.5:** no salió ningún tramo de > 120 ms en H1 ni en H2 (`:10486`).
+
+### 1. La condición: el QA-168
+**La aceptación queda firme, sin volver a producto, si el QA-168 da estas 4 cosas:**
+1. **`entry-staging` de H2 acabado,** con (e1) en verde y staging en `38ebf8c` antes y después de medir. (e3) puede salir en verde o NO VERIFICADO por cadencia, que ya está declarado.
+2. **C2 de H2 leído por QA:** ningún test por encima del 75 % de su tope (`:6218`) y 0 `FRAME_FREE_FAIL`.
+3. **La tabla de §3 en el informe,** con las corridas de AC-119 y de AD-32 en la CI y en local.
+4. **Ningún hallazgo nuevo P0, P1 o P2.**
+
+**Vuelve a producto antes del botón** si falla alguna, si (e1) sale en rojo (se lee con `:4861-4867`) o si (e3) sale en rojo con cadencia.
+
+### 2. La lista C, paso a paso
+
+| Paso | Estado | Dónde |
+|---|---|---|
+| C1 | Hecho: el CHANGELOG sin huecos y con las 4 correcciones de producto a H2, y los 3 textos públicos con sus frases (`:10460-10464`) | `CHANGELOG.md:9-30`, `README.md:25`, `ROADMAP.md:3-12` y `docs/GUIA-DEL-JUGADOR.md:5` de H2 |
+| C2 en H1 | `verify` y el e2e en verde a la primera, 0 tests por encima del 75 %, (b1), (b3) y (b4) en 0, (e1) en verde y (d) con 0 rojos | `c2/qa/NOTAS-QA.md`, dato de QA |
+| C2 en H2 | Jest 3290 de 3290 y 10 de 10. E2E: 231 en verde, 3 saltados, 0 caídos y 0 reintentos. (b1), (b3) y (b4) en 0, y 0 frames solapados en los 3 tamaños. (d) con 0 rojos. **Falta `entry-staging`** | `c2-h2/verify.log:2627-2628` y `:3216-3217`; la última línea de cada `e2e_N_.log`; `e2e_6_.log:413` y `:468`; `e2e_9_.log:522`, `:559`, `:570` y `:580`; `gpu-tests.log:628` |
+| C3 | APROBADO, los 8 puntos, sin hallazgos nuevos | QA-167 |
+| C4 | `gpu-report-1.4.2.json` es el del primer run completo de H1, sin correos ni diff | `c2/qa/NOTAS-QA.md`, dato de QA |
+| C5 | Staging sirve H2, con `schemaVersion: 1` y `migrationsApplied: []`. **Falta que acabe `entry-staging`** | `c2-h2/deploy-staging.log:144` y `:161` |
+| C6 (1) y (2) | Las filas de §2.1, y la sha256 de D151, igual que la de su spec | QA-167 §3.4 |
+
+**(b), como dato, sin regla que lo lea (`:4778`).** Frente a la 1.4.1, el mismo código da 1,019 en H1 (máquina no estable, 0,886) y 0,930 en H2 (estable, 1,077; `c2-h2/ac90-relative.log:687-690`). Frente a la 1.3.1, 1,062 en H1 (estable, 1,028). Las 2 cifras frente a la 1.4.1 están a 9 puntos con el mismo juego: el runner no sirve para leer O-333, que se apoya en la AMD (QA-165).
+
+#### 2.1 Una fila por id
+
+| Id | Qué | PR | Informe | Aceptación |
+|---|---|---|---|---|
+| **O-333** (P2) | Aceptado con su coste: 1,0501 en el p95 frente a `v1.3.1` | #192 (T), #197 (Q, AC-296) y #198 (su arnés) | QA-165 (el cierre). La bisección, QA-150, QA-153 y QA-158 a QA-160; el perfil, QA-161; T, QA-148; Q, QA-162 y QA-163; el arnés, QA-164 | `:10293-10316`, y `:10174-10201` para Q y el arnés |
+| **O-343** (P2) | 2 etiquetas ya no se montan (D151, AC-76) | #193 | QA-149 y QA-155 | `:9275-9307` |
+| **O-347** (P3) | La etiqueta reutilizada no enseña los datos de otro barco (AC-292) | #193 | QA-149 y QA-155 | `:9472` |
+| **O-348** (P2 de proceso) | La etiqueta que no cabe se esconde en la misma pasada (AC-294 y AC-295) | #194 | QA-152 y QA-154 | `:9473`, con el paso 3 APROBADO en QA-154 (`:3`) |
+| **O-350** (P3) | El log de (7) de AC-76 (a) | #194 | QA-154 | `:9475` |
+| **O-342** (P3) | El arnés de AC-290 (b) y (c) | #190 | QA-146 | `:8101` |
+| **O-340 y O-344** (P3) | El relanzamiento de los `@gpu` y el motivo de una ronda sin medir | #191 | QA-147 | `:8514-8515` |
+| **O-353** (P3) | 3 huecos del arnés de las placas | #195 | QA-156 | `:9549` |
+| **O-200** (P3) | La condición de validez de AC-287 (a) | #196 | QA-157 | `:9627` |
+| **O-355** (P3) | Los unitarios de la escena con poderes | #199 | QA-166 | `:10515` |
+| **O-351** (P3) | Cerrado como «no confirmado» | — | QA-151 | `:10023` |
+| **O-349** (P3) | No se cierra: pasa a la 1.5 | #194 (el contador) | QA-154 §6 y los logs de H1 y H2 | `:9474` y `:10486` |
+
+### 3. AC-119 y AD-32: por qué valen
+**Por qué volvió a producto:** la salvaguarda de (d) saltó por AC-119 en H1 y en H2, y en H2 repitió NO VERIFICADO al relanzarla (`c2-h2/gpu-tests-relaunch.log:402`). Es la letra de C2 (5) (`:7595`).
+
+**AC-119, en ms, con cota de 300:**
+
+| Corrida | Daño | Muerte | Reaparición | Tiempo en frames de ≤ 34 ms | Frame más largo | Veredicto |
+|---|---|---|---|---|---|---|
+| H1, run 50729976647 | 20 | **426** | — | 39,0 % | 450 | NO VERIFICADO |
+| H1, relanzada | 31 | 6 | 268 | 25,3 % | 533 | Verde |
+| H1, dispatch 50729976217 | 10 | 62 | 44 | 28,7 % | 433 | Verde |
+| H2, run 50734710843 | **389** | — | — | 38,0 % | 533 | NO VERIFICADO |
+| H2, relanzada | 24 | **704** | — | 27,7 % | 683 | NO VERIFICADO |
+| **Local, AMD, 5 corridas** | 16-17 | 16-19 | 200-216 | **98,8-99,2 %** | 150-183 | **5 de 5 en verde** |
+
+*`c2/gpu-tests.log:309-311`, `c2/gpu-relaunch.log:289-292`, `c2/gpu-tests-dispatch.log:310-313`, `c2-h2/gpu-tests.log:317-318`, `c2-h2/gpu-tests-relaunch.log:290-292` y `ac119-amd/ac119.log:5-32`.*
+
+**Qué decide:** la medida local, con la regla que producto fijó antes de los datos. Eran 5 corridas válidas por test, con la vara del 90 % y 10 intentos como mucho. Salieron 5 de 5 en 5 intentos, y el control con la 1.4.1 no hizo falta porque no cayó ninguna. El verde del relanzamiento de H1 no bastaba, con 3 caídas en 5 corridas.
+
+**No es una regresión de la 1.4.2.** En ese runner ya caía: en los 12 runs anteriores que producto ha encontrado con el test acabado, 4 verdes y 8 caídas. Entre ellas, las 2 cabezas de la 1.4.0 (364 y 382 ms al hundirse) y H2 de la 1.4.1 (429). La búsqueda se cortó por tiempo, así que puede haber más.
+
+**AD-32 en 1440×900 también cayó en H2:** la placa volvió en 10 frames, con 9 debidos (381 ms, cota de 350; `c2-h2/gpu-tests.log:355`).
+- Al relanzar salió «verificado en frames» (`gpu-tests-relaunch.log:379`), así que por la letra no volvía. Producto pidió la medida local porque la 1.4.2 cambia las placas.
+- **En la AMD, 5 de 5, con los ms asertados.** Lo más lento: 183 ms la vuelta del minimapa (≤ 250), 250 la vuelta desde arriba o desde un costado (≤ 350) y 150 la salida a otro sitio (≤ 250). 0 px² de cruce (`ac119-amd/ad32.log` y `RESULTADO.md`).
+- La guarda de D151 no actuó, ni en la caída (`c2-h2/gpu-tests.log:339`) ni en local. La caída no apunta a ella. HIPÓTESIS: la explica el frame de 144 ms de esa ventana.
+
+**El CHANGELOG no cambia.** Su línea describe H1, como manda `:6315`, y lo que afirma se sostiene: AC-119 está comprobada. Lo que no dice, que en H2 cayó 2 veces, va aquí, en el QA-168 y en el mensaje a Jonattan (§6).
+
+**Lo que queda sin comprobar en las 2 cabezas es solo AC-14,** ya declarada. AC-125 con Atacar ×2 en móvil, que en H1 se quedó en 5 de 8 rondas, sale verde en H2 (`c2-h2/gpu-tests.log:654`). Por `:6318`, tampoco cambia el CHANGELOG.
+
+### 4. O-357 (P3, 1.5): el caso de AC-119 con daño, muerte y reaparición
+**Son 3 cosas, y ninguna es un fallo que se vea en la AMD:**
+1. **Le falta la regla en frames** que AC-119 con `C` y con la andanada tienen desde O-64 (QA-56 `:40`; `free-view.spec.ts:75`). Por eso cambia de veredicto con el mismo código.
+2. **El caso del daño y el de la muerte no prueban su disparador (HIPÓTESIS).** La vuelta ya empieza con la andanada (`runtime.ts:933-935`), antes del impacto. Una vuelta que empieza en el suceso medido tarda unos 200 ms, como la reaparición; estas 2 dan 16-19.
+3. **En el runner hay un frame de 360 a 700 ms justo al hundirse.** Lo medido casi coincide con el frame más largo del run (426 y 450 ms; 704 y 683). En la AMD no sale: el frame siguiente llega a los 16-19 ms. No se sabe qué hay en ese frame. Podría notarse en un equipo sin una GPU capaz (HIPÓTESIS).
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-357** | **P3, 1.5, antes del PR de la versión.** No frena la 1.4.2 | dev, en `e2e/` para (1) y (2), y el diagnóstico de (3). QA, con una lectura corta | (1) Las 3 vueltas asertan siempre su regla en frames: desde los 300 ms, ningún frame con el barco fuera del 10 % central o sin seguirlo. Los ≤ 300 ms, solo si la ventana pasa la vara de O-280. Con `returnMs` a 600, cae por aserción también con `E2E_MIN_FRAME_MS=150`. (2) Un mutante sin el disparador de `own.next()` (`runtime.ts:931`) para el daño y la muerte cae por aserción en su caso, o dev demuestra que en el juego no hay daño sin andanada y el caso se quita de la letra, con producto. (3) Qué ocupa el frame al hundirse, con una traza. Si es del juego, vuelve a producto con su coste. (4) La CI en verde a la primera, y un `mac=gpu` con AC-119 en verde o «verificado en frames» |
+
+- **La letra de AC-119 (`:1323`) no cambia.**
+- **Las trazas del run de H2 caducan el 2026-12-28:** la CI las guarda 7 días (`ci.yml:621` y `:714`). Son `gpu-tests-traces-macos-15` y `gpu-tests-relaunch-traces-macos-15`, del run 50734710843, y sirven para (3). El lead las guarda antes en `1-4-2/c2-h2/`.
+
+### 5. Cómo se lee `gpu-report-1.4.2.json` en la 1.5
+- **El archivo no se toca.** Es el primer run de H1 (`:8014`), y ahí AC-119 sale NO VERIFICADO.
+- **El hueco:** la salvaguarda solo salta con lo que la referencia da por verificado (`e2e/gpu-verdict.ts:128-131`). Con este archivo no saltaría por AC-119 aunque la 1.5 la rompiera sin cadencia.
+- **La regla, fijada ahora:** en el PR de la 1.5, AC-119 cuenta como verificada en la 1.4.2 por la medida local de §3. Si (d) la da NO VERIFICADA, no se relanza en macOS, que da un resultado distinto en cada run: QA la corre en la AMD, 5 corridas válidas con la vara, como aquí. Si cae alguna con la vara, vuelve a producto antes del botón.
+- **Deja de hacer falta** cuando O-357 (1) esté en la rama y AC-119 salga «verificado en frames».
+- **AC-14 y AC-125 con Atacar ×2** se leen por el archivo, como siempre.
+
+### 6. Lo que se publica sabiéndolo, y lo que lee Jonattan
+**Va en el mensaje de C8 (`:8028-8030`), con lo de siempre:**
+1. **O-333:** las 2 líneas de `:10337-10338`, con las correcciones de `:10582-10583`. La 1.4.2 da un 5 % más de trabajo que la 1.3.1 en las imágenes más costosas, en la AMD. Está en el CHANGELOG.
+2. **AC-119** (la cámara vuelve a tu barco): en el runner cayó en 3 de 5 corridas, también al relanzarla en H2. En el equipo con tarjeta AMD pasó 5 de 5. Es el punto 4 de `:7629`.
+3. **AC-14** (la marca del destino en 0,05 s) sigue sin comprobar en las 2 cabezas, como en la 1.4.1. Está en el CHANGELOG.
+4. **2 casos que quedan para la 1.5,** ya en el CHANGELOG: la etiqueta de tu objetivo sobre la tuya (O-345), y la de un barco que acaba de aparecer (O-346).
+5. **La vuelta atrás es a la 1.4.1,** sin cambio de formato ni migración.
+
+**La aceptación vale para ese contenido:**
+1. **Si H2 cambia, o si `main` deja de estar en `f897006` antes de fusionar,** vuelve a producto.
+2. **«Rebase and merge» da SHA nuevos en `main`.** Antes de pedir el botón, el lead comprueba que `git rev-parse <punta>^{tree} 38ebf8c^{tree}` da 2 líneas iguales. Después del deploy, que `/healthz` de prod da ese commit.
+3. **C7 y C8 van antes:** `/healthz` de prod en la 1.4.1 (`f897006`), y el mensaje a Jonattan.
+
+### 7. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **QA** | El QA-168, con las 4 cosas de §1 y las filas de §2.1 |
+| **lead** | Comitea esta sección con QA-167 y QA-168. Guarda las 2 trazas de §4 antes del 2026-12-28. Pone las 3 cifras de (b) de §2, con su estabilidad, en el texto del PR. Si el QA-168 cumple §1, sigue con C7 y C8 |
+| **dev** | Nada en la 1.4.2. O-357, en la 1.5 |
+| **game-ux** | Nada |
+| **Jonattan** | C9: la fusión y el botón, cuando lea C8 |
+
+- **Esta sección, QA-167 y QA-168** van con la primera rama de la 1.5, no en un PR suelto a `main`, como en `:7807`.
+
+### 8. La lista, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-349** | 0 tramos de > 120 ms en la CI de H1 y de H2 (en H2, el más largo, 100 ms) | P3 | **1.5.** Se cierra con `:8802` cuando salga uno |
+| **O-357** | AC-119 con daño, muerte y reaparición: la regla en frames, su disparador y el frame largo al hundirse (§4) | P3 | **1.5,** antes del PR de la versión |
+| O-345, O-346, O-352, O-354 y O-356 (con AC-297) | Sin cambios | P3; O-352, P2 de proceso | 1.5 |
