@@ -343,7 +343,8 @@ export default function GameApp({ guest }: { guest: boolean }) {
         // AC-271: la munición especial se acabó con la última andanada y vuelve la rasa. El aviso sale en la misma llamada en
         // que llega el estado, con el HUD ya en la rasa (D139)
         const ranOut = ammoRanOut(before, player);
-        useHud.setState({ player });
+        // Hundido manda la tarjeta de muerte: la pantalla de niveles se va en el mismo commit que la trae (AC-190 a)
+        useHud.setState(player.death ? { player, levelsOpen: false } : { player });
         if (up) hud.pushToast('achievement', levelUpText(up), up.rank);
         if (ranOut) hud.pushToast('warn', ammoOutText(ranOut), undefined, { key: AMMO_OUT_TOAST_KEY, pw: ranOut });
         // AC-132: el aviso llega en el mismo commit que el estado del servidor. Lo decide el servidor (autoritativo): a un
@@ -384,7 +385,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
       setRuntime(null);
       setWelcome(null);
       resetSaveWarning();
-      useHud.setState({ me: null, target: null, player: null, selectedId: null, shopOpen: false, shopNotice: null, familyIntent: null, killedBy: null, toasts: [], feed: [] });
+      useHud.setState({ me: null, target: null, player: null, selectedId: null, shopOpen: false, levelsOpen: false, shopNotice: null, familyIntent: null, killedBy: null, toasts: [], feed: [] });
       useOptions.getState().setOpen(false);
     };
     // El nombre se fija al conectar; getToken se lee por ref en cada intento
@@ -471,6 +472,10 @@ export default function GameApp({ guest }: { guest: boolean }) {
         const block = portBlock(st.me, st.saveWarning, seconds);
         if (block) st.pushToast(block.toast.kind, block.toast.text, undefined, block.toast.fire ? { key: PORT_FIRE_TOAST_KEY, fire: true } : undefined);
         else st.setShopOpen(true);
+      },
+      toggleLevels: () => {
+        const st = useHud.getState();
+        st.setLevelsOpen(!st.levelsOpen);
       },
       deselect: () => useHud.getState().select(null),
       respawn: () => {
@@ -624,8 +629,10 @@ export default function GameApp({ guest }: { guest: boolean }) {
           actions.cycleTarget(e.shiftKey);
           break;
         case 'Escape': {
-          // 1.ª pulsación: cierra la tienda o cancela el ataque; 2.ª: deselecciona (sin red: AC-28, AC-125)
+          // 1.ª pulsación: cierra la tienda o la pantalla de niveles, o cancela el ataque; 2.ª: deselecciona (sin red: AC-28,
+          // AC-125, AC-190 a)
           if (st.shopOpen) st.setShopOpen(false);
+          else if (st.levelsOpen) st.setLevelsOpen(false);
           else if (runtime?.client.myTargetId()) {
             runtime.client.cancelAttack();
             syncRef.current();
@@ -637,6 +644,9 @@ export default function GameApp({ guest }: { guest: boolean }) {
           break;
         case 'KeyP':
           actions.togglePort();
+          break;
+        case 'KeyN':
+          actions.toggleLevels();
           break;
         // Pertrechos (1.4; AC-273): teclas fijas, también con la tienda o el panel de Opciones abiertos (AC-205)
         case 'Digit1':
@@ -701,8 +711,8 @@ export default function GameApp({ guest }: { guest: boolean }) {
       ships: () => [...client.getShips()].map((s) => view(s)),
       player: () => client.player,
       hud: () => {
-        const { me, target, selectedId, shopOpen, connection, hint, feed, toasts, saveWarning } = useHud.getState();
-        return { me, target, selectedId, shopOpen, connection, hint, feed, toasts, saveWarning };
+        const { me, target, selectedId, shopOpen, levelsOpen, connection, hint, feed, toasts, saveWarning } = useHud.getState();
+        return { me, target, selectedId, shopOpen, levelsOpen, connection, hint, feed, toasts, saveWarning };
       },
       renderInfo: () => ({ ...runtime.renderInfo }),
       select: (id) => useHud.getState().select(id),
