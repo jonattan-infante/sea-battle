@@ -6,7 +6,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
-## [1.5.0] - [[fecha]]
+## [1.5.0] - 2026-12-26
 
 ### Añadido
 
@@ -36,9 +36,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - **En un móvil en horizontal de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical.** En horizontal solo cabe un trozo, y tu nivel puede quedar fuera de la vista al abrirla.
 - **En 2 casos, una etiqueta todavía puede quedar sobre otra.** La de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.
 - **El juego da al navegador más trabajo que la 1.3.1 en las imágenes más costosas: un 5 %, medido con la 1.4.2 en un equipo con tarjeta AMD.** En la 1.5.0 no lo hemos vuelto a medir, y nada de lo que trae lo reduce. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse. Detalle técnico: es el p95 del trabajo por frame del hilo principal, 1,0501 veces el de la 1.3.1 (mediana de 24 pares).
-- **Las pruebas automáticas no miden cuántas imágenes por segundo da el juego con una tarjeta gráfica real.** Solo se ha medido en un equipo con tarjeta AMD, con la 1.4.0: iba a 60 con 41 barcos en combate. Detalle técnico: los runners de GitHub, donde corren las pruebas, no tienen una GPU real. El de esta versión da «[[nombre de la GPU del runner]]».
-- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Detalle técnico: son [[N]] de [[total]], frente a 2 de 21 en la 1.4.2: [[qué comprueba cada una, con su AC]]. [[frase de AC-14]]
-- **No está comprobado cuánto alarga la entrada esperar al modelo de tu barco, si tiene familia.** La espera tiene un tope de medio segundo, y eso sí se comprueba. Detalle técnico: el runner no fue lo bastante fluido para dar un veredicto. En las entradas más lentas (el p95), la diferencia medida es de [[Δ casa]] ms en una red de casa y de [[Δ móvil]] ms con el móvil como punto de acceso, y la cota de la prueba es de +517 ms. La máquina fue a 30 fps o más el [[% casa]] % del tiempo en casa y el [[% móvil]] % con el móvil.
+- **Las pruebas automáticas no miden cuántas imágenes por segundo da el juego con una tarjeta gráfica real.** Solo se ha medido en un equipo con tarjeta AMD, con la 1.4.0: iba a 60 con 41 barcos en combate. Detalle técnico: los runners de GitHub, donde corren las pruebas, no tienen una GPU real. El de esta versión da «Apple Paravirtual device», una tarjeta virtual.
+- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Detalle técnico: son 2 de 21, las mismas 2 que en la 1.4.2. La primera, que al hacer clic en el agua la marca del destino salga en 0,05 s y el barco empiece a moverse en 0,35 s (AC-14), sí está comprobada en un equipo con tarjeta AMD: 5 de 5. La otra es que el ataque quede parado al pulsar dos veces seguidas Atacar en el móvil (AC-125): se comprobaron 5 de las 8 combinaciones, y las 3 que faltan no se pudieron medir como pide la prueba. Aparte de esas 2, otras 3 quedaron sin comprobar a la primera, se relanzaron en otra máquina y pasaron: parar el ataque pulsando dos veces `Espacio` o `Esc` (AC-125), y reparar, navegar y volver a reparar con 0,1 s de retraso en la red (AC-128).
+- **No está comprobado cuánto alarga la entrada esperar al modelo de tu barco, si tiene familia.** La espera tiene un tope de medio segundo, y eso sí se comprueba. Detalle técnico: el runner no fue lo bastante fluido para dar un veredicto. En las entradas más lentas (el p95), la diferencia medida es de −36 ms en una red de casa y de +70 ms con el móvil como punto de acceso, y la cota de la prueba es de +517 ms. Que en casa salga negativa no quiere decir que la espera acorte la entrada: con tan pocas imágenes por segundo, ninguna de estas cifras vale como prueba. La máquina fue a 30 fps o más el 7,4 % del tiempo en casa y el 6,5 % con el móvil.
 
 ## [1.4.2] - 2026-12-21
 
