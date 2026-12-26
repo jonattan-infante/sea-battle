@@ -31,6 +31,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - **El sonido no está probado en Safari ni en iPhone.** Las pruebas son en Chromium. Si al volver al juego no suena, toca la pantalla.
 - **Con el sonido activado, el navegador mantiene el audio en marcha aunque no suene nada.** No hemos medido cuánta batería gasta. Si lo desactivas en Opciones, se para.
+- **Si entras directo a la partida, sin pasar por la portada, lo que suene justo con tu primer clic, toque o tecla puede llegar un poco tarde.** En un equipo con tarjeta AMD medimos hasta 0,1 segundos; en una prueba sin tarjeta gráfica, hasta 0,42. Si el retraso pasa de medio segundo, ese sonido no se oye. Solo puede pasar al empezar, hasta que el audio arranca.
 - **En móviles muy pequeños, el panel de Opciones queda justo.** Con 320 px de ancho, el botón + del volumen se corta un poco por la derecha, pero funciona. Con 360×640, el panel tapa parte de tu barco mientras está abierto.
 - **En un móvil en horizontal de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical.** En horizontal solo cabe un trozo, y tu nivel puede quedar fuera de la vista al abrirla.
 - **En 2 casos, una etiqueta todavía puede quedar sobre otra.** La de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.
