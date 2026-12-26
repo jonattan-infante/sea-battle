@@ -11058,3 +11058,220 @@ O-366 no va: no se nota jugando. Va en el texto del PR, con su motivo, como lo d
 | **lead** | Fusiona cuando QA las confirme. Lleva §4 al PR de la versión |
 | **game-ux** | Quita «Pendiente del visto bueno de Jonattan» de ART-DIRECTION §20.9. O-367, sin prisa |
 | **Jonattan** | Nada obligatorio. Puede oír `sonidos.wav` antes de H1 |
+
+## El PR de la versión 1.5.0: la lista C, los textos públicos y lo que el jugador no ve
+*Lo decide producto el 2026-12-25, a encargo del lead, sin correr nada: solo lectura. Sigue a la lista C de la 1.4.2 (`:7985-8030`) y al alcance de la 1.5 (`:10745-10925`). El código está leído en este worktree. Son datos del lead, sin comprobar por producto: la fusión de la 1.4.2 en `main` (`306098c`, con el árbol de `38ebf8c`), su deploy en curso, las 4 piezas en `feat/release-1-5` (`8a20729`), el #206 abierto y el fallo del run 51892670800, cuyo log no he leído. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **H1 no se abre hasta explicar el fallo intermitente de AC-301** (§1). Es el primer clic del jugador, y O-358 usa ese mismo test.
+- **La lista tiene 9 pasos, como la 1.4.2, con menos pruebas:** salen el A/B contra la 1.3.1 y las 2 comprobaciones de las etiquetas. Se quedan `test:perf`, la soak y las capturas, y entra O-358 (§3).
+- **O-358 va antes de H2, no solo antes del botón,** porque su resultado cambia una línea del CHANGELOG.
+- **Sin cambio de formato ni migración, y la vuelta atrás es a la 1.4.2.** C1 lo comprueba con un diff.
+- **La fusión en `main` y el botón de prod son de Jonattan.**
+
+```
+AC-301 explicado ─┐
+1.4.2 en prod ────┼─► H1 (C1) ─► CI (C2) ─────────────────┬─► H2 ─► CI y staging ─► QA y producto ─► [J] fusión y botón
+#206 fusionado ───┘           └► C3: regresión y O-358 ───┘          (C2, C5)        (C6)             (C7 a C9)
+```
+
+### 1. La puerta previa: el fallo intermitente de `e2e/sound.spec.ts:147` (AC-301)
+**Mientras no se sepa si falla el test o el motor, no hay H1.** En C2 no vale la regla del rojo ajeno (`:7595`), así que un `flaky` aquí tumbaría el «verde a la primera». Dev lo cierra con uno de estos 3 resultados:
+
+| Resultado | Qué hace falta | Qué pasa con E22 |
+|---|---|---|
+| **Es del test** | (1) La causa, provocada a propósito: con esa condición forzada, el test de hoy cae y el arreglado pasa. (2) El arreglado sigue cayendo con 2 mutantes: uno crea el audio antes del gesto, y el otro no lo arranca después. (3) 20 repeticiones en el runner Linux de la CI, con `--retries=0` y 0 caídas. (4) `git diff -- src server` del PR, vacío | La aceptación sigue. QA hace una lectura corta |
+| **Es del motor** | Lo mismo de (1) y (3), con un test de Jest que cae sin el arreglo, y la CI en verde a la primera | **La aceptación cae** (`:10976`). QA repite AC-301 y AC-302 enteros, el ≤ 50 ms de AC-298 y lo que toque el diff, y producto vuelve a aceptar |
+| **No se reproduce** | 60 repeticiones en ese runner con 0 caídas, y el log del run 51892670800 leído | Vuelve a producto con esos datos. No se abre H1 por defecto |
+
+- **Por qué 60:** si fallara 1 de cada 20 veces, 60 corridas sin caídas saldrían por azar un 5 % de las veces (0,95⁶⁰, calculado). Con la causa provocada bastan 20, porque la prueba es la causa.
+- **El test arreglado conserva su línea de log,** con los ms de la marca y el estado del audio: O-358 la lee.
+- **Si el arreglo toca `engine.ts`, O-366 y O-368 no entran con él.** Corrige `:11004`, que los mandaba al primer PR que tocara ese archivo: O-368 puede retrasar el primer cañonazo (`:11027`), y no se mete al final de la versión. Van en el siguiente.
+- **Si llega después de H1,** hay H1 nueva y C2 y C3 se repiten.
+
+### 2. Antes de abrir el PR
+1. **La 1.4.2 está en prod:** `/healthz` de prod da `306098c`, y existe el tag `v1.4.2`. Sin el tag, el A/B de la CI compararía con la 1.4.1 (`ci.yml:750`). Si el deploy falla, el PR de la 1.5 espera.
+2. **§1 está cerrado.**
+3. **El #206 está fusionado en `feat/release-1-5`,** con QA-169 a QA-172, las aceptaciones y esta sección. Los docs van antes del commit de versión, como en `:8002`.
+4. **La rama se rebasa sobre `main`:** `git rebase --onto origin/main 38ebf8c`, en una rama nueva (`chore/release-1-5-0`). Se comprueban 2 cosas: `git rev-parse 306098c^{tree} 38ebf8c^{tree}` da 2 líneas iguales, y el árbol de la rama es el mismo antes y después del rebase.
+5. **El PR tiene ≤ 100 commits,** porque GitHub no fusiona más con rebase.
+6. **Si Jonattan pide un cambio en los sonidos,** entra hasta aquí. Su silencio no frena ni cuenta como visto bueno (`:10991`).
+
+**Las 2 cabezas** son las de siempre (`:8005`). H1 lleva la versión, con los huecos. H2 es H1 con los huecos rellenos, y solo cambia archivos `.md` y `gpu-report-1.5.0.json`.
+
+### 3. La lista C
+
+| # | Qué, y con qué se da por hecho | Quién | Después de |
+|---|---|---|---|
+| **C1** | **H1:** `package.json` y el lock en 1.5.0, y los textos de §5 a §7. **El texto del PR lleva 4 cosas.** (1) **Los interruptores:** `git diff --stat v1.4.2 H1 -- server/features.ts` sale vacío, así que todo sale visible. (2) **Lo que el jugador no ve** (§8). El lead lo coteja con `git log --first-parent v1.4.2..H1`: cada PR está en §8 o en el CHANGELOG. Cualquier otra cosa va a Jonattan. (3) **Sin cambio de formato ni migración:** `git diff --stat v1.4.2 H1 -- server/progress.ts server/persistence.ts server/db` sale vacío, y `/healthz` de staging da `schemaVersion: 1` y `migrationsApplied: []`. Si no, vuelve a producto, y el ensayo de la vuelta atrás entra en la lista. (4) **Los 2 diffs que permiten quitar pruebas** (§4): `git diff --name-only v1.4.2 H1 -- src/game server` solo da `server/scenarios.ts` y tests; y el de `src/client/overlays.ts src/client/edge-chip-layer.ts src/client/vfx src/client/models/ship-geometry.ts` sale vacío. Si alguno da más, vuelve la prueba que quitaba | lead | §2 |
+| **C2** | **La CI de H1 y de H2, con la etiqueta de staging,** como en `:7595`: `verify` y el e2e en verde a la primera, ningún test por encima del 75 % de su tope, (e1) en verde, y (c), (d) y (e3) en verde o NO VERIFICADO y declarado. **Lo propio de la 1.5:** (1) (d) se compara con `gpu-report-1.4.2.json`. (2) **AC-119:** «verificado en frames» vale. Si sale NO VERIFICADO, no se relanza en macOS: se mide en la AMD (`:10707` y `:10915`). (3) **Las firmas que se admiten en AC-290 (b)** son la de O-352 (`:9359-9368`) y la de O-362 (`:10903`), y ninguna más. (4) O-349 se cierra si sale un tramo de > 120 ms (`:8802`), y sigue abierto si no. (5) (b) sale solo, contra la 1.4.2, y es un dato. (6) QA mira en `clerk-captures` la tarjeta de acceso sobre el fondo nuevo, que QA-172 no pudo ver | QA; lead | C1 |
+| **C3** | **La regresión, sobre H1.** (1) **`test:perf`,** con los presupuestos de siempre (`:7596`) y AC-190 (h). Si cae uno, frena la versión. (2) **La soak de 10 min.** (3) **`qa:capture`:** la pantalla de niveles frente a D78, el panel con sonido frente a D153 y la portada frente a D152, en los 3 tamaños. (4) **O-358, en la GPU AMD y con la máquina en reposo:** 5 corridas válidas de AC-14 (`e2e/gameplay.spec.ts:145`), en 10 intentos como mucho, y 5 de AC-301 (`e2e/sound.spec.ts:147`). **Pasa** si en las 5 de AC-14 la marca sale en ≤ 50 ms y el primer movimiento en ≤ 350, y en las 5 de AC-301 la marca sale en ≤ 50 ms con el audio en «none». Una caída válida vuelve a producto (`:10857-10860` y `:10909`). (5) **`ci.yml` sin `continue-on-error`,** con el comando y su salida | QA | C1 |
+| **C4** | **`gpu-report-1.5.0.json`,** del primer run completo de H1, sin correos ni diff | QA | C2 de H1 |
+| **H2** | Los huecos de §5, con C2 de H1 y C3 (4). `grep -c '\[\[' CHANGELOG.md` da 0, y `git diff --name-only H1 H2` solo da lo que dice §2. Producto revisa el CHANGELOG | lead; producto | C2 de H1, C3 y C4 |
+| **C5** | **Staging sirve H2** antes y después de `entry-staging`, que acabó | QA; lead | C2 de H2 |
+| **C6** | **El QA-REPORT de la versión y la aceptación de producto.** Una fila por id: AC-190 (QA-169), O-357 (1) y (4) (QA-170), AC-298 a AC-304 (QA-171), AC-305 (QA-172), O-358 y el fallo de §1. Las sha256 de D78, D152 y D153. C2 a C5, con su evidencia | QA; producto | C2 a C5 |
+| **C7** | **`/healthz` de prod da `306098c`:** es lo que hay en prod y adonde se vuelve | lead | C6 |
+| **C8** | **El mensaje a Jonattan** (§9), en uno solo | lead | C7 |
+| **C9** | **[J] La fusión y el botón.** Jonattan fusiona el PR con «Rebase and merge». El lead comprueba que el árbol de la punta de `main` es el de H2, y Jonattan pulsa «Review deployments». **Si H2 cambia, o si `main` deja de estar en `306098c` antes de fusionar,** vuelve a producto. **Después:** el tag `v1.5.0`, la release y `/healthz` de prod con el commit desplegado | Jonattan; lead | C8 |
+
+**La vuelta atrás es a la 1.4.2 (`v1.4.2`), sin riesgo para la partida:** la 1.5 no cambia lo que se guarda en la cuenta. En el navegador deja una clave nueva, `sea-battle-sound` (`src/client/sound/settings.ts:8`), que la 1.4.2 no lee. La cámara y las teclas van en otra, que no cambia (AC-300 c). **La decide Jonattan,** como cualquier deploy a prod.
+
+### 4. Las pruebas: qué se mantiene y qué sale frente a la 1.4.2
+
+| Prueba | En la 1.5 | Por qué |
+|---|---|---|
+| `test:perf` | **Se mantiene** | La CI no la corre (`ci.yml:228`), y nadie ha medido juntas la pantalla de niveles y el sonido |
+| La soak | **Se mantiene** | El sonido crea y suelta nodos de audio en cada andanada (`engine.ts:94-98`), y una fuga solo se ve en una corrida larga. El test juega con clics y teclas, así que el audio está en marcha. No cuenta nodos de audio: mira memoria, DOM y escuchas |
+| `qa:capture` | **Se mantiene, con 3 láminas:** D78, D152 y D153 | Es lo que cambia a la vista. Salen las de las etiquetas |
+| (e1), la entrada contra staging | **Se mantiene** | Va con la etiqueta, y ahora los 5 sonidos se preparan antes del primer frame |
+| `/healthz` y el diff del formato | **Se mantiene** | Es lo que sostiene la vuelta atrás |
+| **O-358** | **Entra** | AC-14 lleva 3 versiones sin comprobar, y el sonido pone trabajo nuevo en el primer clic |
+| El A/B de (b) contra la 1.3.1 | **Sale.** Queda el de la 1.4.2, que va solo | Era para O-333, ya aceptado con su coste. Ese runner da 1,019 y 0,930 con el mismo código (`:10643`), y sus escenas no suenan |
+| `plate-drift.test.ts` con el código anterior | **Sale** | Probaba el arreglo de O-343. El test sigue en `verify` |
+| El recorrido junto al HUD (la regla de P1 de `:5825`) | **Sale** | Miraba las etiquetas, que no cambian. AC-290 (b) sigue en la CI |
+| El cierre de O-333 sobre H1, y AC-297 | **Sale** | Solo tocan si cambia el código de las etiquetas o de los efectos (`:10411`) |
+| AC-142, el servidor lleno | **No se corre** | Ni la simulación ni el bucle del servidor cambian (`:7754`) |
+| El ensayo de la vuelta atrás y la copia de la BD de prod | **No se hacen** | Sin formato nuevo no hay nada que ensayar. La BD de prod no se toca, por decisión de Jonattan |
+
+**En qué se apoya:** he comparado el número de líneas de cada archivo con la copia del código de la 1.4.2 (`sea-battle-o333-cierre-b1-5323383`). En `server/` solo cambia `scenarios.ts`, de 562 a 569, y en `src/game/`, `overlays.ts`, `edge-chip-layer.ts`, `vfx/` y `ship-geometry.ts`, ninguno. **Es un indicio, no la prueba:** la prueba son los diffs de C1 (3) y (4).
+
+### 5. `CHANGELOG.md`: el texto de `[1.5.0]`
+**Sitio:** entre `## [Unreleased]` y `## [1.4.2]`. Los huecos van entre `[[ ]]` y se rellenan en H2. Se copia lo de dentro del bloque.
+
+```markdown
+## [1.5.0] - [[fecha]]
+
+### Añadido
+
+- **Una pantalla de niveles.** Enseña los 20 niveles y las 5 insignias, con la experiencia que pide cada nivel, la que llevas y la que te falta para el nivel y la insignia siguientes. Los niveles 5 y 9 dicen además qué barco piden: la Goleta y el Navío de línea. Se abre con la tecla `N` o pulsando el icono de tu barco, en tu panel; en el ordenador, también pulsando tu nivel. Se cierra con `N`, con `Esc`, con la cruz o pulsando fuera. Puedes mirarla en cualquier parte, también en combate, pero el juego no se para.
+- **El juego suena.** Hay 5 sonidos: el cañonazo, el impacto, las balas que caen al agua, el hundimiento y el oro que cobras. Después de cada cañonazo oyes si la andanada ha acertado, con un golpe en la madera, o si ha caído al agua. Lo tuyo suena siempre igual de fuerte; lo de los demás, más flojo cuanto más lejos esté del centro de la pantalla, y a 200 m o más no se oye. No hay música.
+- **El sonido se ajusta en Opciones,** con un interruptor y un volumen de 10 a 100. Empieza activado y en 60, y tu navegador recuerda lo que elijas. Empieza a sonar con tu primer clic, toque o tecla, y se calla cuando la pestaña está oculta.
+
+### Cambiado
+
+- **La portada enseña el juego de ahora.** El fondo es la isla del volcán del mapa actual, con una Fragata española en combate contra un barco pirata, con los modelos que ves al jugar. Las páginas de iniciar sesión y de crear la cuenta llevan el mismo fondo.
+- **En el móvil en horizontal, las descripciones de la cámara en Opciones son más cortas,** para que quepa el sonido.
+- **Interno: los sonidos se generan en el juego.** No hay archivos de audio que descargar, y el sonido no envía nada al servidor. Las pruebas comparan lo que suena con lo que pasa en la partida, y comprueban que nada suena antes del primer gesto.
+- **Interno: la prueba de que la cámara vuelve a tu barco cuando te dan, te hundes o reapareces se juzga también imagen a imagen.** Así detecta un fallo aunque la máquina de pruebas vaya lenta.
+- **Interno: las imágenes de la portada salen del propio juego.** El guion que las genera falla si no carga el modelo de las islas o si pesan más de lo previsto.
+
+### Operación
+
+- **Sin variables nuevas, sin interruptores y sin migración de la base de datos.** La partida guardada tiene el mismo formato que en la 1.4.2.
+- **La vuelta atrás es a la 1.4.2,** que lee todo lo que guarda la 1.5.0. El volumen elegido se guarda en el navegador, y la 1.4.2 no lo usa.
+
+### Límites conocidos
+
+- **El sonido no está probado en Safari ni en iPhone.** Las pruebas son en Chromium. Si al volver al juego no suena, toca la pantalla.
+- **Con el sonido activado, el navegador mantiene el audio en marcha aunque no suene nada.** No hemos medido cuánta batería gasta. Si lo desactivas en Opciones, se para.
+- **En móviles muy pequeños, el panel de Opciones queda justo.** Con 320 px de ancho, el botón + del volumen se corta un poco por la derecha, pero funciona. Con 360×640, el panel tapa parte de tu barco mientras está abierto.
+- **En un móvil en horizontal de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical.** En horizontal solo cabe un trozo, y tu nivel puede quedar fuera de la vista al abrirla.
+- **En 2 casos, una etiqueta todavía puede quedar sobre otra.** La de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.
+- **El juego da al navegador más trabajo que la 1.3.1 en las imágenes más costosas: un 5 %, medido con la 1.4.2 en un equipo con tarjeta AMD.** En la 1.5.0 no lo hemos vuelto a medir, y nada de lo que trae lo reduce. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse. Detalle técnico: es el p95 del trabajo por frame del hilo principal, 1,0501 veces el de la 1.3.1 (mediana de 24 pares).
+- **Las pruebas automáticas no miden cuántas imágenes por segundo da el juego con una tarjeta gráfica real.** Solo se ha medido en un equipo con tarjeta AMD, con la 1.4.0: iba a 60 con 41 barcos en combate. Detalle técnico: los runners de GitHub, donde corren las pruebas, no tienen una GPU real. El de esta versión da «[[nombre de la GPU del runner]]».
+- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Detalle técnico: son [[N]] de [[total]], frente a 2 de 21 en la 1.4.2: [[qué comprueba cada una, con su AC]]. [[frase de AC-14]]
+- **No está comprobado cuánto alarga la entrada esperar al modelo de tu barco, si tiene familia.** La espera tiene un tope de medio segundo, y eso sí se comprueba. Detalle técnico: el runner no fue lo bastante fluido para dar un veredicto. En las entradas más lentas (el p95), la diferencia medida es de [[Δ casa]] ms en una red de casa y de [[Δ móvil]] ms con el móvil como punto de acceso, y la cota de la prueba es de +517 ms. La máquina fue a 30 fps o más el [[% casa]] % del tiempo en casa y el [[% móvil]] % con el móvil.
+```
+
+**Cómo se rellena lo que depende de un resultado:**
+
+| Hueco | Si sale así | Texto |
+|---|---|---|
+| Frase de AC-14 | O-358 pasa, y AC-14 sale NO VERIFICADA en el runner | «La primera, que al hacer clic en el agua la marca del destino salga en 0,05 s y el barco empiece a moverse en 0,35 s (AC-14), sí está comprobada en un equipo con tarjeta AMD: 5 de 5.» Se cambia «La primera» por su sitio en la lista |
+| | O-358 no llega a 5 corridas válidas | «Tampoco se pudo comprobar en un equipo con tarjeta AMD.» |
+| | AC-14 sale verde en el runner | La frase se quita |
+| | Cae una corrida válida de O-358 | No hay H2: vuelve a producto |
+| `[[N]]` | 0 | La línea entera se quita |
+| (e3) | Sale en verde | La línea entera se quita |
+
+- **O-345, O-346 y el 5 % siguen siendo ciertos si el diff de las etiquetas de C1 (4) sale vacío.** Si no, vuelven a producto.
+- **O-359 es cierto en el código:** por debajo de 700 px de ancho se usa la forma vertical, aunque el móvil esté en horizontal (`src/components/hud/layout.ts:7-8`). La línea suma a la de `:10897` lo que vio QA-169.
+
+### 6. La guía del jugador: `docs/GUIA-DEL-JUGADOR.md`
+*Las líneas son las de hoy. Se aplica de abajo arriba para que no se muevan.*
+
+| Sitio | Texto |
+|---|---|
+| `:209`, fila nueva detrás | La fila de la tabla de controles, abajo |
+| `:175`, viñeta nueva detrás | «- **La pantalla de niveles** enseña los 20 niveles y las 5 insignias, con la experiencia que pide cada uno y la que te falta para el siguiente. Ábrela con `N` o pulsando el icono de tu barco, en tu panel; en el ordenador, también pulsando tu nivel. Puedes mirarla en combate, pero el juego no se para. Hundido no se abre.» |
+| `:148`, última frase | «**Restablecer** vuelve a las teclas de siempre.» |
+| Detrás de `:148`, antes de «## Los otros barcos» | La sección «El sonido», abajo |
+| `:15` | «- **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias, y `N` te enseña lo que te falta.» |
+| `:14`, viñeta nueva detrás | «- **Sonido:** se activa, se calla y se ajusta en **Opciones**.» |
+| `:5` | «Esta guía es de la versión 1.5.0.» |
+
+```markdown
+| Abrir o cerrar la pantalla de niveles | `N`, o el icono de tu barco o tu nivel, en tu panel; `Esc` también la cierra | El icono de tu barco, en tu panel; la cruz (X) la cierra |
+```
+
+```markdown
+## El sonido
+
+- **Qué suena:** los cañonazos, los impactos, las balas que caen al agua, los hundimientos y el oro que cobras. No hay música.
+- **Qué te dice:** después de cada cañonazo oyes si la andanada ha acertado (madera) o no (agua). Si el barco se hunde antes de que lleguen las balas, solo oyes el cañonazo.
+- **A qué volumen:** lo que disparas, lo que te disparan, tu hundimiento y tu oro suenan siempre igual de fuerte. Lo de los demás, más flojo cuanto más lejos esté del centro de la pantalla, y a 200 m o más no se oye.
+- **Cómo se ajusta:** en **Opciones**, con el interruptor **Sonido** y el volumen, de 10 a 100, con **−** y **+**. Empieza activado y en 60. Se guarda en ese navegador, y **Restablecer** no lo cambia.
+- **Cuándo no suena:** antes de tu primer clic, toque o tecla, y con la pestaña oculta. Ahí no oirás que te atacan.
+```
+
+### 7. `ROADMAP.md` y `README.md`
+
+**`ROADMAP.md`:**
+
+| Línea | Qué se hace |
+|---|---|
+| `:3` | La fecha del commit de versión |
+| `:5` | «La versión que se juega hoy es la **1.5.0**: el juego suena, una pantalla enseña los 20 niveles y lo que te falta para el siguiente, y la portada enseña el mapa y los barcos de ahora. La 1.4 trajo los pertrechos: 2 poderes de 15 s, el Viento a favor y la Pólvora fina, y 2 municiones especiales, la Bala calibrada y la Bala ligera. Sus arreglos, la 1.4.1 y la 1.4.2, hicieron que las etiquetas de los barcos no se escondan tras los botones ni se monten una sobre otra. Antes, la 1.3 trajo la Goleta, el Navío de línea, las familias británica y española, y las mejoras propias de cada barco. El detalle está en el [CHANGELOG](CHANGELOG.md).» |
+| `:11` y `:14`, «Ahora» | **Se quitan:** la pantalla de niveles y la portada están hechas |
+| `:12`, «Ahora» | **Baja a «Próximo», detrás de `:20`:** «- **Buscar lo que queda del trabajo de más que el juego le da al navegador desde la 1.4.** En el equipo con tarjeta AMD en el que lo medimos, con la 1.4.2, las imágenes más costosas cuestan un 5 % más que en la 1.3.1. Una parte es el precio de cosas que se ven, como que las etiquetas no se monten una sobre otra. A 60 imágenes por segundo no se nota.» |
+| «Próximo», detrás de la anterior | **Nueva:** «- **Retoques de lo que trajo la 1.5:** que la pantalla de niveles y el panel de Opciones quepan mejor en los móviles pequeños, y que el audio se pare cuando no suena nada.» |
+| `:13` y `:15`, «Ahora» | Se quedan |
+
+**`README.md`:**
+
+| Línea | Texto |
+|---|---|
+| `:25` | «- **Versión actual: 1.5.0.** El juego suena, y se ajusta en Opciones; una pantalla enseña los 20 niveles y lo que te falta para el siguiente; y la portada enseña el mapa y los barcos de ahora. La 1.4 trajo los pertrechos: 2 poderes de 15 s y 2 municiones especiales que se compran en el puerto. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).» |
+| `:19` | «- **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias, y `N` te enseña lo que te falta.» |
+| `:18`, viñeta nueva detrás | «- **Sonido:** se activa, se calla y se ajusta en **Opciones**.» |
+
+### 8. Lo que el jugador no ve, para el texto del PR
+
+| Id | Qué es | Por qué no se ve |
+|---|---|---|
+| **O-357 (1) y (4)** (#203) | AC-119 se juzga también en frames | Son pruebas: solo cambia `e2e/free-view.spec.ts` (QA-170) |
+| **El fallo de AC-301** (§1) | [[causa y PR]] | Si es del test, son pruebas. **Si es del motor, no va aquí:** producto escribe su línea del CHANGELOG |
+| **Los escenarios `xp-5`, `xp-7`, `xp-9` y `xp-20`** (#202) | Partidas de prueba con experiencia | Solo en el modo invitado, que en Railway no existe (QA-169 §4) |
+| **O-358** | AC-14 y AC-301 medidos en la GPU AMD | Es una medida |
+| **O-366** (P3, 1.5.x) | Callar el sonido en los 3 ms en que el audio arranca no lo calla | A mano no se llega (`:11008`). No va en «Límites conocidos» |
+| **O-360** (P3) | Un doble toque en el icono abre y cierra la pantalla de niveles | Se ve poco y otro toque la abre. Cumple la letra |
+| **O-361** (P3) | Con la pantalla de niveles abierta y bajo fuego, `P` no dice por qué no abre el puerto | Los avisos quedan detrás, y se cierra con 1 tecla |
+| **O-362** (P3 de proceso) | Una prueba de las etiquetas mira antes de tiempo | Son pruebas. Tiene su firma en C2 |
+| **O-363 y O-364** (P3) | Juntas finas en el terreno y un hueco en el cráter | No son de la 1.5: ya estaban en el modelo de las islas |
+| **O-365** (P3) | La portada descarga 2 imágenes y enseña 1 | No se ve: sobran entre 15 y 45 KB (`:10951-10955`) |
+| **La documentación** (#206 y la de cada PR) | QA-169 a QA-172, las decisiones de producto y las láminas | Es documentación (`:10544`) |
+
+**O-359, O-367 y O-368 no están aquí** porque el jugador puede notarlos: van en «Límites conocidos». **O-360 y O-361 también se pueden ver,** y por eso el texto del PR los nombra; no van en el CHANGELOG porque tienen salida inmediata.
+
+### 9. Lo que lee Jonattan (C8)
+En un solo mensaje, sin preguntas:
+1. **Qué cambia para el jugador:** las 3 novedades y la portada.
+2. **Qué cambia por dentro:** §8, en 2 líneas.
+3. **Lo que se publica sabiéndolo:** el sonido sin probar en Safari ni en iPhone, cómo suena sin que nadie lo haya aprobado (si no ha oído `sonidos.wav`), y el resto de «Límites conocidos» en 1 línea.
+4. **El resultado de O-358 y el del fallo de AC-301,** 1 línea cada uno.
+5. **La vuelta atrás:** a la 1.4.2, sin pérdida de partida.
+6. **Sus 2 clics:** fusionar el PR y, cuando el lead confirme el árbol, «Review deployments».
+
+### 10. Lo que corrige esta sección, y quién hace qué
+- **`:10908` y QA-171 §6 citan `e2e/sound.spec.ts:187`.** Ese test está hoy en `:147`, y la aserción de `:10910`, en `:182`.
+- **`:11004`:** O-366 y O-368 no entran con el arreglo de §1.
+- **`:10848`:** O-358 va antes de H2.
+
+| Quién | Qué |
+|---|---|
+| **dev** | §1. Nada más |
+| **QA** | La lectura de §1, C2 a C6 y O-358 |
+| **lead** | Comitea esta sección en el #206. §2, C1, H2, C7 y C8 |
+| **producto** | Revisa el CHANGELOG de H2 y acepta la versión en C6 |
+| **game-ux** | Nada para la 1.5.0 |
+| **Jonattan** | C9: la fusión y el botón. Si quiere, oír `sonidos.wav` antes de H1 |
