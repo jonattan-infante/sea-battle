@@ -6,6 +6,39 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.5.0] - [[fecha]]
+
+### Añadido
+
+- **Una pantalla de niveles.** Enseña los 20 niveles y las 5 insignias, con la experiencia que pide cada nivel, la que llevas y la que te falta para el nivel y la insignia siguientes. Los niveles 5 y 9 dicen además qué barco piden: la Goleta y el Navío de línea. Se abre con la tecla `N` o pulsando el icono de tu barco, en tu panel; en el ordenador, también pulsando tu nivel. Se cierra con `N`, con `Esc`, con la cruz o pulsando fuera. Puedes mirarla en cualquier parte, también en combate, pero el juego no se para.
+- **El juego suena.** Hay 5 sonidos: el cañonazo, el impacto, las balas que caen al agua, el hundimiento y el oro que cobras. Después de cada cañonazo oyes si la andanada ha acertado, con un golpe en la madera, o si ha caído al agua. Lo tuyo suena siempre igual de fuerte; lo de los demás, más flojo cuanto más lejos esté del centro de la pantalla, y a 200 m o más no se oye. No hay música.
+- **El sonido se ajusta en Opciones,** con un interruptor y un volumen de 10 a 100. Empieza activado y en 60, y tu navegador recuerda lo que elijas. Empieza a sonar con tu primer clic, toque o tecla, y se calla cuando la pestaña está oculta.
+
+### Cambiado
+
+- **La portada enseña el juego de ahora.** El fondo es la isla del volcán del mapa actual, con una Fragata española en combate contra un barco pirata, con los modelos que ves al jugar. Las páginas de iniciar sesión y de crear la cuenta llevan el mismo fondo.
+- **En el móvil en horizontal, las descripciones de la cámara en Opciones son más cortas,** para que quepa el sonido.
+- **Interno: los sonidos se generan en el juego.** No hay archivos de audio que descargar, y el sonido no envía nada al servidor. Las pruebas comparan lo que suena con lo que pasa en la partida, y comprueban que nada suena antes del primer gesto.
+- **Interno: la prueba de que la cámara vuelve a tu barco cuando te dan, te hundes o reapareces se juzga también imagen a imagen.** Así detecta un fallo aunque la máquina de pruebas vaya lenta.
+- **Interno: las imágenes de la portada salen del propio juego.** El guion que las genera falla si no carga el modelo de las islas o si pesan más de lo previsto.
+
+### Operación
+
+- **Sin variables nuevas, sin interruptores y sin migración de la base de datos.** La partida guardada tiene el mismo formato que en la 1.4.2.
+- **La vuelta atrás es a la 1.4.2,** que lee todo lo que guarda la 1.5.0. El volumen elegido se guarda en el navegador, y la 1.4.2 no lo usa.
+
+### Límites conocidos
+
+- **El sonido no está probado en Safari ni en iPhone.** Las pruebas son en Chromium. Si al volver al juego no suena, toca la pantalla.
+- **Con el sonido activado, el navegador mantiene el audio en marcha aunque no suene nada.** No hemos medido cuánta batería gasta. Si lo desactivas en Opciones, se para.
+- **En móviles muy pequeños, el panel de Opciones queda justo.** Con 320 px de ancho, el botón + del volumen se corta un poco por la derecha, pero funciona. Con 360×640, el panel tapa parte de tu barco mientras está abierto.
+- **En un móvil en horizontal de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical.** En horizontal solo cabe un trozo, y tu nivel puede quedar fuera de la vista al abrirla.
+- **En 2 casos, una etiqueta todavía puede quedar sobre otra.** La de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.
+- **El juego da al navegador más trabajo que la 1.3.1 en las imágenes más costosas: un 5 %, medido con la 1.4.2 en un equipo con tarjeta AMD.** En la 1.5.0 no lo hemos vuelto a medir, y nada de lo que trae lo reduce. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse. Detalle técnico: es el p95 del trabajo por frame del hilo principal, 1,0501 veces el de la 1.3.1 (mediana de 24 pares).
+- **Las pruebas automáticas no miden cuántas imágenes por segundo da el juego con una tarjeta gráfica real.** Solo se ha medido en un equipo con tarjeta AMD, con la 1.4.0: iba a 60 con 41 barcos en combate. Detalle técnico: los runners de GitHub, donde corren las pruebas, no tienen una GPU real. El de esta versión da «[[nombre de la GPU del runner]]».
+- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Detalle técnico: son [[N]] de [[total]], frente a 2 de 21 en la 1.4.2: [[qué comprueba cada una, con su AC]]. [[frase de AC-14]]
+- **No está comprobado cuánto alarga la entrada esperar al modelo de tu barco, si tiene familia.** La espera tiene un tope de medio segundo, y eso sí se comprueba. Detalle técnico: el runner no fue lo bastante fluido para dar un veredicto. En las entradas más lentas (el p95), la diferencia medida es de [[Δ casa]] ms en una red de casa y de [[Δ móvil]] ms con el móvil como punto de acceso, y la cota de la prueba es de +517 ms. La máquina fue a 30 fps o más el [[% casa]] % del tiempo en casa y el [[% móvil]] % con el móvil.
+
 ## [1.4.2] - 2026-12-21
 
 ### Cambiado

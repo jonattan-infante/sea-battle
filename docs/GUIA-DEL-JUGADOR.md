@@ -2,7 +2,7 @@
 
 Sea Battle es un juego de barcos para el navegador. Navegas con un clic, hundes piratas y mercantes, cobras su oro y lo gastas en el puerto en barcos, en mejoras, en aspectos para tu flota y en poderes y munición especial. Compartes el mar con otros jugadores.
 
-Esta guía es de la versión 1.4.2.
+Esta guía es de la versión 1.5.0.
 
 ## Lo básico
 
@@ -12,7 +12,8 @@ Esta guía es de la versión 1.4.2.
 - **Pertrechos:** `1` y `2` activan un poder durante 15 s, y `3` y `4` cargan munición especial. En el móvil, con sus 3 botones. Son opcionales.
 - **Puerto:** dentro de la zona segura, y sin estar bajo fuego, `P` o **Puerto** abre el astillero, donde gastas el oro del botín en barcos, mejoras, familias y pertrechos.
 - **Cámara:** sigue a tu barco. En **Opciones** puedes elegir la cámara **Libre**, y con **Centrar** (`C`) vuelves al barco. La rueda del ratón o el pellizco acercan y alejan la vista.
-- **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias.
+- **Sonido:** se activa, se calla y se ajusta en **Opciones**.
+- **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias, y `N` te enseña lo que te falta.
 
 ## Antes de empezar
 
@@ -145,7 +146,15 @@ El precio depende del barco. En oro, el nivel 2 y el nivel 3:
 - En **Opciones** (el engranaje) eliges la cámara:
   - **Centrada:** sigue siempre a tu barco.
   - **Libre:** mueves la vista arrastrando en el agua, con las flechas del teclado o con un clic en el minimapa. Un clic corto sigue sirviendo para navegar. **Centrar**, o `C`, devuelve la vista a tu barco, y también vuelve sola si te dan, si te hunden o al reaparecer. Si tu barco queda fuera de la pantalla, una marca en el borde te dice dónde está.
-- En el ordenador, con ratón, **Opciones** deja además cambiar las teclas de la vista, la de Centrar y la de Detener. Las teclas que el juego ya usa para otra cosa, como `Espacio` o `1` a `4`, no se pueden elegir. **Restablecer** vuelve a las de siempre.
+- En el ordenador, con ratón, **Opciones** deja además cambiar las teclas de la vista, la de Centrar y la de Detener. Las teclas que el juego ya usa para otra cosa, como `Espacio` o `1` a `4`, no se pueden elegir. **Restablecer** vuelve a las teclas de siempre.
+
+## El sonido
+
+- **Qué suena:** los cañonazos, los impactos, las balas que caen al agua, los hundimientos y el oro que cobras. No hay música.
+- **Qué te dice:** después de cada cañonazo oyes si la andanada ha acertado (madera) o no (agua). Si el barco se hunde antes de que lleguen las balas, solo oyes el cañonazo.
+- **A qué volumen:** lo que disparas, lo que te disparan, tu hundimiento y tu oro suenan siempre igual de fuerte. Lo de los demás, más flojo cuanto más lejos esté del centro de la pantalla, y a 200 m o más no se oye.
+- **Cómo se ajusta:** en **Opciones**, con el interruptor **Sonido** y el volumen, de 10 a 100, con **−** y **+**. Empieza activado y en 60. Se guarda en ese navegador, y **Restablecer** no lo cambia.
+- **Cuándo no suena:** antes de tu primer clic, toque o tecla, y con la pestaña oculta. Ahí no oirás que te atacan.
 
 ## Los otros barcos
 
@@ -173,6 +182,7 @@ El precio depende del barco. En oro, el nivel 2 y el nivel 3:
 - Hundir a otro jugador da 100 de experiencia, repartida por daño. Da más si tiene más nivel que tú (hasta un 50 % más), y menos si tiene menos: si tiene 4 niveles menos que tú, o más de 4, nada. Al mismo jugador, en los 30 minutos que siguen a la primera vez, solo le sacas experiencia una vez más, y la mitad.
 - La experiencia nunca se pierde, tampoco al hundirte.
 - Tu insignia y tu nivel salen en tu panel, junto a la barra de experiencia, y un aviso te dice cuándo subes de nivel. Al seleccionar a otro jugador, su panel dice su barco, su nivel y su insignia.
+- **La pantalla de niveles** enseña los 20 niveles y las 5 insignias, con la experiencia que pide cada uno y la que te falta para el siguiente. Ábrela con `N` o pulsando el icono de tu barco, en tu panel; en el ordenador, también pulsando tu nivel. Puedes mirarla en combate, pero el juego no se para. Hundido no se abre.
 
 | Insignia | Niveles | Experiencia para llegar |
 |---|---|---|
@@ -207,6 +217,7 @@ El precio depende del barco. En oro, el nivel 2 y el nivel 3:
 | Cargar la Bala calibrada, o volver a la rasa | `3` o su ranura de la barra | El botón de la munición |
 | Cargar la Bala ligera, o volver a la rasa | `4` o su ranura de la barra | El botón de la munición |
 | Abrir o cerrar el astillero (en la zona segura y sin estar bajo fuego) | `P` o **Puerto**; `Esc` también lo cierra | **Puerto** |
+| Abrir o cerrar la pantalla de niveles | `N`, o el icono de tu barco o tu nivel, en tu panel; `Esc` también la cierra | El icono de tu barco, en tu panel; la cruz (X) la cierra |
 | Acercar o alejar la vista | Rueda del ratón | Pellizco con dos dedos |
 | Mover la vista (cámara Libre) | Arrastrar en el agua, flechas o minimapa | Arrastrar un dedo en el agua, o el minimapa |
 | Volver a tu barco (cámara Libre) | `C` o **Centrar** | **Centrar** |
