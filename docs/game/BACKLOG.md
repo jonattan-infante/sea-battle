@@ -11063,7 +11063,7 @@ O-366 no va: no se nota jugando. Va en el texto del PR, con su motivo, como lo d
 *Lo decide producto el 2026-12-25, a encargo del lead, sin correr nada: solo lectura. Sigue a la lista C de la 1.4.2 (`:7985-8030`) y al alcance de la 1.5 (`:10745-10925`). El código está leído en este worktree. Son datos del lead, sin comprobar por producto: la fusión de la 1.4.2 en `main` (`306098c`, con el árbol de `38ebf8c`), su deploy en curso, las 4 piezas en `feat/release-1-5` (`8a20729`), el #206 abierto y el fallo del run 51892670800, cuyo log no he leído. Va al final del archivo, sin notas en otras líneas.*
 
 **En corto:**
-- **H1 no se abre hasta explicar el fallo intermitente de AC-301** (§1). Es el primer clic del jugador, y O-358 usa ese mismo test.
+- **La puerta de AC-301 (§1) está cerrada desde el 2026-12-26:** era del test (#207, QA-173). Las decisiones están en §11.
 - **La lista tiene 9 pasos, como la 1.4.2, con menos pruebas:** salen el A/B contra la 1.3.1 y las 2 comprobaciones de las etiquetas. Se quedan `test:perf`, la soak y las capturas, y entra O-358 (§3).
 - **O-358 va antes de H2, no solo antes del botón,** porque su resultado cambia una línea del CHANGELOG.
 - **Sin cambio de formato ni migración, y la vuelta atrás es a la 1.4.2.** C1 lo comprueba con un diff.
@@ -11075,7 +11075,7 @@ AC-301 explicado ─┐
 #206 fusionado ───┘           └► C3: regresión y O-358 ───┘          (C2, C5)        (C6)             (C7 a C9)
 ```
 
-### 1. La puerta previa: el fallo intermitente de `e2e/sound.spec.ts:147` (AC-301)
+### 1. La puerta previa, CERRADA (§11): el fallo intermitente de `e2e/sound.spec.ts:174` (AC-301)
 **Mientras no se sepa si falla el test o el motor, no hay H1.** En C2 no vale la regla del rojo ajeno (`:7595`), así que un `flaky` aquí tumbaría el «verde a la primera». Dev lo cierra con uno de estos 3 resultados:
 
 | Resultado | Qué hace falta | Qué pasa con E22 |
@@ -11092,7 +11092,7 @@ AC-301 explicado ─┐
 ### 2. Antes de abrir el PR
 1. **La 1.4.2 está en prod:** `/healthz` de prod da `306098c`, y existe el tag `v1.4.2`. Sin el tag, el A/B de la CI compararía con la 1.4.1 (`ci.yml:750`). Si el deploy falla, el PR de la 1.5 espera.
 2. **§1 está cerrado.**
-3. **El #206 está fusionado en `feat/release-1-5`,** con QA-169 a QA-172, las aceptaciones y esta sección. Los docs van antes del commit de versión, como en `:8002`.
+3. **El #207 y el #206 están fusionados en `feat/release-1-5`,** el #206 con QA-169 a QA-173, las aceptaciones y esta sección. Los docs van antes del commit de versión, como en `:8002`.
 4. **La rama se rebasa sobre `main`:** `git rebase --onto origin/main 38ebf8c`, en una rama nueva (`chore/release-1-5-0`). Se comprueban 2 cosas: `git rev-parse 306098c^{tree} 38ebf8c^{tree}` da 2 líneas iguales, y el árbol de la rama es el mismo antes y después del rebase.
 5. **El PR tiene ≤ 100 commits,** porque GitHub no fusiona más con rebase.
 6. **Si Jonattan pide un cambio en los sonidos,** entra hasta aquí. Su silencio no frena ni cuenta como visto bueno (`:10991`).
@@ -11105,11 +11105,11 @@ AC-301 explicado ─┐
 |---|---|---|---|
 | **C1** | **H1:** `package.json` y el lock en 1.5.0, y los textos de §5 a §7. **El texto del PR lleva 4 cosas.** (1) **Los interruptores:** `git diff --stat v1.4.2 H1 -- server/features.ts` sale vacío, así que todo sale visible. (2) **Lo que el jugador no ve** (§8). El lead lo coteja con `git log --first-parent v1.4.2..H1`: cada PR está en §8 o en el CHANGELOG. Cualquier otra cosa va a Jonattan. (3) **Sin cambio de formato ni migración:** `git diff --stat v1.4.2 H1 -- server/progress.ts server/persistence.ts server/db` sale vacío, y `/healthz` de staging da `schemaVersion: 1` y `migrationsApplied: []`. Si no, vuelve a producto, y el ensayo de la vuelta atrás entra en la lista. (4) **Los 2 diffs que permiten quitar pruebas** (§4): `git diff --name-only v1.4.2 H1 -- src/game server` solo da `server/scenarios.ts` y tests; y el de `src/client/overlays.ts src/client/edge-chip-layer.ts src/client/vfx src/client/models/ship-geometry.ts` sale vacío. Si alguno da más, vuelve la prueba que quitaba | lead | §2 |
 | **C2** | **La CI de H1 y de H2, con la etiqueta de staging,** como en `:7595`: `verify` y el e2e en verde a la primera, ningún test por encima del 75 % de su tope, (e1) en verde, y (c), (d) y (e3) en verde o NO VERIFICADO y declarado. **Lo propio de la 1.5:** (1) (d) se compara con `gpu-report-1.4.2.json`. (2) **AC-119:** «verificado en frames» vale. Si sale NO VERIFICADO, no se relanza en macOS: se mide en la AMD (`:10707` y `:10915`). (3) **Las firmas que se admiten en AC-290 (b)** son la de O-352 (`:9359-9368`) y la de O-362 (`:10903`), y ninguna más. (4) O-349 se cierra si sale un tramo de > 120 ms (`:8802`), y sigue abierto si no. (5) (b) sale solo, contra la 1.4.2, y es un dato. (6) QA mira en `clerk-captures` la tarjeta de acceso sobre el fondo nuevo, que QA-172 no pudo ver | QA; lead | C1 |
-| **C3** | **La regresión, sobre H1.** (1) **`test:perf`,** con los presupuestos de siempre (`:7596`) y AC-190 (h). Si cae uno, frena la versión. (2) **La soak de 10 min.** (3) **`qa:capture`:** la pantalla de niveles frente a D78, el panel con sonido frente a D153 y la portada frente a D152, en los 3 tamaños. (4) **O-358, en la GPU AMD y con la máquina en reposo:** 5 corridas válidas de AC-14 (`e2e/gameplay.spec.ts:145`), en 10 intentos como mucho, y 5 de AC-301 (`e2e/sound.spec.ts:147`). **Pasa** si en las 5 de AC-14 la marca sale en ≤ 50 ms y el primer movimiento en ≤ 350, y en las 5 de AC-301 la marca sale en ≤ 50 ms con el audio en «none». Una caída válida vuelve a producto (`:10857-10860` y `:10909`). (5) **`ci.yml` sin `continue-on-error`,** con el comando y su salida | QA | C1 |
+| **C3** | **La regresión, sobre H1.** (1) **`test:perf`,** con los presupuestos de siempre (`:7596`) y AC-190 (h). Si cae uno, frena la versión. (2) **La soak de 10 min.** (3) **`qa:capture`:** la pantalla de niveles frente a D78, el panel con sonido frente a D153 y la portada frente a D152, en los 3 tamaños. (4) **O-358, en la GPU AMD y con la máquina en reposo:** 5 corridas válidas de AC-14 (`e2e/gameplay.spec.ts:145`), en 10 intentos como mucho, y 5 de AC-301 (`e2e/sound.spec.ts:174`), más 5 de `:240` y 5 de `:77` del mismo archivo (§11). **Pasa** si en las 5 de AC-14 la marca sale en ≤ 50 ms y el primer movimiento en ≤ 350, en las 5 de AC-301 la marca sale en ≤ 50 ms con el audio en «none», en las 5 de `:240` el log no trae ningún «late», y las 5 de `:77` salen en verde. Una caída válida vuelve a producto (`:10857-10860` y `:10909`). (5) **`ci.yml` sin `continue-on-error`,** con el comando y su salida | QA | C1 |
 | **C4** | **`gpu-report-1.5.0.json`,** del primer run completo de H1, sin correos ni diff | QA | C2 de H1 |
 | **H2** | Los huecos de §5, con C2 de H1 y C3 (4). `grep -c '\[\[' CHANGELOG.md` da 0, y `git diff --name-only H1 H2` solo da lo que dice §2. Producto revisa el CHANGELOG | lead; producto | C2 de H1, C3 y C4 |
 | **C5** | **Staging sirve H2** antes y después de `entry-staging`, que acabó | QA; lead | C2 de H2 |
-| **C6** | **El QA-REPORT de la versión y la aceptación de producto.** Una fila por id: AC-190 (QA-169), O-357 (1) y (4) (QA-170), AC-298 a AC-304 (QA-171), AC-305 (QA-172), O-358 y el fallo de §1. Las sha256 de D78, D152 y D153. C2 a C5, con su evidencia | QA; producto | C2 a C5 |
+| **C6** | **El QA-REPORT de la versión y la aceptación de producto.** Una fila por id: AC-190 (QA-169), O-357 (1) y (4) (QA-170), AC-298 a AC-304 (QA-171), AC-305 (QA-172), O-358 y el fallo de §1 (QA-173). Las sha256 de D78, D152 y D153. C2 a C5, con su evidencia | QA; producto | C2 a C5 |
 | **C7** | **`/healthz` de prod da `306098c`:** es lo que hay en prod y adonde se vuelve | lead | C6 |
 | **C8** | **El mensaje a Jonattan** (§9), en uno solo | lead | C7 |
 | **C9** | **[J] La fusión y el botón.** Jonattan fusiona el PR con «Rebase and merge». El lead comprueba que el árbol de la punta de `main` es el de H2, y Jonattan pulsa «Review deployments». **Si H2 cambia, o si `main` deja de estar en `306098c` antes de fusionar,** vuelve a producto. **Después:** el tag `v1.5.0`, la release y `/healthz` de prod con el commit desplegado | Jonattan; lead | C8 |
@@ -11240,7 +11240,7 @@ AC-301 explicado ─┐
 | Id | Qué es | Por qué no se ve |
 |---|---|---|
 | **O-357 (1) y (4)** (#203) | AC-119 se juzga también en frames | Son pruebas: solo cambia `e2e/free-view.spec.ts` (QA-170) |
-| **El fallo de AC-301** (§1) | [[causa y PR]] | Si es del test, son pruebas. **Si es del motor, no va aquí:** producto escribe su línea del CHANGELOG |
+| **El fallo de AC-301** (#207) | La prueba del primer clic fallaba a veces, por 3 causas suyas: leía la marca antes de que se pintara, su medidor no oía el oro con la página parada, y el clic caía sobre el barco de la prueba anterior | Son pruebas: solo cambian 3 archivos de `e2e/` (QA-173) |
 | **Los escenarios `xp-5`, `xp-7`, `xp-9` y `xp-20`** (#202) | Partidas de prueba con experiencia | Solo en el modo invitado, que en Railway no existe (QA-169 §4) |
 | **O-358** | AC-14 y AC-301 medidos en la GPU AMD | Es una medida |
 | **O-366** (P3, 1.5.x) | Callar el sonido en los 3 ms en que el audio arranca no lo calla | A mano no se llega (`:11008`). No va en «Límites conocidos» |
@@ -11249,9 +11249,12 @@ AC-301 explicado ─┐
 | **O-362** (P3 de proceso) | Una prueba de las etiquetas mira antes de tiempo | Son pruebas. Tiene su firma en C2 |
 | **O-363 y O-364** (P3) | Juntas finas en el terreno y un hueco en el cráter | No son de la 1.5: ya estaban en el modelo de las islas |
 | **O-365** (P3) | La portada descarga 2 imágenes y enseña 1 | No se ve: sobran entre 15 y 45 KB (`:10951-10955`) |
-| **La documentación** (#206 y la de cada PR) | QA-169 a QA-172, las decisiones de producto y las láminas | Es documentación (`:10544`) |
+| **O-369** (P3 de proceso) | La prueba de AC-301 no escribe cuántas veces repitió el cobro, y pierde su línea si el oro no suena | Son pruebas |
+| **O-370** (P3, 1.5.x) | Por debajo de unos 20 fps, y entrando directo a `/game`, la marca del primer clic sale entre 37 y 188 ms más tarde | Puede notarse, 1 vez por entrada y en un equipo que ya va lento. El clic hace lo suyo igual |
+| **O-371** (P3) | La prueba de AC-298 cayó 1 vez en local, con sonidos 279 ms después de su efecto | Causa sin conocer. Si es la hipótesis de §11, puede notarse solo justo después del primer gesto |
+| **La documentación** (#206 y la de cada PR) | QA-169 a QA-173, las decisiones de producto y las láminas | Es documentación (`:10544`) |
 
-**O-359, O-367 y O-368 no están aquí** porque el jugador puede notarlos: van en «Límites conocidos». **O-360 y O-361 también se pueden ver,** y por eso el texto del PR los nombra; no van en el CHANGELOG porque tienen salida inmediata.
+**O-359, O-367 y O-368 no están aquí** porque el jugador puede notarlos: van en «Límites conocidos». **O-360 y O-361 también se pueden ver,** y por eso el texto del PR los nombra; no van en el CHANGELOG porque tienen salida inmediata. **O-370 y O-371, tampoco,** por lo que dice §11.
 
 ### 9. Lo que lee Jonattan (C8)
 En un solo mensaje, sin preguntas:
@@ -11263,15 +11266,69 @@ En un solo mensaje, sin preguntas:
 6. **Sus 2 clics:** fusionar el PR y, cuando el lead confirme el árbol, «Review deployments».
 
 ### 10. Lo que corrige esta sección, y quién hace qué
-- **`:10908` y QA-171 §6 citan `e2e/sound.spec.ts:187`.** Ese test está hoy en `:147`, y la aserción de `:10910`, en `:182`.
+- **`:10908` y QA-171 §6 citan `e2e/sound.spec.ts:187`.** Con el #207, ese test está en `:174`, y la aserción de `:10910`, en `:211`.
 - **`:11004`:** O-366 y O-368 no entran con el arreglo de §1.
 - **`:10848`:** O-358 va antes de H2.
 
 | Quién | Qué |
 |---|---|
-| **dev** | §1. Nada más |
-| **QA** | La lectura de §1, C2 a C6 y O-358 |
+| **dev** | §1, hecho (#207). Nada más |
+| **QA** | C2 a C6 y O-358. La lectura de §1 está hecha (QA-173) |
 | **lead** | Comitea esta sección en el #206. §2, C1, H2, C7 y C8 |
 | **producto** | Revisa el CHANGELOG de H2 y acepta la versión en C6 |
 | **game-ux** | Nada para la 1.5.0 |
 | **Jonattan** | C9: la fusión y el botón. Si quiere, oír `sonidos.wav` antes de H1 |
+
+### 11. La puerta de AC-301, cerrada, y los 4 hallazgos de QA-173
+*Lo decide producto el 2026-12-26, a encargo del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-26-173.md`, en sus logs (`qa-artifacts/release-1-5/qa-173/`, en el clon principal) y en el código de `bc7bd12b` (`sea-battle-1-4-2-ticker`; las rutas de abajo son de ahí). Son datos del lead, sin comprobar por producto: la fusión del #207, en curso, y la 1.4.2 en prod desde el 2026-12-26 04:20Z (`306098c`, tag `v1.4.2`).*
+
+**§1 queda cerrada con «Es del test», y la aceptación de E22 (AC-298 a AC-304) sigue.** Ninguno de los 4 hallazgos frena H1.
+
+| Lo que pedía §1 | Lo que hay |
+|---|---|
+| (1) La causa, provocada | El test anterior cae 6 de 8 y el nuevo pasa 12 de 12 (QA-173 §1) |
+| (2) Caen los 2 mutantes | Caen, en `:188` y `:207` (QA-173 §2) |
+| (3) 20 en el runner, con `--retries=0` | 20 de 20, run 51899082237 (`ci-repeat-e2e1.log`) |
+| (4) `src/` y `server/`, sin cambios | Diff de 0 bytes (QA-173) |
+
+| Id | Severidad | Cuándo | Decisión |
+|---|---|---|---|
+| **QA173-1 y QA173-2 → O-369** | P3 de proceso | Espera: el próximo PR que toque `e2e/sound.spec.ts` | Para O-358 basta con leerlo de otra forma |
+| **QA173-3 → O-370** | P3 | **1.5.x** | Toca `src/`: reabriría la aceptación de E22 |
+| **QA173-4 → O-371** | P3, con causa sin conocer | Vigilancia en C2 y C3 | Nada antes de H1. La regla, abajo |
+
+#### O-369: cómo se lee O-358 sin tocar el test
+- **Los «late»:** QA corre además 5 veces `e2e/sound.spec.ts:240`, en la misma sesión de la AMD. Ese test ya escribe las cuentas del oro («suena {"locked":1,"played":1}»), y usa el mismo cobro (`nextCoinSounds`). **Se piden 0 «late».** No cuenta los de `:174`, que siguen sin verse.
+- **Un retraso real** lo caza `:77` (AC-298), que exige ≤ 50 ms y todos los sonidos en «played». Se corre 5 veces ahí, y sirve también para O-371.
+- **Si `:174` cae sin escribir su línea,** esa corrida cuenta como caída: no se descarta ni se repite, y vuelve a producto. Perder la marca no cambia el veredicto.
+- **Se cierra con:** el test escribe la marca antes de comprobar el oro, y su línea dice cuántos «late» hubo. Verificación: con el motor mudo cae, y la marca sale en el log.
+
+#### O-370: por qué espera
+- **El caso es estrecho:** solo quien entra directo a `/game` y va por debajo de unos 20 fps, 1 vez por entrada. Desde la portada, el audio ya está creado antes del clic (`engine.ts:63-65`). A esos fps, un frame ya pasa de los 50 ms de AC-14 sin sonido.
+- **No va en «Límites conocidos»,** porque el clic hace lo suyo. Va en el texto del PR (§8).
+- **Se cierra con:** Dado un jugador que entra directo a `/game` con frames de 100 y de 200 ms, cuando hace su primer clic en el agua, entonces la marca se pinta con el audio aún en «none», y el suceso siguiente suena. Si no llega ningún frame, el audio se crea igual. Verificación: Jest con el reloj simulado, y e2e con la CPU frenada.
+- **Va con O-366 y O-368,** que tocan el mismo archivo, **y con O-371 a la vista:** esperar más para crear el audio puede retrasar los primeros sonidos.
+
+#### O-371: AC-298 cayó 1 vez en local
+**Lo que añade el log:** los sonidos tardíos fueron al menos 2. La aserción cae con 278,7 ms y el máximo es 279,0 (`suite-nueva.log:32` y `:62`). Las cuentas cuadran: no faltó ni sobró ninguno.
+
+- **Hipótesis, la misma de QA:** se pidieron mientras el audio se creaba. Encaja con el código: tras el primer gesto, lo pedido espera 50 ms más lo que cueste crear el audio, y sale todo junto (`engine.ts:71-74` y `:123-127`). En ese test, el primer gesto va seguido del ataque (`e2e/sound.spec.ts:123-125`). **No está probado:** un frame parado entre el efecto y el sonido daría lo mismo.
+- **Antes de H1 no hace falta nada.** Pasó en las 10 corridas siguientes, en la CI del #207 (0,4 ms) y en el run 51892670800 (0,3 ms).
+
+**Si vuelve a salir en la CI de H1 o de H2,** C2 no está en verde, y no se relanza para conseguirlo. Ese archivo corre sin traza (`e2e/sound.spec.ts:22`), así que QA hace una sonda sobre H1, en una copia sin comitear. La sonda escribe, de cada sonido tardío, su tipo, su hora y si el audio ya existía, y alarga a propósito la creación del audio.
+
+| Qué sale | Qué se hace |
+|---|---|
+| **Es la hipótesis:** al alargar la creación el test cae, y solo se retrasan sonidos pedidos antes de que el audio exista | Producto admite ese `flaky` en C2 y H1 sigue. **Solo si** cayó únicamente por `:161`, con ≤ 500 ms, y el reintento pasó. Va una línea en «Límites conocidos»: «En un equipo lento, los primeros sonidos después de tu primer clic pueden llegar tarde» |
+| **Es otra cosa, o no se reproduce** | No hay H2. Vuelve a producto con los datos. Si se arregla, hay H1 nueva, y C2 y C3 se repiten |
+| **Cae también en el reintento** | Es un rojo de verdad: no se admite, sea cual sea la causa |
+
+**Si cae en la AMD** (las 5 de `:77` en C3), vuelve a producto antes de H2: ahí no se puede culpar al WebGL por software.
+
+**Se cierra con** la causa conocida y su arreglo, o con el retraso aceptado y escrito en AC-298. Si C2 y C3 salen limpios, queda abierto en P3 y no frena el botón.
+
+#### Lo que falta para abrir H1
+1. **El #207, fusionado en `feat/release-1-5`,** y el #206 con esta sección y QA-173.
+2. **`chore/release-1-5-0`, rehecha o al día con los 2:** su árbol tiene que ser el de la punta de `feat/release-1-5` (§2, punto 4), y el PR, de ≤ 100 commits.
+
+No falta ninguna decisión de producto. §2, punto 1, se da por cumplido con el dato del lead.
