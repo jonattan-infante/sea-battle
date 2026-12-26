@@ -1,7 +1,7 @@
 // El sonido para el panel de Opciones (E22, AC-300): lo que eligió el jugador, guardado en el navegador, y las 3 cosas que puede
 // hacer su control. Solo cambia por una acción del jugador, nunca porque algo suene: un sonido no repinta React (AC-303 b)
 import { create } from 'zustand';
-import { SoundEngine } from './engine';
+import { SETTLE_MS, SoundEngine } from './engine';
 import { DEFAULT_SOUND, loadSound, saveSound, SoundSettings, SoundStorage, VOLUMES } from './settings';
 
 interface SoundState extends SoundSettings {
@@ -28,8 +28,11 @@ export const useSound = create<SoundState>((set, get) => {
     setVolume: (volume) => {
       if (volume !== get().volume && VOLUMES.includes(volume)) change({ volume });
     },
+    // Cuando el volumen nuevo ya está puesto: sin la espera, el golpe del cañonazo, que es lo que más se oye, saldría al de antes
     testSound: () => {
-      if (get().on) engine?.play('cannon', true, 0);
+      setTimeout(() => {
+        if (get().on) engine?.play('cannon', true, 0);
+      }, SETTLE_MS);
     }
   };
 });
