@@ -11568,3 +11568,107 @@ Con llvmpipe en local no hubo ningún «late» en 5, pero 2 pasaron de 399 ms. S
 - **Se reabre como posible regresión** si una pose pasa de 8 px en la versión nueva y no en la 1.4.2.
 
 **Quién hace qué:** el lead comitea esta sección y QA-175, añade O-373 a la lista de §8 en el texto del PR y sube H2. QA lee C2 de H2 con la tabla de arriba. La fusión y el botón siguen siendo de Jonattan (C9).
+
+#### El relanzamiento de `gpu-tests` en H2: AD-32 y los 2 de AC-125 (fijado antes del resultado)
+*Lo decide producto el 2026-12-26, a pregunta del lead, con el relanzamiento sin correr y sin ninguna medida de AD-32 sobre la 1.5.0 en la AMD. No he corrido nada. Se basa en QA-176 §3.1 (H2 `1473cd93`, run 51938830210) y en `e2e/hud-plates.spec.ts`. Ya sabía que la 1.4.2 pasó AD-32 5 de 5 en la AMD (`:10684`).*
+
+**AD-32 lo decide la GPU AMD, y se mide ya. Los 2 de AC-125 no frenan, salvo que salgan rojos.**
+
+| El relanzamiento | AD-32, 1440×900 | AC-125, Espacio ×2 y Esc ×2 |
+|---|---|---|
+| **(a) Verifica** | Va al QA-REPORT. La AMD hace falta igual | Va al QA-REPORT, y nada más |
+| **(b) Repite NO VERIFICADO** | Va al QA-REPORT con los 2 runs. Decide la AMD | Va al QA-REPORT con los 2 runs y el verde de la H1 nueva. No frena |
+| **(c) No arranca otra vez** | Va al QA-REPORT. Decide la AMD | Como (b): vale el verde de la H1 nueva |
+| **(d) Rojo de verdad** | Vuelve a producto antes del botón, aunque la AMD pase | Vuelve a producto antes del botón |
+
+**Es rojo de verdad** lo que `gpu-verdict.ts` da por rojo (con un `timedOut` leído por `:5967-5976`), y también una aserción que no depende de los frames (`:4510`): en AD-32, un cruce con el HUD, la placa encima de un aviso o un commit de React. Cada test se lee por separado, y no hay un tercer relanzamiento.
+
+**La letra que cambia:** `:7320` manda a producto «el que repite NO VERIFICADO, el que cae y el que no corrió». **Desde ahora, en H2, el que repite y el que no corrió van al QA-REPORT sin volver,** si ese test quedó verificado en H1 y `git diff --name-only H1 H2` solo da lo que admite §2. Es `:6318`, y extiende a cualquier test lo que `:7764-7767` decía solo de AC-128 (d). En H1, `:7320` sigue entera. **AD-32 cumple esa condición, y aun así le pido la AMD.**
+
+**Por qué AD-32 sí y AC-125 no:**
+- **AD-32 cayó en su regla en frames,** hecha para aguantar un runner lento, y es la segunda vez en 7 corridas. Otro verde ahí diría poco. Es el criterio de `:10683`, y no depende de GitHub.
+- **No hay indicio de regresión:** las etiquetas no cambian desde `v1.4.2` y la H1 nueva pasó. Pero el sonido añade trabajo al mismo hilo, y AD-32 no se ha medido con él en la AMD.
+- **En AC-125 no cayó nada:** 1 de 8 rondas de cada uno se quedó sin medir, y las 8 se midieron al relanzar en la H1 nueva.
+
+**La medida de AD-32, de QA. Puede empezar ya,** sin esperar a GitHub:
+1. **Qué:** `e2e/hud-plates.spec.ts:626`, con el build de `7462edf` o el de H2, que son el mismo código. GPU AMD, 1 worker, 0 reintentos, la máquina en reposo y el turno del navegador cogido.
+2. **Cuántas:** las 5 primeras corridas válidas, en 10 intentos como mucho. Se apuntan todas.
+3. **Válida:** ≥ 90 % del tiempo del test en frames de ≤ 34 ms, y las 6 vueltas con sus ms asertados (ninguna línea «NO VERIFICADA»). Una aserción que no depende de los frames cuenta siempre, también en una corrida no válida.
+
+| Sale | Qué se hace |
+|---|---|
+| **5 de 5 válidas en verde** | AD-32 queda verificado en la 1.5.0. No vuelve, salvo por (d) |
+| **Cae una válida, o una aserción que no depende de los frames** | Se para y vuelve a producto antes del botón, con su log. QA corre además 5 válidas sobre `v1.4.2`, para saber si es de la 1.5 |
+| **No salen 5 válidas en 10** | Vuelve a producto. En la 1.4.2 salieron 5 de 5, así que algo cambió en la máquina o en el juego |
+
+**Cuánto se espera al runner:** se relanza 1 vez, cuando acabe `ac90-relative`. Si a los 30 minutos de pedirlo no ha empezado, y la AMD y el resto del QA-176 están listos, el lead lo cancela y se lee como (c). Si ya empezó, se espera a que acabe y cuenta lo que salga.
+
+**El CHANGELOG sigue valiendo, y no hay H3.** Su línea describe el primer run de la H1 nueva (`:6315`): 2 de 21 sin comprobar, y otras 3 que pasaron al relanzarlas. Lo de H2 no la hace falsa (`:6318`). Lo que no dice, que AD-32 cayó en H2 por 1 frame y qué dio la AMD, va en el QA-176, en el texto del PR y en 1 línea de C8. Solo se reabre si AD-32 vuelve a producto.
+
+### 13. La 1.5.0, ACEPTADA por producto (C6), y el mensaje a Jonattan (C8)
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura de `docs/game/qa/QA-REPORT-2026-12-26-176.md` y `-174.md`, de los logs de AD-32 (`qa-artifacts/release-1-5/qa-176-ad32/`) y del relanzamiento (`c2-h2/int3/`). Son datos del lead, sin comprobar por producto: que el run 51938830210 acaba en `success` y C7 (prod en `306098c`, `schemaVersion: 1`, sin migraciones, a las 11:41Z).*
+
+**La 1.5.0 se acepta para publicarla con H2 (`1473cd93c3252834b1608cc4a422c24da5a61808`).** QA-176 la da APROBADO CON OBSERVACIONES, C2 a C5 están cumplidos y nada vuelve a producto. **Publicar lo decide Jonattan:** esta aceptación no lo sustituye.
+
+#### Id por id
+
+| Id | Decisión | Informe | Lo que se acepta sin verificar, o con excepción |
+|---|---|---|---|
+| **AC-190**, la pantalla de niveles | Aceptado (`:10883`) | QA-169; (h), QA-174 | O-359 a O-361, P3 |
+| **AC-298**, qué suena y cuándo | Aceptado (`:10982`), **con la excepción (d)** | QA-171, QA-174 y QA-175 | Justo tras el primer gesto, entrando directo a `/game`, puede pasar de 50 ms (O-371) |
+| **AC-299**, distancia y tope de voces | Aceptado (`:10983`) | QA-171 | — |
+| **AC-300**, volumen y silencio | Aceptado (`:10984`) | QA-171 | Safari |
+| **AC-301**, el primer gesto | Aceptado (`:10985` y `:11288`) | QA-171, QA-173 y QA-174 §1 | Safari e iOS. O-370, P3 |
+| **AC-302**, la pestaña oculta | Aceptado (`:10986`), con la excepción de O-366 | QA-171 | iOS |
+| **AC-303**, sin coste | Aceptado (`:10987`). El `@perf` que faltaba está hecho | QA-171 y QA-174 §2 | La batería (O-368) |
+| **AC-304**, de dónde salen los sonidos | Aceptado (`:10988`) | QA-171 | Que cada sonido suene a lo que dice: ninguna prueba lo puede decir |
+| **AC-305**, la portada | Aceptado (`:10930`) | QA-172 | Un móvil real, Safari y Firefox |
+| **O-357 (1) y (4)** | Aceptado (`:10914-10916`). (2) y (3) siguen abiertos | QA-170 | — |
+| **O-358** | **Aceptado y cerrado aquí:** cumple la regla de `:10857-10860` y la de C3 (4). AC-14, 5 válidas de 5, con la marca en ≤ 15 ms (tope, 50) y el primer movimiento en ≤ 258 (tope, 350). AC-301, 5 de 5, con la marca en ≤ 9 ms y el audio en «none». `:240`, 5 de 5 sin «late», y `:77`, 5 de 5 | QA-174 §1, sobre `334b801`. Vale para H2, que lleva el mismo juego (QA-176 §1) | En el runner, AC-14 sigue sin comprobar |
+| **El fallo de AC-301** (#207) | Aceptado (`:11288`) | QA-173 | O-369, P3 de proceso |
+| **AD-32**, la vuelta de las etiquetas | **Verificado en la 1.5.0.** Cayó en H2 por 1 frame; al relanzarlo pasa, y en la AMD, 5 válidas de 5, con 267 ms como máximo (tope, 350). Es el caso (a) de la regla fijada antes | QA-176 §3.1 y §3.2 | Por qué cae a veces en el runner: HIPÓTESIS, su ritmo |
+| **AC-125, Espacio ×2 y Esc ×2** | Verificados al relanzar, en H1 y en H2 | QA-175 y QA-176 §3.1 | — |
+| **O-372** | No es una regresión. P3, 1.5.x | QA-175 §1 bis | La frecuencia, sin explicar |
+| **QA175-1 → O-373** | P3 de proceso, antes del PR de la versión siguiente | QA-175 §5 | — |
+
+**Las 6 láminas coinciden** con su sha256 (QA-176 §7).
+
+#### Lo que se publica sabiéndolo
+1. **El sonido:** sin probar en Safari ni en iPhone, sin medir la batería, y con O-366, O-370 y O-371. No consta que Jonattan haya oído `sonidos.wav`, y su silencio no cuenta como visto bueno (`:10991`).
+2. **2 de 21 pruebas `@gpu`, sin comprobar en el runner:** AC-14, que en la AMD pasa, y AC-125 con Atacar ×2 en el móvil, con 5 de 8 combinaciones.
+3. **NO VERIFICADOS:** (c), porque el runner no tiene GPU real, y (e3), por cadencia.
+4. **(b) es un dato:** A/B 0,900 y A/A 1,021 frente a la 1.4.2. No demuestra una mejora, y el 5 % frente a la 1.3.1 sigue en el CHANGELOG.
+5. **Lo demás de «Límites conocidos»:** los móviles pequeños (O-359 y O-367) y los 2 casos de las etiquetas (O-345 y O-346).
+
+**La aceptación vale para ese contenido:**
+1. **Si H2 cambia, o si `main` deja de estar en `306098c` antes de fusionar,** vuelve a producto. Por eso esta sección y QA-176 no se suben al #208: van con la primera rama de la versión siguiente, como en `:10734`.
+2. **C7 se repite justo antes de C8.** Si prod no da `306098c`, C8 no se manda.
+3. **Entre los 2 clics,** el lead comprueba que `git rev-parse <punta de main>^{tree} 1473cd93^{tree}` da 2 líneas iguales. Si no, se lo dice a Jonattan y no se pide el botón. Después del deploy, `/healthz` de prod da ese commit, y existen el tag `v1.5.0` y la release.
+
+#### C8: el mensaje a Jonattan
+
+```markdown
+**La 1.5.0 está lista para publicar. Faltan tus 2 clics.** Las pruebas obligatorias han pasado, y QA y producto la han aprobado.
+
+**Qué cambia para quien juega**
+- **El juego suena:** cañonazos, impactos, balas al agua, hundimientos y el oro que cobras. Se activa, se calla y se ajusta en Opciones.
+- **Hay una pantalla de niveles:** los 20 niveles, las 5 insignias y lo que te falta para el siguiente. Se abre con la tecla N o tocando el icono de tu barco.
+- **La portada es nueva:** enseña el mapa y los barcos de ahora.
+
+**Qué cambia por dentro:** varias pruebas son más fiables. No cambia la partida guardada, ni hay que tocar la base de datos.
+
+**Qué se publica sabiéndolo**
+- **No me consta que hayas oído los sonidos,** y ninguna prueba puede decir si suenan bien. Están en `/home/jonas/Documentos/Proyectos/sea-battle/qa-artifacts/release-1-5/sonidos.wav`. Si algo no te gusta, se cambia en una versión siguiente.
+- **El sonido no está probado en Safari ni en iPhone,** y no hemos medido cuánta batería gasta.
+- **El primer sonido puede llegar tarde** si se entra directo a la partida, sin pasar por la portada: hasta 0,1 segundos en tu equipo con tarjeta AMD, y hasta 0,42 en una prueba sin tarjeta gráfica. Si pasa de medio segundo, ese sonido no se oye. Solo ocurre al empezar.
+- **Una prueba de las etiquetas de los barcos falló 1 vez en GitHub, por una sola imagen de retraso.** Al repetirla pasó, y en tu equipo pasó 5 de 5.
+- **La respuesta al primer clic ya está comprobada en tu equipo, 5 de 5:** la marca del destino sale a tiempo y el barco arranca a tiempo, también con el sonido. En GitHub no se puede comprobar.
+- **Queda sin comprobar del todo** que el ataque se pare al tocar 2 veces seguidas Atacar en el móvil: se midieron 5 de 8 combinaciones, y ninguna falló.
+- **Lo demás está en «Límites conocidos» del CHANGELOG:** ajustes en móviles pequeños, 2 casos en que una etiqueta puede tapar otra, cuánto alarga la entrada cargar tu barco, y el 5 % de trabajo de más frente a la 1.3.1, que ya venía de la 1.4.2.
+
+**Si algo sale mal,** se vuelve a la 1.4.2, que es lo que hay ahora en producción. Nadie pierde su partida. También lo decides tú.
+
+**Tus 2 clics, en este orden**
+1. **Fusiona el PR #208 con «Rebase and merge»:** https://github.com/jonattan-infante/sea-battle/pull/208
+2. **Espera a que te confirme** que lo que ha quedado en `main` es exactamente lo que se probó. Entonces pulsa **«Review deployments»** y aprueba `production`.
+```
