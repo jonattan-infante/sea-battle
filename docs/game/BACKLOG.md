@@ -11164,7 +11164,7 @@ AC-301 explicado ─┐
 
 - **El sonido no está probado en Safari ni en iPhone.** Las pruebas son en Chromium. Si al volver al juego no suena, toca la pantalla.
 - **Con el sonido activado, el navegador mantiene el audio en marcha aunque no suene nada.** No hemos medido cuánta batería gasta. Si lo desactivas en Opciones, se para.
-- **Si entras directo a la partida, sin pasar por la portada, lo que suene justo con tu primer clic, toque o tecla puede llegar un poco tarde.** En un equipo con tarjeta AMD medimos hasta 0,09 segundos; en uno lento puede ser más. Solo puede pasar al empezar, hasta que el audio arranca.
+- **Si entras directo a la partida, sin pasar por la portada, lo que suene justo con tu primer clic, toque o tecla puede llegar un poco tarde.** En un equipo con tarjeta AMD medimos hasta 0,1 segundos; en una prueba sin tarjeta gráfica, hasta 0,42. Si el retraso pasa de medio segundo, ese sonido no se oye. Solo puede pasar al empezar, hasta que el audio arranca.
 - **En móviles muy pequeños, el panel de Opciones queda justo.** Con 320 px de ancho, el botón + del volumen se corta un poco por la derecha, pero funciona. Con 360×640, el panel tapa parte de tu barco mientras está abierto.
 - **En un móvil en horizontal de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical.** En horizontal solo cabe un trozo, y tu nivel puede quedar fuera de la vista al abrirla.
 - **En 2 casos, una etiqueta todavía puede quedar sobre otra.** La de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.
@@ -11387,7 +11387,7 @@ No falta ninguna decisión de producto. §2, punto 1, se da por cumplido con el 
 **De dónde salen los 120:** el peor caso medido es de 91,6 ms desde el efecto, y pedido en el propio gesto serían unos 95 (calculado). Es un tope para que no empeore, no una meta.
 
 #### Con qué se cierra el arreglo
-1. **La causa, forzada:** con la salida retrasada 5 s y llvmpipe, el `:77` de hoy cae 3 de 3 y el nuevo pasa 5 de 5.
+1. **La causa, forzada:** con la salida retrasada 5 s y llvmpipe, el `:77` de hoy cae 3 de 3 y el nuevo pasa 5 de 5. *La primera mitad no se alcanzó (2 de 3). Se acepta con otra letra: «El punto 1, después de medir», abajo.*
 2. **Caen los 5 mutantes,** cada uno donde toca:
 
    | Mutante en `engine.ts` | Tiene que caer |
@@ -11401,6 +11401,52 @@ No falta ninguna decisión de producto. §2, punto 1, se da por cumplido con el 
 3. **20 repeticiones de cada uno de los 2 tests en el runner Linux de la CI,** con `--retries=0` y 0 caídas, en una rama desechable, como en §1. Bastan 20 porque la causa está provocada.
 4. **`git diff 334b801 <nuevo> -- src server` sale vacío.** Los mutantes no se comitean.
 5. **La lectura de QA (QA-175), antes de subir la H1 nueva:** el diff, los logs de 1 a 3, y 2 mutantes repetidos por QA: el de los 60 ms y el de tirar lo que espera.
+
+##### El punto 1, después de medir: se acepta, con otra letra
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura de los logs de dev (`qa-artifacts/release-1-5/ac298/cierre/`, commit `97daedfd`) y del código. QA aún no los ha leído.*
+
+**La cifra pedida no se alcanzó.** El test viejo cayó 2 de 3, no 3 de 3. Dev lo repitió 5 veces más después de ver ese resultado, y cayó 4. La letra nueva también se escribe con los datos delante.
+
+| El test viejo, 8 corridas | Cuántas | Qué pasó |
+|---|---|---|
+| Recibe 8 cañonazos y 0 de agua, y suena 1 de agua | 4, caen | El fallo de la CI: el contador se puso entre el disparo y el agua |
+| Recibe 9 y 1, y un sonido llega 368,9 o 381,2 ms tarde | 2, caen | Contó bien, y lo tumbó el retraso del motor |
+| Recibe 8 y 0, y suenan 8 y 0 | 2, pasan | Se perdió la primera andanada entera, y las cuentas cuadran sin ella |
+
+**La letra nueva del punto 1:** con la salida retrasada 5 s y llvmpipe, el `:77` viejo repite el fallo de la CI al menos 1 vez y ninguna de sus corridas sale limpia (9 cañonazos, 1 de agua y todo a ≤ 50 ms). El nuevo sale limpio 5 de 5. **Se cumple:** 4 veces, 0 de 8 limpias y 5 de 5, con 3,1 ms como máximo (`viejo-tarde.log`, `viejo-tarde-2.log` y `nuevo-tarde.log`).
+
+**Por qué basta:**
+- **La cifra estaba mal puesta.** El fallo es una carrera: depende de en qué momento se pone el contador. Si cae 3 de cada 4 veces, «3 de 3» sale solo el 42 % de las veces (calculado).
+- **El nuevo es el que tenía que demostrar algo, y cumplió su cifra sin tocarla.** Solo con las 5 repeticiones añadidas, 4 caídas de 5 frente a 0 de 5 salen por azar un 2 % de las veces (Fisher, una cola). Orienta: la ampliación no estaba prevista.
+- **El nuevo sigue cazando fallos:** cae con los 2 mutantes que le tocan.
+
+**Lo que no está probado:** que en las 2 que pasan el agua fuera antes de `t0` se deduce de que falta una andanada; el log no lo escribe. Y no hay prueba de que sonara: sin gesto previo, el motor la daría por «locked» (`engine.ts:89`).
+
+##### Los 368,9 y 381,2 ms: el retraso se sigue aceptando, y cambia la frase pública
+- **O-371 sigue en P3 y en la 1.5.x.** Lo que cambiaría la decisión era pasar de 120 ms en la AMD, y ahí el test nuevo da 92,0-96,1 (`gpu-d.log`). Los 2 datos son de llvmpipe con 2 núcleos (`val.sh:9`).
+- **Encajan con la espera del primer gesto:** con el audio ya en marcha, en las mismas condiciones, el máximo es de 3,1 ms.
+- **Corrige lo que dije del mecanismo:** en un equipo lento, crear el audio no lo explica todo. En la corrida de 416,5 ms costó 48,2 (`soft-d.log:14`). Con los 50 de espera son 98; los otros 318 son el hilo ocupado en otra cosa (HIPÓTESIS: dibujar por software). O-371 tiene que mirar eso también.
+- **Corrige «el sonido no se pierde»** («Por qué (a)…», arriba): es cierto hasta 0,5 s. Pasado ese tope se descarta, como dice AC-298 (d), y 416,5 ms queda cerca.
+- **«Un sonido perdido», en lo que cambiaría la decisión, se precisa:** un «late» en la AMD, o uno que no salga ni como «played» ni como «late» en cualquier máquina. Un «late» por software ya lo admite (d).
+
+**La línea de «Límites conocidos» (§5) queda así, y es la que va al CHANGELOG de la H1 nueva.** Los 0,09 se quedaban cortos: 96,1 ms son 0,1.
+
+```markdown
+- **Si entras directo a la partida, sin pasar por la portada, lo que suene justo con tu primer clic, toque o tecla puede llegar un poco tarde.** En un equipo con tarjeta AMD medimos hasta 0,1 segundos; en una prueba sin tarjeta gráfica, hasta 0,42. Si el retraso pasa de medio segundo, ese sonido no se oye. Solo puede pasar al empezar, hasta que el audio arranca.
+```
+
+##### El «late» en el runner: bastan los 3 intentos, con una regla para las 20 repeticiones
+Con llvmpipe en local no hubo ningún «late» en 5, pero 2 pasaron de 399 ms. Son pocas para saber cuántos habrá en el runner, y las 20 del punto 3 lo miden. **La regla, fijada antes de correrlas, cuenta los primeros intentos que salen «late»:**
+
+| Sale | Qué se hace |
+|---|---|
+| **20 de 20 en verde, y 0 a 4 «late»** | Vale. Con 4 de 20, 3 seguidos saldrían en menos del 1 % de las CI (calculado, como si fueran independientes) |
+| **20 de 20 en verde, y 5 o más «late»** | No se sube la H1 nueva: vuelve a producto. El test caería a veces sin motivo, y en un equipo lento el sonido se perdería a menudo |
+| **Alguna cae** | No se cumple el punto 3. Vuelve a producto con su log |
+
+**No se suben los intentos ni el tope de 500 ms para que pase,** y las 20 no se amplían después de verlas.
+
+**Siguen siendo obligatorias la lectura de QA-175 y las 20 repeticiones de cada test en el runner.** QA comprueba además la tabla de las 8 corridas contra los logs. Las 5 de dev en la AMD no sustituyen a las de QA en la H1 nueva.
 
 #### Qué se repite en la H1 nueva
 
