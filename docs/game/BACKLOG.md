@@ -11254,7 +11254,7 @@ AC-301 explicado ─┐
 | **O-370** (P3, 1.5.x) | Por debajo de unos 20 fps, y entrando directo a `/game`, la marca del primer clic sale entre 37 y 188 ms más tarde | Puede notarse, 1 vez por entrada y en un equipo que ya va lento. El clic hace lo suyo igual |
 | **O-371** (P3, 1.5.x) | Entrando directo a `/game`, lo que ocurre en los ~55 ms siguientes al primer gesto suena entre 71 y 91 ms tarde en la GPU AMD (§12) | Sí puede notarse, y por eso va en «Límites conocidos». No sabemos si se percibe: nadie lo ha medido |
 | **El fallo de AC-298** (CI de la primera H1) | La prueba empezaba a contar tarde: en una máquina lenta, el pirata disparaba antes (§12) | Son pruebas: solo cambia `e2e/` |
-| **O-372** (P3) | La caja de un barco sobra 10 px en 2 de 7 capturas de AC-165, con tope de 8 (§12) | Es la caja que usan las pruebas; la imagen se lee igual (QA-174). *Esta fila vale si pasa el control de §12* |
+| **O-372** (P3) | La caja de un barco sobra 10 px en 2 de 7 capturas de AC-165, con tope de 8 (§12) | Es la caja que usan las pruebas; la imagen se lee igual (QA-174). *Esta fila vale si el barrido de §12 sale «Sigue»* |
 | **La documentación** (#206 y la de cada PR) | QA-169 a QA-173, las decisiones de producto y las láminas | Es documentación (`:10544`) |
 
 **O-359, O-367 y O-368 no están aquí** porque el jugador puede notarlos: van en «Límites conocidos». **O-360 y O-361 también se pueden ver,** y por eso el texto del PR los nombra; no van en el CHANGELOG porque tienen salida inmediata. **O-370, tampoco,** por lo que dice §11. **O-371 va en los 2 sitios** desde §12.
@@ -11345,7 +11345,7 @@ No falta ninguna decisión de producto. §2, punto 1, se da por cumplido con el 
 - **Salida (a), con un test más.** H1 `334b801` queda descartada: no se relanza su CI y de ella no sale H2. Hay H1 nueva, y solo cambian `e2e/` y documentos.
 - **El retraso es un defecto del motor y se publica sabiéndolo:** excepción (d) en AC-298, línea en «Límites conocidos» y arreglo en la 1.5.x, con O-370.
 - **C2 se repite entera. De C3, solo 10 corridas en la AMD,** si el diff de abajo demuestra que el juego es el mismo.
-- **QA174-2 no frena la H1 nueva, pero H2 espera a su control** con la 1.4.2.
+- **QA174-2 no frena la H1 nueva, pero H2 espera.** El control con la 1.4.2 dio 0 de 12 y no decide; ahora espera al barrido de poses de O-372.
 
 #### Lo que hay: 2 fallos en el mismo test
 
@@ -11425,7 +11425,7 @@ No falta ninguna decisión de producto. §2, punto 1, se da por cumplido con el 
 - **O-371 se cierra con:** Dado un jugador que entra directo a `/game`, cuando algo suena 0, 20, 40 o 60 ms después de su primer gesto, entonces empieza ≤ 50 ms después de su efecto en la AMD, y con llvmpipe no se pierde ninguno en 20 corridas. AC-14 y AC-301 siguen en verde, y se retira la excepción (d). Si no se puede, (d) se queda y O-371 se cierra como aceptado. Verificación: Jest con el reloj simulado, y la sonda de dev convertida en e2e.
 
 #### QA174-2 → O-372: AC-165 en escritorio cae 2 de 7
-**P3. No frena la H1 nueva ni su CI, pero H2 espera al control.** La imagen se lee igual y la rejilla no avisa (QA-174), así que AC-165 sigue aceptado. Pero 2 caídas de 7, con 24 medidas anteriores de 4,9 px o menos, no se despachan como azar sin mirarlo.
+**P3. No frena la H1 nueva ni su CI, pero H2 espera al barrido de abajo.** *El control ya corrió y dio 0 de 12 (QA-175 §1). Se deja escrito como estaba; lo que vale ahora es «Después del control».* La imagen se lee igual y la rejilla no avisa (QA-174), así que AC-165 sigue aceptado. Pero 2 caídas de 7, con 24 medidas anteriores de 4,9 px o menos, no se despachan como azar sin mirarlo.
 
 **El control, de QA, en paralelo con C2:** 12 repeticiones del comando de QA-174 sobre `v1.4.2`, en la misma máquina y con `REJILLA_PYTHON`. Se usa un worktree que ya exista y esté libre; si no hay, el lead le pide a Jonattan permiso para crear uno.
 
@@ -11437,13 +11437,54 @@ No falta ninguna decisión de producto. §2, punto 1, se da por cumplido con el 
 - **El tope de 8 px no se sube:** es lo que delata una caja que no es la del barco.
 - **Se cierra con** la caja sin contar las caras que miden < 1 px en pantalla, o con la bandera en una pose fija, y 12 de 12 en verde. Un barco con la caja 10 px más grande a propósito tiene que seguir cayendo.
 
+##### Después del control: un barrido de poses, y no más corridas al azar
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura de QA-174, QA-175, sus logs y el código de las 2 versiones.*
+
+**La regla se cumplió: 0 de 12, así que no hay H2 y O-372 volvió a producto.** No se da por pasada. Lo que cambia es la prueba que decide, porque la mía no podía decidir.
+
+**Qué estaba mal en mi regla:** el «2 %» daba por exacta una tasa sacada de 7 corridas. Al comparar las 2 muestras, un reparto así o más desigual sale por azar un 12 % de las veces (Fisher, una cola; QA-175 §1).
+
+| | Dato |
+|---|---|
+| **A favor de una regresión** | Con las 24 medidas anteriores de `ship-6` sumadas al control, son 2 caídas de 14 medidas en H1 y 0 de 48 antes: por azar, un 5 % (calculado). Mezcla versiones y a veces otro barco, así que solo orienta |
+| **En contra: el código** | `frame`, `updateCamera`, `createView`, `updateShips`, `renderFrame` y `projectInto` son iguales en las 2 versiones, leídos por producto. En el diff no salen los modelos, `src/client/models/`, `src/client/vfx/` ni `GameCanvas.tsx` (`qa-175/f1/diff-142-h1.txt`) |
+| **En contra: una misma caja** | El Navío con la caja [186,7, 474,9, 98,7, 316,7] sobra 2,6 px en H1 (`ac165-x6.log:16`) y en la 1.4.2 (`rep-01.log:16`). Es 1 caso |
+| **De dónde sale el azar** | La fase del balanceo es `Math.random()` en cada barco (`runtime.ts:1751`), y con el reloj da la altura, la escora y el cabeceo (`:1793-1795`) |
+| **Una caja igual no basta** | La Goleta con la caja [220,1, 538,5, 40, 197,9] sobró 2,4 px una vez (`o320/capturas-base-nueva.log:32`) y 5,5 otra (`rep-03.log:9`). Hay que fijar la pose, no comparar cajas parecidas |
+
+**Corrección a QA-175:** `ship-6` no es siempre el español, porque el número va por orden de llegada. En la repetición 8 es el británico (Goleta) y el de sin familia (Navío), por su sitio en pantalla. El español es ahí `ship-5`, y sobra 3,5 y 4,0 px: los 0,1 px no son de su bandera. El máximo de la 1.4.2 sigue siendo 6,1. Desde ahora se identifica por su familia.
+
+**Por qué no corridas alternadas:** con 24 por versión (48, una hora a 75 s), H1 tendría que caer 5 veces y la 1.4.2 ninguna para bajar del 5 %. Si la tasa de H1 es del 29 %, eso se ve el 86 % de las veces; si es del 10 %, solo el 8 % (calculado). Y no diría la causa.
+
+**El barrido, de QA.** La pregunta es si, en la misma pose, la caja sobra lo mismo en las 2 versiones.
+1. **Dónde:** `v1.4.2` y `334b801`, en la misma máquina y GPU, a 1440×900, con la escena, los puestos y las funciones de medida de AC-165 (`legibleFrame`, `shipPixels` y `fit`), copiadas sin cambios.
+2. **Qué se fija:** el bucle parado, y la posición y el rumbo del propio y del español. Cada versión calcula la pose con su propio `updateShips`: solo se le dan la fase y el reloj.
+3. **Qué se barre:** el barco español, 48 fases (cada 7,5°) × 10 relojes (de 20 a 47 s, cada 3 s), con la Goleta y con el Navío: 960 poses. Si la zona que cae ocupa el 1 % de las poses de una clase, 480 al azar la pasarían por alto menos del 1 % de las veces.
+4. **Orden:** 1.4.2, H1, 1.4.2, H1, con una página nueva en cada pasada.
+5. **Control del instrumento:** una pasada corta de H1, de 48 poses por clase, con la fase corrida 0,1 rad. Tiene que salir distinta (> 1 px) en al menos una pose.
+
+**La regla, fijada antes de correrlo:**
+
+| Sale | Qué se hace |
+|---|---|
+| **Sigue:** las 2 versiones difieren ≤ 1 px en las 960 poses, y la 1.4.2 pasa de 8 px en alguna | No es una regresión: la 1.4.2 cae igual en esa pose. O-372 va a la 1.5.x en P3 y deja de frenar H2 |
+| **No sigue:** alguna pose difiere > 1 px entre versiones, y se repite en las 2 pasadas | Es una regresión. No hay H2: vuelve a producto con la pose, las 2 imágenes y los números |
+| **No llega:** son iguales, pero la 1.4.2 no pasa de 8 px en ninguna | Una sola ampliación, con 192 fases en vez de 48. Si tampoco sale, no hay H2 y vuelve a producto: el barrido no reproduce el fallo |
+| **No vale:** 2 pasadas de la misma versión difieren > 1 px en alguna pose, o el control del instrumento no se nota | No cuenta para nada. Se corrige el guion, se dice qué cambió y se repite entero, 1 vez. Si vuelve a no valer, vuelve a producto |
+
+- **El 1 px** es el grano de la captura, que mide en píxeles enteros. No se cambia después de ver los datos.
+- **Si el momento de la captura cambió entre versiones,** solo cambia cuántas veces toca una pose mala, no cómo se pinta. Con «Sigue», eso es un defecto de la prueba y no del juego.
+- **Vale sobre `334b801`** si `git diff --name-only 334b801 <H1 nueva>` solo da lo que admite «Qué se repite en la H1 nueva». Si sale otra ruta, se repite sobre la H1 nueva.
+- **La H1 nueva se sube y corre su CI mientras tanto,** cuando pase la lectura de QA del arreglo de AC-298. El barrido no se solapa con las 10 corridas en la AMD, que piden la máquina en reposo.
+- **Si AC-165 en escritorio cae en otra corrida antes de H2,** se apunta con su pose y no cambia esta regla.
+
 #### Los pasos hasta H2
 1. **lead:** comitea esta sección y QA-174.
 2. **dev:** el arreglo, en un commit sobre `334b801`, sin subirlo a `chore/release-1-5-0`. Puntos 1 a 4 del cierre.
-3. **QA:** la lectura (QA-175). A la vez puede correr el control de O-372, si la máquina está libre.
+3. **QA:** la lectura (QA-175). El barrido de O-372 puede ir antes o después, si la máquina está libre.
 4. **lead:** la H1 nueva: `334b801`, más el arreglo, más esta documentación y la línea nueva del CHANGELOG. Va directa a la rama del #208, sin PR intermedio, para gastar una sola CI. Comprueba los 2 diffs, C1 y los ≤ 100 commits, y actualiza el texto del PR con §8.
-5. **C2 entera,** a la primera. En paralelo, QA hace las 10 corridas en la AMD, con la máquina en reposo y sin nada más corriendo, y acaba el control de O-372.
+5. **C2 entera,** a la primera. En paralelo, QA hace las 10 corridas en la AMD, con la máquina en reposo y sin nada más corriendo. Si falta el barrido de O-372, va después de ellas, nunca a la vez.
 6. **QA:** C4 y el resultado de todo en QA-175.
-7. **lead:** H2, si C2 está en verde, las 10 corridas pasan y el control de O-372 da ≥ 1. Rellena los huecos de §5 con la CI de la H1 nueva y O-358 de QA-174. Producto revisa el CHANGELOG.
+7. **lead:** H2, si C2 está en verde, las 10 corridas pasan y el barrido de O-372 sale «Sigue». Rellena los huecos de §5 con la CI de la H1 nueva y O-358 de QA-174. Producto revisa el CHANGELOG.
 
 **En C6,** la fila de AC-298 cita QA-171, QA-174 y QA-175, y se añade la de O-372. **En C8,** el mensaje a Jonattan dice que el sonido puede llegar tarde justo tras el primer gesto, y que se publica sabiéndolo.
