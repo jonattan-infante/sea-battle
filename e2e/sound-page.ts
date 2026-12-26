@@ -41,6 +41,9 @@ export function watchConsole(page: Page) {
   page.on('console', (m) => {
     if (!envNoise(m.text())) all.push(`${m.type()}: ${m.text()}`);
   });
-  page.on('pageerror', (e) => all.push(`pageerror: ${e.message}`));
+  // Aquí también sin el ruido de Clerk: si su carga vence durante el test, sale como excepción (H-2, QA-78; run 51886465355)
+  page.on('pageerror', (e) => {
+    if (!envNoise(e.message)) all.push(`pageerror: ${e.message}`);
+  });
   return { audio: () => all.filter((t) => /audio|autoplay|user gesture|decode|sound/i.test(t)), errors: () => all.filter((t) => /^(error|pageerror)/.test(t)) };
 }
