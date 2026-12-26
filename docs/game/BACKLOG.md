@@ -11534,3 +11534,37 @@ Con llvmpipe en local no hubo ningún «late» en 5, pero 2 pasaron de 399 ms. S
 7. **lead:** H2, si C2 está en verde, las 10 corridas pasan y el barrido de O-372 sale «Sigue». Rellena los huecos de §5 con la CI de la H1 nueva y O-358 de QA-174. Producto revisa el CHANGELOG.
 
 **En C6,** la fila de AC-298 cita QA-171, QA-174 y QA-175, y se añade la de O-372. **En C8,** el mensaje a Jonattan dice que el sonido puede llegar tarde justo tras el primer gesto, y que se publica sabiéndolo.
+
+#### Antes de H2: el CHANGELOG, QA175-1, los 2 jobs sin máquina y O-372
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura de QA-175, de los logs del intento 1 del run 51934179038 (`qa-artifacts/release-1-5/c2-h1b/int1/`) y del CHANGELOG sin comitear de `sea-battle-1-4-2-p3`. Es dato del lead, sin comprobar por producto, que `ac90-relative` y `gpu-probe` siguen pendientes en el intento 2.*
+
+**H2 se puede subir ya, sin esperar a esos 2 jobs.** El CHANGELOG vale sin cambios.
+
+**1. El CHANGELOG `[1.5.0]`: aprobado tal cual.** No queda ningún `[[`. Las cifras rellenadas cuadran con los logs de (d) y de (e3), y el 5 de 5 de AC-14, con QA-175 §4. Las 2 frases añadidas se quedan: las 3 pruebas relanzadas son ciertas, y sin la otra el −36 se leería como una mejora. La fecha no cambia si el botón cae otro día (`:6344`). Si cambia el texto, vuelve a producto.
+
+**2. QA175-1: sí, los 3 cuentan como verificados en la 1.5.0.** Son AC-125 con Espacio ×2, AC-125 con Esc ×2 y AC-128 (d) con 100 ms.
+- **Por qué no choca con `:4858`,** que descarta contar un verde de cualquier run: este es el relanzamiento que pide la propia salvaguarda, en el mismo run y sobre el mismo commit, y los 3 ya eran verdes en la 1.4.2.
+- **`gpu-report-1.5.0.json` no se toca.** Con él, la salvaguarda no salta por ellos (`e2e/gpu-verdict.ts:128-131`), así que los lee QA.
+- **La regla para la versión siguiente:** si alguno sale NO VERIFICADO en el primer run de su H1, el lead lanza una vez `mac=gpu` sobre el mismo commit, y ese resultado hace de relanzamiento. Verificado, no vuelve. NO VERIFICADO otra vez, vuelve a producto con los 2 runs. Un rojo es un rojo.
+- **El hueco se repite en cada versión** (antes fue AC-119, `:10706`), y abre **O-373 (P3 de proceso), antes del PR de la versión siguiente.** Se cierra con: Dado un test NO VERIFICADO en el informe de referencia y verificado en el de su relanzamiento, cuando la versión siguiente lo da NO VERIFICADO, entonces la salvaguarda salta. Verificación: un unitario de `gpu-verdict.ts` con los 2 informes de la 1.5.0, en el que saltan los 3, y no saltan AC-14 ni AC-125 con Atacar ×2. El segundo informe está en `c2-h1b/qa/gpu-tests-relaunch-macos-15/`; no se borra. Con O-373 hecho, la regla de arriba sobra.
+
+**3. H2 no espera a `ac90-relative` ni a `gpu-probe` de la H1 nueva.** Es una excepción a «no se sube nada a la rama mientras corre», que protege la CI que es puerta, y esa ya acabó. Con 0 pasos, el intento 1 no cuenta como ejecución (`:6786-6787`).
+- **(b) es un dato sin regla que lo lea** (`:4778` y `:10643`), y no da ninguna cifra al CHANGELOG.
+- **(c) queda NO VERIFICADO y declarado:** `gpu-tests` ya da «Apple Paravirtual device», que no es una GPU real (`ci.yml:471-473`).
+- **Antes de subir H2,** si los 2 siguen sin empezar, el lead cancela ese intento para que no compitan con H2 por las máquinas. Si alguno ha empezado, se deja acabar y su dato va al texto del PR.
+
+| En H2 | Qué se hace |
+|---|---|
+| **Corren** | Su dato va al QA-REPORT y al texto del PR. El CHANGELOG no cambia, salvo que `gpu-probe` vea una GPU real: entonces vuelve a producto |
+| **No arrancan (0 pasos)** | Se relanzan 1 vez, solo ellos. Se esperan mientras QA escribe el informe de C6, y no más |
+| **Siguen sin arrancar con el informe listo** | El lead los cancela y la versión sigue. El QA-REPORT, el texto del PR y C8 dicen que **(b) no tiene dato en la 1.5.0** y que (c) es NO VERIFICADO. No impide el «verde a la primera» (`:7784-7787`) |
+| **Uno empieza y cae** | No es falta de máquina: QA lee el log y dice la causa antes de C6 |
+
+**Vale solo para estos 2.** `verify`, el e2e, `gpu-tests` y `entry-staging` siguen con sus reglas.
+
+**4. O-372: confirmado en la 1.5.x, P3. Ya no frena H2.** El barrido sale «Sigue», con 0 px de diferencia en 960 poses y las mismas 18 por encima de 8 px, y vale para la H1 nueva por su diff (QA-175 §1 bis y §3). La fila de O-372 en §8 se queda.
+- **Sin explicar: la frecuencia.** Con poses repartidas por igual caería un 4 % de las veces, y cayó 2 de 7; eso sale por azar un 3 % (calculado por QA). HIPÓTESIS: en una corrida real las poses no salen repartidas por igual, o influye algo que el barrido fijó, como el rumbo o el nombre. No cambia la decisión: en la misma pose, las 2 versiones miden lo mismo.
+- **Su cierre suma 3 cosas** a lo de «QA174-2 → O-372»: (1) el nombre de los bots, fijo; (2) las 18 poses malas del barrido quedan en ≤ 8 px, y la caja 10 px más grande sigue cayendo; (3) el test escribe la familia, la fase, el reloj y el rumbo de cada barco medido, y QA dice con las 12 corridas si las poses salen repartidas. Si no se explica, se cierra igual y se deja escrito.
+- **Se reabre como posible regresión** si una pose pasa de 8 px en la versión nueva y no en la 1.4.2.
+
+**Quién hace qué:** el lead comitea esta sección y QA-175, añade O-373 a la lista de §8 en el texto del PR y sube H2. QA lee C2 de H2 con la tabla de arriba. La fusión y el botón siguen siendo de Jonattan (C9).
