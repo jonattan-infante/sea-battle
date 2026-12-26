@@ -12,6 +12,7 @@ const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'] as const;
 const WAKE_DELAY_MS = 50; // del gesto a crear el audio: su primer frame ya se pintó
 const PITCH = 0.05; // cada repetición varía el tono ±5 %
 const FADE_TAU = 0.005; // s: el volumen llega a su valor en unos 25 ms, sin chasquido
+export const SETTLE_MS = 40; // 8 veces eso: del volumen de antes ya no queda nada
 const SUSPEND_MS = 80; // después del fundido: el navegador suelta la salida de audio
 const LOG_SIZE = 256;
 

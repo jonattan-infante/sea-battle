@@ -448,10 +448,15 @@ describe('Las funciones del control de Opciones (AC-300): sound-store', () => {
     expect(engine.stats().masterGain).toBeCloseTo(0.09, 6);
     expect(engine.stats().log).toHaveLength(0); // mover el volumen no suena por sí solo
     useSound.getState().testSound();
+    jest.advanceTimersByTime(39);
+    expect(engine.stats().log).toHaveLength(0); // espera a que el volumen de antes se haya ido
+    jest.advanceTimersByTime(1);
     expect(engine.stats().log.map((r) => [r.kind, r.own, r.outcome])).toEqual([['cannon', true, 'played']]);
+    useSound.getState().testSound(); // y si se silencia en esa espera, no suena
     useSound.getState().setOn(false);
     expect(useSound.getState()).toMatchObject({ on: false, volume: 30 });
     useSound.getState().testSound();
+    jest.advanceTimersByTime(100);
     expect(outcomes()).toEqual(['played']);
     expect(JSON.parse(data.get('sea-battle-sound')!)).toEqual({ v: 1, on: false, volume: 30 });
     useSound.getState().setVolume(35); // no es un paso: no cambia nada
