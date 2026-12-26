@@ -1,5 +1,5 @@
 // Sonido (E22, GDD §18): AC-298, AC-299 (c), AC-301, AC-302 y AC-303, con el Web Audio de verdad y la política de reproducción
-// de serie del navegador. El control de Opciones es AC-300. Lo que suena se lee de 2 sitios: el registro del motor
+// de serie del navegador. El control de Opciones (AC-300) va en sound-options.spec.ts. Lo que suena se lee de 2 sitios: el registro del motor
 // (window.__SEA_BATTLE__.sound().stats()) y la señal que llega a la salida, con un analizador puesto justo antes de ella
 import { expect, Page, test } from '@playwright/test';
 import fs from 'fs';
@@ -8,52 +8,21 @@ import { PORTS } from '../playwright.config';
 import { EDGE_ATTACK } from '../server/scenarios';
 import { fleetCombat } from '../src/client/sound/__tests__/fleet';
 import { SOUND_KINDS, SoundKind } from '../src/client/sound/cues';
-import type { Outcome, SoundRecord } from '../src/client/sound/engine';
 import type { MixCue } from '../src/client/sound/graph';
 import { planVoices } from '../src/client/sound/mix';
 import { SAMPLE_RATE, synthesize } from '../src/client/sound/synth';
 import { createRng } from '../src/game/vec';
-import { clickWater, closePwWelcome, commits, enterGame, entryOf, envNoise, installCommitCounter, me, trackSocket, waitFor } from './helpers';
+import { clickWater, closePwWelcome, commits, enterGame, entryOf, installCommitCounter, me, trackSocket, waitFor } from './helpers';
 import { intentNames, sailTo } from './net';
 import { startOwnServer } from './own-server';
+import { clock, heard, installEar, peakIn, SILENCE, stats, watchConsole } from './sound-page';
 
 // Sin traza: la de Playwright evalúa en la página como si fuera un gesto del jugador, y con eso el navegador ya deja sonar
 // (navigator.userActivation.hasBeenActive es true sin haber tocado nada). Ver untouched()
 test.use({ trace: 'off' });
 
 const EMPTY = `http://localhost:${PORTS.empty}`;
-const SILENCE = 1e-4; // −80 dB
 const SETTLED = 0.5; // s: el limitador, ya en su sitio
-
-type Stats = { context: string; prepared: number; bytes: number; preparation: { at: number; ms: number }; wakeMs: number; active: number; maxActive: number; counts: Record<SoundKind, Partial<Record<Outcome, number>>>; log: SoundRecord[] };
-const stats = (page: Page) => page.evaluate(() => window.__SEA_BATTLE__!.sound()!.stats() as unknown) as Promise<Stats>;
-
-// El oído: el pico de la señal que sale hacia los altavoces, cada 20 ms. Con el audio parado no sale nada
-type Heard = { at: number; peak: number }[];
-async function installEar(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __heard: { at: number; peak: number }[] };
-    w.__heard = [];
-    const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
-    (AudioNode.prototype as unknown as { connect: typeof connect }).connect = function (to: AudioNode) {
-      if (to instanceof AudioDestinationNode && this.context instanceof AudioContext) {
-        const ctx = this.context;
-        const ear = ctx.createAnalyser();
-        ear.fftSize = 1024; // 21 ms
-        const data = new Float32Array(ear.fftSize);
-        connect.call(this, ear);
-        setInterval(() => {
-          ear.getFloatTimeDomainData(data);
-          w.__heard.push({ at: performance.now(), peak: ctx.state === 'running' ? data.reduce((m, v) => Math.max(m, Math.abs(v)), 0) : 0 });
-        }, 20);
-      }
-      return connect.call(this, to);
-    };
-  });
-}
-const heard = (page: Page) => page.evaluate(() => (window as unknown as { __heard: Heard }).__heard);
-const clock = (page: Page) => page.evaluate(() => performance.now());
-const peakIn = (h: Heard, from: number, to: number) => h.filter((x) => x.at >= from && x.at <= to).reduce((m, x) => Math.max(m, x.peak), 0);
 
 // Un cobro propio que llega por el socket, como si lo mandara el servidor: un suceso cuando el test lo necesita
 const PAY_ME = () => {
@@ -75,15 +44,6 @@ async function untouched(page: Page) {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value as T;
   };
-}
-
-function watchConsole(page: Page) {
-  const all: string[] = [];
-  page.on('console', (m) => {
-    if (!envNoise(m.text())) all.push(`${m.type()}: ${m.text()}`);
-  });
-  page.on('pageerror', (e) => all.push(`pageerror: ${e.message}`));
-  return { audio: () => all.filter((t) => /audio|autoplay|user gesture|decode|sound/i.test(t)), errors: () => all.filter((t) => /^(error|pageerror)/.test(t)) };
 }
 
 test.describe('Sonido (E22)', () => {
