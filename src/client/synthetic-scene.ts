@@ -5,9 +5,9 @@
 // escaparate para capturas antes/después (barco propio protegido, objetivo fuera de alcance, estela, placas).
 // Islas (AC-210, producto, BACKLOG :1936): las escenas de prueba (la estándar, la galería, la de daño y el escaparate) van con
 // las del mapa del juego, las de la bienvenida del cliente conectado o GAME_MAP sin ella (sceneIslands): la estándar es la de
-// AC-89 y AC-200 (b), y sus capturas no pueden enseñar barcos sobre los lóbulos de la 1.1. La portada (hero) sigue en la 1.2
-// con las de la 1.0 (ISLANDS), como en 4cd8c45. islandsForScene las reparte; el runtime las pinta
-import { AmmoId, CANNON_LEVELS, CANNONBALL_SPEED, FamilyChoice, GAME_MAP, ISLANDS, IslandDef, navClearance, NORMAL_AMMO, PLAYER_SHIP_ORDER, SHIP_CLASSES, ShipKind } from '../game/constants';
+// AC-89 y AC-200 (b), y sus capturas no pueden enseñar barcos sobre los lóbulos de la 1.1. La portada (hero) va siempre con las
+// de GAME_MAP desde la 1.5 (D152): su encuadre se compone sobre ellas. islandsForScene las reparte; el runtime las pinta
+import { AmmoId, CANNON_LEVELS, CANNONBALL_SPEED, FamilyChoice, GAME_MAP, IslandDef, navClearance, NORMAL_AMMO, PLAYER_SHIP_ORDER, SHIP_CLASSES, ShipKind } from '../game/constants';
 import { volleyAccuracy, volleyDamage } from '../game/stats';
 import { GameEvent, PlayerView, Welcome, WreckView } from '../game/types';
 import { createRng } from '../game/vec';
@@ -90,10 +90,10 @@ export function sceneIslands(welcome: Pick<Welcome, 'islands'> | null | undefine
   return welcome?.islands?.length ? welcome.islands : GAME_MAP.islands;
 }
 
-// Las islas que pinta y usa cada escena: las del mapa del juego en las de prueba; en la portada (hero), las de la 1.0, como en
-// 4cd8c45 (producto, AC-210)
+// Las islas que pinta y usa cada escena: las de la bienvenida en las de prueba; en la portada (hero), las de GAME_MAP, con las
+// que se compone (D152), aunque el servidor lleve la palanca de la 1.0
 export function islandsForScene(name: SceneName, welcome: Pick<Welcome, 'islands'> | null | undefined): readonly IslandDef[] {
-  return name === 'hero' ? ISLANDS : sceneIslands(welcome);
+  return name === 'hero' ? GAME_MAP.islands : sceneIslands(welcome);
 }
 
 // O-311 (aceptación de QA-109 y QA-110, punto 3): el dado del jitter del número de daño (VFX-SPEC §9) es otro que el de la
@@ -321,28 +321,34 @@ function focusFor(view: SceneView, isle: IslandDef, fx: number, fy: number): { x
   return { x: isle.x - ((fx - 0.5) * view.w) / view.ppm, z: isle.z - ((fy - 0.5) * view.h) / (view.ppm * view.sinT) };
 }
 
-// ART-DIRECTION §16.1: una Fragata y un pirata intercambiando andanadas con humo y una isla con palmeras en una
-// esquina. La Fragata navega al oeste con la banda de babor (sur) hacia el pirata, que navega al este más abajo.
+// ART-DIRECTION §16.1 (D14; D152, con el mapa y los barcos de la 1.5): una Fragata española y un pirata
+// intercambiando andanadas con humo, con una isla en una esquina. La Fragata navega al oeste-suroeste con la banda de babor
+// (sur) hacia el pirata, que navega al este-nordeste más abajo: con ±18–20° de rumbo se ven las velas de los dos.
 // La acción queda a la derecha en escritorio (el logo y el lema van a la izquierda, x = 120…680) y en la mitad
 // inferior en móvil (texto en y = 30 % y botones fijos abajo). Las posiciones son las del instante de captura.
 // Coreografía para T = 7,3 s: andanada de la Fragata en T − 1,05 (su humo ya creció), la del pirata en T − 0,85
-// (salpicaduras junto a la Fragata) y otra de la Fragata en T − 0,2 (fogonazos y balas en vuelo). Con 45 ms entre
-// cañones, las dos primeras terminan de impactar antes de T − 0,2, así que el destello del casco (120 ms) ya pasó.
+// (salpicaduras junto a la Fragata) y otra de la Fragata en T − 0,34 (sus 8 cañones ya han disparado: humo en toda la banda,
+// los últimos fogonazos y balas en vuelo). Con 45 ms entre cañones, las dos primeras terminan de impactar antes de T − 0,12 y
+// la tercera no llega hasta después de T: ningún casco sale con el destello de impacto (120 ms).
 export const HERO_CAPTURE_S = 7.3;
 
 export function heroScene(view: SceneView): SceneSpec {
   const portrait = view.h > view.w;
-  // En vertical se ven ~360 m de fondo: con I1 (z = 200) arriba, el borde del mapa (z = 500) entraría por abajo,
-  // así que se usa I4 (z = −260), que deja todo el encuadre entre z ≈ −285 y 71, lejos de la zona segura
+  // El volcán, I3, arriba: al sur y al oeste solo hay mar, donde van el texto y la acción. En escritorio, en la esquina
+  // derecha, con la lava asomando por el borde; en vertical, con el cráter en cuadro y la costa por encima del logo de la
+  // portada, y selva y roca, no espuma, detrás del logo del inicio de sesión, que lleva el mismo fondo (§16.3). El pirata es
+  // uno que puede estar ahí en una partida (AC-305 b): el Capitán en escritorio, a 133 m del arco de su guarida (su correa,
+  // 150), y la Cañonera en móvil, a 169 m de su anillo (200), donde el Capitán no llega
   const layout = portrait
-    ? { island: 'I4', at: [1.0, 0.07], frigate: [0.4, 0.55], pirate: [0.62, 0.72] }
-    : { island: 'I1', at: [1.0, 0.04], frigate: [0.56, 0.4], pirate: [0.76, 0.64] };
-  const isle = island(layout.island, ISLANDS); // las de la 1.0, como en 4cd8c45 (islandsForScene)
+    ? { at: [0.62, 0.115], frigate: [0.44, 0.57], pirate: [0.6, 0.72], foe: 'gunboat' }
+    : { at: [0.88, 0.125], frigate: [0.6, 0.455], pirate: [0.81, 0.615], foe: 'captain' };
+  const isle = island('I3', GAME_MAP.islands);
   const focus = focusFor(view, isle, layout.at[0], layout.at[1]);
-  const speed = 1.2;
-  const ship = (id: string, kind: ShipKind, classId: string, name: string, fx: number, fy: number, heading: number, hp: number): SceneShip => {
+  const speed = 3;
+  const ship = (id: string, kind: ShipKind, classId: string, name: string, fx: number, fy: number, headingDeg: number, hp: number, family?: FamilyChoice): SceneShip => {
     const p = at(view, focus, fx, fy);
-    return { id, kind, classId, name, x: p.x - Math.sin(heading) * speed * HERO_CAPTURE_S, z: p.z - Math.cos(heading) * speed * HERO_CAPTURE_S, heading, hp, speed, orbit: 0 };
+    const heading = (headingDeg * Math.PI) / 180;
+    return { id, kind, classId, name, x: p.x - Math.sin(heading) * speed * HERO_CAPTURE_S, z: p.z - Math.cos(heading) * speed * HERO_CAPTURE_S, heading, hp, speed, orbit: 0, family };
   };
   return {
     name: 'hero',
@@ -350,12 +356,12 @@ export function heroScene(view: SceneView): SceneSpec {
     seed: 7,
     captureAt: HERO_CAPTURE_S,
     ships: [
-      ship('hero-frigate', 'player', 'frigate', 'Fragata', layout.frigate[0], layout.frigate[1], -Math.PI / 2, 0.62),
-      ship('hero-pirate', 'pirate', 'pirate', 'Pirata', layout.pirate[0], layout.pirate[1], Math.PI / 2, 0.22)
+      ship('hero-frigate', 'player', 'frigate', 'Fragata', layout.frigate[0], layout.frigate[1], 290, 0.62, 'es'),
+      ship('hero-pirate', 'pirate', layout.foe, SHIP_CLASSES[layout.foe].label, layout.pirate[0], layout.pirate[1], 108, 0.22)
     ],
     duels: [
       { shooter: 'hero-frigate', target: 'hero-pirate', period: 2.6, offset: HERO_CAPTURE_S - 1.05 - 2 * 2.6, accuracy: 0.75 },
-      { shooter: 'hero-frigate', target: 'hero-pirate', period: 60, offset: HERO_CAPTURE_S - 0.2, accuracy: 0.75 },
+      { shooter: 'hero-frigate', target: 'hero-pirate', period: 60, offset: HERO_CAPTURE_S - 0.34, accuracy: 0.75 },
       { shooter: 'hero-pirate', target: 'hero-frigate', period: 3.1, offset: HERO_CAPTURE_S - 0.85 - 2 * 3.1, accuracy: 0.6 }
     ]
   };

@@ -1,0 +1,114 @@
+/* ======================================================================================================================
+   Pantalla de niveles e insignias (AC-190): ART-DIRECTION §12.11, D78. Va tras globals.css: el marco, la cabecera y el botón
+   de cerrar son los de la tienda (.shop, §14). Los cortes de móvil son los del HUD (§12.2 y §12.3).
+   Las cajas se miden por fuera: con el borde de 1 px, el relleno lleva 1 px menos
+   ====================================================================================================================== */
+
+/* ---------- Cómo se abre: el bloque del icono y, en escritorio, «Nivel N» ----------
+   El marco de botón es la caja del icono con 3 px más por lado (62 × 62), debajo del icono y de la insignia. En escritorio
+   sale al pasar el ratón o con el foco del teclado; en móvil está siempre puesto, y el bloque que recibe el toque mide 52 × 52
+   sin mover nada del panel (el margen negativo lo compensa) */
+.hud-player__open { position: relative; flex: none; width: 56px; height: 56px; padding: 0; cursor: pointer; }
+.hud-player__open::before {
+  content: ''; position: absolute; inset: -3px; border: 1px solid var(--ui-line); border-radius: 10px;
+  background: rgba(242, 193, 78, 0.12); opacity: 0;
+}
+.hud-player__open > .hud-class-icon { position: relative; }
+button.hud-player__level { padding: 0; cursor: pointer; text-underline-offset: 3px; }
+.hud-player:has(button:hover, button:focus-visible) .hud-player__open::before { opacity: 1; }
+.hud-player:has(button:hover, button:focus-visible) button.hud-player__level { text-decoration: underline; }
+.hud-player__open:focus-visible { outline: none; }
+.hud-player__open:focus-visible::before, button.hud-player__level:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 2px; }
+
+/* ---------- La pantalla: escritorio, 880 × 660 y sin scroll (5 filas de 84 con 8 entre ellas) ---------- */
+.levels { height: 660px; }
+.levels__head { border-bottom: 1px solid var(--paper-line); }
+.levels__body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
+
+/* Lo propio (c): 828 × 88, la tarjeta oscura del HUD. Insignia en (12, 12), nombre en x 92 y lo que falta en x 484 */
+.levels__own {
+  flex: none; height: 88px; display: grid; grid-template: "badge name next" auto "badge bar next" auto / 64px minmax(0, 376px) minmax(280px, 1fr);
+  align-content: start; column-gap: 16px; padding: 11px; background: #0b1a24; border: 1px solid var(--ui-line); border-radius: 8px; color: var(--ui-text);
+}
+.levels__own-badge { grid-area: badge; align-self: start; line-height: 0; }
+.levels__own-name { grid-area: name; min-width: 0; display: flex; flex-direction: column; gap: 3px; white-space: nowrap; }
+.levels__own-name strong { font-size: 18px; font-weight: 600; line-height: 22px; }
+.levels__own-name span { font-size: 14px; font-weight: 600; line-height: 17px; color: var(--ui-xp); font-variant-numeric: tabular-nums; }
+.levels__own-bar { grid-area: bar; min-width: 0; display: flex; align-items: center; gap: 10px; height: 16px; margin-top: 8px; }
+.levels__own-bar span { flex: none; font-size: 13px; font-weight: 500; line-height: 16px; color: var(--ui-text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.levels__track { flex: 0 1 280px; height: 8px; border-radius: 4px; background: var(--ui-track); overflow: hidden; }
+.levels__fill { height: 100%; border-radius: 4px; background: var(--ui-xp); transition: width 400ms ease-out; }
+.levels__own-next { grid-area: next; min-width: 0; display: flex; flex-direction: column; gap: 7px; padding-top: 12px; }
+.levels__own-next p { font-size: 14px; font-weight: 500; line-height: 17px; white-space: nowrap; }
+
+/* La lista (d): donde no cabe se desplaza por dentro, con un fundido de 12 px al papel en el borde donde hay más */
+.levels__list {
+  --above: 0px; --below: 0px; position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 8px;
+  mask-image: linear-gradient(transparent, #000 var(--above), #000 calc(100% - var(--below)), transparent);
+}
+.levels__list.has-above { --above: 12px; }
+.levels__list.has-below { --below: 12px; }
+.levels__list:not(.has-above, .has-below) { mask-image: none; }
+.levels__group { display: grid; grid-template-columns: 175px minmax(0, 1fr); height: 84px; background: var(--paper-card); border: 1px solid var(--paper-line); border-radius: 8px; overflow: hidden; }
+.levels__rank { display: flex; align-items: center; gap: 10px; padding-left: 11px; }
+.levels__slab { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; background: #0b1a24; line-height: 0; }
+.levels__rank h3 { display: flex; flex-direction: column; white-space: nowrap; }
+.levels__rank strong { font-size: 15px; font-weight: 600; line-height: 19px; color: var(--ink); }
+.levels__rank h3 span { font-size: 12px; font-weight: 500; line-height: 17px; color: var(--ink-soft); }
+.levels__cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.levels__cell { min-width: 0; padding: 8px 12px 6px; border-left: 1px solid var(--paper-line); display: flex; flex-direction: column; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 16px; }
+.levels__level { display: flex; align-items: center; justify-content: space-between; font-size: 15px; line-height: 18px; color: var(--ink); }
+.levels__check { line-height: 0; color: var(--ink-soft); }
+.levels__need { margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.levels__status { font-variant-numeric: tabular-nums; color: var(--ui-xp-ink); }
+.levels__unlock { display: flex; align-items: center; gap: 4px; color: var(--ink-title); }
+.levels__unlock svg { flex: none; }
+/* El nivel actual, con 3 señales: el fondo, la barra de 4 px a la izquierda y «Estás aquí» */
+.levels__cell.is-current { background: var(--paper-current); box-shadow: inset 4px 0 0 var(--ui-gold-lo); }
+.levels__cell.is-current .levels__status { color: var(--ink); }
+
+/* ---------- Móvil: 390×844 y 844×390 ---------- */
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .hud-player__open { width: 52px; height: 52px; display: grid; place-items: center; margin: var(--open-out); --open-out: -10px; }
+  .hud-player__open::before { inset: calc(-3px - var(--open-out)); opacity: 1; }
+  .hud-player__open:active::before { background: rgba(242, 193, 78, 0.22); border: 2px solid var(--ui-gold); }
+
+  .levels__head { height: 52px; }
+  .levels__close { width: 48px; height: 48px; }
+  /* Lo propio: la insignia y el nombre arriba, la barra a todo el ancho y las 2 líneas */
+  .levels__own { grid-template: "badge name" auto "bar bar" auto "next next" auto / auto minmax(0, 1fr); column-gap: 12px; }
+  .levels__own-name { gap: 5px; padding-top: 2px; }
+  .levels__own-name strong { font-size: 16px; line-height: 19px; }
+  .levels__own-name span { font-size: 13px; line-height: 16px; }
+  .levels__own-bar { margin-top: 10px; }
+  .levels__own-bar span { font-size: 12px; }
+  .levels__track { flex: 1 1 0; }
+  .levels__own-next { gap: 4px; padding-top: 10px; }
+  .levels__own-next p { font-size: 13px; line-height: 16px; }
+  /* Un grupo: la cabecera de 44 y las 4 celdas en 2 × 2, con filas de 56 como mínimo (52 + 16 por línea extra) */
+  .levels__group { display: block; height: auto; }
+  .levels__rank { height: 44px; padding-left: 9px; }
+  .levels__slab { width: 32px; height: 32px; border-radius: 6px; }
+  .levels__rank h3 { flex-direction: row; align-items: baseline; gap: 8px; }
+  .levels__cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .levels__cell { min-height: 56px; padding: 7px 12px 8px; border-top: 1px solid var(--paper-line); }
+  .levels__cell:nth-child(odd) { border-left: 0; }
+}
+
+/* 390×844: la hoja de 82dvh de la tienda, con su asa de 36 × 4 a 10 px del borde */
+@media (max-width: 699.98px) {
+  .hud-player__open { --open-out: -8px; }
+  .levels { height: 82dvh; padding-top: 8px; box-shadow: none; } /* sin el filete dorado del modal (D78) */
+  .levels::before { content: ''; position: absolute; left: 50%; top: 6px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--paper-line); }
+  .levels__body { padding: 12px 16px; }
+  .levels__own { height: 140px; }
+}
+
+/* 844×390: lo propio a la izquierda (296) y la lista a la derecha (468) */
+@media (max-height: 499.98px) and (min-width: 700px) {
+  .levels .shop__title { font-size: 22px; }
+  .levels__body { flex-direction: row; padding: 12px; }
+  .levels__own { width: 296px; height: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) { .levels__fill { transition: none; } }

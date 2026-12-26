@@ -1,0 +1,466 @@
+/** @jest-environment jsdom */
+// El reproductor (AC-300 a, AC-301, AC-302 y AC-303 c y d) con un Web Audio de mentira que cuenta lo que se le pide y lleva su
+// propio reloj. Lo que suena de verdad lo prueba e2e/sound.spec.ts
+import { ceiling, MAX_VOICES } from '../mix';
+import { SAMPLE_RATE } from '../synth';
+
+// Aquí solo importa cuánto dura cada uno; las muestras las prueba synth.test.ts
+jest.mock('../synth', () => {
+  const seconds = { cannon: 1.05, hit: 0.45, splash: 0.7, sink: 2.7, coin: 0.45 };
+  return { SAMPLE_RATE: 48_000, synthesize: (k: keyof typeof seconds) => new Float32Array(Math.round(seconds[k] * 48_000)) };
+});
+
+type Engine = InstanceType<typeof import('../engine').SoundEngine>;
+
+let now = 0;
+const contexts: FakeContext[] = [];
+let resumes: 'at-once' | 'never' = 'at-once';
+
+class FakeParam {
+  calls: [string, number, number?][] = [];
+  value = 1;
+  setTargetAtTime(v: number, t: number) {
+    this.calls.push(['target', v, t]);
+    this.value = v;
+  }
+  setValueAtTime(v: number) {
+    this.value = v;
+  }
+  cancelScheduledValues() {}
+}
+class FakeNode {
+  connect(n: FakeNode) {
+    return n;
+  }
+  disconnect() {}
+  gain = new FakeParam();
+  threshold = new FakeParam();
+  knee = new FakeParam();
+  ratio = new FakeParam();
+  attack = new FakeParam();
+  release = new FakeParam();
+  curve: Float32Array | null = null;
+}
+class FakeSource extends FakeNode {
+  buffer: FakeBuffer | null = null;
+  playbackRate = new FakeParam();
+  onended: (() => void) | null = null;
+  startAt = NaN;
+  stopAt = Infinity;
+  constructor(readonly ctx: FakeContext) {
+    super();
+  }
+  start(t: number) {
+    this.startAt = t;
+    this.ctx.sources.push(this);
+  }
+  stop(t: number) {
+    this.stopAt = Math.min(this.stopAt, t);
+  }
+  endAt() {
+    return Math.min(this.stopAt, this.startAt + this.buffer!.length / SAMPLE_RATE / this.playbackRate.value);
+  }
+}
+class FakeBuffer {
+  static made = 0;
+  length: number;
+  constructor(o: { length: number }) {
+    this.length = o.length;
+    FakeBuffer.made++;
+  }
+  copyToChannel() {}
+}
+class FakeContext {
+  state: 'suspended' | 'running' | 'closed' | 'interrupted' = 'suspended';
+  currentTime = 0;
+  baseLatency = 0.01;
+  destination = new FakeNode();
+  sources: FakeSource[] = [];
+  onstatechange: (() => void) | null = null;
+  constructor() {
+    contexts.push(this);
+  }
+  set(state: FakeContext['state']) {
+    this.state = state;
+    this.onstatechange?.();
+  }
+  resume() {
+    if (resumes === 'at-once') this.set('running');
+    return Promise.resolve();
+  }
+  suspend() {
+    this.set('suspended');
+    return Promise.resolve();
+  }
+  close() {
+    this.state = 'closed';
+    return Promise.resolve();
+  }
+  createGain() {
+    return new FakeNode();
+  }
+  createDynamicsCompressor() {
+    return new FakeNode();
+  }
+  createWaveShaper() {
+    return new FakeNode();
+  }
+  createBufferSource() {
+    return new FakeSource(this);
+  }
+  // Los que suenan en este instante
+  sounding() {
+    return this.sources.filter((s) => s.startAt <= this.currentTime && s.endAt() > this.currentTime);
+  }
+  advance(seconds: number) {
+    now += seconds * 1000;
+    if (this.state !== 'running') return;
+    const before = this.currentTime;
+    this.currentTime += seconds;
+    for (const s of this.sources) if (s.endAt() > before && s.endAt() <= this.currentTime) s.onended?.();
+  }
+}
+
+const w = window as unknown as Record<string, unknown>;
+let SoundEngine: typeof import('../engine').SoundEngine;
+let engine: Engine;
+let hidden = false;
+
+const setHidden = (v: boolean) => {
+  hidden = v;
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+// Un gesto y lo que tarda en pedirse el audio después
+const gesture = (type = 'pointerup') => {
+  window.dispatchEvent(new Event(type));
+  now += 60;
+  jest.advanceTimersByTime(60);
+};
+const activation = (hasBeenActive: boolean) => Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { hasBeenActive } });
+const outcomes = () => engine.stats().log.map((r) => r.outcome);
+const wait = async (seconds: number) => {
+  contexts[contexts.length - 1]?.advance(seconds);
+  await jest.advanceTimersByTimeAsync(seconds * 1000);
+};
+
+beforeEach(async () => {
+  jest.resetModules();
+  jest.useFakeTimers({ doNotFake: ['performance'] });
+  now = 1000;
+  hidden = false;
+  resumes = 'at-once';
+  contexts.length = 0;
+  FakeBuffer.made = 0;
+  jest.spyOn(performance, 'now').mockImplementation(() => now);
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  w.AudioContext = FakeContext;
+  w.AudioBuffer = FakeBuffer;
+  ({ SoundEngine } = await import('../engine'));
+  engine = new SoundEngine({ on: true, volume: 60 });
+});
+afterEach(() => {
+  engine.dispose();
+  delete (navigator as unknown as Record<string, unknown>).userActivation;
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+describe('AC-301: el primer gesto', () => {
+  test('antes de él no se crea ningún AudioContext y no suena nada; después, lo siguiente sí y lo anterior no', () => {
+    engine.play('cannon', true, 0);
+    engine.play('hit', false, 10);
+    expect(contexts).toHaveLength(0);
+    gesture();
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0].sources).toHaveLength(0);
+    engine.play('cannon', true, 0);
+    expect(contexts[0].sources).toHaveLength(1);
+    expect(outcomes()).toEqual(['locked', 'locked', 'played']);
+  });
+
+  test.each(['pointerup', 'touchend', 'click', 'keydown'])('vale con %s', (type) => {
+    gesture(type);
+    expect(contexts).toHaveLength(1);
+  });
+
+  test('si el navegador aún no lo cuenta como gesto (Esc, el inicio de un toque), no se intenta: ni aviso en la consola', () => {
+    activation(false);
+    gesture('keydown');
+    expect(contexts).toHaveLength(0);
+    activation(true);
+    gesture('keydown');
+    expect(contexts).toHaveLength(1);
+  });
+
+  // Crear el AudioContext bloquea el hilo decenas de ms, y ese clic tiene que pintar la marca del destino en ≤ 50 (AC-14)
+  test('no se crea dentro del gesto, sino cuando lo suyo ya se pintó; lo que ocurre mientras tanto espera y suena', () => {
+    window.dispatchEvent(new Event('pointerup'));
+    window.dispatchEvent(new Event('click'));
+    expect(contexts).toHaveLength(0);
+    now += 30;
+    jest.advanceTimersByTime(30);
+    expect(contexts).toHaveLength(0);
+    engine.play('cannon', true, 0);
+    engine.play('hit', true, 0, 0.49); // ya venía tarde: con la espera, pasa de 0,5 s
+    now += 30;
+    jest.advanceTimersByTime(30);
+    expect(contexts).toHaveLength(1);
+    expect(engine.stats().log.map((x) => [x.kind, x.outcome])).toEqual([['cannon', 'played'], ['hit', 'late']]);
+  });
+
+  test('quien llega con un clic en la portada lo tiene creado al entrar, parado y sin sonar hasta su primer gesto en el juego', () => {
+    activation(true);
+    engine.dispose();
+    engine = new SoundEngine({ on: true, volume: 60 });
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0].state).toBe('suspended');
+    engine.play('cannon', true, 0);
+    expect(contexts[0].sources).toHaveLength(0);
+    window.dispatchEvent(new Event('pointerup'));
+    expect(contexts[0].state).toBe('running'); // reanudarlo no bloquea: en el mismo gesto
+    engine.play('cannon', true, 0);
+    expect(outcomes()).toEqual(['locked', 'played']);
+    expect(contexts).toHaveLength(1);
+  });
+
+  test('sin gesto, ni ocultar y mostrar la pestaña ni los ajustes guardados crean el AudioContext', () => {
+    setHidden(true);
+    setHidden(false);
+    engine.setMix({ on: true, volume: 80 });
+    expect(contexts).toHaveLength(0);
+    gesture();
+    expect(contexts).toHaveLength(1);
+    expect(engine.stats().masterGain).toBeCloseTo(0.64, 6);
+  });
+
+  test('los gestos siguientes no crean nada más', () => {
+    for (let i = 0; i < 20; i++) gesture();
+    expect(contexts).toHaveLength(1);
+  });
+
+  test('mientras arranca, el suceso siguiente espera; si tarda más de 0,5 s, ya no suena', async () => {
+    resumes = 'never';
+    gesture();
+    engine.play('cannon', true, 0);
+    now += 100;
+    contexts[0].set('running');
+    expect(contexts[0].sounding()).toHaveLength(1);
+    contexts[0].set('interrupted'); // iOS, al salir de la página
+    now += 5000;
+    engine.play('hit', true, 0);
+    expect(outcomes()).toEqual(['played', 'locked']);
+  });
+
+  test('si el audio tarda 2 s en arrancar, lo que esperaba ya no suena', () => {
+    resumes = 'never';
+    gesture();
+    engine.play('sink', true, 0);
+    now += 2000;
+    contexts[0].set('running');
+    expect(engine.stats().active).toBe(0);
+    expect(contexts[0].sources[0].stopAt).toBeLessThanOrEqual(0.01);
+  });
+
+  test('sin Web Audio, o si no deja crearlo, el juego sigue en silencio y sin errores', () => {
+    delete w.AudioContext;
+    const mute = new SoundEngine({ on: true, volume: 60 });
+    gesture();
+    expect(() => mute.play('cannon', true, 0)).not.toThrow();
+    expect(mute.stats()).toMatchObject({ context: 'none', active: 0 });
+    mute.dispose();
+    w.AudioContext = class {
+      constructor() {
+        throw new Error('no');
+      }
+    };
+    const refused = new SoundEngine({ on: true, volume: 60 });
+    expect(() => gesture()).not.toThrow();
+    expect(() => refused.play('cannon', true, 0)).not.toThrow();
+    expect(refused.stats().active).toBe(0);
+    refused.dispose();
+  });
+});
+
+describe('AC-299 y AC-302: lo que se pide', () => {
+  test('cada sonido lleva su ganancia y ±5 % de tono; lejos o tarde, no se crea', () => {
+    gesture();
+    for (let i = 0; i < 12; i++) engine.play('coin', true, 500);
+    const rates = contexts[0].sources.map((s) => s.playbackRate.value);
+    expect(Math.min(...rates)).toBeGreaterThanOrEqual(0.95);
+    expect(Math.max(...rates)).toBeLessThanOrEqual(1.05);
+    expect(new Set(rates).size).toBeGreaterThan(6);
+    engine.play('cannon', false, 200);
+    engine.play('cannon', true, 0, 0.6);
+    expect(outcomes().slice(-2)).toEqual(['far', 'late']);
+    expect(engine.stats().log.slice(-2)[0].gain).toBe(0);
+  });
+
+  test('nunca hay más de 12 sonando: el que entra espera a que acabe el que sale', async () => {
+    gesture();
+    for (let i = 0; i < 40; i++) {
+      engine.play('sink', i % 3 === 0, 60 + i);
+      expect(contexts[0].sounding().length).toBeLessThanOrEqual(MAX_VOICES);
+      await wait(0.004);
+      expect(contexts[0].sounding().length).toBeLessThanOrEqual(MAX_VOICES);
+      expect(engine.stats().active).toBeLessThanOrEqual(MAX_VOICES);
+    }
+    expect(engine.stats().active).toBe(MAX_VOICES);
+  });
+
+  test('el techo de la mezcla: hasta 0,9 no toca nada y nunca llega a 1', () => {
+    for (const x of [0, 0.1, 0.5, 0.9]) expect([ceiling(x), ceiling(-x)]).toEqual([x, -x]);
+    let last = 0;
+    for (let x = 0; x <= 12; x += 0.01) {
+      const y = ceiling(x);
+      expect(y).toBeLessThan(0.99);
+      expect(y).toBeGreaterThanOrEqual(last);
+      last = y;
+    }
+  });
+});
+
+describe('AC-300 (a): silencio', () => {
+  test('al silenciar no suena nada en ≤ 100 ms, tampoco lo que ya sonaba, y al volver el volumen es el de antes', async () => {
+    gesture();
+    engine.play('sink', true, 0);
+    await wait(0.3);
+    expect(contexts[0].sounding()).toHaveLength(1);
+    engine.setMix({ on: false, volume: 60 });
+    await wait(0.1);
+    expect(contexts[0].sounding()).toHaveLength(0);
+    expect(engine.stats().active).toBe(0);
+    engine.play('cannon', true, 0);
+    expect(outcomes().slice(-1)).toEqual(['off']);
+    engine.setMix({ on: true, volume: 60 });
+    expect(contexts[0].state).toBe('running');
+    engine.play('cannon', true, 0);
+    expect(outcomes().slice(-1)).toEqual(['played']);
+    expect(engine.stats().masterGain).toBeCloseTo(0.36, 6);
+  });
+
+  test('silenciado desde el principio, no se crea el AudioContext; al dar sonido, sí', () => {
+    const muted = new SoundEngine({ on: false, volume: 60 });
+    engine.dispose();
+    gesture();
+    expect(contexts).toHaveLength(0);
+    muted.setMix({ on: true, volume: 60 });
+    expect(contexts).toHaveLength(1);
+    muted.dispose();
+  });
+});
+
+describe('AC-302: pestaña oculta', () => {
+  test('oculta, en ≤ 250 ms no suena nada; al volver, lo nuevo suena sin otro gesto', async () => {
+    gesture();
+    engine.play('sink', true, 0);
+    await wait(0.2);
+    setHidden(true);
+    await wait(0.25);
+    expect(contexts[0].sounding()).toHaveLength(0);
+    expect(contexts[0].state).toBe('suspended');
+    engine.play('cannon', true, 0);
+    await wait(20);
+    setHidden(false);
+    expect(contexts[0].state).toBe('running');
+    engine.play('cannon', true, 0, 19);
+    engine.play('hit', true, 0, 0.1);
+    expect(outcomes()).toEqual(['played', 'hidden', 'late', 'played']);
+    expect(contexts[0].sounding()).toHaveLength(1);
+  });
+
+  test('ocultar y volver enseguida no la deja parada', async () => {
+    gesture();
+    setHidden(true);
+    setHidden(false);
+    await wait(1);
+    expect(contexts[0].state).toBe('running');
+  });
+
+  test('si el navegador no deja reanudar solo (iOS), lo hace el toque siguiente', async () => {
+    gesture();
+    setHidden(true);
+    await wait(1);
+    resumes = 'never';
+    setHidden(false);
+    await wait(1);
+    engine.play('hit', true, 0);
+    expect(outcomes()).toEqual(['locked']);
+    resumes = 'at-once';
+    gesture('touchend');
+    engine.play('hit', true, 0);
+    expect(outcomes()).toEqual(['locked', 'played']);
+  });
+});
+
+describe('AC-303 (c) y (d): coste', () => {
+  test('los 5 se preparan una vez por página, antes del gesto, y disparar no prepara nada', async () => {
+    expect(FakeBuffer.made).toBe(5);
+    gesture();
+    for (let i = 0; i < 200; i++) {
+      engine.play('cannon', i % 2 === 0, 50);
+      await wait(0.3);
+    }
+    const other = new SoundEngine({ on: true, volume: 60 }); // salir del juego y volver a entrar
+    expect(FakeBuffer.made).toBe(5);
+    expect(other.stats()).toMatchObject({ prepared: 5 });
+    expect(other.stats().bytes).toBeLessThanOrEqual(1.5e6);
+    other.dispose();
+  });
+
+  test('4 s después del último hay 0 activos', async () => {
+    gesture();
+    for (const k of ['cannon', 'hit', 'splash', 'sink', 'coin'] as const) engine.play(k, true, 0);
+    expect(engine.stats().active).toBe(5);
+    await wait(4);
+    expect(engine.stats().active).toBe(0);
+  });
+
+  test('el registro no crece sin fin, y las cuentas sí siguen', () => {
+    gesture();
+    for (let i = 0; i < 1000; i++) engine.play('cannon', false, 300);
+    expect(engine.stats().log).toHaveLength(256);
+    expect(engine.stats().counts.cannon).toEqual({ far: 1000 });
+  });
+
+  test('al salir del juego cierra el audio y deja de escuchar', () => {
+    gesture();
+    engine.dispose();
+    expect(contexts[0].state).toBe('closed');
+    gesture();
+    setHidden(true);
+    setHidden(false);
+    expect(contexts).toHaveLength(1);
+    expect(() => engine.play('cannon', true, 0)).not.toThrow();
+  });
+});
+
+describe('Las funciones del control de Opciones (AC-300): sound-store', () => {
+  test('silenciar y cambiar el volumen se guardan y llegan al motor; probar suena a ese volumen, y silenciado no', async () => {
+    const { startSound, useSound } = await import('../sound-store');
+    const data = new Map<string, string>();
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    engine.dispose();
+    engine = startSound(storage);
+    expect(useSound.getState()).toMatchObject({ on: true, volume: 60 });
+    expect(data.size).toBe(0); // nada que guardar hasta que el jugador elige
+    gesture();
+    useSound.getState().setVolume(30);
+    expect(engine.stats().masterGain).toBeCloseTo(0.09, 6);
+    expect(engine.stats().log).toHaveLength(0); // mover el volumen no suena por sí solo
+    useSound.getState().testSound();
+    jest.advanceTimersByTime(39);
+    expect(engine.stats().log).toHaveLength(0); // espera a que el volumen de antes se haya ido
+    jest.advanceTimersByTime(1);
+    expect(engine.stats().log.map((r) => [r.kind, r.own, r.outcome])).toEqual([['cannon', true, 'played']]);
+    useSound.getState().testSound(); // y si se silencia en esa espera, no suena
+    useSound.getState().setOn(false);
+    expect(useSound.getState()).toMatchObject({ on: false, volume: 30 });
+    useSound.getState().testSound();
+    jest.advanceTimersByTime(100);
+    expect(outcomes()).toEqual(['played']);
+    expect(JSON.parse(data.get('sea-battle-sound')!)).toEqual({ v: 1, on: false, volume: 30 });
+    useSound.getState().setVolume(35); // no es un paso: no cambia nada
+    expect(useSound.getState().volume).toBe(30);
+    expect([...data.keys()]).toEqual(['sea-battle-sound']);
+  });
+});
