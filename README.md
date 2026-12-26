@@ -16,13 +16,14 @@ Batallas navales multijugador en el navegador, inspiradas en Seafight: navega co
 - **Pertrechos:** `1` y `2` activan un poder durante 15 s (más velocidad o más daño), y `3` y `4` cargan munición especial (más aciertos o más alcance). En el móvil, con sus 3 botones. Son opcionales y se compran con oro del juego.
 - **Puerto:** dentro de la zona segura, y sin estar bajo fuego, `P` o **Puerto** abre el astillero, donde gastas el oro del botín en barcos, mejoras, familias y pertrechos.
 - **Cámara:** sigue a tu barco. En **Opciones** puedes elegir la cámara **Libre**, y con **Centrar** (`C`) vuelves al barco. La rueda del ratón o el pellizco acercan y alejan la vista.
-- **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias.
+- **Sonido:** se activa, se calla y se ajusta en **Opciones**.
+- **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias, y `N` te enseña lo que te falta.
 
 Todo lo demás está en la [guía del jugador](docs/GUIA-DEL-JUGADOR.md).
 
 ### Qué hay nuevo y qué viene
 
-- **Versión actual: 1.4.2.** Las etiquetas de los barcos ya no se montan una sobre otra, ni enseñan durante un instante el nombre de otro barco. La 1.4.1 hizo que la etiqueta no se escondiera cuando los botones tapan su sitio, y la 1.4.0 trajo los pertrechos: 2 poderes de 15 s y 2 municiones especiales que se compran en el puerto. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).
+- **Versión actual: 1.5.0.** El juego suena, y se ajusta en Opciones; una pantalla enseña los 20 niveles y lo que te falta para el siguiente; y la portada enseña el mapa y los barcos de ahora. La 1.4 trajo los pertrechos: 2 poderes de 15 s y 2 municiones especiales que se compran en el puerto. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).
 - **Lo que ya hay en el mar:** 5 barcos, de la Balandra al Navío de línea, cada uno con sus mejoras; 2 familias que cambian el aspecto de tu flota, la británica y la española; 8 islas, 4 calas piratas y un paso entre escollos; y mercantes, piratas, cañoneras y el Capitán pirata.
 - **Lo que viene**, en lenguaje llano y sin fechas, está en la [hoja de ruta](ROADMAP.md).
 - **Para que vaya fluido**, el navegador tiene que usar la tarjeta gráfica (la «aceleración por hardware», que suele venir activada). Sin ella, el juego va muy lento.
