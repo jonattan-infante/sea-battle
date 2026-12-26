@@ -2,7 +2,13 @@
 // del I2 de GDD §0 (8 piratas, 4 Cañoneras y 8 mercantes, con el Capitán en el sitio de la Fragata que hace de jefe), en las
 // mismas posiciones, rumbos, vidas y duelos, para que la diferencia entre las dos sea solo la de las clases
 import { CAMERA, computePpm0 } from '../art';
-import { GAME_MAP, IslandDef, MAP_1_0, MAP_1_1, MAX_CANNON_RANGE, navClearance } from '../../game/constants';
+import {
+  CAPTAIN_CLASS, CAPTAIN_LAIR_RADIUS, GAME_MAP, GUNBOAT_CLASS, GUNBOAT_RING, HOSTILE_AI, IslandDef, MAP_1_0, MAP_1_1, MAP_HALF_SIZE, MAX_CANNON_RANGE,
+  navClearance, PIRATE_SECTORS, PORT_POSITION, SAFE_ZONE_RADIUS, SHIP_CLASSES
+} from '../../game/constants';
+import { distance, Vec2 } from '../../game/vec';
+import { createWorld, navigatorOf } from '../../game/world';
+import { glbKey, SHIP_GLB } from '../models/ship-glb';
 import { damageScene, galleryScene, HERO_CAPTURE_S, heroScene, islandsForScene, SceneName, sceneIslands, SceneSpec, showcaseScene, standardScene } from '../synthetic-scene';
 
 const VIEW = { w: 1440, h: 900, ppm: computePpm0(1440, 900, MAX_CANNON_RANGE), sinT: Math.sin(CAMERA.elevation) };
@@ -99,20 +105,73 @@ describe('La escena estándar de AC-89', () => {
     }
   });
 
-  // Los 2 encuadres de scripts/qa-hero.mjs, con la cámara de presentación (40° y 1,6 · ppm₀). En el instante de la captura los
-  // barcos están fuera del margen de las islas y se ven la isla del encuadre y ninguna otra (sin contar el resplandor de la costa)
-  test.each([
+  // Los 2 encuadres de scripts/qa-hero.mjs, con la cámara de presentación (40° y 1,6 · ppm₀), en el instante de la captura
+  const HERO_VIEWS = [
     ['escritorio', 1920, 1080],
     ['móvil', 414, 896]
-  ])('D152: la portada de %s, con los barcos en el agua y solo el volcán (I3) en cuadro', (_, w, h) => {
+  ] as const;
+  const heroShot = (w: number, h: number) => {
     const view = { w, h, ppm: 1.6 * computePpm0(w, h, MAX_CANNON_RANGE), sinT: Math.sin((40 * Math.PI) / 180) };
     const spec = heroScene(view);
     const [dx, dz] = [Math.sin, Math.cos].map((f) => (a: number) => f(a) * HERO_CAPTURE_S);
     const ships = spec.ships.map((s) => ({ ...s, x: s.x + dx(s.heading) * s.speed, z: s.z + dz(s.heading) * s.speed }));
+    return { spec, ships, hw: w / (2 * view.ppm), hh: h / (2 * view.ppm * view.sinT) };
+  };
+
+  // Los barcos están fuera del margen de las islas y se ven la isla del encuadre y ninguna otra (sin contar el resplandor de la costa)
+  test.each(HERO_VIEWS)('D152: la portada de %s, con los barcos en el agua y solo el volcán (I3) en cuadro', (_, w, h) => {
+    const { spec, ships, hw, hh } = heroShot(w, h);
     expect(worstGap({ ...spec, ships }, GAME_MAP.islands).gap).toBeGreaterThanOrEqual(0);
-    const [hw, hh] = [w / (2 * view.ppm), h / (2 * view.ppm * view.sinT)];
     const inFrame = GAME_MAP.islands.filter((i) => Math.hypot(Math.max(0, Math.abs(i.x - spec.focus.x) - hw), Math.max(0, Math.abs(i.z - spec.focus.z) - hh)) < i.radius);
     expect([...new Set(inFrame.map((i) => i.id.split('.')[0]))]).toEqual(['I3']);
     for (const s of ships) expect([s.id, Math.abs(s.x - spec.focus.x) < hw, Math.abs(s.z - spec.focus.z) < hh]).toEqual([s.id, true, true]);
+  });
+
+  // AC-305 (a): cada barco de la portada se ve en partida con su modelo, no con el procedural
+  test.each(HERO_VIEWS)('AC-305 (a): en la portada de %s, cada barco tiene su modelo en SHIP_GLB', (_, w, h) => {
+    for (const s of heroShot(w, h).ships) {
+      const key = glbKey(s.classId, s.family);
+      expect([key, SHIP_GLB[key]]).toEqual([key, expect.stringMatching(/^\/models\/.+\.glb$/)]);
+    }
+  });
+
+  // AC-305 (b): la escena podría pasar en una partida
+  test.each(HERO_VIEWS)('AC-305 (b): en la portada de %s, los barcos no se pisan', (_, w, h) => {
+    const { ships } = heroShot(w, h);
+    expect(ships).toHaveLength(2);
+    const [a, b] = ships;
+    expect(distance(a, b)).toBeGreaterThan(SHIP_CLASSES[a.classId].radius + SHIP_CLASSES[b.classId].radius);
+  });
+
+  test.each(HERO_VIEWS)('AC-305 (b): en la portada de %s, los barcos combaten fuera de la zona segura', (_, w, h) => {
+    for (const s of heroShot(w, h).ships) expect(distance(s, PORT_POSITION)).toBeGreaterThan(SAFE_ZONE_RADIUS);
+  });
+
+  test.each(HERO_VIEWS)('AC-305 (b): en la portada de %s, no se ve el borde del mapa', (_, w, h) => {
+    const { spec, hw, hh } = heroShot(w, h);
+    expect(Math.abs(spec.focus.x) + hw).toBeLessThanOrEqual(MAP_HALF_SIZE);
+    expect(Math.abs(spec.focus.z) + hh).toBeLessThanOrEqual(MAP_HALF_SIZE);
+  });
+
+  // La correa va desde el origen del pirata, que en una partida es donde aparece: el Capitán, en el arco de guaridas
+  // (LAIR_OFFSETS, world.ts: cada 2,5° desde el centro del sector), y la Cañonera, en su anillo (pirateSpot). Los dos, a
+  // 0,12 rad o más de los ejes y en puntos navegables para su clase
+  const FAN = 0.12;
+  const LAIR_STEP = (2.5 * Math.PI) / 180;
+  const LAIR_STEPS = Math.floor((Math.PI / 4 - FAN) / LAIR_STEP);
+  const polar = (a: number, r: number): Vec2[] => PIRATE_SECTORS.map(({ sx, sz }) => ({ x: Math.cos(a) * r * sx, z: Math.sin(a) * r * sz }));
+  const origins: Record<string, () => Vec2[]> = {
+    [CAPTAIN_CLASS]: () => Array.from({ length: 2 * LAIR_STEPS + 1 }, (_, i) => polar(Math.PI / 4 + (i - LAIR_STEPS) * LAIR_STEP, CAPTAIN_LAIR_RADIUS)).flat(),
+    [GUNBOAT_CLASS]: () => {
+      const out: Vec2[] = [];
+      for (let a = FAN; a <= Math.PI / 2 - FAN; a += Math.PI / 360) for (let r = GUNBOAT_RING.min; r <= GUNBOAT_RING.max; r += 5) out.push(...polar(a, r));
+      return out;
+    }
+  };
+  test.each(HERO_VIEWS)('AC-305 (b): en la portada de %s, el pirata está dentro de su correa', (_, w, h) => {
+    const pirate = heroShot(w, h).ships.find((s) => s.kind === 'pirate')!;
+    const nav = navigatorOf(createWorld({ seed: 1, spawnNpcs: false, map: GAME_MAP }));
+    const home = origins[pirate.classId]().filter((p) => nav.navigable(p, navClearance(pirate.classId)));
+    expect(Math.min(...home.map((p) => distance(p, pirate)))).toBeLessThan(HOSTILE_AI[pirate.classId].leash);
   });
 });
