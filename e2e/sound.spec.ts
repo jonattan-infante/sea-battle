@@ -15,7 +15,7 @@ import { createRng } from '../src/game/vec';
 import { clickWater, closePwWelcome, commits, enterGame, entryOf, installCommitCounter, me, trackSocket, waitFor } from './helpers';
 import { intentNames, sailTo } from './net';
 import { startOwnServer } from './own-server';
-import { clock, heard, installEar, peakIn, SILENCE, stats, watchConsole } from './sound-page';
+import { clock, earCaughtUp, heard, installEar, peakIn, SILENCE, stats, watchConsole } from './sound-page';
 
 // Sin traza: la de Playwright evalúa en la página como si fuera un gesto del jugador, y con eso el navegador ya deja sonar
 // (navigator.userActivation.hasBeenActive es true sin haber tocado nada). Ver untouched()
@@ -33,6 +33,33 @@ const PAY_ME = () => {
   return performance.now();
 };
 const payMe = (page: Page) => page.evaluate(PAY_ME);
+// Un cobro nuevo suena, y se oye. Se espera a cada cosa, sin plazos fijos: en la CI un frame puede tardar 800 ms. Si el frame que
+// lo reparte llega más de 0,5 s tarde, el motor lo descarta (AC-302) y se cobra otra vez, pero solo si de verdad llegó tarde
+async function nextCoinSounds(page: Page): Promise<void> {
+  const from = await earCaughtUp(page);
+  let outcome = '';
+  for (let i = 0; i < 5 && outcome !== 'played'; i++) {
+    const paidAt = await payMe(page);
+    const coin = (await waitFor(async () => (await stats(page)).log.find((r) => r.kind === 'coin' && r.at >= paidAt), (r) => !!r, 5000, 20))!;
+    outcome = coin.outcome;
+    if (outcome === 'late') expect(coin.at - paidAt, 'descartado por tarde sin haber llegado tarde').toBeGreaterThan(500);
+    else expect(outcome).toBe('played');
+  }
+  expect(outcome).toBe('played');
+  await expect.poll(async () => peakIn(await heard(page), from, Infinity), { timeout: 3000 }).toBeGreaterThan(0.05);
+}
+
+// El agua donde estos tests hacen clic, a (260, 120) px del barco. El barco del test anterior sigue 10 s en el mundo
+// (DISCONNECT_GRACE), y si salió del mismo amarre está justo ahí: el clic lo seleccionaría en vez de navegar
+const WATER = { dx: 260, dy: 120 };
+const WATER_FREE = () => {
+  const { screen } = window.__SEA_BATTLE__!.me() as { screen: { sx: number; sy: number } };
+  return window.__SEA_BATTLE__!.runtime().pick(screen.sx + 260, screen.sy + 120, false) === null;
+};
+async function sailAway(page: Page): Promise<void> {
+  await waitFor(() => page.evaluate(WATER_FREE), (free) => free, 15_000, 100);
+  await clickWater(page, WATER.dx, WATER.dy);
+}
 
 // Leer la página sin tocarla. page.evaluate y waitForFunction de Playwright cuentan como un gesto del jugador (userGesture: true
 // en playwright-core/lib/server/chromium/crExecutionContext.js:77): con ellos, el navegador ya dejaría sonar y la prueba del
@@ -174,18 +201,18 @@ test.describe('Sonido (E22)', () => {
       window.addEventListener('pointerup', onUp, { capture: true, once: true });
       return { now: performance.now(), screen: (window.__SEA_BATTLE__!.me() as { screen: { sx: number; sy: number } }).screen };
     });
+    await waitFor(() => read(WATER_FREE), (free) => free, 15_000, 100);
     net.reset();
-    await page.mouse.click(at.screen.sx + 260, at.screen.sy + 120); // el primer gesto, de verdad
+    await page.mouse.click(at.screen.sx + WATER.dx, at.screen.sy + WATER.dy); // el primer gesto, de verdad
     await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
     await waitFor(async () => intentNames(net), (n) => n.includes('moveTo'), 3000, 50); // el clic hace lo suyo
-    const mark = await page.evaluate(() => (window as unknown as { __mark?: { ms: number; context: string } }).__mark!);
+    // La marca se ve en el frame siguiente al clic, que puede llegar después que el audio y que el moveTo
+    const mark = (await waitFor(() => page.evaluate(() => (window as unknown as { __mark?: { ms: number; context: string } }).__mark), (m) => !!m, 5000, 20))!;
     if (mark.ms < 50) expect(mark.context).toBe('none'); // crearlo bloquea el hilo: va después de la marca
     await page.waitForTimeout(700);
-    const t1 = await clock(page);
+    const t1 = await earCaughtUp(page);
     expect(peakIn(await heard(page), at.now, t1)).toBeLessThan(SILENCE); // lo de antes no suena después
-    await payMe(page);
-    await waitFor(() => stats(page), (s) => s.counts.coin.played === 1, 3000, 20);
-    await page.waitForTimeout(300);
+    await nextCoinSounds(page);
     const loud = peakIn(await heard(page), t1, Infinity);
     console.log(
       `AC-301: pico antes ${peakIn(await heard(page), 0, t1)}, tras el suceso siguiente ${loud.toFixed(3)}; mensajes de audio en la consola: ${out.audio().length}; ` +
@@ -222,13 +249,12 @@ test.describe('Sonido (E22)', () => {
     expect(before.context).toBe('suspended');
     expect(before.counts.coin).toEqual({ locked: 1 });
     expect(peakIn(await heard(page), 0, Infinity)).toBeLessThan(SILENCE);
-    await clickWater(page, 260, 120);
+    await sailAway(page);
     await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
-    await payMe(page);
-    await page.waitForTimeout(400);
+    await nextCoinSounds(page);
     const after = await stats(page);
     console.log(`AC-301 desde la portada: crear el audio, ${before.wakeMs.toFixed(1)} ms tras el telón; suena ${JSON.stringify(after.counts.coin)}, pico ${peakIn(await heard(page), 0, Infinity).toFixed(3)}`);
-    expect(after.counts.coin).toEqual({ locked: 1, played: 1 });
+    expect(after.counts.coin).toMatchObject({ locked: 1, played: 1 });
     expect(peakIn(await heard(page), 0, Infinity)).toBeGreaterThan(0.05);
     expect(out.audio()).toEqual([]);
   });
@@ -242,7 +268,7 @@ test.describe('Sonido (E22)', () => {
     const net = trackSocket(page);
     await enterGame(page, EMPTY);
     const from = (await me(page))!;
-    await clickWater(page, 260, 120);
+    await sailAway(page);
     await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - from.x, s.z - from.z) > 2, 10_000);
     await payMe(page);
     await page.waitForTimeout(500);
@@ -274,8 +300,9 @@ test.describe('Sonido (E22)', () => {
       };
     });
     await enterGame(page, EMPTY);
-    await clickWater(page, 260, 120);
+    await sailAway(page);
     await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
+    await earCaughtUp(page);
     await page.evaluate(() => window.__SEA_BATTLE__!.sound()!.play('sink', true, 0)); // 2,7 s: seguiría sonando
     await page.waitForTimeout(500);
     const hide = (v: boolean) => page.evaluate((x) => ((window as unknown as { __hide: (v: boolean) => void }).__hide(x), performance.now()), v);
@@ -297,9 +324,8 @@ test.describe('Sonido (E22)', () => {
     const backAt = await hide(false);
     const back = await waitFor(() => stats(page), (s) => Object.values(s.counts.coin).reduce((a, b) => a + b, 0) === 10, 5000, 20);
     await page.waitForTimeout(600);
-    await payMe(page);
-    const after = await waitFor(() => stats(page), (s) => (s.counts.coin.played ?? 0) === 2, 3000, 20);
-    await page.waitForTimeout(300);
+    await nextCoinSounds(page);
+    const after = await stats(page);
     console.log(
       `AC-302: callado a los ${(lastLoud - hiddenAt).toFixed(0)} ms de ocultarla; ${((backAt - hiddenAt) / 1000).toFixed(1)} s oculta; al volver ${JSON.stringify(back.counts.coin)}; ` +
         `con otro suceso ${JSON.stringify(after.counts.coin)}; pico al volver ${peakIn(await heard(page), backAt, Infinity).toFixed(3)}`
