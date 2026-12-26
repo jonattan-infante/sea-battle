@@ -26,6 +26,7 @@ interface OptionsState {
   setCamera: (camera: CameraMode) => void;
   startWait: (action: Bindable) => void;
   cancelWait: () => void;
+  touch: () => void; // cualquier otra acción en el panel (el sonido): cancela la espera y quita el aviso
   press: (code: string, mods: Partial<Mods>, key: string) => void;
   reset: () => void;
   learnLayout: (entries: Iterable<[string, string]>) => void;
@@ -63,6 +64,7 @@ export const useOptions = create<OptionsState>((set, get) => ({
   },
   startWait: (action) => set({ waiting: action, notice: null }),
   cancelWait: () => set((s) => (s.waiting ? { waiting: null } : s)),
+  touch: () => set((s) => (s.waiting || s.notice ? { waiting: null, notice: null } : s)),
   press: (code, mods, key) => {
     const { waiting: action, keys, layout } = get();
     if (!action) return;
