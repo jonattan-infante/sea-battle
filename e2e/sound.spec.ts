@@ -91,9 +91,12 @@ test.describe('Sonido (E22)', () => {
       const { firstFrameAt } = await entryOf(page);
       console.log(`AC-303 (c): los 5 listos a los ${before.preparation.at.toFixed(0)} ms de la carga (${before.preparation.ms.toFixed(1)} ms de trabajo); el primer frame, a los ${firstFrameAt.toFixed(0)}`);
       expect(before.preparation.at).toBeLessThan(firstFrameAt);
-      const post = { x: EDGE_ATTACK.pirate.x, z: EDGE_ATTACK.pirate.z - EDGE_ATTACK.standoff };
-      await sailTo(page, post.x, post.z);
-      await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - post.x, s.z - post.z) < 3, 60_000, 200);
+      // El primer gesto (Shift no hace nada en el juego), el audio en marcha y el contador van antes de zarpar. La protección de
+      // entrada dura 15 s: en una máquina lenta, el pirata dispara en cuanto el barco se pone a tiro. Con el contador puesto al
+      // llegar, esa andanada no se contaba y su salpicadura sí (run 51904761311). La espera del primer gesto va en AC-298 (d)
+      await page.keyboard.press('Shift');
+      await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
+      expect((await stats(page)).log).toEqual([]);
       // Los sucesos recibidos y lo que se dibuja con cada uno, con su frame y su hora
       await page.evaluate(() => {
         const rt = window.__SEA_BATTLE__!.runtime();
@@ -120,7 +123,10 @@ test.describe('Sonido (E22)', () => {
         };
       });
       const t0 = await clock(page);
-      // Como el jugador: Tab lo selecciona y Espacio lo ataca. Es también el primer gesto
+      const post = { x: EDGE_ATTACK.pirate.x, z: EDGE_ATTACK.pirate.z - EDGE_ATTACK.standoff };
+      await sailTo(page, post.x, post.z);
+      await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - post.x, s.z - post.z) < 3, 60_000, 200);
+      // Como el jugador: Tab lo selecciona y Espacio lo ataca
       await page.keyboard.press('Tab');
       await page.keyboard.press('Space');
       type Ev = { type: string; hits?: number; mine?: boolean };
@@ -144,7 +150,7 @@ test.describe('Sonido (E22)', () => {
       const sounds = Object.fromEntries(SOUND_KINDS.map((k) => [k, count(k)]));
       const lags = log.map((r) => {
         const effect = drawn.find((d) => d.what === r.kind && d.frame === r.frame);
-        return { kind: r.kind, ms: effect ? r.at - effect.at : null };
+        return { kind: r.kind, at: r.at - t0, ms: effect ? r.at - effect.at : null };
       });
       const cost = new Map<number, number>();
       for (const r of log) cost.set(r.frame, (cost.get(r.frame) ?? 0) + r.ms);
@@ -152,6 +158,8 @@ test.describe('Sonido (E22)', () => {
         `AC-298: recibido ${JSON.stringify(received)} · suena ${JSON.stringify(sounds)} · sonido − efecto: máx ${Math.max(...lags.map((l) => l.ms ?? Infinity)).toFixed(1)} ms · ` +
           `AC-303: ${s.prepared} preparados, ${s.bytes} B, máx ${s.maxActive} a la vez, ${s.active} activos a los 4 s; el frame que más gasta, ${Math.max(...cost.values()).toFixed(2)} ms`
       );
+      // Antes de las aserciones: si cae, el log dice qué sonido llegó tarde
+      for (const l of lags) if (l.ms === null || l.ms > 50) console.log(`AC-298, más de 50 ms: ${l.kind} a los ${l.at.toFixed(0)} ms de t0, ${l.ms === null ? 'sin su efecto en el mismo frame' : `${l.ms.toFixed(1)} ms después de su efecto`}`);
       expect(sounds).toEqual(received);
       expect(received.sink).toBe(1);
       expect(received.coin).toBe(2);
@@ -169,6 +177,49 @@ test.describe('Sonido (E22)', () => {
     } finally {
       await server.kill();
     }
+  });
+
+  // La excepción de AC-298: entrando directo a /game, el audio se crea después del primer gesto, y lo que se pide mientras tanto
+  // espera. Aquí se pide dentro del propio clic, detrás de la escucha del motor: cae siempre en la espera, también en una máquina
+  // lenta. El tope de 120 ms no se comprueba, que mediría el runner: lo lee QA en la AMD
+  test('AC-298 (d): entrando directo a /game, un cañonazo a la vez que el primer clic espera al audio y suena una vez', async ({ page }) => {
+    test.setTimeout(400_000);
+    const read = await untouched(page);
+    const shot = () =>
+      read(() => {
+        const s = window.__SEA_BATTLE__!.sound()!.stats();
+        const askedAt = (window as unknown as { __askedAt?: number }).__askedAt;
+        return { askedAt, context: s.context, wakeMs: s.wakeMs, cannons: s.log.filter((r) => r.kind === 'cannon').map((r) => ({ at: r.at, outcome: r.outcome })) };
+      });
+    let outcome = '';
+    for (let i = 1; i <= 3 && outcome !== 'played'; i++) {
+      await page.goto(`${EMPTY}/game`);
+      await waitFor(() => read(() => window.__SEA_BATTLE__?.ready() === true), (ok) => ok, 120_000, 100);
+      await waitFor(() => read(WATER_FREE), (free) => free, 15_000, 100);
+      expect(await shot()).toMatchObject({ context: 'none', cannons: [] });
+      const { sx, sy } = await read(() => {
+        const ask = () => {
+          (window as unknown as { __askedAt: number }).__askedAt = performance.now();
+          window.__SEA_BATTLE__!.sound()!.play('cannon', true, 0);
+        };
+        window.addEventListener('pointerup', ask, { capture: true, once: true });
+        return (window.__SEA_BATTLE__!.me() as { screen: { sx: number; sy: number } }).screen;
+      });
+      await page.mouse.click(sx + WATER.dx, sy + WATER.dy);
+      await waitFor(shot, (s) => s.cannons.length > 0, 10_000, 20);
+      await page.waitForTimeout(1000); // si se repitiera, ya habría salido
+      const s = await shot();
+      const ms = s.cannons[0].at - s.askedAt!;
+      outcome = s.cannons[0].outcome;
+      console.log(`AC-298 (d), intento ${i}: «${outcome}» a los ${ms.toFixed(1)} ms de pedirlo; crear el audio costó ${s.wakeMs.toFixed(1)} ms`);
+      expect(s.cannons).toHaveLength(1);
+      if (outcome === 'late') expect(ms, 'descartado por tarde sin haber llegado tarde').toBeGreaterThan(500);
+      else {
+        expect(outcome).toBe('played');
+        expect(ms).toBeLessThanOrEqual(500);
+      }
+    }
+    expect(outcome).toBe('played');
   });
 
   test('AC-301: antes del primer gesto no suena nada ni hay avisos; ese gesto navega y el suceso siguiente suena', async ({ page }) => {
