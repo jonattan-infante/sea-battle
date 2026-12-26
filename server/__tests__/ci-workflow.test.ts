@@ -258,7 +258,7 @@ describe('AC-234: e2e de invitado sin Clerk', () => {
   test('un spec que abre el servidor sin invitado (PORTS.auth) marca @clerk sus tests', () => {
     const specs = fs.readdirSync(path.join(ROOT, 'e2e')).filter((f) => f.endsWith('.spec.ts'));
     const withAuth = specs.filter((f) => /PORTS\.auth/.test(fs.readFileSync(path.join(ROOT, 'e2e', f), 'utf8')));
-    expect(withAuth.sort()).toEqual(['app-icon.spec.ts', 'auth-gate.spec.ts', 'auth-pages.spec.ts', 'capture.spec.ts', 'gameplay.spec.ts']);
+    expect(withAuth.sort()).toEqual(['app-icon.spec.ts', 'auth-gate.spec.ts', 'auth-pages.spec.ts', 'capture.spec.ts', 'gameplay.spec.ts', 'landing.spec.ts']);
     for (const f of withAuth) expect(fs.readFileSync(path.join(ROOT, 'e2e', f), 'utf8')).toContain('@clerk');
   });
 });
