@@ -1429,7 +1429,7 @@ El layout, la paleta y la forma los define `game-ux`. Aquí solo se fija qué de
 | Fuera | Por qué |
 |---|---|
 | **Música** | Pide un bucle largo que no canse en partidas de 45–70 min, y con él un archivo, otra licencia y otro control de volumen. No dice nada del combate |
-| Mar de fondo y viento | Suena también en reposo: mantiene el audio despierto y gasta batería sin que pase nada |
+| Mar de fondo y viento | Suena también en reposo, y obligaría a tener el audio siempre en marcha sin que pase nada. En la 1.5 el audio tampoco se para en reposo, aunque no suene; pararlo es BACKLOG O-368 |
 | Interfaz (botones, tienda, avisos) y subida de nivel | Ya se ven, y no son del bucle de combate |
 | Pertrechos, reparación y recarga lista | Se decide con el sonido ya en prod |
 | Izquierda y derecha (estéreo) | En el móvil no se nota, y el chip del borde ya dice de dónde viene el ataque (§14) |

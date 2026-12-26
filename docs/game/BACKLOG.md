@@ -10965,3 +10965,96 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 - **No quedan explicados:** la causa sigue sin conocerse, y no se le atribuye ni a la máquina ni al PR.
 - **Cuándo se abre:** a la primera que un test de esos 2 archivos agote sus 60 s en la CI, o a la segunda corrida local en que pase. Entonces entra como P3 de proceso, con la traza, la carga y la RAM de la máquina, y esta corrida cuenta como antecedente. En la CI de un PR vale además `:4056`.
 - **El lead conserva el log de esa corrida,** si aún existe.
+
+## La 1.5: E22, el sonido, ACEPTADO CON 2 CONDICIONES (QA-171, PR #205) y el triaje del 2026-12-25
+*Lo decide producto el 2026-12-25, a pregunta del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-25-171.md`, en sus medidas (`qa-artifacts/release-1-5/qa-171/`, en el clon principal) y en el código de `f7137f2` (`sea-battle-1-4-2-ticker`; las rutas de abajo son de ahí). Es dato del lead, sin comprobar por producto: el visto bueno de Jonattan a la lámina D153 (2026-12-25), con el que se cumple AC-192. Los hallazgos siguen a O-365: `grep` de O-366 en adelante en los `sea-battle*` da 0.*
+
+**AC-298 a AC-304 se aceptan sobre el código de `f7137f2`. La aceptación vale para fusionar el #205 cuando se cumplan las 2 condiciones:**
+1. **La CI del SHA nuevo, en verde,** con QA171-1 corregido solo en `e2e/`. Tiene que correr sobre la fusión con la base de ahora: la roja se hizo sobre `dfddd61`, y `feat/release-1-5` ya está en `69e1b07`, con la portada (#204).
+2. **QA confirma que el código evaluado no cambió:** `git diff f7137f2 <nuevo> -- src server` sale vacío. Si la rama trae la base nueva, ese diff enseña también lo del #204; entonces se compara lo que aporta el PR, `git diff dfddd61 f7137f2 -- src server` frente a `git diff 69e1b07 <nuevo> -- src server`, y tiene que ser lo mismo.
+
+Si el arreglo toca `src/` o `server/`, la aceptación no vale y QA vuelve a evaluar lo que cambie.
+
+### 1. Cada AC
+
+| AC | Decisión | Lo que se acepta sin verificar |
+|---|---|---|
+| **AC-298** Qué suena | Aceptado | — |
+| **AC-299** Distancia y tope | Aceptado | — |
+| **AC-300** Volumen y silencio | Aceptado, con (b) precisado en §3 | Safari: el foco puesto a mano en el volumen |
+| **AC-301** El primer gesto | Aceptado | Safari e iOS |
+| **AC-302** Pestaña oculta | Aceptado, con 1 excepción: O-366 | iOS, como ya decía el AC, y una pestaña oculta de verdad: la visibilidad se simuló, como pide el AC |
+| **AC-303** Sin coste | Aceptado | `@perf` sobre el árbol fusionado |
+| **AC-304** De dónde salen | Aceptado | Que cada sonido suene a lo que dice |
+
+- **Safari e iOS no frenan:** no hay dónde probarlos, y se declara en «Límites conocidos» (§4). El interruptor de silencio del iPhone tampoco está probado.
+- **Cómo suena no frena** (`:10818`). Jonattan no ha opinado sobre `qa-artifacts/release-1-5/sonidos.wav`, y **su silencio no cuenta como visto bueno.** Si pide un cambio antes de H1, entra; después, va a una 1.5.x.
+- **`@perf` sobre la fusión sí se mide, pero después:** `test:perf` corre sobre H1 en la regresión del candidato, como en C3 de la 1.4.1 (`:7596`). Si ahí cae un presupuesto, frena la versión, no este PR.
+- **O-358 sigue igual** (`:10857` y `:10908`): va sobre H1 y antes del botón. El dato de QA-171 §6 no lo sustituye.
+
+### 2. Los hallazgos
+
+| Id | Severidad | Cuándo | Decisión |
+|---|---|---|---|
+| **QA171-1** | P2 | **Antes de fusionar** | Sin número O-: se cierra en el mismo #205, con la condición 1. El filtro va en `watchConsole`, para que cubra los 3 tests que usan `errors()` |
+| **QA171-2 → O-366** | P3 | **Espera: 1.5.x** | Callar mientras el audio arranca no lo calla |
+| **QA171-3 → O-367** | P3 | **Espera: 1.5.x,** y antes `game-ux` | El panel de Opciones en 320×568 y 360×640 |
+| **QA171-4 → O-368** | P3 | **Espera: 1.5.x** | El audio sigue en marcha en reposo |
+
+**O-366 y O-368 van en el mismo PR,** el primero que toque `src/client/sound/engine.ts`: los 2 cambian cuándo se para el audio. O-367 puede ir ahí o en el primero que toque el panel de Opciones.
+
+#### O-366: por qué espera
+- **La letra no se cumple en ese intervalo:** AC-302 pide que no suene nada, y un hundimiento pedido justo antes se oye con la pestaña oculta (pico 0,27; `Q4b-rapido.json`). Se acepta como excepción.
+- **A mano no se llega:** hay que ocultar la pestaña 1,3 ms después de volver, o dar los 2 clics de «Sonido» en 3 ms. Desde 5 ms no pasa. Y el daño es pequeño: como mucho acaba lo ya pedido, porque oculta o silenciado no se pide nada más (`engine.ts:83-84`).
+- **Arreglarlo ahora cuesta más:** toca `src/`, así que anula la condición 2 y pide otra evaluación.
+- **Lo que lo adelanta:** si alguien ve en Safari o en un iPhone que el juego suena silenciado u oculto, sube a P2 y va en la primera 1.5.x. Que ahí el intervalo sea mayor es HIPÓTESIS.
+- **Causa:** `quiet()` sale sin hacer nada si el audio aún no está en «running» (`engine.ts:167`), y nadie lo vuelve a mirar cuando arranca.
+- **Se cierra con:** Dado el audio arrancando y un hundimiento ya pedido, cuando se silencia o se oculta la pestaña 0, 1, 3, 5 y 20 ms después de reactivarlo, entonces no suena nada (pico 0) y a los 250 ms el audio está en «suspended»; al volver, los sonidos nuevos se oyen. Verificación: Jest con un audio que tarda en arrancar, y e2e de los 2 caminos.
+
+#### O-367: por qué espera
+- **Se puede usar:** en 320×568 quedan a la vista 41 de los 48 px del «+», y en 360×640 el panel tapa 10,5 px de los 64 de la caja central solo mientras está abierto. AC-205 y AC-300 (f) piden 1440×900, 390×844 y 844×390, y ahí se cumplen.
+- **Es una regresión pequeña en 360×640:** por cálculo de QA, con la 1.4.2 quedaba a 3 px de la caja. Por eso lleva número y no se cierra como «fuera de alcance».
+- **Se cierra con:** Dado el panel de Opciones abierto, con sonido, silenciado y con el foco en el volumen, entonces:
+  - (a) en 320×568, el interruptor, −, el número y + están enteros dentro de la pantalla, los 4 miden ≥ 48×48 px, y «Centrada» no toca su círculo;
+  - (b) en 360×640, el panel tapa 0 px de la caja del 10 % central;
+  - (c) los 3 tamaños de AC-205 no cambian (±1 px).
+
+  Verificación: e2e con las cajas en los 5 tamaños, y captura frente a la lámina. **Cómo se consigue lo decide `game-ux`,** con su lámina. En 320×568 no se pide (b).
+
+#### O-368: por qué espera, y qué se quiere
+- **Decisión: el audio debe pararse en reposo.** Es lo coherente con GDD §18, que descarta el mar de fondo por gastar sin que pase nada. Esa fila queda corregida: daba a entender que, sin mar de fondo, el audio se dormía.
+- **No frena:** ningún AC lo pide, y en reposo hay 0 mensajes y 0 commits (`Q7-reposo.json`). El gasto está sin medir. Que sea poco al lado de dibujar el mar en cada frame es HIPÓTESIS.
+- **Tiene un riesgo, y por eso no va con prisa:** al despertar, el primer cañonazo puede llegar tarde, y en iOS puede pedir otro toque (HIPÓTESIS).
+- **Se cierra con:** Dado el juego con sonido, cuando pasan 10 s sin ningún sonido activo, entonces el audio está en «suspended» antes de 1 s. Cuando llega el suceso siguiente, sin otro gesto, entonces suena ≤ 50 ms después de su efecto (AC-298). Verificación: Jest con el reloj simulado, y e2e con 3 ciclos de reposo y disparo.
+- **Si no se puede cumplir los 50 ms,** gana AC-298: el audio se queda en marcha, O-368 se cierra como aceptado y se escribe en GDD §18.
+
+### 3. La flecha mantenida: es lo que quiero
+**AC-300 (b) se precisa:** con el teclado, mantener una flecha repite el paso de 10 hasta soltarla o llegar al tope, y suena 1 solo cañonazo, al soltar, con el volumen final. Con − y +, mantener pulsado no repite: 1 clic es 1 paso y 1 cañonazo.
+- **Por qué:** ir de 60 a 10 con una pulsación es cómodo, y un cañonazo por repetición molestaría. ART-DIRECTION §20.9 ya lo escribe así: el «no repite» es de − y +, y «al soltar» incluye soltar la flecha.
+- **Los 40 ms de espera del cañonazo también valen:** sin ellos sonaría con parte del volumen de antes (`engine.ts:15`).
+- El código no cambia.
+
+### 4. Los textos públicos, en el PR de la versión
+**«Límites conocidos» del CHANGELOG de la 1.5, 3 líneas:**
+- «**El sonido no está probado en Safari ni en iPhone.** Las pruebas son en Chromium. Si al volver al juego no suena, toca la pantalla.»
+- «**En móviles muy pequeños, el panel de Opciones queda justo.** Con 320 px de ancho, el botón + del volumen se corta un poco por la derecha, pero funciona. Con 360×640, el panel tapa parte de tu barco mientras está abierto.»
+- «**Con el sonido activado, el navegador mantiene el audio en marcha aunque no suene nada.** No hemos medido cuánta batería gasta. Si lo desactivas en Opciones, se para.»
+
+O-366 no va: no se nota jugando. Va en el texto del PR, con su motivo, como lo demás que el jugador no ve.
+
+**Guía del jugador (`docs/GUIA-DEL-JUGADOR.md`), una sección «El sonido» detrás de «La cámara»:**
+- **Qué suena:** los cañonazos, los impactos, las balas que caen al agua, los hundimientos y el oro que cobras. No hay música.
+- **Qué te dice:** después de cada cañonazo oyes si has acertado (madera) o no (agua). Lo tuyo suena siempre igual de fuerte; lo de los demás, más flojo cuanto más lejos esté del centro de la pantalla, y a 200 m o más no se oye.
+- **Cómo se ajusta:** en **Opciones**, el interruptor **Sonido** y el volumen, de 10 a 100, con **−** y **+**. Empieza activado y en 60. Se guarda en ese navegador, y **Restablecer** no lo cambia.
+- **Cuándo no suena:** antes de tu primer clic, toque o tecla, y con la pestaña oculta: ahí no oirás que te atacan.
+- En la tabla de controles no hay fila nueva, porque el sonido no tiene tecla.
+
+### 5. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **dev** | QA171-1, solo en `e2e/`. Nada más en el #205 |
+| **QA** | Las 2 condiciones, añadidas a QA-171. En H1, `test:perf` y O-358 |
+| **lead** | Fusiona cuando QA las confirme. Lleva §4 al PR de la versión |
+| **game-ux** | Quita «Pendiente del visto bueno de Jonattan» de ART-DIRECTION §20.9. O-367, sin prisa |
+| **Jonattan** | Nada obligatorio. Puede oír `sonidos.wav` antes de H1 |
