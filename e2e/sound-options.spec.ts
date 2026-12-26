@@ -9,7 +9,7 @@ import { SOUND_KEY } from '../src/client/sound/settings';
 import { C2S } from '../src/game/protocol';
 import { closePwWelcome, enterGame, presetOptions, trackSocket, waitFor } from './helpers';
 import { intents } from './net';
-import { heard, installEar, peakIn, SILENCE, stats, watchConsole } from './sound-page';
+import { earCaughtUp, heard, installEar, peakIn, SILENCE, stats, watchConsole } from './sound-page';
 
 test.use({ trace: 'off' }); // como sound.spec.ts
 
@@ -182,6 +182,7 @@ test.describe('Control de sonido (E22, AC-300)', () => {
     await enter(page);
     await openOptions(page);
     await running(page);
+    await earCaughtUp(page);
     // (b) un clic, un cañonazo, y más fuerte cuanto más alto
     const peaks: Record<number, number> = {};
     const shoot = async (volume: number, act: () => Promise<void>) => {
@@ -192,6 +193,7 @@ test.describe('Control de sonido (E22, AC-300)', () => {
       await page.waitForTimeout(1300); // dura 1,05 s: el siguiente no se junta con él
       expect((await cannons(page)).played).toBe(before + 1);
       expect((await stats(page)).masterGain).toBeCloseTo((volume / 100) ** 2, 5);
+      await earCaughtUp(page);
       peaks[volume] = peakIn(await heard(page), t, Infinity);
     };
     await shoot(70, () => press(page, 'volume-up'));
