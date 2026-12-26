@@ -10832,7 +10832,7 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 - **AC-305** — Dado un visitante sin sesión, cuando abre `/` en 1440×900, 390×844 y 844×390, entonces:
   - (a) **el fondo es el juego de ahora:** las islas del encuadre son las del mapa del juego, con su modelo de `islands.glb` y no con la versión sencilla, y los barcos, modelos que hoy se ven en partida;
   - (b) **la escena podría pasar en una partida:** ningún barco pisa el círculo de una isla ni el de otro barco, los que combaten están a > 110 m del centro del puerto (la zona segura) y no se ve el borde del mapa;
-  - (c) **se lee:** con el velo puesto, el lema da ≥ 4,5:1 y el logo ≥ 3:1 en el 95 % de los píxeles de fondo de su caja;
+  - (c) **se lee:** con el velo puesto, el lema da ≥ 4,5:1 y el logo ≥ 3:1 en el 95 % de los píxeles de fondo de su caja, que es la de las líneas de su texto y no la de su elemento (*precisado el 2026-12-25, después de medir; cifras y motivo en «AC-305 ACEPTADO», §1*);
   - (d) **pesa lo de siempre:** 1920×1080 en ≤ 220 KB y 828×1792 en ≤ 120 KB, sin WebGL ni imágenes externas (ART-DIRECTION §16.1);
   - (e) **lo demás no se mueve:** textos, botones y tarjetas, en su sitio ±1 px (D149 y D150). `/sign-in` y `/sign-up` comparten ese fondo (`src/components/LandingBackdrop.tsx:5-7`) y su tarjeta se sigue leyendo;
   - (f) la captura coincide con su lámina.
@@ -10923,3 +10923,45 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 | **O-364:** un hueco en el cráter de I3 deja ver agua (12 × 2 px en la portada de móvil) | P3 | **Fuera de la 1.5** | 0 px de agua dentro del cráter en esa misma imagen |
 
 **Los 2 van en la próxima regeneración del modelo,** con la portada recapturada. AC-305 no los cuenta como fallo: pide el modelo del juego, y es ese. Si la lámina sigue abierta, `game-ux` puede esquivar el hueco con el encuadre, sin obligación.
+
+## La 1.5: AC-305 ACEPTADO (QA-172, PR #204) y el triaje del 2026-12-25
+*Lo decide producto el 2026-12-25, a pregunta del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-25-172.md`, en sus medidas (`qa-artifacts/release-1-5/qa-172/`, en el clon principal), en la lámina D152 y en el código del PR (`sea-battle-1-4-2-gpu`). Son datos del lead, sin comprobar por producto: el visto bueno de Jonattan a la lámina (2026-12-25) y los 7 timeouts de §3.*
+
+**AC-305 se acepta sobre `f61683c`,** con (c) precisado en §1. Ningún hallazgo frena la fusión del #204 ni amplía la 1.5.
+- **Por qué:** QA aprueba las 6 letras en los 3 tamaños, sus capturas coinciden con la lámina (≤ 0,07 % de píxeles distintos) y la CI pasa a la primera (run 51885998069: 3405 tests de Jest y 248 e2e, 0 `flaky`). Con el visto bueno de Jonattan se cumple AC-192.
+- **Lo que se acepta sin verificar:** un móvil real, Safari, Firefox y el contraste del enlace «Volver a la portada» de las páginas de acceso (QA-172 §7).
+- O-363 y O-364 siguen como estaban: fuera de la 1.5.
+
+### 1. QA172-1: (c) mide la caja de las líneas del texto
+**Se precisó después de medir, y la precisión decide el resultado en 844×390:** con la caja del elemento, el logo no cumpliría. Parte del fondo con ≥ 3:1 (se pide el 95 %):
+
+| Logo en 844×390 | Imagen anterior | D152 |
+|---|---|---|
+| Caja de las líneas del texto (292 px de ancho) | 96,9 % | **100 %** |
+| Caja del elemento (520 px de ancho) | 90,3 % | **86,1 %** |
+
+- **Por qué esa caja:** (c) pide que se lea, y en los 228 px que sobran a la derecha no hay letras: están las velas de la Fragata. Donde hay letras, D152 se lee mejor que la anterior.
+- **No cambia ningún otro resultado:** los otros 5 textos y tamaños cumplen con las 2 cajas (QA-172 §3).
+- **Es lo que ya se medía:** el e2e toma las líneas del texto (`e2e/landing.spec.ts:62-69` del #204), y las cifras de ART-DIRECTION §16.1 son las de esa caja. No hay que tocar el código ni la spec.
+- **Cerrado, sin número O-.**
+
+### 2. QA172-2 → O-365: la portada descarga las 2 imágenes
+**P3, fuera de la 1.5.** Va en el primer PR que toque `LandingBackdrop.tsx`, desde la 1.5.x. El defecto es anterior al #204, pero **el #204 sube lo que sobra,** porque las imágenes nuevas pesan más:
+
+| Tamaño (DPR) | Sobraba | Sobra ahora | La que se ve, ahora |
+|---|---|---|---|
+| 1440×900 (1×) | 24,6 KB | **45,2 KB** | 52,1 KB |
+| 390×844 (2×) | 11,4 KB | **15,1 KB** | 45,2 KB |
+| 844×390 (2×) | 24,6 KB | **45,2 KB** | 52,1 KB |
+
+*Bytes servidos por `next/image`, de `capturas-antes/medidas.json` y `capturas/medidas.json`.*
+
+- **Por qué espera:** no se ve ni rompe nada, y (d) se cumple, porque pone tope a cada archivo y no a la descarga. Arreglarlo toca el componente que comparten la portada y las 2 páginas de acceso, y pide otra CI y otro informe.
+- **Causa:** las 2 imágenes llevan `priority`, y el CSS solo oculta una (`LandingBackdrop.tsx:20` y `:22`).
+- **Se cierra con:** Dado un visitante sin caché, cuando abre `/`, `/sign-in` o `/sign-up` en 1440×900, 390×844 y 844×390, entonces la red pide 1 sola imagen `landing-hero*`, la que se ve, y se sigue precargando desde el HTML. Verificación: e2e que cuenta las peticiones, y AC-305 (c) y (e) en verde. Quitar `priority` a las 2 no vale: retrasaría la que se ve.
+
+### 3. Los 7 timeouts de 60 s de `app-icon` y `gameplay`: sin número O-
+- **Por qué no:** salieron en una sola corrida local y no se repiten. En la CI, `app-icon` pasa 4 de 4 y `gameplay`, 26 de 26; en local, 4 de 4 y 23 de 23, con 3 sin correr (QA-172 §4). Sin causa ni forma de reproducirlos, un O- no tendría con qué cerrarse.
+- **No quedan explicados:** la causa sigue sin conocerse, y no se le atribuye ni a la máquina ni al PR.
+- **Cuándo se abre:** a la primera que un test de esos 2 archivos agote sus 60 s en la CI, o a la segunda corrida local en que pase. Entonces entra como P3 de proceso, con la traza, la carga y la RAM de la máquina, y esta corrida cuenta como antecedente. En la CI de un PR vale además `:4056`.
+- **El lead conserva el log de esa corrida,** si aún existe.
