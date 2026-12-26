@@ -196,7 +196,8 @@ describe('Nunca 2 ventanas a la vez (AC-205, precisado el 2026-11-01)', () => {
   test.each([
     ['la tarjeta de muerte', () => useHud.setState({ player: death })],
     ['el aviso de desconexión', () => useHud.setState({ connection: 'reconnecting' })],
-    ['la tienda', () => useHud.setState({ shopOpen: true })]
+    ['la tienda', () => useHud.setState({ shopOpen: true })],
+    ['la pantalla de niveles', () => useHud.setState({ levelsOpen: true })]
   ])('al abrirse %s, el panel se cierra y la espera se cancela sin cambiar nada', (_, show) => {
     st().setOpen(true);
     st().startWait('viewUp');
@@ -207,7 +208,8 @@ describe('Nunca 2 ventanas a la vez (AC-205, precisado el 2026-11-01)', () => {
   test.each([
     ['la tarjeta de muerte', () => useHud.setState({ player: death })],
     ['el aviso de desconexión', () => useHud.setState({ connection: 'failed' })],
-    ['la tienda', () => useHud.setState({ shopOpen: true })]
+    ['la tienda', () => useHud.setState({ shopOpen: true })],
+    ['la pantalla de niveles', () => useHud.setState({ levelsOpen: true })]
   ])('con %s en pantalla, el panel no se abre', (_, show) => {
     show();
     st().setOpen(true);

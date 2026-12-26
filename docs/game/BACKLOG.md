@@ -10606,3 +10606,965 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 | **Jonattan** | Nada: E1 y E2 ya no son excepciones |
 
 - **0 ventanas, 0 builds y 0 runners.**
+
+## La 1.4.2, ACEPTADA por producto con una condición (C6): el QA-168. AC-119 y AD-32 en local, y O-357
+*Lo decide producto el 2026-12-21, a pregunta del lead, sin correr nada: solo Read y Grep. Se basa en `docs/game/qa/QA-REPORT-2026-12-21-167.md` (C3), en esta rama, y en `qa-artifacts/release-1-4/1-4-2/` del clon principal: `c2/` (H1, con `LEEME.md` y `qa/NOTAS-QA.md`), `c2-h2/` (H2) y `ac119-amd/` (la medida local). El CHANGELOG y los textos públicos los lee en la carpeta `sea-battle-1-4-2`. Son datos del lead o de QA, sin comprobar por producto: que el PR es el #201, las fusiones de los PR #190 a #199, y que `main` y prod están en `f897006`. Los nombres de log de abajo son relativos a `1-4-2/`. El id sigue a O-356. Va al final del archivo, sin notas en otras líneas.*
+
+**La 1.4.2 se acepta para publicarla con H2 (`38ebf8c0d81842b18b6a6c117befe9b0526864cf`), con la condición de §1.** Por producto no hay nada que frene. **Publicar lo decide Jonattan:** esta aceptación no lo sustituye.
+
+**En corto:**
+- **Falta el QA-168,** que espera a `entry-staging` de H2. Si sale como dice §1, la aceptación queda firme sin volver a producto.
+- **AC-119 y AD-32 en 1440×900 quedan verificados en la AMD,** 5 de 5 cada uno, con la regla fijada antes de medir. El CHANGELOG no cambia (§3).
+- **AC-119 cae en 3 de sus 5 corridas de la 1.4.2 en el runner de macOS,** y ya caía antes. Abre **O-357, P3, para la 1.5** (§4).
+- **`gpu-report-1.4.2.json` tiene su regla de lectura para la 1.5** (§5).
+- **O-349 pasa a la 1.5:** no salió ningún tramo de > 120 ms en H1 ni en H2 (`:10486`).
+
+### 1. La condición: el QA-168
+**La aceptación queda firme, sin volver a producto, si el QA-168 da estas 4 cosas:**
+1. **`entry-staging` de H2 acabado,** con (e1) en verde y staging en `38ebf8c` antes y después de medir. (e3) puede salir en verde o NO VERIFICADO por cadencia, que ya está declarado.
+2. **C2 de H2 leído por QA:** ningún test por encima del 75 % de su tope (`:6218`) y 0 `FRAME_FREE_FAIL`.
+3. **La tabla de §3 en el informe,** con las corridas de AC-119 y de AD-32 en la CI y en local.
+4. **Ningún hallazgo nuevo P0, P1 o P2.**
+
+**Vuelve a producto antes del botón** si falla alguna, si (e1) sale en rojo (se lee con `:4861-4867`) o si (e3) sale en rojo con cadencia.
+
+### 2. La lista C, paso a paso
+
+| Paso | Estado | Dónde |
+|---|---|---|
+| C1 | Hecho: el CHANGELOG sin huecos y con las 4 correcciones de producto a H2, y los 3 textos públicos con sus frases (`:10460-10464`) | `CHANGELOG.md:9-30`, `README.md:25`, `ROADMAP.md:3-12` y `docs/GUIA-DEL-JUGADOR.md:5` de H2 |
+| C2 en H1 | `verify` y el e2e en verde a la primera, 0 tests por encima del 75 %, (b1), (b3) y (b4) en 0, (e1) en verde y (d) con 0 rojos | `c2/qa/NOTAS-QA.md`, dato de QA |
+| C2 en H2 | Jest 3290 de 3290 y 10 de 10. E2E: 231 en verde, 3 saltados, 0 caídos y 0 reintentos. (b1), (b3) y (b4) en 0, y 0 frames solapados en los 3 tamaños. (d) con 0 rojos. **Falta `entry-staging`** | `c2-h2/verify.log:2627-2628` y `:3216-3217`; la última línea de cada `e2e_N_.log`; `e2e_6_.log:413` y `:468`; `e2e_9_.log:522`, `:559`, `:570` y `:580`; `gpu-tests.log:628` |
+| C3 | APROBADO, los 8 puntos, sin hallazgos nuevos | QA-167 |
+| C4 | `gpu-report-1.4.2.json` es el del primer run completo de H1, sin correos ni diff | `c2/qa/NOTAS-QA.md`, dato de QA |
+| C5 | Staging sirve H2, con `schemaVersion: 1` y `migrationsApplied: []`. **Falta que acabe `entry-staging`** | `c2-h2/deploy-staging.log:144` y `:161` |
+| C6 (1) y (2) | Las filas de §2.1, y la sha256 de D151, igual que la de su spec | QA-167 §3.4 |
+
+**(b), como dato, sin regla que lo lea (`:4778`).** Frente a la 1.4.1, el mismo código da 1,019 en H1 (máquina no estable, 0,886) y 0,930 en H2 (estable, 1,077; `c2-h2/ac90-relative.log:687-690`). Frente a la 1.3.1, 1,062 en H1 (estable, 1,028). Las 2 cifras frente a la 1.4.1 están a 9 puntos con el mismo juego: el runner no sirve para leer O-333, que se apoya en la AMD (QA-165).
+
+#### 2.1 Una fila por id
+
+| Id | Qué | PR | Informe | Aceptación |
+|---|---|---|---|---|
+| **O-333** (P2) | Aceptado con su coste: 1,0501 en el p95 frente a `v1.3.1` | #192 (T), #197 (Q, AC-296) y #198 (su arnés) | QA-165 (el cierre). La bisección, QA-150, QA-153 y QA-158 a QA-160; el perfil, QA-161; T, QA-148; Q, QA-162 y QA-163; el arnés, QA-164 | `:10293-10316`, y `:10174-10201` para Q y el arnés |
+| **O-343** (P2) | 2 etiquetas ya no se montan (D151, AC-76) | #193 | QA-149 y QA-155 | `:9275-9307` |
+| **O-347** (P3) | La etiqueta reutilizada no enseña los datos de otro barco (AC-292) | #193 | QA-149 y QA-155 | `:9472` |
+| **O-348** (P2 de proceso) | La etiqueta que no cabe se esconde en la misma pasada (AC-294 y AC-295) | #194 | QA-152 y QA-154 | `:9473`, con el paso 3 APROBADO en QA-154 (`:3`) |
+| **O-350** (P3) | El log de (7) de AC-76 (a) | #194 | QA-154 | `:9475` |
+| **O-342** (P3) | El arnés de AC-290 (b) y (c) | #190 | QA-146 | `:8101` |
+| **O-340 y O-344** (P3) | El relanzamiento de los `@gpu` y el motivo de una ronda sin medir | #191 | QA-147 | `:8514-8515` |
+| **O-353** (P3) | 3 huecos del arnés de las placas | #195 | QA-156 | `:9549` |
+| **O-200** (P3) | La condición de validez de AC-287 (a) | #196 | QA-157 | `:9627` |
+| **O-355** (P3) | Los unitarios de la escena con poderes | #199 | QA-166 | `:10515` |
+| **O-351** (P3) | Cerrado como «no confirmado» | — | QA-151 | `:10023` |
+| **O-349** (P3) | No se cierra: pasa a la 1.5 | #194 (el contador) | QA-154 §6 y los logs de H1 y H2 | `:9474` y `:10486` |
+
+### 3. AC-119 y AD-32: por qué valen
+**Por qué volvió a producto:** la salvaguarda de (d) saltó por AC-119 en H1 y en H2, y en H2 repitió NO VERIFICADO al relanzarla (`c2-h2/gpu-tests-relaunch.log:402`). Es la letra de C2 (5) (`:7595`).
+
+**AC-119, en ms, con cota de 300:**
+
+| Corrida | Daño | Muerte | Reaparición | Tiempo en frames de ≤ 34 ms | Frame más largo | Veredicto |
+|---|---|---|---|---|---|---|
+| H1, run 50729976647 | 20 | **426** | — | 39,0 % | 450 | NO VERIFICADO |
+| H1, relanzada | 31 | 6 | 268 | 25,3 % | 533 | Verde |
+| H1, dispatch 50729976217 | 10 | 62 | 44 | 28,7 % | 433 | Verde |
+| H2, run 50734710843 | **389** | — | — | 38,0 % | 533 | NO VERIFICADO |
+| H2, relanzada | 24 | **704** | — | 27,7 % | 683 | NO VERIFICADO |
+| **Local, AMD, 5 corridas** | 16-17 | 16-19 | 200-216 | **98,8-99,2 %** | 150-183 | **5 de 5 en verde** |
+
+*`c2/gpu-tests.log:309-311`, `c2/gpu-relaunch.log:289-292`, `c2/gpu-tests-dispatch.log:310-313`, `c2-h2/gpu-tests.log:317-318`, `c2-h2/gpu-tests-relaunch.log:290-292` y `ac119-amd/ac119.log:5-32`.*
+
+**Qué decide:** la medida local, con la regla que producto fijó antes de los datos. Eran 5 corridas válidas por test, con la vara del 90 % y 10 intentos como mucho. Salieron 5 de 5 en 5 intentos, y el control con la 1.4.1 no hizo falta porque no cayó ninguna. El verde del relanzamiento de H1 no bastaba, con 3 caídas en 5 corridas.
+
+**No es una regresión de la 1.4.2.** En ese runner ya caía: en los 12 runs anteriores que producto ha encontrado con el test acabado, 4 verdes y 8 caídas. Entre ellas, las 2 cabezas de la 1.4.0 (364 y 382 ms al hundirse) y H2 de la 1.4.1 (429). La búsqueda se cortó por tiempo, así que puede haber más.
+
+**AD-32 en 1440×900 también cayó en H2:** la placa volvió en 10 frames, con 9 debidos (381 ms, cota de 350; `c2-h2/gpu-tests.log:355`).
+- Al relanzar salió «verificado en frames» (`gpu-tests-relaunch.log:379`), así que por la letra no volvía. Producto pidió la medida local porque la 1.4.2 cambia las placas.
+- **En la AMD, 5 de 5, con los ms asertados.** Lo más lento: 183 ms la vuelta del minimapa (≤ 250), 250 la vuelta desde arriba o desde un costado (≤ 350) y 150 la salida a otro sitio (≤ 250). 0 px² de cruce (`ac119-amd/ad32.log` y `RESULTADO.md`).
+- La guarda de D151 no actuó, ni en la caída (`c2-h2/gpu-tests.log:339`) ni en local. La caída no apunta a ella. HIPÓTESIS: la explica el frame de 144 ms de esa ventana.
+
+**El CHANGELOG no cambia.** Su línea describe H1, como manda `:6315`, y lo que afirma se sostiene: AC-119 está comprobada. Lo que no dice, que en H2 cayó 2 veces, va aquí, en el QA-168 y en el mensaje a Jonattan (§6).
+
+**Lo que queda sin comprobar en las 2 cabezas es solo AC-14,** ya declarada. AC-125 con Atacar ×2 en móvil, que en H1 se quedó en 5 de 8 rondas, sale verde en H2 (`c2-h2/gpu-tests.log:654`). Por `:6318`, tampoco cambia el CHANGELOG.
+
+### 4. O-357 (P3, 1.5): el caso de AC-119 con daño, muerte y reaparición
+**Son 3 cosas, y ninguna es un fallo que se vea en la AMD:**
+1. **Le falta la regla en frames** que AC-119 con `C` y con la andanada tienen desde O-64 (QA-56 `:40`; `free-view.spec.ts:75`). Por eso cambia de veredicto con el mismo código.
+2. **El caso del daño y el de la muerte no prueban su disparador (HIPÓTESIS).** La vuelta ya empieza con la andanada (`runtime.ts:933-935`), antes del impacto. Una vuelta que empieza en el suceso medido tarda unos 200 ms, como la reaparición; estas 2 dan 16-19.
+3. **En el runner hay un frame de 360 a 700 ms justo al hundirse.** Lo medido casi coincide con el frame más largo del run (426 y 450 ms; 704 y 683). En la AMD no sale: el frame siguiente llega a los 16-19 ms. No se sabe qué hay en ese frame. Podría notarse en un equipo sin una GPU capaz (HIPÓTESIS).
+
+| Id | Severidad | Quién y cuándo | Se cierra con |
+|---|---|---|---|
+| **O-357** | **P3, 1.5, antes del PR de la versión.** No frena la 1.4.2 | dev, en `e2e/` para (1) y (2), y el diagnóstico de (3). QA, con una lectura corta | (1) Las 3 vueltas asertan siempre su regla en frames: desde los 300 ms, ningún frame con el barco fuera del 10 % central o sin seguirlo. Los ≤ 300 ms, solo si la ventana pasa la vara de O-280. Con `returnMs` a 600, cae por aserción también con `E2E_MIN_FRAME_MS=150`. (2) Un mutante sin el disparador de `own.next()` (`runtime.ts:931`) para el daño y la muerte cae por aserción en su caso, o dev demuestra que en el juego no hay daño sin andanada y el caso se quita de la letra, con producto. (3) Qué ocupa el frame al hundirse, con una traza. Si es del juego, vuelve a producto con su coste. (4) La CI en verde a la primera, y un `mac=gpu` con AC-119 en verde o «verificado en frames» |
+
+- **La letra de AC-119 (`:1323`) no cambia.**
+- **Las trazas del run de H2 caducan el 2026-12-28:** la CI las guarda 7 días (`ci.yml:621` y `:714`). Son `gpu-tests-traces-macos-15` y `gpu-tests-relaunch-traces-macos-15`, del run 50734710843, y sirven para (3). El lead las guarda antes en `1-4-2/c2-h2/`.
+
+### 5. Cómo se lee `gpu-report-1.4.2.json` en la 1.5
+- **El archivo no se toca.** Es el primer run de H1 (`:8014`), y ahí AC-119 sale NO VERIFICADO.
+- **El hueco:** la salvaguarda solo salta con lo que la referencia da por verificado (`e2e/gpu-verdict.ts:128-131`). Con este archivo no saltaría por AC-119 aunque la 1.5 la rompiera sin cadencia.
+- **La regla, fijada ahora:** en el PR de la 1.5, AC-119 cuenta como verificada en la 1.4.2 por la medida local de §3. Si (d) la da NO VERIFICADA, no se relanza en macOS, que da un resultado distinto en cada run: QA la corre en la AMD, 5 corridas válidas con la vara, como aquí. Si cae alguna con la vara, vuelve a producto antes del botón.
+- **Deja de hacer falta** cuando O-357 (1) esté en la rama y AC-119 salga «verificado en frames».
+- **AC-14 y AC-125 con Atacar ×2** se leen por el archivo, como siempre.
+
+### 6. Lo que se publica sabiéndolo, y lo que lee Jonattan
+**Va en el mensaje de C8 (`:8028-8030`), con lo de siempre:**
+1. **O-333:** las 2 líneas de `:10337-10338`, con las correcciones de `:10582-10583`. La 1.4.2 da un 5 % más de trabajo que la 1.3.1 en las imágenes más costosas, en la AMD. Está en el CHANGELOG.
+2. **AC-119** (la cámara vuelve a tu barco): en el runner cayó en 3 de 5 corridas, también al relanzarla en H2. En el equipo con tarjeta AMD pasó 5 de 5. Es el punto 4 de `:7629`.
+3. **AC-14** (la marca del destino en 0,05 s) sigue sin comprobar en las 2 cabezas, como en la 1.4.1. Está en el CHANGELOG.
+4. **2 casos que quedan para la 1.5,** ya en el CHANGELOG: la etiqueta de tu objetivo sobre la tuya (O-345), y la de un barco que acaba de aparecer (O-346).
+5. **La vuelta atrás es a la 1.4.1,** sin cambio de formato ni migración.
+
+**La aceptación vale para ese contenido:**
+1. **Si H2 cambia, o si `main` deja de estar en `f897006` antes de fusionar,** vuelve a producto.
+2. **«Rebase and merge» da SHA nuevos en `main`.** Antes de pedir el botón, el lead comprueba que `git rev-parse <punta>^{tree} 38ebf8c^{tree}` da 2 líneas iguales. Después del deploy, que `/healthz` de prod da ese commit.
+3. **C7 y C8 van antes:** `/healthz` de prod en la 1.4.1 (`f897006`), y el mensaje a Jonattan.
+
+### 7. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **QA** | El QA-168, con las 4 cosas de §1 y las filas de §2.1 |
+| **lead** | Comitea esta sección con QA-167 y QA-168. Guarda las 2 trazas de §4 antes del 2026-12-28. Pone las 3 cifras de (b) de §2, con su estabilidad, en el texto del PR. Si el QA-168 cumple §1, sigue con C7 y C8 |
+| **dev** | Nada en la 1.4.2. O-357, en la 1.5 |
+| **game-ux** | Nada |
+| **Jonattan** | C9: la fusión y el botón, cuando lea C8 |
+
+- **Esta sección, QA-167 y QA-168** van con la primera rama de la 1.5, no en un PR suelto a `main`, como en `:7807`.
+
+### 8. La lista, al día
+*Solo cambian estas filas.*
+
+| Id | Qué | Severidad | Cuándo |
+|---|---|---|---|
+| **O-349** | 0 tramos de > 120 ms en la CI de H1 y de H2 (en H2, el más largo, 100 ms) | P3 | **1.5.** Se cierra con `:8802` cuando salga uno |
+| **O-357** | AC-119 con daño, muerte y reaparición: la regla en frames, su disparador y el frame largo al hundirse (§4) | P3 | **1.5,** antes del PR de la versión |
+| O-345, O-346, O-352, O-354 y O-356 (con AC-297) | Sin cambios | P3; O-352, P2 de proceso | 1.5 |
+
+## La 1.5: pantalla de niveles, portada y sonido. El alcance, la épica E22 y los criterios que faltaban
+*Lo decide producto el 2026-12-21, a encargo del lead, sin correr nada: solo lectura de esta rama (`docs/1-5-scope`, con el código de la 1.4.2) y búsqueda web. Los números del sonido están en GDD §18. Los AC siguen a AC-297 y los hallazgos a O-357: `grep` de AC-298 en adelante y de O-358 en adelante en todos los worktrees `sea-battle*` da 0. Va al final del archivo, sin notas en otras líneas.*
+
+**Decisión de Jonattan (2026-12-21, dato del lead).** A «¿Quieres que lleve yo la 1.5 con ese alcance: pantalla de niveles, portada y sonido?» contestó «Trabaja en la nueva versión entonces».
+
+**En corto:**
+- **Entran las 3 piezas de Jonattan, 1 arreglo de pruebas y 1 medida.** Nada más (§1).
+- **De la deuda de la 1.4.2, nada frena el PR de la versión.** Con el PR abierto y antes del botón hace falta 1 medida: AC-14 en la GPU AMD (O-358). Lo demás espera, con su motivo (§5).
+- **El sonido son 5 efectos sintetizados en el juego,** sin archivos, sin licencias de terceros y sin red. Sin música (§3).
+- **La pantalla de niveles sí nombra la Goleta y el Navío,** y le faltaba una regla con el panel de Opciones (§2).
+
+### 1. El alcance
+
+| Orden | Pieza | Prioridad | Quién | Espera a | Criterio |
+|---|---|---|---|---|---|
+| 1 | Pantalla de niveles | P1 | dev-niveles; QA | Nada: D78 está aprobada (`:2203`) | AC-190 y §2 |
+| 1 | Lámina del control de sonido | P1 | game-ux | Nada | §3, «Lo que necesita game-ux» |
+| 1 | Láminas de la portada | P2 | ux-portada | Nada | AC-305 |
+| 2 | Sonido: el motor y su control, en 1 PR | P1 | dev; QA | El motor, a nada; el control, a su lámina | AC-298 a AC-304 |
+| 3 | Portada: la escena y las 2 imágenes | P2 | dev (la escena) y ux (las imágenes); QA | Su lámina | AC-305 |
+| 3 | O-357 (1): AC-119 con su regla en frames | P3, sin frenar | dev, solo en `e2e/`; QA | Nada | §5 |
+| 4 | PR de la versión, con O-358 | — | lead; QA | Las 3 piezas de Jonattan y la 1.4.2 en `main` | La lista C de siempre |
+
+- **El sonido no se fusiona sin su control.** Sale encendido, y un juego que suena sin poder callarlo es peor que uno mudo.
+- **Ninguna de las 3 piezas se cae sin Jonattan,** porque el alcance es suyo. Si una se atasca con las otras listas, el lead se lo pregunta.
+- **Ninguna puerta nueva.** Los AC de abajo se prueban en el PR de su pieza, con Jest y e2e. Ninguno pide ventana en la AMD, evaluadores ni una corrida larga.
+
+**Fuera de la 1.5:** la música y lo demás de GDD §18, «Lo que no suena»; O-345, O-346, O-352, O-354 y O-356 con AC-297 (§5); el tirón al entrar, jugar sin tarjeta gráfica y el resto de `:2179-2193`; y cualquier cambio de la economía, del combate, del servidor o de la fila guardada.
+
+### 2. AC-190: lo que se confirma y lo que faltaba
+**La letra de AC-190 (`:1396-1404`) vale entera, con estas precisiones para dev-niveles:**
+1. **Las filas 5 y 9 dicen «Goleta» y «Navío de línea».** Los 2 barcos están en el juego y la tienda los pide por nivel: `SHIP_MIN_LEVEL` es `{ schooner: 5, line: 9 }` (`src/game/constants.ts:287`). Es lo que pide (d) y dibuja D78 (ART-DIRECTION `:1473`). **La viñeta de `:2208` («las filas 5 y 9 no dicen nada») deja de valer:** era de la 1.2. El nivel sale de esa constante y el nombre, de `SHIP_CLASSES`, como las demás cifras en (f).
+2. **Con el panel de Opciones, una sola ventana a la vez.** AC-190 es anterior a ese panel y no lo nombra; la regla ya existe para la tienda (AC-205, `:1914`). Abrir la pantalla de niveles cierra Opciones. Con ella abierta, Opciones no se abre. Mientras Opciones espera una tecla, `N` no abre nada: se rechaza como tecla fija (`src/client/key-bindings.ts:31` y `:69`).
+3. **Hundido o desconectado, no se abre,** y si estaba abierta se cierra, como la tienda (`src/components/GameApp.tsx:222` y `:387`).
+4. **Las constantes de (f) están ahora en** `src/game/constants.ts:460` (`LEVEL_XP`) y `:463` (`RANKS`).
+
+*Verificación de 2 y 3:* el mismo e2e de AC-190, con `N` y Opciones en los 2 órdenes, y unitario para la muerte y la desconexión.
+
+### 3. E22 — Sonido (GDD §18) · P1 de la 1.5
+**Lo que había:** una línea, «efectos mínimos, con volumen y silencio» (`:1876`), y nada de audio en `src/`. **Orden:** primero la lógica (qué suena, a qué ganancia y a quién le toca sitio), que se prueba en Jest sin audio; después, el control.
+
+- **AC-298 — Qué suena.** Dado un jugador con sonido, cuando ocurre uno de los 5 sucesos de la tabla de GDD §18, entonces empieza su sonido ≤ 50 ms después de dibujarse su efecto, y solo ese:
+  - (a) una andanada da 1 cañonazo, tenga los cañones que tenga, y después 1 impacto si acierta alguna bala o 1 salpicadura si no acierta ninguna;
+  - (b) un hundimiento da 1 sonido por barco, y el botín, 1 por cobro propio. El botín de otro no suena;
+  - (c) nada más suena: ni navegar, ni la tienda, ni los avisos, ni subir de nivel. **(d) La excepción a los 50 ms** (*añadida el 2026-12-26, después de medir; motivo en «El PR de la versión 1.5.0», §12*): si se entra directo a `/game`, lo que se pide entre el primer gesto y la creación del audio suena en cuanto el audio existe, 1 vez y sin perderse. Tope: ≤ 120 ms desde que se pide, en la GPU AMD; en cualquier equipo, si pasa de 0,5 s ya no suena (AC-302). Desde la portada no hay excepción.
+
+  Verificación: Jest, con una lista de sucesos de entrada y los sonidos pedidos de salida; e2e de un combate contra un pirata hasta cobrar, con el registro de sonidos del puente de pruebas (`window.__SEA_BATTLE__`) frente a los sucesos recibidos: mismo número y mismo tipo.
+- **AC-299 — Distancia y tope.** Dado un combate, cuando se pide un sonido, entonces:
+  - (a) su ganancia es la de GDD §18, «Mezcla»: propio, 1 a cualquier distancia; ajeno, 0,6 a 0 y a 60 m, 0,3 a 130 m, y a 200 m o más no se crea (±0,01);
+  - (b) nunca hay más de 12 a la vez. Con 20 jugadores y 13 NPC disparando a ≤ 200 m durante 30 s, ningún ajeno le quita el sitio a uno propio, y los ajenos que caen son los más flojos. Uno propio solo cae si los 12 lo son, y es el más antiguo;
+  - (c) con 12 a la vez y el volumen a 100, ninguna muestra de la mezcla llega a ±1.
+
+  Verificación: Jest para (a) y (b), con 30 s de sucesos de la simulación y semilla fija; e2e con `OfflineAudioContext` para (c).
+- **AC-300 — Volumen y silencio.** Dado el panel de Opciones abierto en 1440×900, 390×844 y 844×390, entonces tiene un conmutador de sonido y el volumen, de 10 a 100 de 10 en 10. Sin nada guardado, están en «con sonido» y 60. Y además:
+  - (a) al silenciar, en ≤ 100 ms no suena nada, tampoco lo que ya sonaba. Al volver, el volumen es el de antes;
+  - (b) al soltar el volumen en un valor nuevo suena 1 cañonazo a ese volumen, para ajustarlo de oído. Silenciado, no;
+  - (c) tras recargar, y en una pestaña nueva, siguen los elegidos. Se guardan en `sea-battle-sound`, con su versión, y `sea-battle-options` no cambia ni un byte. Un valor roto da los de partida, sin error en la consola. Sin almacenamiento, valen hasta recargar;
+  - (d) «Restablecer», el de las teclas, no los cambia, y todo ello envía 0 mensajes;
+  - (e) con el foco en el volumen, las flechas solo cambian el volumen: no mueven la vista ni envían `viewAt`;
+  - (f) el panel sigue cumpliendo AC-205: dentro de la pantalla, sin scroll de la página y sin tapar la caja del 10 % central. En táctil, cada control mide ≥ 48×48 px.
+
+  Verificación: e2e en los 3 tamaños, unitario de la lectura del valor guardado, y captura frente a la lámina.
+- **AC-301 — El primer gesto.** Dado un jugador recién entrado que no ha tocado nada, entonces no suena nada, no sale ningún aviso y la consola da 0 mensajes sobre audio. Cuando hace el primer clic, toque o pulsación, entonces ese gesto hace lo suyo (navega, selecciona…) y el suceso siguiente ya suena; los anteriores no suenan después. Si el navegador no tiene Web Audio o no deja usarlo, el juego sigue igual, en silencio y con 0 errores. Verificación: e2e con la política de reproducción de serie del navegador, y otro con `AudioContext` borrado antes de cargar.
+- **AC-302 — Pestaña oculta.** Dado un combate con sonido, cuando la pestaña se oculta, entonces en ≤ 250 ms no suena nada. Cuando vuelve tras 20 s, entonces los sucesos de hace más de 0,5 s no suenan, y los nuevos sí, sin otro gesto. En iOS, como tarde tras el toque siguiente. Verificación: Jest con sucesos atrasados, y e2e con la visibilidad simulada. **Lo de iOS queda NO VERIFICADO** si nadie lo prueba en un iPhone: no hay runner, y no frena.
+- **AC-303 — Sin coste.** Dado el juego con sonido, entonces:
+  - (a) **red:** 0 mensajes nuevos y 0 descargas de audio. `git diff --name-only` del PR no toca `server/` ni `src/game/`;
+  - (b) **React:** un sonido no provoca ningún commit; AC-83 y AC-85 siguen en verde con sonido;
+  - (c) **trabajo:** los 5 sonidos se preparan 1 vez, antes del primer frame del mundo, y ocupan ≤ 1,5 MB (son 1,2 con las duraciones máximas, a 48 kHz y en mono). Disparar no sintetiza nada: tras 60 s de combate siguen siendo 5;
+  - (d) **limpieza:** 4 s después del último suceso hay 0 sonidos activos.
+
+  Verificación: `test:perf` y e2e, con los contadores del puente de pruebas. QA da como dato, sin cota, el tiempo que gasta lanzar sonidos en el frame que más gasta.
+- **AC-304 — De dónde salen y cómo se distinguen.** Dado el repo, entonces no tiene ningún archivo de audio, salvo una grabación CC0 1.0 con su fila en GDD §18. Dados los 5 sonidos, entonces cada uno cumple la duración y el centro del espectro de la tabla de GDD §18, con el pico ≤ 0,9. Verificación: `git ls-files` sin `mp3`, `ogg`, `wav`, `m4a` ni `webm`; Jest sobre las muestras.
+  - **Que un cañonazo suene a cañonazo no lo puede decir un agente,** porque ninguno oye. Dev deja `qa-artifacts/release-1-5/sonidos.wav`, con los 5 sonidos seguidos y 10 s de combate de 20 jugadores. QA lo da NO VERIFICABLE y comprueba que existe.
+  - **No es una puerta:** Jonattan puede oírlo ahí o en staging antes de su botón. Si pide un cambio antes de H1, entra; si es después, va a una 1.5.x.
+
+**Para dev:** el código del sonido no va en `src/client/vfx/` ni toca `overlays.ts`, `edge-chip-layer.ts` ni `ship-geometry.ts`. Son las rutas que obligan a medir AC-297 (`:10411`), y el sonido no las necesita: los sucesos se reparten en `src/client/runtime.ts:238`. El A/B frente a la 1.3.1 no mide el sonido, porque sus escenas no tienen gesto; lo cubre AC-303.
+
+#### Lo que necesita `game-ux`: 1 lámina
+**La sección «Sonido» del panel de Opciones, en los 3 tamaños,** con 3 estados: con sonido, silenciado (con el volumen elegido a la vista, pero apagado) y con el foco en el volumen. Debe comunicar de un vistazo si hay sonido y cuánto. La forma del volumen (deslizador, o botones − y +) es suya.
+- **El sitio es el problema** (ART-DIRECTION §20.2):
+  - en 390×844, la hoja solo puede crecer 94,8 px hasta la caja central, y 60,8 con `safe-area` de 34;
+  - en 844×390, el panel ya mide 290 de 390 y le quedan 43,8 px a la derecha. O se reordena, o se desplaza por dentro;
+  - en escritorio sobra: acaba en y 664, o en 686 con un aviso.
+- **El HUD no cambia:** ni botón de silencio ni icono nuevo fuera del panel.
+- Los sonidos no llevan lámina. Lo que tiene que comunicar cada uno está en GDD §18.
+
+### 4. AC-305, la portada con el juego de ahora · P2 de la 1.5
+- **AC-305** — Dado un visitante sin sesión, cuando abre `/` en 1440×900, 390×844 y 844×390, entonces:
+  - (a) **el fondo es el juego de ahora:** las islas del encuadre son las del mapa del juego, con su modelo de `islands.glb` y no con la versión sencilla, y los barcos, modelos que hoy se ven en partida;
+  - (b) **la escena podría pasar en una partida:** ningún barco pisa el círculo de una isla ni el de otro barco, los que combaten están a > 110 m del centro del puerto (la zona segura) y no se ve el borde del mapa;
+  - (c) **se lee:** con el velo puesto, el lema da ≥ 4,5:1 y el logo ≥ 3:1 en el 95 % de los píxeles de fondo de su caja, que es la de las líneas de su texto y no la de su elemento (*precisado el 2026-12-25, después de medir; cifras y motivo en «AC-305 ACEPTADO», §1*);
+  - (d) **pesa lo de siempre:** 1920×1080 en ≤ 220 KB y 828×1792 en ≤ 120 KB, sin WebGL ni imágenes externas (ART-DIRECTION §16.1);
+  - (e) **lo demás no se mueve:** textos, botones y tarjetas, en su sitio ±1 px (D149 y D150). `/sign-in` y `/sign-up` comparten ese fondo (`src/components/LandingBackdrop.tsx:5-7`) y su tarjeta se sigue leyendo;
+  - (f) la captura coincide con su lámina.
+
+  Verificación: Jest para (a) y (b), sobre la escena `hero`; `npm run qa:hero`, que falla si captura sin el modelo de las islas o si se pasa de peso; e2e y captura para (c), (e) y (f).
+- **No basta con las imágenes: hace falta dev.** La escena de la portada tiene fijado el mapa de la 1.0 (`src/client/synthetic-scene.ts:95-97` y `:340`), y un test lo aserta (`src/client/__tests__/standard-scene.test.ts:95-106`). Era a propósito, por `:1936`; ese test cambia ahora a propósito, con este AC (regla de AC-187 a). ux fija el encuadre, los barcos y las posiciones; dev los pone en la escena y captura.
+- **`scripts/qa-hero.mjs:123` pide Chrome y `--use-angle=metal`,** que es de macOS. En el Linux de Jonattan no arranca tal cual (HIPÓTESIS, sin probar). Lo resuelve dev en ese PR.
+
+### 5. La deuda de la 1.4.2: qué entra y qué espera
+
+| Id | En la 1.5 | Por qué |
+|---|---|---|
+| **QA168-1 → O-358 (P3)** | **Sí: es lo único de esta tabla que hace falta antes del botón.** Se mide sobre H1, con el sonido dentro | AC-14 lleva 3 versiones sin comprobar, y AC-301 pone trabajo nuevo justo en el primer clic. Cuesta unos 30 s por corrida (QA-168 `:228`) |
+| **O-357 (1)** | Entra si llega antes de H1; no frena | Es pequeño y solo de `e2e/`. Si no llega, sigue la regla de `:10707`: AC-119 se mide en la AMD |
+| O-357 (2) y (3) | Espera | Ninguno es un fallo que se vea en la AMD (`:10692`). El lead conserva las trazas |
+| O-349 | Sin trabajo | Se cierra solo con cualquier CI que dé un tramo de > 120 ms (`:8802`). Mientras, `:8796` |
+| O-352 (P2 de proceso) | Espera | Ninguna pieza de la 1.5 toca las etiquetas. En los PR vale `:4056`, y en C2 de la 1.5, su firma (`:9359-9368`), que se prorroga |
+| O-345 y O-346 (P3) | Espera | No frenan nada (`:8187` y `:8363`), y piden letra y diseño de `game-ux` antes que código. Cambian el reparto de las etiquetas, que lleva sus tandas de e2e (`:8704`) |
+| O-354 (P3) | Espera | Su límite es el próximo cambio de la economía o de los pertrechos (`:9587`), y la 1.5 no trae ninguno |
+| O-356 y AC-297 (P3) | Espera | Son varias ventanas de medida por un 5 % que no se nota a 60 fps. AC-297 solo se mide si el diff toca sus rutas (`:10411`) |
+
+**O-358, la lectura fijada antes de medir.** AC-14 (a) y (c) se corren sobre H1 en la GPU AMD: 5 corridas válidas (≥ 90 % del tiempo en frames de ≤ 34 ms) en 10 intentos como mucho, como AC-119 en `:10678`.
+- **Pasa** si las 5 cumplen: la marca del destino en ≤ 50 ms y el primer movimiento en ≤ 350.
+- **Si cae una válida,** es un fallo de verdad y vuelve a producto antes del botón.
+- **Si no salen 5 válidas,** queda NO VERIFICADO y declarado, como hasta ahora.
+
+**Cambia lo que decía `:10699`:** O-357 entero iba antes del PR de la versión. Ahora solo (1) y (4), y sin frenar.
+
+**Los textos públicos lo dicen.** El CHANGELOG de la 1.4.2 promete para «la versión siguiente» los 2 casos de las etiquetas (`CHANGELOG.md:13`) y el 5 % (`:27`). El de la 1.5 los lleva en «Límites conocidos», sin prometer versión, y `ROADMAP.md:12` baja de «Ahora» a «Próximo».
+
+### 6. Quién hace qué, y lo que es de Jonattan
+
+| Quién | Qué |
+|---|---|
+| **lead** | Comitea esta sección. Le pasa §2 a dev-niveles ya, porque la regla de Opciones no está en D78. Reparte §1 |
+| **game-ux** | La lámina de «Sonido» (§3) y las de la portada (§4) |
+| **dev** | AC-190 con §2; E22; la escena de la portada; O-357 (1) |
+| **QA** | Un informe por PR, como siempre, y O-358 sobre H1 |
+
+**De Jonattan, 1 decisión: quién da el visto bueno a las láminas de la 1.5.**
+- **La letra se contradice.** AC-192 (`:342`) pide su visto bueno a cada lámina. `CLAUDE.md:25` dice que el arte lo decide `game-ux` sin esperarlo. Su delegación escrita en `game-ux` es solo para la 1.4.x (ART-DIRECTION `:1179` y `:2615`).
+- **Recomendación:** delega la de «Sonido», que es una sección más de un panel que ya aprobó, y mira él la portada, que es lo primero que ve cualquier visitante.
+- **Hasta que conteste, vale AC-192:** el control de sonido y la portada esperan. La pantalla de niveles y el motor del sonido no.
+
+## La 1.5: AC-190 ACEPTADO (QA-169, PR #202) y el triaje del 2026-12-21
+*Lo decide producto el 2026-12-21, a pregunta del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-21-169.md` y sus evidencias, en el código del sonido (`sea-battle-1-4-2-ticker`; sus rutas de abajo son de ahí) y en `e2e/` de esta rama. Son datos del lead o de dev, sin comprobar por producto: los 12 checks del #202, los 43-80 ms del audio, lo del #203 y los 2 defectos de `islands.glb`. Los hallazgos siguen a O-358.*
+
+**AC-190 se acepta sobre `a877172`,** con las 8 letras y las 4 precisiones de `:10774-10784`. Ningún hallazgo amplía la 1.5.
+
+**Antes de fusionar el #202 falta 1 lectura, sin CI nueva.** `:4056` exige que QA atribuya el flaky con la traza («Sin la traza leída, el PR espera a que QA la lea»), y QA-169 §4 no la cita. Está en el artefacto `e2e-blob-9` del run 50815050533 (`ci/e2e9.log:676` y `:731`). QA mira lo de O-362 y lo añade a QA-169. Salga lo que salga, no cuenta contra el #202, que no toca la capa ni ese arnés.
+
+### 1. Los 5 hallazgos de QA-169
+
+| Id | Severidad | Cuándo | Por qué, y con qué se cierra |
+|---|---|---|---|
+| **QA169-1 → O-359** | P3 | Espera | En vertical se ve bien, también a 320×568 (`T6-tamanos.json:11`): basta girar el móvil. El arreglo parece pequeño, las 2 columnas de 844×390 también por debajo de 700 px (`levels.css:99` y `:108` del #202), que a 740×360 caben sin recortes (`T6-tamanos.json:13`). A 667 está sin medir, y ese corte es el de todo el HUD. **Se cierra** si en 667×375 la fila del nivel actual se ve entera al abrir, sin textos recortados |
+| **QA169-2 → O-360** | P3 | Espera | Cumple la letra, y otro toque la abre. **Se cierra** si el velo no la cierra en los 300 ms siguientes a abrirla: 2 toques separados 0, 80 y 200 ms la dejan abierta, y uno en el velo a los 400 ms la cierra. `N`, `Esc` y ✕ no cambian |
+| **QA169-3 → O-361** | P3 | Espera, y antes `game-ux` | Taparlos es el precio de abrirla en combate, y se cierra con 1 pulsación. Lo que falla es que `P` no diga por qué no abre. **Se cierra** si, con ella abierta y bajo fuego, `P` enseña su motivo sin cerrarla |
+| **QA169-4 → O-362** | P3 de proceso | Espera; la firma, en C2 de la 1.5 | §2 |
+| **QA169-5** | P3 | **Hecho en el GDD** (`:7`, `:322` y `:869`) | La guía nombra la pantalla y la tecla `N` en el PR de la versión |
+
+**O-359, O-360 y O-361 van juntos** en el primer PR que toque `levels.css` o `Levels.tsx`. Un PR propio ahora costaría otra CI y otro informe por 3 molestias con salida. O-359 va en «Límites conocidos» del CHANGELOG de la 1.5: «en un móvil apaisado de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical».
+
+### 2. O-362: O-348 no se reabre
+- **Su arreglo sigue bien:** AC-294 y AC-295 tienen sus tests deterministas, y este caso es otro.
+- **La causa, HIPÓTESIS:** es del arnés. ship-2 se oculta a los 44,24 s con 13,2 px libres, justificado; la lectura de los 44,7 s da 17 px, y a los 44,74 s la capa la saca a la derecha (`ci/e2e9.log:512-513` y `:531`). `hadPass` pide una pasada desde que se ocultó (`e2e/plate-swings.ts:262`), no desde que hubo sitio.
+- **Lo que mira QA en la traza:** si entre las 2 lecturas de (b1) hubo una pasada con un costado a ≥ 16 px. Si no la hubo, es el arnés. Si la hubo, es la capa, y vuelve a producto.
+- **Si es el arnés, vuelve la firma,** solo en C2 de la 1.5 y leída como en `:8753-8756`: ship-2 en 390×844, entre los 43 y los 49 s, solo por (b1), y con su cambio siguiente sacándola ≤ 200 ms después. Si tarda más, es un rojo de verdad.
+- **Se cierra** con (b1) contando desde la primera lectura con sitio, y un unitario con estos números. Va en el próximo PR que toque ese arnés.
+
+### 3. El sonido
+- **Confirmado: sin daño, no hay sonido de impacto.** El impacto dice «le has hecho daño», y ahí no lo hay. Vale también si el blanco queda protegido: el servidor descarta los 2 casos en el mismo sitio (`src/game/world.ts:1103-1105`). GDD §18, al día. **AC-298 (a) (`:10787`) suma:** «si el blanco se hunde o queda protegido antes de que llegue, solo suena el cañonazo». El código de dev no cambia.
+- **O-358: el test de AC-14 no cambia, y se suma otro que ya existe.** En la misma sesión de la AMD, QA corre 5 veces el de `e2e/sound.spec.ts:187`, que da un clic de verdad en una página sin gestos y escribe cuándo sale la marca y cómo está el audio.
+  - **Pasa** con 5 de 5: la marca en ≤ 50 ms y el audio en «none». Si cae alguna, vuelve a producto antes del botón.
+  - **Por qué no basta la CI:** ese test solo aserta el orden si la marca sale en < 50 ms (`:222`). En un runner lento no prueba nada. El orden sí lo fija Jest (`engine.test.ts:196`).
+  - **El movimiento (≤ 350 ms) no hace falta medirlo:** el bloqueo acaba hacia los 130 ms del clic (50 + 80, calculado).
+  - Desde la portada no hay coste en el clic: el audio ya está creado (`engine.ts:62-64`).
+
+### 4. O-357 y el #203
+- **(1), sí, como está:** una caída de la regla en frames sin cadencia válida es NO VERIFICADO y no tumba el job. Es lo que ya pasa con AD-32 (`:10682`), y no se pierde: sale en «Las aserciones que caen» y `:10707` la lleva a la AMD, donde una caída con la vara es un rojo de verdad. `gpuVerdict` no se toca.
+- **El dato del mutante va a (2),** que sigue esperando. Apoya su hipótesis (`:10694`): si el daño y la muerte pasan con la vuelta a 600 ms, es que ya venía empezada por la andanada. La letra de (1) se cumple, porque el test cae por la reaparición.
+
+### 5. `islands.glb`: 2 defectos que ya están en prod
+
+| Id | Severidad | Cuándo | Se cierra con |
+|---|---|---|---|
+| **O-363:** juntas finas en el terreno cada 6 m | P3 | **Fuera de la 1.5,** como propone el lead | Ninguna junta visible a 1,0× en 1440×900 y 390×844 |
+| **O-364:** un hueco en el cráter de I3 deja ver agua (12 × 2 px en la portada de móvil) | P3 | **Fuera de la 1.5** | 0 px de agua dentro del cráter en esa misma imagen |
+
+**Los 2 van en la próxima regeneración del modelo,** con la portada recapturada. AC-305 no los cuenta como fallo: pide el modelo del juego, y es ese. Si la lámina sigue abierta, `game-ux` puede esquivar el hueco con el encuadre, sin obligación.
+
+## La 1.5: AC-305 ACEPTADO (QA-172, PR #204) y el triaje del 2026-12-25
+*Lo decide producto el 2026-12-25, a pregunta del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-25-172.md`, en sus medidas (`qa-artifacts/release-1-5/qa-172/`, en el clon principal), en la lámina D152 y en el código del PR (`sea-battle-1-4-2-gpu`). Son datos del lead, sin comprobar por producto: el visto bueno de Jonattan a la lámina (2026-12-25) y los 7 timeouts de §3.*
+
+**AC-305 se acepta sobre `f61683c`,** con (c) precisado en §1. Ningún hallazgo frena la fusión del #204 ni amplía la 1.5.
+- **Por qué:** QA aprueba las 6 letras en los 3 tamaños, sus capturas coinciden con la lámina (≤ 0,07 % de píxeles distintos) y la CI pasa a la primera (run 51885998069: 3405 tests de Jest y 248 e2e, 0 `flaky`). Con el visto bueno de Jonattan se cumple AC-192.
+- **Lo que se acepta sin verificar:** un móvil real, Safari, Firefox y el contraste del enlace «Volver a la portada» de las páginas de acceso (QA-172 §7).
+- O-363 y O-364 siguen como estaban: fuera de la 1.5.
+
+### 1. QA172-1: (c) mide la caja de las líneas del texto
+**Se precisó después de medir, y la precisión decide el resultado en 844×390:** con la caja del elemento, el logo no cumpliría. Parte del fondo con ≥ 3:1 (se pide el 95 %):
+
+| Logo en 844×390 | Imagen anterior | D152 |
+|---|---|---|
+| Caja de las líneas del texto (292 px de ancho) | 96,9 % | **100 %** |
+| Caja del elemento (520 px de ancho) | 90,3 % | **86,1 %** |
+
+- **Por qué esa caja:** (c) pide que se lea, y en los 228 px que sobran a la derecha no hay letras: están las velas de la Fragata. Donde hay letras, D152 se lee mejor que la anterior.
+- **No cambia ningún otro resultado:** los otros 5 textos y tamaños cumplen con las 2 cajas (QA-172 §3).
+- **Es lo que ya se medía:** el e2e toma las líneas del texto (`e2e/landing.spec.ts:62-69` del #204), y las cifras de ART-DIRECTION §16.1 son las de esa caja. No hay que tocar el código ni la spec.
+- **Cerrado, sin número O-.**
+
+### 2. QA172-2 → O-365: la portada descarga las 2 imágenes
+**P3, fuera de la 1.5.** Va en el primer PR que toque `LandingBackdrop.tsx`, desde la 1.5.x. El defecto es anterior al #204, pero **el #204 sube lo que sobra,** porque las imágenes nuevas pesan más:
+
+| Tamaño (DPR) | Sobraba | Sobra ahora | La que se ve, ahora |
+|---|---|---|---|
+| 1440×900 (1×) | 24,6 KB | **45,2 KB** | 52,1 KB |
+| 390×844 (2×) | 11,4 KB | **15,1 KB** | 45,2 KB |
+| 844×390 (2×) | 24,6 KB | **45,2 KB** | 52,1 KB |
+
+*Bytes servidos por `next/image`, de `capturas-antes/medidas.json` y `capturas/medidas.json`.*
+
+- **Por qué espera:** no se ve ni rompe nada, y (d) se cumple, porque pone tope a cada archivo y no a la descarga. Arreglarlo toca el componente que comparten la portada y las 2 páginas de acceso, y pide otra CI y otro informe.
+- **Causa:** las 2 imágenes llevan `priority`, y el CSS solo oculta una (`LandingBackdrop.tsx:20` y `:22`).
+- **Se cierra con:** Dado un visitante sin caché, cuando abre `/`, `/sign-in` o `/sign-up` en 1440×900, 390×844 y 844×390, entonces la red pide 1 sola imagen `landing-hero*`, la que se ve, y se sigue precargando desde el HTML. Verificación: e2e que cuenta las peticiones, y AC-305 (c) y (e) en verde. Quitar `priority` a las 2 no vale: retrasaría la que se ve.
+
+### 3. Los 7 timeouts de 60 s de `app-icon` y `gameplay`: sin número O-
+- **Por qué no:** salieron en una sola corrida local y no se repiten. En la CI, `app-icon` pasa 4 de 4 y `gameplay`, 26 de 26; en local, 4 de 4 y 23 de 23, con 3 sin correr (QA-172 §4). Sin causa ni forma de reproducirlos, un O- no tendría con qué cerrarse.
+- **No quedan explicados:** la causa sigue sin conocerse, y no se le atribuye ni a la máquina ni al PR.
+- **Cuándo se abre:** a la primera que un test de esos 2 archivos agote sus 60 s en la CI, o a la segunda corrida local en que pase. Entonces entra como P3 de proceso, con la traza, la carga y la RAM de la máquina, y esta corrida cuenta como antecedente. En la CI de un PR vale además `:4056`.
+- **El lead conserva el log de esa corrida,** si aún existe.
+
+## La 1.5: E22, el sonido, ACEPTADO CON 2 CONDICIONES (QA-171, PR #205) y el triaje del 2026-12-25
+*Lo decide producto el 2026-12-25, a pregunta del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-25-171.md`, en sus medidas (`qa-artifacts/release-1-5/qa-171/`, en el clon principal) y en el código de `f7137f2` (`sea-battle-1-4-2-ticker`; las rutas de abajo son de ahí). Es dato del lead, sin comprobar por producto: el visto bueno de Jonattan a la lámina D153 (2026-12-25), con el que se cumple AC-192. Los hallazgos siguen a O-365: `grep` de O-366 en adelante en los `sea-battle*` da 0.*
+
+**AC-298 a AC-304 se aceptan sobre el código de `f7137f2`. La aceptación vale para fusionar el #205 cuando se cumplan las 2 condiciones:**
+1. **La CI del SHA nuevo, en verde,** con QA171-1 corregido solo en `e2e/`. Tiene que correr sobre la fusión con la base de ahora: la roja se hizo sobre `dfddd61`, y `feat/release-1-5` ya está en `69e1b07`, con la portada (#204).
+2. **QA confirma que el código evaluado no cambió:** `git diff f7137f2 <nuevo> -- src server` sale vacío. Si la rama trae la base nueva, ese diff enseña también lo del #204; entonces se compara lo que aporta el PR, `git diff dfddd61 f7137f2 -- src server` frente a `git diff 69e1b07 <nuevo> -- src server`, y tiene que ser lo mismo.
+
+Si el arreglo toca `src/` o `server/`, la aceptación no vale y QA vuelve a evaluar lo que cambie.
+
+### 1. Cada AC
+
+| AC | Decisión | Lo que se acepta sin verificar |
+|---|---|---|
+| **AC-298** Qué suena | Aceptado. *Desde el 2026-12-26, con la excepción (d): los 50 ms no se cumplían justo tras el primer gesto («El PR de la versión 1.5.0», §12)* | — |
+| **AC-299** Distancia y tope | Aceptado | — |
+| **AC-300** Volumen y silencio | Aceptado, con (b) precisado en §3 | Safari: el foco puesto a mano en el volumen |
+| **AC-301** El primer gesto | Aceptado | Safari e iOS |
+| **AC-302** Pestaña oculta | Aceptado, con 1 excepción: O-366 | iOS, como ya decía el AC, y una pestaña oculta de verdad: la visibilidad se simuló, como pide el AC |
+| **AC-303** Sin coste | Aceptado | `@perf` sobre el árbol fusionado |
+| **AC-304** De dónde salen | Aceptado | Que cada sonido suene a lo que dice |
+
+- **Safari e iOS no frenan:** no hay dónde probarlos, y se declara en «Límites conocidos» (§4). El interruptor de silencio del iPhone tampoco está probado.
+- **Cómo suena no frena** (`:10818`). Jonattan no ha opinado sobre `qa-artifacts/release-1-5/sonidos.wav`, y **su silencio no cuenta como visto bueno.** Si pide un cambio antes de H1, entra; después, va a una 1.5.x.
+- **`@perf` sobre la fusión sí se mide, pero después:** `test:perf` corre sobre H1 en la regresión del candidato, como en C3 de la 1.4.1 (`:7596`). Si ahí cae un presupuesto, frena la versión, no este PR.
+- **O-358 sigue igual** (`:10857` y `:10908`): va sobre H1 y antes del botón. El dato de QA-171 §6 no lo sustituye.
+
+### 2. Los hallazgos
+
+| Id | Severidad | Cuándo | Decisión |
+|---|---|---|---|
+| **QA171-1** | P2 | **Antes de fusionar** | Sin número O-: se cierra en el mismo #205, con la condición 1. El filtro va en `watchConsole`, para que cubra los 3 tests que usan `errors()` |
+| **QA171-2 → O-366** | P3 | **Espera: 1.5.x** | Callar mientras el audio arranca no lo calla |
+| **QA171-3 → O-367** | P3 | **Espera: 1.5.x,** y antes `game-ux` | El panel de Opciones en 320×568 y 360×640 |
+| **QA171-4 → O-368** | P3 | **Espera: 1.5.x** | El audio sigue en marcha en reposo |
+
+**O-366 y O-368 van en el mismo PR,** el primero que toque `src/client/sound/engine.ts`: los 2 cambian cuándo se para el audio. O-367 puede ir ahí o en el primero que toque el panel de Opciones.
+
+#### O-366: por qué espera
+- **La letra no se cumple en ese intervalo:** AC-302 pide que no suene nada, y un hundimiento pedido justo antes se oye con la pestaña oculta (pico 0,27; `Q4b-rapido.json`). Se acepta como excepción.
+- **A mano no se llega:** hay que ocultar la pestaña 1,3 ms después de volver, o dar los 2 clics de «Sonido» en 3 ms. Desde 5 ms no pasa. Y el daño es pequeño: como mucho acaba lo ya pedido, porque oculta o silenciado no se pide nada más (`engine.ts:83-84`).
+- **Arreglarlo ahora cuesta más:** toca `src/`, así que anula la condición 2 y pide otra evaluación.
+- **Lo que lo adelanta:** si alguien ve en Safari o en un iPhone que el juego suena silenciado u oculto, sube a P2 y va en la primera 1.5.x. Que ahí el intervalo sea mayor es HIPÓTESIS.
+- **Causa:** `quiet()` sale sin hacer nada si el audio aún no está en «running» (`engine.ts:167`), y nadie lo vuelve a mirar cuando arranca.
+- **Se cierra con:** Dado el audio arrancando y un hundimiento ya pedido, cuando se silencia o se oculta la pestaña 0, 1, 3, 5 y 20 ms después de reactivarlo, entonces no suena nada (pico 0) y a los 250 ms el audio está en «suspended»; al volver, los sonidos nuevos se oyen. Verificación: Jest con un audio que tarda en arrancar, y e2e de los 2 caminos.
+
+#### O-367: por qué espera
+- **Se puede usar:** en 320×568 quedan a la vista 41 de los 48 px del «+», y en 360×640 el panel tapa 10,5 px de los 64 de la caja central solo mientras está abierto. AC-205 y AC-300 (f) piden 1440×900, 390×844 y 844×390, y ahí se cumplen.
+- **Es una regresión pequeña en 360×640:** por cálculo de QA, con la 1.4.2 quedaba a 3 px de la caja. Por eso lleva número y no se cierra como «fuera de alcance».
+- **Se cierra con:** Dado el panel de Opciones abierto, con sonido, silenciado y con el foco en el volumen, entonces:
+  - (a) en 320×568, el interruptor, −, el número y + están enteros dentro de la pantalla, los 4 miden ≥ 48×48 px, y «Centrada» no toca su círculo;
+  - (b) en 360×640, el panel tapa 0 px de la caja del 10 % central;
+  - (c) los 3 tamaños de AC-205 no cambian (±1 px).
+
+  Verificación: e2e con las cajas en los 5 tamaños, y captura frente a la lámina. **Cómo se consigue lo decide `game-ux`,** con su lámina. En 320×568 no se pide (b).
+
+#### O-368: por qué espera, y qué se quiere
+- **Decisión: el audio debe pararse en reposo.** Es lo coherente con GDD §18, que descarta el mar de fondo por gastar sin que pase nada. Esa fila queda corregida: daba a entender que, sin mar de fondo, el audio se dormía.
+- **No frena:** ningún AC lo pide, y en reposo hay 0 mensajes y 0 commits (`Q7-reposo.json`). El gasto está sin medir. Que sea poco al lado de dibujar el mar en cada frame es HIPÓTESIS.
+- **Tiene un riesgo, y por eso no va con prisa:** al despertar, el primer cañonazo puede llegar tarde, y en iOS puede pedir otro toque (HIPÓTESIS).
+- **Se cierra con:** Dado el juego con sonido, cuando pasan 10 s sin ningún sonido activo, entonces el audio está en «suspended» antes de 1 s. Cuando llega el suceso siguiente, sin otro gesto, entonces suena ≤ 50 ms después de su efecto (AC-298). Verificación: Jest con el reloj simulado, y e2e con 3 ciclos de reposo y disparo.
+- **Si no se puede cumplir los 50 ms,** gana AC-298: el audio se queda en marcha, O-368 se cierra como aceptado y se escribe en GDD §18.
+
+### 3. La flecha mantenida: es lo que quiero
+**AC-300 (b) se precisa:** con el teclado, mantener una flecha repite el paso de 10 hasta soltarla o llegar al tope, y suena 1 solo cañonazo, al soltar, con el volumen final. Con − y +, mantener pulsado no repite: 1 clic es 1 paso y 1 cañonazo.
+- **Por qué:** ir de 60 a 10 con una pulsación es cómodo, y un cañonazo por repetición molestaría. ART-DIRECTION §20.9 ya lo escribe así: el «no repite» es de − y +, y «al soltar» incluye soltar la flecha.
+- **Los 40 ms de espera del cañonazo también valen:** sin ellos sonaría con parte del volumen de antes (`engine.ts:15`).
+- El código no cambia.
+
+### 4. Los textos públicos, en el PR de la versión
+**«Límites conocidos» del CHANGELOG de la 1.5, 3 líneas:**
+- «**El sonido no está probado en Safari ni en iPhone.** Las pruebas son en Chromium. Si al volver al juego no suena, toca la pantalla.»
+- «**En móviles muy pequeños, el panel de Opciones queda justo.** Con 320 px de ancho, el botón + del volumen se corta un poco por la derecha, pero funciona. Con 360×640, el panel tapa parte de tu barco mientras está abierto.»
+- «**Con el sonido activado, el navegador mantiene el audio en marcha aunque no suene nada.** No hemos medido cuánta batería gasta. Si lo desactivas en Opciones, se para.»
+
+O-366 no va: no se nota jugando. Va en el texto del PR, con su motivo, como lo demás que el jugador no ve.
+
+**Guía del jugador (`docs/GUIA-DEL-JUGADOR.md`), una sección «El sonido» detrás de «La cámara»:**
+- **Qué suena:** los cañonazos, los impactos, las balas que caen al agua, los hundimientos y el oro que cobras. No hay música.
+- **Qué te dice:** después de cada cañonazo oyes si has acertado (madera) o no (agua). Lo tuyo suena siempre igual de fuerte; lo de los demás, más flojo cuanto más lejos esté del centro de la pantalla, y a 200 m o más no se oye.
+- **Cómo se ajusta:** en **Opciones**, el interruptor **Sonido** y el volumen, de 10 a 100, con **−** y **+**. Empieza activado y en 60. Se guarda en ese navegador, y **Restablecer** no lo cambia.
+- **Cuándo no suena:** antes de tu primer clic, toque o tecla, y con la pestaña oculta: ahí no oirás que te atacan.
+- En la tabla de controles no hay fila nueva, porque el sonido no tiene tecla.
+
+### 5. Quién hace qué
+
+| Quién | Qué |
+|---|---|
+| **dev** | QA171-1, solo en `e2e/`. Nada más en el #205 |
+| **QA** | Las 2 condiciones, añadidas a QA-171. En H1, `test:perf` y O-358 |
+| **lead** | Fusiona cuando QA las confirme. Lleva §4 al PR de la versión |
+| **game-ux** | Quita «Pendiente del visto bueno de Jonattan» de ART-DIRECTION §20.9. O-367, sin prisa |
+| **Jonattan** | Nada obligatorio. Puede oír `sonidos.wav` antes de H1 |
+
+## El PR de la versión 1.5.0: la lista C, los textos públicos y lo que el jugador no ve
+*Lo decide producto el 2026-12-25, a encargo del lead, sin correr nada: solo lectura. Sigue a la lista C de la 1.4.2 (`:7985-8030`) y al alcance de la 1.5 (`:10745-10925`). El código está leído en este worktree. Son datos del lead, sin comprobar por producto: la fusión de la 1.4.2 en `main` (`306098c`, con el árbol de `38ebf8c`), su deploy en curso, las 4 piezas en `feat/release-1-5` (`8a20729`), el #206 abierto y el fallo del run 51892670800, cuyo log no he leído. Va al final del archivo, sin notas en otras líneas.*
+
+**En corto:**
+- **La puerta de AC-301 (§1) está cerrada desde el 2026-12-26:** era del test (#207, QA-173). Las decisiones están en §11. **La primera H1 (`334b801`) queda descartada por el rojo de AC-298: lo que falta hasta H2 está en §12.**
+- **La lista tiene 9 pasos, como la 1.4.2, con menos pruebas:** salen el A/B contra la 1.3.1 y las 2 comprobaciones de las etiquetas. Se quedan `test:perf`, la soak y las capturas, y entra O-358 (§3).
+- **O-358 va antes de H2, no solo antes del botón,** porque su resultado cambia una línea del CHANGELOG.
+- **Sin cambio de formato ni migración, y la vuelta atrás es a la 1.4.2.** C1 lo comprueba con un diff.
+- **La fusión en `main` y el botón de prod son de Jonattan.**
+
+```
+AC-301 explicado ─┐
+1.4.2 en prod ────┼─► H1 (C1) ─► CI (C2) ─────────────────┬─► H2 ─► CI y staging ─► QA y producto ─► [J] fusión y botón
+#206 fusionado ───┘           └► C3: regresión y O-358 ───┘          (C2, C5)        (C6)             (C7 a C9)
+```
+
+### 1. La puerta previa, CERRADA (§11): el fallo intermitente de `e2e/sound.spec.ts:174` (AC-301)
+**Mientras no se sepa si falla el test o el motor, no hay H1.** En C2 no vale la regla del rojo ajeno (`:7595`), así que un `flaky` aquí tumbaría el «verde a la primera». Dev lo cierra con uno de estos 3 resultados:
+
+| Resultado | Qué hace falta | Qué pasa con E22 |
+|---|---|---|
+| **Es del test** | (1) La causa, provocada a propósito: con esa condición forzada, el test de hoy cae y el arreglado pasa. (2) El arreglado sigue cayendo con 2 mutantes: uno crea el audio antes del gesto, y el otro no lo arranca después. (3) 20 repeticiones en el runner Linux de la CI, con `--retries=0` y 0 caídas. (4) `git diff -- src server` del PR, vacío | La aceptación sigue. QA hace una lectura corta |
+| **Es del motor** | Lo mismo de (1) y (3), con un test de Jest que cae sin el arreglo, y la CI en verde a la primera | **La aceptación cae** (`:10976`). QA repite AC-301 y AC-302 enteros, el ≤ 50 ms de AC-298 y lo que toque el diff, y producto vuelve a aceptar |
+| **No se reproduce** | 60 repeticiones en ese runner con 0 caídas, y el log del run 51892670800 leído | Vuelve a producto con esos datos. No se abre H1 por defecto |
+
+- **Por qué 60:** si fallara 1 de cada 20 veces, 60 corridas sin caídas saldrían por azar un 5 % de las veces (0,95⁶⁰, calculado). Con la causa provocada bastan 20, porque la prueba es la causa.
+- **El test arreglado conserva su línea de log,** con los ms de la marca y el estado del audio: O-358 la lee.
+- **Si el arreglo toca `engine.ts`, O-366 y O-368 no entran con él.** Corrige `:11004`, que los mandaba al primer PR que tocara ese archivo: O-368 puede retrasar el primer cañonazo (`:11027`), y no se mete al final de la versión. Van en el siguiente.
+- **Si llega después de H1,** hay H1 nueva y C2 y C3 se repiten.
+
+### 2. Antes de abrir el PR
+1. **La 1.4.2 está en prod:** `/healthz` de prod da `306098c`, y existe el tag `v1.4.2`. Sin el tag, el A/B de la CI compararía con la 1.4.1 (`ci.yml:750`). Si el deploy falla, el PR de la 1.5 espera.
+2. **§1 está cerrado.**
+3. **El #207 y el #206 están fusionados en `feat/release-1-5`,** el #206 con QA-169 a QA-173, las aceptaciones y esta sección. Los docs van antes del commit de versión, como en `:8002`.
+4. **La rama se rebasa sobre `main`:** `git rebase --onto origin/main 38ebf8c`, en una rama nueva (`chore/release-1-5-0`). Se comprueban 2 cosas: `git rev-parse 306098c^{tree} 38ebf8c^{tree}` da 2 líneas iguales, y el árbol de la rama es el mismo antes y después del rebase.
+5. **El PR tiene ≤ 100 commits,** porque GitHub no fusiona más con rebase.
+6. **Si Jonattan pide un cambio en los sonidos,** entra hasta aquí. Su silencio no frena ni cuenta como visto bueno (`:10991`).
+
+**Las 2 cabezas** son las de siempre (`:8005`). H1 lleva la versión, con los huecos. H2 es H1 con los huecos rellenos, y solo cambia archivos `.md` y `gpu-report-1.5.0.json`.
+
+### 3. La lista C
+
+| # | Qué, y con qué se da por hecho | Quién | Después de |
+|---|---|---|---|
+| **C1** | **H1:** `package.json` y el lock en 1.5.0, y los textos de §5 a §7. **El texto del PR lleva 4 cosas.** (1) **Los interruptores:** `git diff --stat v1.4.2 H1 -- server/features.ts` sale vacío, así que todo sale visible. (2) **Lo que el jugador no ve** (§8). El lead lo coteja con `git log --first-parent v1.4.2..H1`: cada PR está en §8 o en el CHANGELOG. Cualquier otra cosa va a Jonattan. (3) **Sin cambio de formato ni migración:** `git diff --stat v1.4.2 H1 -- server/progress.ts server/persistence.ts server/db` sale vacío, y `/healthz` de staging da `schemaVersion: 1` y `migrationsApplied: []`. Si no, vuelve a producto, y el ensayo de la vuelta atrás entra en la lista. (4) **Los 2 diffs que permiten quitar pruebas** (§4): `git diff --name-only v1.4.2 H1 -- src/game server` solo da `server/scenarios.ts` y tests; y el de `src/client/overlays.ts src/client/edge-chip-layer.ts src/client/vfx src/client/models/ship-geometry.ts` sale vacío. Si alguno da más, vuelve la prueba que quitaba | lead | §2 |
+| **C2** | **La CI de H1 y de H2, con la etiqueta de staging,** como en `:7595`: `verify` y el e2e en verde a la primera, ningún test por encima del 75 % de su tope, (e1) en verde, y (c), (d) y (e3) en verde o NO VERIFICADO y declarado. **Lo propio de la 1.5:** (1) (d) se compara con `gpu-report-1.4.2.json`. (2) **AC-119:** «verificado en frames» vale. Si sale NO VERIFICADO, no se relanza en macOS: se mide en la AMD (`:10707` y `:10915`). (3) **Las firmas que se admiten en AC-290 (b)** son la de O-352 (`:9359-9368`) y la de O-362 (`:10903`), y ninguna más. (4) O-349 se cierra si sale un tramo de > 120 ms (`:8802`), y sigue abierto si no. (5) (b) sale solo, contra la 1.4.2, y es un dato. (6) QA mira en `clerk-captures` la tarjeta de acceso sobre el fondo nuevo, que QA-172 no pudo ver | QA; lead | C1 |
+| **C3** | **La regresión, sobre H1.** (1) **`test:perf`,** con los presupuestos de siempre (`:7596`) y AC-190 (h). Si cae uno, frena la versión. (2) **La soak de 10 min.** (3) **`qa:capture`:** la pantalla de niveles frente a D78, el panel con sonido frente a D153 y la portada frente a D152, en los 3 tamaños. (4) **O-358, en la GPU AMD y con la máquina en reposo:** 5 corridas válidas de AC-14 (`e2e/gameplay.spec.ts:145`), en 10 intentos como mucho, y 5 de AC-301 (`e2e/sound.spec.ts:174`), más 5 de `:240` y 5 de `:77` del mismo archivo (§11). **Pasa** si en las 5 de AC-14 la marca sale en ≤ 50 ms y el primer movimiento en ≤ 350, en las 5 de AC-301 la marca sale en ≤ 50 ms con el audio en «none», en las 5 de `:240` el log no trae ningún «late», y las 5 de `:77` salen en verde. Una caída válida vuelve a producto (`:10857-10860` y `:10909`). (5) **`ci.yml` sin `continue-on-error`,** con el comando y su salida | QA | C1 |
+| **C4** | **`gpu-report-1.5.0.json`,** del primer run completo de H1, sin correos ni diff | QA | C2 de H1 |
+| **H2** | Los huecos de §5, con C2 de H1 y C3 (4). `grep -c '\[\[' CHANGELOG.md` da 0, y `git diff --name-only H1 H2` solo da lo que dice §2. Producto revisa el CHANGELOG | lead; producto | C2 de H1, C3 y C4 |
+| **C5** | **Staging sirve H2** antes y después de `entry-staging`, que acabó | QA; lead | C2 de H2 |
+| **C6** | **El QA-REPORT de la versión y la aceptación de producto.** Una fila por id: AC-190 (QA-169), O-357 (1) y (4) (QA-170), AC-298 a AC-304 (QA-171), AC-305 (QA-172), O-358 y el fallo de §1 (QA-173). Las sha256 de D78, D152 y D153. C2 a C5, con su evidencia | QA; producto | C2 a C5 |
+| **C7** | **`/healthz` de prod da `306098c`:** es lo que hay en prod y adonde se vuelve | lead | C6 |
+| **C8** | **El mensaje a Jonattan** (§9), en uno solo | lead | C7 |
+| **C9** | **[J] La fusión y el botón.** Jonattan fusiona el PR con «Rebase and merge». El lead comprueba que el árbol de la punta de `main` es el de H2, y Jonattan pulsa «Review deployments». **Si H2 cambia, o si `main` deja de estar en `306098c` antes de fusionar,** vuelve a producto. **Después:** el tag `v1.5.0`, la release y `/healthz` de prod con el commit desplegado | Jonattan; lead | C8 |
+
+**La vuelta atrás es a la 1.4.2 (`v1.4.2`), sin riesgo para la partida:** la 1.5 no cambia lo que se guarda en la cuenta. En el navegador deja una clave nueva, `sea-battle-sound` (`src/client/sound/settings.ts:8`), que la 1.4.2 no lee. La cámara y las teclas van en otra, que no cambia (AC-300 c). **La decide Jonattan,** como cualquier deploy a prod.
+
+### 4. Las pruebas: qué se mantiene y qué sale frente a la 1.4.2
+
+| Prueba | En la 1.5 | Por qué |
+|---|---|---|
+| `test:perf` | **Se mantiene** | La CI no la corre (`ci.yml:228`), y nadie ha medido juntas la pantalla de niveles y el sonido |
+| La soak | **Se mantiene** | El sonido crea y suelta nodos de audio en cada andanada (`engine.ts:94-98`), y una fuga solo se ve en una corrida larga. El test juega con clics y teclas, así que el audio está en marcha. No cuenta nodos de audio: mira memoria, DOM y escuchas |
+| `qa:capture` | **Se mantiene, con 3 láminas:** D78, D152 y D153 | Es lo que cambia a la vista. Salen las de las etiquetas |
+| (e1), la entrada contra staging | **Se mantiene** | Va con la etiqueta, y ahora los 5 sonidos se preparan antes del primer frame |
+| `/healthz` y el diff del formato | **Se mantiene** | Es lo que sostiene la vuelta atrás |
+| **O-358** | **Entra** | AC-14 lleva 3 versiones sin comprobar, y el sonido pone trabajo nuevo en el primer clic |
+| El A/B de (b) contra la 1.3.1 | **Sale.** Queda el de la 1.4.2, que va solo | Era para O-333, ya aceptado con su coste. Ese runner da 1,019 y 0,930 con el mismo código (`:10643`), y sus escenas no suenan |
+| `plate-drift.test.ts` con el código anterior | **Sale** | Probaba el arreglo de O-343. El test sigue en `verify` |
+| El recorrido junto al HUD (la regla de P1 de `:5825`) | **Sale** | Miraba las etiquetas, que no cambian. AC-290 (b) sigue en la CI |
+| El cierre de O-333 sobre H1, y AC-297 | **Sale** | Solo tocan si cambia el código de las etiquetas o de los efectos (`:10411`) |
+| AC-142, el servidor lleno | **No se corre** | Ni la simulación ni el bucle del servidor cambian (`:7754`) |
+| El ensayo de la vuelta atrás y la copia de la BD de prod | **No se hacen** | Sin formato nuevo no hay nada que ensayar. La BD de prod no se toca, por decisión de Jonattan |
+
+**En qué se apoya:** he comparado el número de líneas de cada archivo con la copia del código de la 1.4.2 (`sea-battle-o333-cierre-b1-5323383`). En `server/` solo cambia `scenarios.ts`, de 562 a 569, y en `src/game/`, `overlays.ts`, `edge-chip-layer.ts`, `vfx/` y `ship-geometry.ts`, ninguno. **Es un indicio, no la prueba:** la prueba son los diffs de C1 (3) y (4).
+
+### 5. `CHANGELOG.md`: el texto de `[1.5.0]`
+**Sitio:** entre `## [Unreleased]` y `## [1.4.2]`. Los huecos van entre `[[ ]]` y se rellenan en H2. Se copia lo de dentro del bloque.
+
+```markdown
+## [1.5.0] - [[fecha]]
+
+### Añadido
+
+- **Una pantalla de niveles.** Enseña los 20 niveles y las 5 insignias, con la experiencia que pide cada nivel, la que llevas y la que te falta para el nivel y la insignia siguientes. Los niveles 5 y 9 dicen además qué barco piden: la Goleta y el Navío de línea. Se abre con la tecla `N` o pulsando el icono de tu barco, en tu panel; en el ordenador, también pulsando tu nivel. Se cierra con `N`, con `Esc`, con la cruz o pulsando fuera. Puedes mirarla en cualquier parte, también en combate, pero el juego no se para.
+- **El juego suena.** Hay 5 sonidos: el cañonazo, el impacto, las balas que caen al agua, el hundimiento y el oro que cobras. Después de cada cañonazo oyes si la andanada ha acertado, con un golpe en la madera, o si ha caído al agua. Lo tuyo suena siempre igual de fuerte; lo de los demás, más flojo cuanto más lejos esté del centro de la pantalla, y a 200 m o más no se oye. No hay música.
+- **El sonido se ajusta en Opciones,** con un interruptor y un volumen de 10 a 100. Empieza activado y en 60, y tu navegador recuerda lo que elijas. Empieza a sonar con tu primer clic, toque o tecla, y se calla cuando la pestaña está oculta.
+
+### Cambiado
+
+- **La portada enseña el juego de ahora.** El fondo es la isla del volcán del mapa actual, con una Fragata española en combate contra un barco pirata, con los modelos que ves al jugar. Las páginas de iniciar sesión y de crear la cuenta llevan el mismo fondo.
+- **En el móvil en horizontal, las descripciones de la cámara en Opciones son más cortas,** para que quepa el sonido.
+- **Interno: los sonidos se generan en el juego.** No hay archivos de audio que descargar, y el sonido no envía nada al servidor. Las pruebas comparan lo que suena con lo que pasa en la partida, y comprueban que nada suena antes del primer gesto.
+- **Interno: la prueba de que la cámara vuelve a tu barco cuando te dan, te hundes o reapareces se juzga también imagen a imagen.** Así detecta un fallo aunque la máquina de pruebas vaya lenta.
+- **Interno: las imágenes de la portada salen del propio juego.** El guion que las genera falla si no carga el modelo de las islas o si pesan más de lo previsto.
+
+### Operación
+
+- **Sin variables nuevas, sin interruptores y sin migración de la base de datos.** La partida guardada tiene el mismo formato que en la 1.4.2.
+- **La vuelta atrás es a la 1.4.2,** que lee todo lo que guarda la 1.5.0. El volumen elegido se guarda en el navegador, y la 1.4.2 no lo usa.
+
+### Límites conocidos
+
+- **El sonido no está probado en Safari ni en iPhone.** Las pruebas son en Chromium. Si al volver al juego no suena, toca la pantalla.
+- **Con el sonido activado, el navegador mantiene el audio en marcha aunque no suene nada.** No hemos medido cuánta batería gasta. Si lo desactivas en Opciones, se para.
+- **Si entras directo a la partida, sin pasar por la portada, lo que suene justo con tu primer clic, toque o tecla puede llegar un poco tarde.** En un equipo con tarjeta AMD medimos hasta 0,1 segundos; en una prueba sin tarjeta gráfica, hasta 0,42. Si el retraso pasa de medio segundo, ese sonido no se oye. Solo puede pasar al empezar, hasta que el audio arranca.
+- **En móviles muy pequeños, el panel de Opciones queda justo.** Con 320 px de ancho, el botón + del volumen se corta un poco por la derecha, pero funciona. Con 360×640, el panel tapa parte de tu barco mientras está abierto.
+- **En un móvil en horizontal de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical.** En horizontal solo cabe un trozo, y tu nivel puede quedar fuera de la vista al abrirla.
+- **En 2 casos, una etiqueta todavía puede quedar sobre otra.** La de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.
+- **El juego da al navegador más trabajo que la 1.3.1 en las imágenes más costosas: un 5 %, medido con la 1.4.2 en un equipo con tarjeta AMD.** En la 1.5.0 no lo hemos vuelto a medir, y nada de lo que trae lo reduce. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse. Detalle técnico: es el p95 del trabajo por frame del hilo principal, 1,0501 veces el de la 1.3.1 (mediana de 24 pares).
+- **Las pruebas automáticas no miden cuántas imágenes por segundo da el juego con una tarjeta gráfica real.** Solo se ha medido en un equipo con tarjeta AMD, con la 1.4.0: iba a 60 con 41 barcos en combate. Detalle técnico: los runners de GitHub, donde corren las pruebas, no tienen una GPU real. El de esta versión da «[[nombre de la GPU del runner]]».
+- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Detalle técnico: son [[N]] de [[total]], frente a 2 de 21 en la 1.4.2: [[qué comprueba cada una, con su AC]]. [[frase de AC-14]]
+- **No está comprobado cuánto alarga la entrada esperar al modelo de tu barco, si tiene familia.** La espera tiene un tope de medio segundo, y eso sí se comprueba. Detalle técnico: el runner no fue lo bastante fluido para dar un veredicto. En las entradas más lentas (el p95), la diferencia medida es de [[Δ casa]] ms en una red de casa y de [[Δ móvil]] ms con el móvil como punto de acceso, y la cota de la prueba es de +517 ms. La máquina fue a 30 fps o más el [[% casa]] % del tiempo en casa y el [[% móvil]] % con el móvil.
+```
+
+**Cómo se rellena lo que depende de un resultado:**
+
+| Hueco | Si sale así | Texto |
+|---|---|---|
+| Frase de AC-14 | O-358 pasa, y AC-14 sale NO VERIFICADA en el runner | «La primera, que al hacer clic en el agua la marca del destino salga en 0,05 s y el barco empiece a moverse en 0,35 s (AC-14), sí está comprobada en un equipo con tarjeta AMD: 5 de 5.» Se cambia «La primera» por su sitio en la lista |
+| | O-358 no llega a 5 corridas válidas | «Tampoco se pudo comprobar en un equipo con tarjeta AMD.» |
+| | AC-14 sale verde en el runner | La frase se quita |
+| | Cae una corrida válida de O-358 | No hay H2: vuelve a producto |
+| `[[N]]` | 0 | La línea entera se quita |
+| (e3) | Sale en verde | La línea entera se quita |
+
+- **O-345, O-346 y el 5 % siguen siendo ciertos si el diff de las etiquetas de C1 (4) sale vacío.** Si no, vuelven a producto.
+- **O-359 es cierto en el código:** por debajo de 700 px de ancho se usa la forma vertical, aunque el móvil esté en horizontal (`src/components/hud/layout.ts:7-8`). La línea suma a la de `:10897` lo que vio QA-169.
+
+### 6. La guía del jugador: `docs/GUIA-DEL-JUGADOR.md`
+*Las líneas son las de hoy. Se aplica de abajo arriba para que no se muevan.*
+
+| Sitio | Texto |
+|---|---|
+| `:209`, fila nueva detrás | La fila de la tabla de controles, abajo |
+| `:175`, viñeta nueva detrás | «- **La pantalla de niveles** enseña los 20 niveles y las 5 insignias, con la experiencia que pide cada uno y la que te falta para el siguiente. Ábrela con `N` o pulsando el icono de tu barco, en tu panel; en el ordenador, también pulsando tu nivel. Puedes mirarla en combate, pero el juego no se para. Hundido no se abre.» |
+| `:148`, última frase | «**Restablecer** vuelve a las teclas de siempre.» |
+| Detrás de `:148`, antes de «## Los otros barcos» | La sección «El sonido», abajo |
+| `:15` | «- **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias, y `N` te enseña lo que te falta.» |
+| `:14`, viñeta nueva detrás | «- **Sonido:** se activa, se calla y se ajusta en **Opciones**.» |
+| `:5` | «Esta guía es de la versión 1.5.0.» |
+
+```markdown
+| Abrir o cerrar la pantalla de niveles | `N`, o el icono de tu barco o tu nivel, en tu panel; `Esc` también la cierra | El icono de tu barco, en tu panel; la cruz (X) la cierra |
+```
+
+```markdown
+## El sonido
+
+- **Qué suena:** los cañonazos, los impactos, las balas que caen al agua, los hundimientos y el oro que cobras. No hay música.
+- **Qué te dice:** después de cada cañonazo oyes si la andanada ha acertado (madera) o no (agua). Si el barco se hunde antes de que lleguen las balas, solo oyes el cañonazo.
+- **A qué volumen:** lo que disparas, lo que te disparan, tu hundimiento y tu oro suenan siempre igual de fuerte. Lo de los demás, más flojo cuanto más lejos esté del centro de la pantalla, y a 200 m o más no se oye.
+- **Cómo se ajusta:** en **Opciones**, con el interruptor **Sonido** y el volumen, de 10 a 100, con **−** y **+**. Empieza activado y en 60. Se guarda en ese navegador, y **Restablecer** no lo cambia.
+- **Cuándo no suena:** antes de tu primer clic, toque o tecla, y con la pestaña oculta. Ahí no oirás que te atacan.
+```
+
+### 7. `ROADMAP.md` y `README.md`
+
+**`ROADMAP.md`:**
+
+| Línea | Qué se hace |
+|---|---|
+| `:3` | La fecha del commit de versión |
+| `:5` | «La versión que se juega hoy es la **1.5.0**: el juego suena, una pantalla enseña los 20 niveles y lo que te falta para el siguiente, y la portada enseña el mapa y los barcos de ahora. La 1.4 trajo los pertrechos: 2 poderes de 15 s, el Viento a favor y la Pólvora fina, y 2 municiones especiales, la Bala calibrada y la Bala ligera. Sus arreglos, la 1.4.1 y la 1.4.2, hicieron que las etiquetas de los barcos no se escondan tras los botones ni se monten una sobre otra. Antes, la 1.3 trajo la Goleta, el Navío de línea, las familias británica y española, y las mejoras propias de cada barco. El detalle está en el [CHANGELOG](CHANGELOG.md).» |
+| `:11` y `:14`, «Ahora» | **Se quitan:** la pantalla de niveles y la portada están hechas |
+| `:12`, «Ahora» | **Baja a «Próximo», detrás de `:20`:** «- **Buscar lo que queda del trabajo de más que el juego le da al navegador desde la 1.4.** En el equipo con tarjeta AMD en el que lo medimos, con la 1.4.2, las imágenes más costosas cuestan un 5 % más que en la 1.3.1. Una parte es el precio de cosas que se ven, como que las etiquetas no se monten una sobre otra. A 60 imágenes por segundo no se nota.» |
+| «Próximo», detrás de la anterior | **Nueva:** «- **Retoques de lo que trajo la 1.5:** que la pantalla de niveles y el panel de Opciones quepan mejor en los móviles pequeños, y que el audio se pare cuando no suena nada.» |
+| `:13` y `:15`, «Ahora» | Se quedan |
+
+**`README.md`:**
+
+| Línea | Texto |
+|---|---|
+| `:25` | «- **Versión actual: 1.5.0.** El juego suena, y se ajusta en Opciones; una pantalla enseña los 20 niveles y lo que te falta para el siguiente; y la portada enseña el mapa y los barcos de ahora. La 1.4 trajo los pertrechos: 2 poderes de 15 s y 2 municiones especiales que se compran en el puerto. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).» |
+| `:19` | «- **Niveles:** hundir barcos da experiencia. Hay 20 niveles y 5 insignias, y `N` te enseña lo que te falta.» |
+| `:18`, viñeta nueva detrás | «- **Sonido:** se activa, se calla y se ajusta en **Opciones**.» |
+
+### 8. Lo que el jugador no ve, para el texto del PR
+
+| Id | Qué es | Por qué no se ve |
+|---|---|---|
+| **O-357 (1) y (4)** (#203) | AC-119 se juzga también en frames | Son pruebas: solo cambia `e2e/free-view.spec.ts` (QA-170) |
+| **El fallo de AC-301** (#207) | La prueba del primer clic fallaba a veces, por 3 causas suyas: leía la marca antes de que se pintara, su medidor no oía el oro con la página parada, y el clic caía sobre el barco de la prueba anterior | Son pruebas: solo cambian 3 archivos de `e2e/` (QA-173) |
+| **Los escenarios `xp-5`, `xp-7`, `xp-9` y `xp-20`** (#202) | Partidas de prueba con experiencia | Solo en el modo invitado, que en Railway no existe (QA-169 §4) |
+| **O-358** | AC-14 y AC-301 medidos en la GPU AMD | Es una medida |
+| **O-366** (P3, 1.5.x) | Callar el sonido en los 3 ms en que el audio arranca no lo calla | A mano no se llega (`:11008`). No va en «Límites conocidos» |
+| **O-360** (P3) | Un doble toque en el icono abre y cierra la pantalla de niveles | Se ve poco y otro toque la abre. Cumple la letra |
+| **O-361** (P3) | Con la pantalla de niveles abierta y bajo fuego, `P` no dice por qué no abre el puerto | Los avisos quedan detrás, y se cierra con 1 tecla |
+| **O-362** (P3 de proceso) | Una prueba de las etiquetas mira antes de tiempo | Son pruebas. Tiene su firma en C2 |
+| **O-363 y O-364** (P3) | Juntas finas en el terreno y un hueco en el cráter | No son de la 1.5: ya estaban en el modelo de las islas |
+| **O-365** (P3) | La portada descarga 2 imágenes y enseña 1 | No se ve: sobran entre 15 y 45 KB (`:10951-10955`) |
+| **O-369** (P3 de proceso) | La prueba de AC-301 no escribe cuántas veces repitió el cobro, y pierde su línea si el oro no suena | Son pruebas |
+| **O-370** (P3, 1.5.x) | Por debajo de unos 20 fps, y entrando directo a `/game`, la marca del primer clic sale entre 37 y 188 ms más tarde | Puede notarse, 1 vez por entrada y en un equipo que ya va lento. El clic hace lo suyo igual |
+| **O-371** (P3, 1.5.x) | Entrando directo a `/game`, lo que ocurre en los ~55 ms siguientes al primer gesto suena entre 71 y 91 ms tarde en la GPU AMD (§12) | Sí puede notarse, y por eso va en «Límites conocidos». No sabemos si se percibe: nadie lo ha medido |
+| **El fallo de AC-298** (CI de la primera H1) | La prueba empezaba a contar tarde: en una máquina lenta, el pirata disparaba antes (§12) | Son pruebas: solo cambia `e2e/` |
+| **O-372** (P3) | La caja de un barco sobra 10 px en 2 de 7 capturas de AC-165, con tope de 8 (§12) | Es la caja que usan las pruebas; la imagen se lee igual (QA-174). *Esta fila vale si el barrido de §12 sale «Sigue»* |
+| **La documentación** (#206 y la de cada PR) | QA-169 a QA-173, las decisiones de producto y las láminas | Es documentación (`:10544`) |
+
+**O-359, O-367 y O-368 no están aquí** porque el jugador puede notarlos: van en «Límites conocidos». **O-360 y O-361 también se pueden ver,** y por eso el texto del PR los nombra; no van en el CHANGELOG porque tienen salida inmediata. **O-370, tampoco,** por lo que dice §11. **O-371 va en los 2 sitios** desde §12.
+
+### 9. Lo que lee Jonattan (C8)
+En un solo mensaje, sin preguntas:
+1. **Qué cambia para el jugador:** las 3 novedades y la portada.
+2. **Qué cambia por dentro:** §8, en 2 líneas.
+3. **Lo que se publica sabiéndolo:** el sonido sin probar en Safari ni en iPhone, cómo suena sin que nadie lo haya aprobado (si no ha oído `sonidos.wav`), y el resto de «Límites conocidos» en 1 línea.
+4. **El resultado de O-358 y el del fallo de AC-301,** 1 línea cada uno.
+5. **La vuelta atrás:** a la 1.4.2, sin pérdida de partida.
+6. **Sus 2 clics:** fusionar el PR y, cuando el lead confirme el árbol, «Review deployments».
+
+### 10. Lo que corrige esta sección, y quién hace qué
+- **`:10908` y QA-171 §6 citan `e2e/sound.spec.ts:187`.** Con el #207, ese test está en `:174`, y la aserción de `:10910`, en `:211`.
+- **`:11004`:** O-366 y O-368 no entran con el arreglo de §1.
+- **`:10848`:** O-358 va antes de H2.
+
+| Quién | Qué |
+|---|---|
+| **dev** | §1, hecho (#207). Nada más |
+| **QA** | C2 a C6 y O-358. La lectura de §1 está hecha (QA-173) |
+| **lead** | Comitea esta sección en el #206. §2, C1, H2, C7 y C8 |
+| **producto** | Revisa el CHANGELOG de H2 y acepta la versión en C6 |
+| **game-ux** | Nada para la 1.5.0 |
+| **Jonattan** | C9: la fusión y el botón. Si quiere, oír `sonidos.wav` antes de H1 |
+
+### 11. La puerta de AC-301, cerrada, y los 4 hallazgos de QA-173
+*Lo decide producto el 2026-12-26, a encargo del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-26-173.md`, en sus logs (`qa-artifacts/release-1-5/qa-173/`, en el clon principal) y en el código de `bc7bd12b` (`sea-battle-1-4-2-ticker`; las rutas de abajo son de ahí). Son datos del lead, sin comprobar por producto: la fusión del #207, en curso, y la 1.4.2 en prod desde el 2026-12-26 04:20Z (`306098c`, tag `v1.4.2`).*
+
+**§1 queda cerrada con «Es del test», y la aceptación de E22 (AC-298 a AC-304) sigue.** Ninguno de los 4 hallazgos frena H1.
+
+| Lo que pedía §1 | Lo que hay |
+|---|---|
+| (1) La causa, provocada | El test anterior cae 6 de 8 y el nuevo pasa 12 de 12 (QA-173 §1) |
+| (2) Caen los 2 mutantes | Caen, en `:188` y `:207` (QA-173 §2) |
+| (3) 20 en el runner, con `--retries=0` | 20 de 20, run 51899082237 (`ci-repeat-e2e1.log`) |
+| (4) `src/` y `server/`, sin cambios | Diff de 0 bytes (QA-173) |
+
+| Id | Severidad | Cuándo | Decisión |
+|---|---|---|---|
+| **QA173-1 y QA173-2 → O-369** | P3 de proceso | Espera: el próximo PR que toque `e2e/sound.spec.ts` | Para O-358 basta con leerlo de otra forma |
+| **QA173-3 → O-370** | P3 | **1.5.x** | Toca `src/`: reabriría la aceptación de E22 |
+| **QA173-4 → O-371** | P3, con causa sin conocer | Vigilancia en C2 y C3 | Nada antes de H1. La regla, abajo |
+
+#### O-369: cómo se lee O-358 sin tocar el test
+- **Los «late»:** QA corre además 5 veces `e2e/sound.spec.ts:240`, en la misma sesión de la AMD. Ese test ya escribe las cuentas del oro («suena {"locked":1,"played":1}»), y usa el mismo cobro (`nextCoinSounds`). **Se piden 0 «late».** No cuenta los de `:174`, que siguen sin verse.
+- **Un retraso real** lo caza `:77` (AC-298), que exige ≤ 50 ms y todos los sonidos en «played». Se corre 5 veces ahí, y sirve también para O-371.
+- **Si `:174` cae sin escribir su línea,** esa corrida cuenta como caída: no se descarta ni se repite, y vuelve a producto. Perder la marca no cambia el veredicto.
+- **Se cierra con:** el test escribe la marca antes de comprobar el oro, y su línea dice cuántos «late» hubo. Verificación: con el motor mudo cae, y la marca sale en el log.
+
+#### O-370: por qué espera
+- **El caso es estrecho:** solo quien entra directo a `/game` y va por debajo de unos 20 fps, 1 vez por entrada. Desde la portada, el audio ya está creado antes del clic (`engine.ts:63-65`). A esos fps, un frame ya pasa de los 50 ms de AC-14 sin sonido.
+- **No va en «Límites conocidos»,** porque el clic hace lo suyo. Va en el texto del PR (§8).
+- **Se cierra con:** Dado un jugador que entra directo a `/game` con frames de 100 y de 200 ms, cuando hace su primer clic en el agua, entonces la marca se pinta con el audio aún en «none», y el suceso siguiente suena. Si no llega ningún frame, el audio se crea igual. Verificación: Jest con el reloj simulado, y e2e con la CPU frenada.
+- **Va con O-366 y O-368,** que tocan el mismo archivo, **y con O-371 a la vista:** esperar más para crear el audio puede retrasar los primeros sonidos.
+
+#### O-371: AC-298 cayó 1 vez en local
+*Salió en la CI de H1, también en el reintento. Lo que se sabe ahora y lo que se hace está en §12, que deroga la primera fila de la tabla de abajo.*
+
+**Lo que añade el log:** los sonidos tardíos fueron al menos 2. La aserción cae con 278,7 ms y el máximo es 279,0 (`suite-nueva.log:32` y `:62`). Las cuentas cuadran: no faltó ni sobró ninguno.
+
+- **Hipótesis, la misma de QA:** se pidieron mientras el audio se creaba. Encaja con el código: tras el primer gesto, lo pedido espera 50 ms más lo que cueste crear el audio, y sale todo junto (`engine.ts:71-74` y `:123-127`). En ese test, el primer gesto va seguido del ataque (`e2e/sound.spec.ts:123-125`). **No está probado:** un frame parado entre el efecto y el sonido daría lo mismo.
+- **Antes de H1 no hace falta nada.** Pasó en las 10 corridas siguientes, en la CI del #207 (0,4 ms) y en el run 51892670800 (0,3 ms).
+
+**Si vuelve a salir en la CI de H1 o de H2,** C2 no está en verde, y no se relanza para conseguirlo. Ese archivo corre sin traza (`e2e/sound.spec.ts:22`), así que QA hace una sonda sobre H1, en una copia sin comitear. La sonda escribe, de cada sonido tardío, su tipo, su hora y si el audio ya existía, y alarga a propósito la creación del audio.
+
+| Qué sale | Qué se hace |
+|---|---|
+| **Es la hipótesis:** al alargar la creación el test cae, y solo se retrasan sonidos pedidos antes de que el audio exista | Producto admite ese `flaky` en C2 y H1 sigue. **Solo si** cayó únicamente por `:161`, con ≤ 500 ms, y el reintento pasó. Va una línea en «Límites conocidos»: «En un equipo lento, los primeros sonidos después de tu primer clic pueden llegar tarde» |
+| **Es otra cosa, o no se reproduce** | No hay H2. Vuelve a producto con los datos. Si se arregla, hay H1 nueva, y C2 y C3 se repiten |
+| **Cae también en el reintento** | Es un rojo de verdad: no se admite, sea cual sea la causa |
+
+**Si cae en la AMD** (las 5 de `:77` en C3), vuelve a producto antes de H2: ahí no se puede culpar al WebGL por software.
+
+**Se cierra con** la causa conocida y su arreglo, o con el retraso aceptado y escrito en AC-298. Si C2 y C3 salen limpios, queda abierto en P3 y no frena el botón.
+
+#### Lo que falta para abrir H1
+1. **El #207, fusionado en `feat/release-1-5`,** y el #206 con esta sección y QA-173.
+2. **`chore/release-1-5-0`, rehecha o al día con los 2:** su árbol tiene que ser el de la punta de `feat/release-1-5` (§2, punto 4), y el PR, de ≤ 100 commits.
+
+No falta ninguna decisión de producto. §2, punto 1, se da por cumplido con el dato del lead.
+
+### 12. El rojo de AC-298 en la CI de H1: se arregla el test, y el retraso se acepta por escrito
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-26-174.md`, en el log de la CI (`qa-artifacts/release-1-5/c3/ci-e2e8.txt`), en las sondas de dev (`qa-artifacts/release-1-5/ac298/out/`, sin QA) y en el código de esta rama. Los hallazgos siguen a O-371: `grep` de O-372 en adelante en los `sea-battle*` da 0.*
+
+**En corto:**
+- **Salida (a), con un test más.** H1 `334b801` queda descartada: no se relanza su CI y de ella no sale H2. Hay H1 nueva, y solo cambian `e2e/` y documentos.
+- **El retraso es un defecto del motor y se publica sabiéndolo:** excepción (d) en AC-298, línea en «Límites conocidos» y arreglo en la 1.5.x, con O-370.
+- **C2 se repite entera. De C3, solo 10 corridas en la AMD,** si el diff de abajo demuestra que el juego es el mismo.
+- **QA174-2 no frena la H1 nueva, pero H2 espera.** El control con la 1.4.2 dio 0 de 12 y no decide; ahora espera al barrido de poses de O-372.
+
+#### Lo que hay: 2 fallos en el mismo test
+
+| | El sonido de más (`:155`) | El retraso |
+|---|---|---|
+| **De quién es** | Del test | Del motor |
+| **Causa** | El pirata dispara y falla antes de que el test empiece a contar | Tras el primer gesto se esperan 50 ms y se crea el audio (~40 ms); lo pedido mientras tanto espera (`engine.ts:71-74` y `:123-127`) |
+| **Prueba** | Con la salida retrasada 5 s sale lo mismo que en la CI (8, 8 y 0 recibidos; 8, 8 y 1 oídos) en 6 de 6 corridas completas: 5 con llvmpipe y 1 con la AMD (`race-soft.log`, `race-soft-ctx.log` y `race-gpu.log`) | En la AMD, 71-91 ms si el suceso cae en los ~55 ms siguientes al gesto, y ≤ 1 ms desde los 60 (`lag-all.txt` y `worst.txt`) |
+| **Lo que no se sabe** | — | Por qué en la CI fueron 99,7 y 121,6 ms, y 279 en O-371. Tampoco si se percibe |
+
+**HIPÓTESIS:** en la CI, el sonido tardío era el mismo que sobraba. En las sondas, esa salpicadura espera al audio y sale hasta 57,3 ms tarde (`race-pre-soft.log:4`). El log de la CI no dice qué sonido llegó tarde.
+
+#### Por qué (a), y por qué no se salta la regla de §11
+- **El rojo no se admite.** La regla prohíbe seguir con una H1 que cae 2 veces, y no se sigue: se descarta, se corrige la causa de `:155` y se repite la CI.
+- **Lo que sí hago es cambiar un criterio después de medir,** y hay que decirlo así: AC-298 pedía ≤ 50 ms sin excepciones, E22 se aceptó con esa letra y no se cumplía. El test arreglado ya no lo vería, y por eso el retraso pasa a tener letra, tope, test y línea pública.
+- **Por qué se acepta el retraso:** solo pasa si se entra directo a `/game` y algo suena en los ~55 ms siguientes al primer gesto. El sonido no se pierde. Es P3.
+- **Por qué no (b) ahora:**
+  - no garantiza los 50 ms: con el audio despierto de antes, la AMD da 48-51 ms si se conserva la espera, y 31-39 si además se crea tras el primer frame (`worst.txt:11` y `:15`);
+  - **puede empeorar los equipos lentos:** con llvmpipe, crear el audio tras el primer frame dejó sin sonar los 2 sonidos en 1 de 12 corridas (`worst.txt:24`). El motor de hoy, en ninguna de 37. Son pocas para afirmarlo, y bastan para no meterlo al final de una versión;
+  - no está medido en Safari, Firefox ni móvil, y anula la aceptación de E22.
+- **Lo que cambiaría la decisión:** más de 120 ms en la AMD, un sonido perdido, o alguien que lo note jugando. Entonces O-371 sube a P2 y vuelve a producto.
+
+#### El arreglo, solo en `e2e/sound.spec.ts`
+1. **`:77` cuenta desde antes de zarpar.** Hace un gesto que no juega (`Shift`, como en `:343`), espera a que el audio esté en «running», comprueba que el motor no ha registrado ningún sonido, pone el contador y toma `t0`. Después navega. Los ≤ 50 ms siguen para todos los sonidos.
+2. **`:77` escribe cada sonido de más de 50 ms** (tipo, hora y retraso) antes de las aserciones. Así, la próxima caída trae su causa.
+3. **Un test nuevo, «AC-298 (d)».** Dado un jugador que entra directo a `/game` sin gestos, cuando su primer clic y un cañonazo coinciden, entonces el cañonazo suena 1 vez, en «played». Lo pide al motor dentro del propio clic, detrás de su escucha: así cae siempre en la espera, también en una máquina lenta. Escribe los ms desde que se pide y lo que costó crear el audio.
+   - Si sale «late», tiene que haber llegado > 500 ms tarde de verdad; entonces recarga y repite, hasta 3 veces. Si las 3 salen «late», cae.
+4. **No se tocan `:174`, `:240` ni lo que usan** (`nextCoinSounds`, `untouched`, `sailAway` y `sound-page.ts`): O-358 ya se midió con ellos. **Por eso O-369 espera otra vez,** aunque este cambio toque su archivo.
+
+**Quién vigila el retraso desde ahora:**
+
+| Dónde | Qué caza |
+|---|---|
+| Jest, `engine.test.ts:196`, que ya existe | Que el audio se cree entre 30 y 60 ms después del gesto, y que lo que espera suene en ese mismo momento |
+| El test nuevo, en cada CI | Que se pierda, se repita o llegue más de 0,5 s tarde. **No comprueba los 120 ms:** ahí se mediría el runner |
+| El test nuevo en la AMD, 5 corridas leídas por QA | El tope de 120 ms. En la H1 nueva, y en cada versión que toque `src/client/sound/` |
+| `:77`, en cada CI | Los ≤ 50 ms con el audio ya en marcha |
+
+**De dónde salen los 120:** el peor caso medido es de 91,6 ms desde el efecto, y pedido en el propio gesto serían unos 95 (calculado). Es un tope para que no empeore, no una meta.
+
+#### Con qué se cierra el arreglo
+1. **La causa, forzada:** con la salida retrasada 5 s y llvmpipe, el `:77` de hoy cae 3 de 3 y el nuevo pasa 5 de 5. *La primera mitad no se alcanzó (2 de 3). Se acepta con otra letra: «El punto 1, después de medir», abajo.*
+2. **Caen los 5 mutantes,** cada uno donde toca:
+
+   | Mutante en `engine.ts` | Tiene que caer |
+   |---|---|
+   | Con el audio en marcha, cada sonido empieza 60 ms después | `:77`, por los 50 ms |
+   | La salpicadura no suena | `:77`, por las cuentas |
+   | Lo que espera se tira | El test nuevo |
+   | Lo que espera suena 600 ms después de crear el audio | El test nuevo |
+   | `WAKE_DELAY_MS` a 250 | Jest, `engine.test.ts:196` |
+
+3. **20 repeticiones de cada uno de los 2 tests en el runner Linux de la CI,** con `--retries=0` y 0 caídas, en una rama desechable, como en §1. Bastan 20 porque la causa está provocada.
+4. **`git diff 334b801 <nuevo> -- src server` sale vacío.** Los mutantes no se comitean.
+5. **La lectura de QA (QA-175), antes de subir la H1 nueva:** el diff, los logs de 1 a 3, y 2 mutantes repetidos por QA: el de los 60 ms y el de tirar lo que espera.
+
+##### El punto 1, después de medir: se acepta, con otra letra
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura de los logs de dev (`qa-artifacts/release-1-5/ac298/cierre/`, commit `97daedfd`) y del código. QA aún no los ha leído.*
+
+**La cifra pedida no se alcanzó.** El test viejo cayó 2 de 3, no 3 de 3. Dev lo repitió 5 veces más después de ver ese resultado, y cayó 4. La letra nueva también se escribe con los datos delante.
+
+| El test viejo, 8 corridas | Cuántas | Qué pasó |
+|---|---|---|
+| Recibe 8 cañonazos y 0 de agua, y suena 1 de agua | 4, caen | El fallo de la CI: el contador se puso entre el disparo y el agua |
+| Recibe 9 y 1, y un sonido llega 368,9 o 381,2 ms tarde | 2, caen | Contó bien, y lo tumbó el retraso del motor |
+| Recibe 8 y 0, y suenan 8 y 0 | 2, pasan | Se perdió la primera andanada entera, y las cuentas cuadran sin ella |
+
+**La letra nueva del punto 1:** con la salida retrasada 5 s y llvmpipe, el `:77` viejo repite el fallo de la CI al menos 1 vez y ninguna de sus corridas sale limpia (9 cañonazos, 1 de agua y todo a ≤ 50 ms). El nuevo sale limpio 5 de 5. **Se cumple:** 4 veces, 0 de 8 limpias y 5 de 5, con 3,1 ms como máximo (`viejo-tarde.log`, `viejo-tarde-2.log` y `nuevo-tarde.log`).
+
+**Por qué basta:**
+- **La cifra estaba mal puesta.** El fallo es una carrera: depende de en qué momento se pone el contador. Si cae 3 de cada 4 veces, «3 de 3» sale solo el 42 % de las veces (calculado).
+- **El nuevo es el que tenía que demostrar algo, y cumplió su cifra sin tocarla.** Solo con las 5 repeticiones añadidas, 4 caídas de 5 frente a 0 de 5 salen por azar un 2 % de las veces (Fisher, una cola). Orienta: la ampliación no estaba prevista.
+- **El nuevo sigue cazando fallos:** cae con los 2 mutantes que le tocan.
+
+**Lo que no está probado:** que en las 2 que pasan el agua fuera antes de `t0` se deduce de que falta una andanada; el log no lo escribe. Y no hay prueba de que sonara: sin gesto previo, el motor la daría por «locked» (`engine.ts:89`).
+
+##### Los 368,9 y 381,2 ms: el retraso se sigue aceptando, y cambia la frase pública
+- **O-371 sigue en P3 y en la 1.5.x.** Lo que cambiaría la decisión era pasar de 120 ms en la AMD, y ahí el test nuevo da 92,0-96,1 (`gpu-d.log`). Los 2 datos son de llvmpipe con 2 núcleos (`val.sh:9`).
+- **Encajan con la espera del primer gesto:** con el audio ya en marcha, en las mismas condiciones, el máximo es de 3,1 ms.
+- **Corrige lo que dije del mecanismo:** en un equipo lento, crear el audio no lo explica todo. En la corrida de 416,5 ms costó 48,2 (`soft-d.log:14`). Con los 50 de espera son 98; los otros 318 son el hilo ocupado en otra cosa (HIPÓTESIS: dibujar por software). O-371 tiene que mirar eso también.
+- **Corrige «el sonido no se pierde»** («Por qué (a)…», arriba): es cierto hasta 0,5 s. Pasado ese tope se descarta, como dice AC-298 (d), y 416,5 ms queda cerca.
+- **«Un sonido perdido», en lo que cambiaría la decisión, se precisa:** un «late» en la AMD, o uno que no salga ni como «played» ni como «late» en cualquier máquina. Un «late» por software ya lo admite (d).
+
+**La línea de «Límites conocidos» (§5) queda así, y es la que va al CHANGELOG de la H1 nueva.** Los 0,09 se quedaban cortos: 96,1 ms son 0,1.
+
+```markdown
+- **Si entras directo a la partida, sin pasar por la portada, lo que suene justo con tu primer clic, toque o tecla puede llegar un poco tarde.** En un equipo con tarjeta AMD medimos hasta 0,1 segundos; en una prueba sin tarjeta gráfica, hasta 0,42. Si el retraso pasa de medio segundo, ese sonido no se oye. Solo puede pasar al empezar, hasta que el audio arranca.
+```
+
+##### El «late» en el runner: bastan los 3 intentos, con una regla para las 20 repeticiones
+Con llvmpipe en local no hubo ningún «late» en 5, pero 2 pasaron de 399 ms. Son pocas para saber cuántos habrá en el runner, y las 20 del punto 3 lo miden. **La regla, fijada antes de correrlas, cuenta los primeros intentos que salen «late»:**
+
+| Sale | Qué se hace |
+|---|---|
+| **20 de 20 en verde, y 0 a 4 «late»** | Vale. Con 4 de 20, 3 seguidos saldrían en menos del 1 % de las CI (calculado, como si fueran independientes) |
+| **20 de 20 en verde, y 5 o más «late»** | No se sube la H1 nueva: vuelve a producto. El test caería a veces sin motivo, y en un equipo lento el sonido se perdería a menudo |
+| **Alguna cae** | No se cumple el punto 3. Vuelve a producto con su log |
+
+**No se suben los intentos ni el tope de 500 ms para que pase,** y las 20 no se amplían después de verlas.
+
+**Siguen siendo obligatorias la lectura de QA-175 y las 20 repeticiones de cada test en el runner.** QA comprueba además la tabla de las 8 corridas contra los logs. Las 5 de dev en la AMD no sustituyen a las de QA en la H1 nueva.
+
+#### Qué se repite en la H1 nueva
+
+| | Se repite | Por qué |
+|---|---|---|
+| **C1** | Sus 4 diffs, y el texto del PR y el CHANGELOG con las líneas de esta sección | Es otra cabeza |
+| **C2** | **Entera,** con la GPU y el relanzamiento de AC-128 (d) si la CI lo pide: en `334b801` se canceló. No se sube nada a la rama mientras corre | La puerta es la CI de la cabeza que da H2 |
+| **C3** | **Solo 5 de `:77` y 5 del test nuevo, en la AMD.** Pasan con 5 de 5 en verde, y ≤ 120 ms en las 5 del nuevo | QA proponía solo las de `:77`. El tope de 120 ms no tiene otro sitio donde comprobarse |
+| **C4** | Sí, del primer run completo de la H1 nueva | Sale de C2 |
+
+**Es una excepción a mi regla** («hay H1 nueva, y C2 y C3 se repiten», §1 y §11). La regla existe porque un arreglo puede cambiar el juego que se midió. Aquí no lo cambia, y se comprueba, no se supone:
+- `git diff --name-only 334b801 <H1 nueva>` solo da `e2e/sound.spec.ts`, `CHANGELOG.md` y archivos de `docs/`.
+- El diff de `e2e/sound.spec.ts` no toca `:174`, `:240` ni sus ayudas.
+
+**Si aparece cualquier otra ruta, la excepción cae** y C3 se repite entera. Si solo falla lo segundo, se repiten las 5 de `:174` y las 5 de `:240`. Con los 2 diffs limpios valen `test:perf`, la soak, las capturas y O-358 de QA-174.
+
+**Si `:77` o el test nuevo caen en la CI de la H1 nueva o de H2, es un rojo, aunque pase el reintento.** Queda derogada la fila de §11 que admitía un `flaky` por `:161`: con el audio ya en marcha, la espera del primer gesto no puede explicarlo.
+
+#### O-371 y O-370, al día
+- **O-371 (P3, 1.5.x):** el mecanismo está demostrado. Que explique los 279 ms sigue siendo HIPÓTESIS: con la creación del audio alargada a 300 ms salen 331-334 (`lag-all.txt:41`), así que cabe.
+- **Va en el mismo PR que O-370, y se deciden juntos,** porque tiran en sentidos contrarios: esperar al frame protege la marca del clic y retrasa el sonido.
+- **O-371 se cierra con:** Dado un jugador que entra directo a `/game`, cuando algo suena 0, 20, 40 o 60 ms después de su primer gesto, entonces empieza ≤ 50 ms después de su efecto en la AMD, y con llvmpipe no se pierde ninguno en 20 corridas. AC-14 y AC-301 siguen en verde, y se retira la excepción (d). Si no se puede, (d) se queda y O-371 se cierra como aceptado. Verificación: Jest con el reloj simulado, y la sonda de dev convertida en e2e.
+
+#### QA174-2 → O-372: AC-165 en escritorio cae 2 de 7
+**P3. No frena la H1 nueva ni su CI, pero H2 espera al barrido de abajo.** *El control ya corrió y dio 0 de 12 (QA-175 §1). Se deja escrito como estaba; lo que vale ahora es «Después del control».* La imagen se lee igual y la rejilla no avisa (QA-174), así que AC-165 sigue aceptado. Pero 2 caídas de 7, con 24 medidas anteriores de 4,9 px o menos, no se despachan como azar sin mirarlo.
+
+**El control, de QA, en paralelo con C2:** 12 repeticiones del comando de QA-174 sobre `v1.4.2`, en la misma máquina y con `REJILLA_PYTHON`. Se usa un worktree que ya exista y esté libre; si no hay, el lead le pide a Jonattan permiso para crear uno.
+
+| Sale | Qué se hace |
+|---|---|
+| **Cae ≥ 1 por `ship-6` y la caja** | No es de la 1.5. O-372 va a la 1.5.x, y H2 sigue |
+| **0 de 12** | **No hay H2:** vuelve a producto como posible regresión. Si la 1.4.2 cayera igual que H1, 12 limpias saldrían por azar un 2 % de las veces ((5/7)¹², calculado) |
+
+- **El tope de 8 px no se sube:** es lo que delata una caja que no es la del barco.
+- **Se cierra con** la caja sin contar las caras que miden < 1 px en pantalla, o con la bandera en una pose fija, y 12 de 12 en verde. Un barco con la caja 10 px más grande a propósito tiene que seguir cayendo.
+
+##### Después del control: un barrido de poses, y no más corridas al azar
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura de QA-174, QA-175, sus logs y el código de las 2 versiones.*
+
+**La regla se cumplió: 0 de 12, así que no hay H2 y O-372 volvió a producto.** No se da por pasada. Lo que cambia es la prueba que decide, porque la mía no podía decidir.
+
+**Qué estaba mal en mi regla:** el «2 %» daba por exacta una tasa sacada de 7 corridas. Al comparar las 2 muestras, un reparto así o más desigual sale por azar un 12 % de las veces (Fisher, una cola; QA-175 §1).
+
+| | Dato |
+|---|---|
+| **A favor de una regresión** | Con las 24 medidas anteriores de `ship-6` sumadas al control, son 2 caídas de 14 medidas en H1 y 0 de 48 antes: por azar, un 5 % (calculado). Mezcla versiones y a veces otro barco, así que solo orienta |
+| **En contra: el código** | `frame`, `updateCamera`, `createView`, `updateShips`, `renderFrame` y `projectInto` son iguales en las 2 versiones, leídos por producto. En el diff no salen los modelos, `src/client/models/`, `src/client/vfx/` ni `GameCanvas.tsx` (`qa-175/f1/diff-142-h1.txt`) |
+| **En contra: una misma caja** | El Navío con la caja [186,7, 474,9, 98,7, 316,7] sobra 2,6 px en H1 (`ac165-x6.log:16`) y en la 1.4.2 (`rep-01.log:16`). Es 1 caso |
+| **De dónde sale el azar** | La fase del balanceo es `Math.random()` en cada barco (`runtime.ts:1751`), y con el reloj da la altura, la escora y el cabeceo (`:1793-1795`) |
+| **Una caja igual no basta** | La Goleta con la caja [220,1, 538,5, 40, 197,9] sobró 2,4 px una vez (`o320/capturas-base-nueva.log:32`) y 5,5 otra (`rep-03.log:9`). Hay que fijar la pose, no comparar cajas parecidas |
+
+**Corrección a QA-175:** `ship-6` no es siempre el español, porque el número va por orden de llegada. En la repetición 8 es el británico (Goleta) y el de sin familia (Navío), por su sitio en pantalla. El español es ahí `ship-5`, y sobra 3,5 y 4,0 px: los 0,1 px no son de su bandera. El máximo de la 1.4.2 sigue siendo 6,1. Desde ahora se identifica por su familia.
+
+**Por qué no corridas alternadas:** con 24 por versión (48, una hora a 75 s), H1 tendría que caer 5 veces y la 1.4.2 ninguna para bajar del 5 %. Si la tasa de H1 es del 29 %, eso se ve el 86 % de las veces; si es del 10 %, solo el 8 % (calculado). Y no diría la causa.
+
+**El barrido, de QA.** La pregunta es si, en la misma pose, la caja sobra lo mismo en las 2 versiones.
+1. **Dónde:** `v1.4.2` y `334b801`, en la misma máquina y GPU, a 1440×900, con la escena, los puestos y las funciones de medida de AC-165 (`legibleFrame`, `shipPixels` y `fit`), copiadas sin cambios.
+2. **Qué se fija:** el bucle parado, y la posición y el rumbo del propio y del español. Cada versión calcula la pose con su propio `updateShips`: solo se le dan la fase y el reloj.
+3. **Qué se barre:** el barco español, 48 fases (cada 7,5°) × 10 relojes (de 20 a 47 s, cada 3 s), con la Goleta y con el Navío: 960 poses. Si la zona que cae ocupa el 1 % de las poses de una clase, 480 al azar la pasarían por alto menos del 1 % de las veces.
+4. **Orden:** 1.4.2, H1, 1.4.2, H1, con una página nueva en cada pasada.
+5. **Control del instrumento:** una pasada corta de H1, de 48 poses por clase, con la fase corrida 0,1 rad. Tiene que salir distinta (> 1 px) en al menos una pose.
+
+**La regla, fijada antes de correrlo:**
+
+| Sale | Qué se hace |
+|---|---|
+| **Sigue:** las 2 versiones difieren ≤ 1 px en las 960 poses, y la 1.4.2 pasa de 8 px en alguna | No es una regresión: la 1.4.2 cae igual en esa pose. O-372 va a la 1.5.x en P3 y deja de frenar H2 |
+| **No sigue:** alguna pose difiere > 1 px entre versiones, y se repite en las 2 pasadas | Es una regresión. No hay H2: vuelve a producto con la pose, las 2 imágenes y los números |
+| **No llega:** son iguales, pero la 1.4.2 no pasa de 8 px en ninguna | Una sola ampliación, con 192 fases en vez de 48. Si tampoco sale, no hay H2 y vuelve a producto: el barrido no reproduce el fallo |
+| **No vale:** 2 pasadas de la misma versión difieren > 1 px en alguna pose, o el control del instrumento no se nota | No cuenta para nada. Se corrige el guion, se dice qué cambió y se repite entero, 1 vez. Si vuelve a no valer, vuelve a producto |
+
+- **El 1 px** es el grano de la captura, que mide en píxeles enteros. No se cambia después de ver los datos.
+- **Si el momento de la captura cambió entre versiones,** solo cambia cuántas veces toca una pose mala, no cómo se pinta. Con «Sigue», eso es un defecto de la prueba y no del juego.
+- **Vale sobre `334b801`** si `git diff --name-only 334b801 <H1 nueva>` solo da lo que admite «Qué se repite en la H1 nueva». Si sale otra ruta, se repite sobre la H1 nueva.
+- **La H1 nueva se sube y corre su CI mientras tanto,** cuando pase la lectura de QA del arreglo de AC-298. El barrido no se solapa con las 10 corridas en la AMD, que piden la máquina en reposo.
+- **Si AC-165 en escritorio cae en otra corrida antes de H2,** se apunta con su pose y no cambia esta regla.
+
+#### Los pasos hasta H2
+1. **lead:** comitea esta sección y QA-174.
+2. **dev:** el arreglo, en un commit sobre `334b801`, sin subirlo a `chore/release-1-5-0`. Puntos 1 a 4 del cierre.
+3. **QA:** la lectura (QA-175). El barrido de O-372 puede ir antes o después, si la máquina está libre.
+4. **lead:** la H1 nueva: `334b801`, más el arreglo, más esta documentación y la línea nueva del CHANGELOG. Va directa a la rama del #208, sin PR intermedio, para gastar una sola CI. Comprueba los 2 diffs, C1 y los ≤ 100 commits, y actualiza el texto del PR con §8.
+5. **C2 entera,** a la primera. En paralelo, QA hace las 10 corridas en la AMD, con la máquina en reposo y sin nada más corriendo. Si falta el barrido de O-372, va después de ellas, nunca a la vez.
+6. **QA:** C4 y el resultado de todo en QA-175.
+7. **lead:** H2, si C2 está en verde, las 10 corridas pasan y el barrido de O-372 sale «Sigue». Rellena los huecos de §5 con la CI de la H1 nueva y O-358 de QA-174. Producto revisa el CHANGELOG.
+
+**En C6,** la fila de AC-298 cita QA-171, QA-174 y QA-175, y se añade la de O-372. **En C8,** el mensaje a Jonattan dice que el sonido puede llegar tarde justo tras el primer gesto, y que se publica sabiéndolo.
+
+#### Antes de H2: el CHANGELOG, QA175-1, los 2 jobs sin máquina y O-372
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura de QA-175, de los logs del intento 1 del run 51934179038 (`qa-artifacts/release-1-5/c2-h1b/int1/`) y del CHANGELOG sin comitear de `sea-battle-1-4-2-p3`. Es dato del lead, sin comprobar por producto, que `ac90-relative` y `gpu-probe` siguen pendientes en el intento 2.*
+
+**H2 se puede subir ya, sin esperar a esos 2 jobs.** El CHANGELOG vale sin cambios.
+
+**1. El CHANGELOG `[1.5.0]`: aprobado tal cual.** No queda ningún `[[`. Las cifras rellenadas cuadran con los logs de (d) y de (e3), y el 5 de 5 de AC-14, con QA-175 §4. Las 2 frases añadidas se quedan: las 3 pruebas relanzadas son ciertas, y sin la otra el −36 se leería como una mejora. La fecha no cambia si el botón cae otro día (`:6344`). Si cambia el texto, vuelve a producto.
+
+**2. QA175-1: sí, los 3 cuentan como verificados en la 1.5.0.** Son AC-125 con Espacio ×2, AC-125 con Esc ×2 y AC-128 (d) con 100 ms.
+- **Por qué no choca con `:4858`,** que descarta contar un verde de cualquier run: este es el relanzamiento que pide la propia salvaguarda, en el mismo run y sobre el mismo commit, y los 3 ya eran verdes en la 1.4.2.
+- **`gpu-report-1.5.0.json` no se toca.** Con él, la salvaguarda no salta por ellos (`e2e/gpu-verdict.ts:128-131`), así que los lee QA.
+- **La regla para la versión siguiente:** si alguno sale NO VERIFICADO en el primer run de su H1, el lead lanza una vez `mac=gpu` sobre el mismo commit, y ese resultado hace de relanzamiento. Verificado, no vuelve. NO VERIFICADO otra vez, vuelve a producto con los 2 runs. Un rojo es un rojo.
+- **El hueco se repite en cada versión** (antes fue AC-119, `:10706`), y abre **O-373 (P3 de proceso), antes del PR de la versión siguiente.** Se cierra con: Dado un test NO VERIFICADO en el informe de referencia y verificado en el de su relanzamiento, cuando la versión siguiente lo da NO VERIFICADO, entonces la salvaguarda salta. Verificación: un unitario de `gpu-verdict.ts` con los 2 informes de la 1.5.0, en el que saltan los 3, y no saltan AC-14 ni AC-125 con Atacar ×2. El segundo informe está en `c2-h1b/qa/gpu-tests-relaunch-macos-15/`; no se borra. Con O-373 hecho, la regla de arriba sobra.
+
+**3. H2 no espera a `ac90-relative` ni a `gpu-probe` de la H1 nueva.** Es una excepción a «no se sube nada a la rama mientras corre», que protege la CI que es puerta, y esa ya acabó. Con 0 pasos, el intento 1 no cuenta como ejecución (`:6786-6787`).
+- **(b) es un dato sin regla que lo lea** (`:4778` y `:10643`), y no da ninguna cifra al CHANGELOG.
+- **(c) queda NO VERIFICADO y declarado:** `gpu-tests` ya da «Apple Paravirtual device», que no es una GPU real (`ci.yml:471-473`).
+- **Antes de subir H2,** si los 2 siguen sin empezar, el lead cancela ese intento para que no compitan con H2 por las máquinas. Si alguno ha empezado, se deja acabar y su dato va al texto del PR.
+
+| En H2 | Qué se hace |
+|---|---|
+| **Corren** | Su dato va al QA-REPORT y al texto del PR. El CHANGELOG no cambia, salvo que `gpu-probe` vea una GPU real: entonces vuelve a producto |
+| **No arrancan (0 pasos)** | Se relanzan 1 vez, solo ellos. Se esperan mientras QA escribe el informe de C6, y no más |
+| **Siguen sin arrancar con el informe listo** | El lead los cancela y la versión sigue. El QA-REPORT, el texto del PR y C8 dicen que **(b) no tiene dato en la 1.5.0** y que (c) es NO VERIFICADO. No impide el «verde a la primera» (`:7784-7787`) |
+| **Uno empieza y cae** | No es falta de máquina: QA lee el log y dice la causa antes de C6 |
+
+**Vale solo para estos 2.** `verify`, el e2e, `gpu-tests` y `entry-staging` siguen con sus reglas.
+
+**4. O-372: confirmado en la 1.5.x, P3. Ya no frena H2.** El barrido sale «Sigue», con 0 px de diferencia en 960 poses y las mismas 18 por encima de 8 px, y vale para la H1 nueva por su diff (QA-175 §1 bis y §3). La fila de O-372 en §8 se queda.
+- **Sin explicar: la frecuencia.** Con poses repartidas por igual caería un 4 % de las veces, y cayó 2 de 7; eso sale por azar un 3 % (calculado por QA). HIPÓTESIS: en una corrida real las poses no salen repartidas por igual, o influye algo que el barrido fijó, como el rumbo o el nombre. No cambia la decisión: en la misma pose, las 2 versiones miden lo mismo.
+- **Su cierre suma 3 cosas** a lo de «QA174-2 → O-372»: (1) el nombre de los bots, fijo; (2) las 18 poses malas del barrido quedan en ≤ 8 px, y la caja 10 px más grande sigue cayendo; (3) el test escribe la familia, la fase, el reloj y el rumbo de cada barco medido, y QA dice con las 12 corridas si las poses salen repartidas. Si no se explica, se cierra igual y se deja escrito.
+- **Se reabre como posible regresión** si una pose pasa de 8 px en la versión nueva y no en la 1.4.2.
+
+**Quién hace qué:** el lead comitea esta sección y QA-175, añade O-373 a la lista de §8 en el texto del PR y sube H2. QA lee C2 de H2 con la tabla de arriba. La fusión y el botón siguen siendo de Jonattan (C9).

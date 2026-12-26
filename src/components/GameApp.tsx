@@ -42,6 +42,8 @@ import { predictedShip, rememberShip } from '../client/own-ship-memory';
 import { ammoForKey, ammoOutText, ammoRanOut, loadedAmmo, nextAmmo, powerBlock, powerFacts, powerRefusal, serverPwRefusal } from '../client/pertrechos';
 import { NO_SPECIAL_AMMO_TEXT, noChargesText, powerSeconds } from '../game/pertrechos-texts';
 import { glbKey } from '../client/models/ship-glb';
+import type { SoundEngine } from '../client/sound/engine';
+import { startSound } from '../client/sound/sound-store';
 import { attachOverlays, createRuntime, disposeRuntime, GameRuntime } from '../client/runtime';
 import GameCanvas from './game/GameCanvas';
 import Hud, { HudActions } from './hud/Hud';
@@ -136,6 +138,7 @@ interface SeaBattleDebug {
   hud: () => unknown;
   renderInfo: () => unknown;
   runtime: () => GameRuntime;
+  sound: () => SoundEngine | null; // E22: stats() es el registro de sonidos
   select: (id: string | null) => void; // un objetivo elegido sin teclado ni ratón (e2e de O-54, bajo la portada)
 }
 
@@ -372,6 +375,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
     const syncId = setInterval(sync, HUD_SYNC_MS);
     syncRef.current = sync;
     client.connect();
+    rt.sound = startSound(browserStorage()); // E22: prepara los sonidos mientras conecta; los cierra rt.dispose()
     setRuntime(rt);
 
     return () => {
@@ -384,7 +388,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
       setRuntime(null);
       setWelcome(null);
       resetSaveWarning();
-      useHud.setState({ me: null, target: null, player: null, selectedId: null, shopOpen: false, shopNotice: null, familyIntent: null, killedBy: null, toasts: [], feed: [] });
+      useHud.setState({ me: null, target: null, player: null, selectedId: null, shopOpen: false, levelsOpen: false, shopNotice: null, familyIntent: null, killedBy: null, toasts: [], feed: [] });
       useOptions.getState().setOpen(false);
     };
     // El nombre se fija al conectar; getToken se lee por ref en cada intento
@@ -393,7 +397,7 @@ export default function GameApp({ guest }: { guest: boolean }) {
 
   // Opciones (E18): el modo de cámara pasa a la vista en el acto (AC-207: a «Centrada», vuelve al barco con su
   // viewAt(null)). Con otra tabla de teclas, una tecla de la vista pulsada ya no tendría su keyup: se sueltan todas. La
-  // tienda, la muerte o la desconexión cierran el panel (AC-205: nunca 2 ventanas a la vez)
+  // tienda, la muerte o la desconexión cierran el panel (AC-205: nunca 2 ventanas a la vez), y las 2 últimas, la pantalla de niveles (AC-190)
   useEffect(() => {
     if (!runtime) return;
     const stopWindows = closeOnOtherWindows();
@@ -471,6 +475,10 @@ export default function GameApp({ guest }: { guest: boolean }) {
         const block = portBlock(st.me, st.saveWarning, seconds);
         if (block) st.pushToast(block.toast.kind, block.toast.text, undefined, block.toast.fire ? { key: PORT_FIRE_TOAST_KEY, fire: true } : undefined);
         else st.setShopOpen(true);
+      },
+      toggleLevels: () => {
+        const st = useHud.getState();
+        st.setLevelsOpen(!st.levelsOpen);
       },
       deselect: () => useHud.getState().select(null),
       respawn: () => {
@@ -624,8 +632,10 @@ export default function GameApp({ guest }: { guest: boolean }) {
           actions.cycleTarget(e.shiftKey);
           break;
         case 'Escape': {
-          // 1.ª pulsación: cierra la tienda o cancela el ataque; 2.ª: deselecciona (sin red: AC-28, AC-125)
+          // 1.ª pulsación: cierra la tienda o la pantalla de niveles, o cancela el ataque; 2.ª: deselecciona (sin red: AC-28,
+          // AC-125, AC-190 a)
           if (st.shopOpen) st.setShopOpen(false);
+          else if (st.levelsOpen) st.setLevelsOpen(false);
           else if (runtime?.client.myTargetId()) {
             runtime.client.cancelAttack();
             syncRef.current();
@@ -637,6 +647,9 @@ export default function GameApp({ guest }: { guest: boolean }) {
           break;
         case 'KeyP':
           actions.togglePort();
+          break;
+        case 'KeyN':
+          actions.toggleLevels();
           break;
         // Pertrechos (1.4; AC-273): teclas fijas, también con la tienda o el panel de Opciones abiertos (AC-205)
         case 'Digit1':
@@ -701,11 +714,12 @@ export default function GameApp({ guest }: { guest: boolean }) {
       ships: () => [...client.getShips()].map((s) => view(s)),
       player: () => client.player,
       hud: () => {
-        const { me, target, selectedId, shopOpen, connection, hint, feed, toasts, saveWarning } = useHud.getState();
-        return { me, target, selectedId, shopOpen, connection, hint, feed, toasts, saveWarning };
+        const { me, target, selectedId, shopOpen, levelsOpen, connection, hint, feed, toasts, saveWarning } = useHud.getState();
+        return { me, target, selectedId, shopOpen, levelsOpen, connection, hint, feed, toasts, saveWarning };
       },
       renderInfo: () => ({ ...runtime.renderInfo }),
       select: (id) => useHud.getState().select(id),
+      sound: () => runtime.sound,
       runtime: () => runtime
     };
     return () => {

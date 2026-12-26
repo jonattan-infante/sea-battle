@@ -1,0 +1,1392 @@
+{
+ "fuente": "scripts/ux/opciones-sonido/lamina.mjs",
+ "capturas": {
+  "desktop-combat.png": "9182da6a62d9282a68063c0cab117905c326d7c8f9611ae2f1fa5f1b9ee2af02",
+  "mobile-combat.png": "e6f680c842cb102cf1debb439566a3372e9795f9aa4ecf769d2bef112fce05e6",
+  "mobile-landscape-pertrechos-D-movil.png": "04aaacd9a34974b79f8b0fdea331433ee4932118ae32ac776aa3bd4e5761a252"
+ },
+ "tamanos": {
+  "1440x900": {
+   "hoy": {
+    "panel": [
+     808,
+     64,
+     424,
+     600
+    ],
+    "camaras": [
+     [
+      828,
+      158,
+      186,
+      110
+     ],
+     [
+      1026,
+      158,
+      186,
+      110
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 152.4
+     },
+     {
+      "lineas": 3,
+      "ancho": 145.9
+     }
+    ],
+    "sonido": null,
+    "menos": null,
+    "nivel": null,
+    "mas": null,
+    "restablecer": [
+     1105.66,
+     612,
+     106.34,
+     32
+    ],
+    "barras": [],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 16
+   },
+   "on": {
+    "panel": [
+     808,
+     64,
+     424,
+     660
+    ],
+    "camaras": [
+     [
+      828,
+      158,
+      186,
+      110
+     ],
+     [
+      1026,
+      158,
+      186,
+      110
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 152.4
+     },
+     {
+      "lineas": 3,
+      "ancho": 145.9
+     }
+    ],
+    "sonido": [
+     828,
+     288,
+     186,
+     40
+    ],
+    "menos": [
+     1026,
+     288,
+     40,
+     40
+    ],
+    "nivel": [
+     1066,
+     288,
+     106,
+     40
+    ],
+    "mas": [
+     1172,
+     288,
+     40,
+     40
+    ],
+    "restablecer": [
+     1105.66,
+     672,
+     106.34,
+     32
+    ],
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 16
+   },
+   "off": {
+    "panel": [
+     808,
+     64,
+     424,
+     660
+    ],
+    "camaras": [
+     [
+      828,
+      158,
+      186,
+      110
+     ],
+     [
+      1026,
+      158,
+      186,
+      110
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 152.4
+     },
+     {
+      "lineas": 3,
+      "ancho": 145.9
+     }
+    ],
+    "sonido": [
+     828,
+     288,
+     186,
+     40
+    ],
+    "menos": [
+     1026,
+     288,
+     40,
+     40
+    ],
+    "nivel": [
+     1066,
+     288,
+     106,
+     40
+    ],
+    "mas": [
+     1172,
+     288,
+     40,
+     40
+    ],
+    "restablecer": [
+     1105.66,
+     672,
+     106.34,
+     32
+    ],
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 16
+   },
+   "foco": {
+    "panel": [
+     808,
+     64,
+     424,
+     660
+    ],
+    "camaras": [
+     [
+      828,
+      158,
+      186,
+      110
+     ],
+     [
+      1026,
+      158,
+      186,
+      110
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 152.4
+     },
+     {
+      "lineas": 3,
+      "ancho": 145.9
+     }
+    ],
+    "sonido": [
+     828,
+     288,
+     186,
+     40
+    ],
+    "menos": [
+     1026,
+     288,
+     40,
+     40
+    ],
+    "nivel": [
+     1066,
+     288,
+     106,
+     40
+    ],
+    "mas": [
+     1172,
+     288,
+     40,
+     40
+    ],
+    "restablecer": [
+     1105.66,
+     672,
+     106.34,
+     32
+    ],
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 16
+   },
+   "aviso": {
+    "panel": [
+     808,
+     64,
+     424,
+     682
+    ],
+    "camaras": [
+     [
+      828,
+      158,
+      186,
+      110
+     ],
+     [
+      1026,
+      158,
+      186,
+      110
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 152.4
+     },
+     {
+      "lineas": 3,
+      "ancho": 145.9
+     }
+    ],
+    "sonido": [
+     828,
+     288,
+     186,
+     40
+    ],
+    "menos": [
+     1026,
+     288,
+     40,
+     40
+    ],
+    "nivel": [
+     1066,
+     288,
+     106,
+     40
+    ],
+    "mas": [
+     1172,
+     288,
+     40,
+     40
+    ],
+    "restablecer": [
+     1105.66,
+     694,
+     106.34,
+     32
+    ],
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 16
+   },
+   "min": {
+    "panel": [
+     808,
+     64,
+     424,
+     660
+    ],
+    "camaras": [
+     [
+      828,
+      158,
+      186,
+      110
+     ],
+     [
+      1026,
+      158,
+      186,
+      110
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 152.4
+     },
+     {
+      "lineas": 3,
+      "ancho": 145.9
+     }
+    ],
+    "sonido": [
+     828,
+     288,
+     186,
+     40
+    ],
+    "menos": [
+     1026,
+     288,
+     40,
+     40
+    ],
+    "nivel": [
+     1066,
+     288,
+     106,
+     40
+    ],
+    "mas": [
+     1172,
+     288,
+     40,
+     40
+    ],
+    "restablecer": [
+     1105.66,
+     672,
+     106.34,
+     32
+    ],
+    "barras": [
+     6,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 16
+   },
+   "max": {
+    "panel": [
+     808,
+     64,
+     424,
+     660
+    ],
+    "camaras": [
+     [
+      828,
+      158,
+      186,
+      110
+     ],
+     [
+      1026,
+      158,
+      186,
+      110
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 152.4
+     },
+     {
+      "lineas": 3,
+      "ancho": 145.9
+     }
+    ],
+    "sonido": [
+     828,
+     288,
+     186,
+     40
+    ],
+    "menos": [
+     1026,
+     288,
+     40,
+     40
+    ],
+    "nivel": [
+     1066,
+     288,
+     106,
+     40
+    ],
+    "mas": [
+     1172,
+     288,
+     40,
+     40
+    ],
+    "restablecer": [
+     1105.66,
+     672,
+     106.34,
+     32
+    ],
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 16
+   }
+  },
+  "390x844": {
+   "hoy": {
+    "panel": [
+     0,
+     559,
+     390,
+     285
+    ],
+    "camaras": [
+     [
+      16,
+      657,
+      358,
+      77.5
+     ],
+     [
+      16,
+      742.5,
+      358,
+      77.5
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 1,
+      "ancho": 275.9
+     },
+     {
+      "lineas": 1,
+      "ancho": 295
+     }
+    ],
+    "sonido": null,
+    "menos": null,
+    "nivel": null,
+    "mas": null,
+    "restablecer": null,
+    "barras": [],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 94.8
+   },
+   "on": {
+    "panel": [
+     0,
+     545.5,
+     390,
+     298.5
+    ],
+    "camaras": [
+     [
+      16,
+      643.5,
+      175,
+      116.5
+     ],
+     [
+      199,
+      643.5,
+      175,
+      116.5
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 150.7
+     },
+     {
+      "lineas": 3,
+      "ancho": 128.2
+     }
+    ],
+    "sonido": [
+     16,
+     772,
+     175,
+     48
+    ],
+    "menos": [
+     199,
+     772,
+     48,
+     48
+    ],
+    "nivel": [
+     247,
+     772,
+     79,
+     48
+    ],
+    "mas": [
+     326,
+     772,
+     48,
+     48
+    ],
+    "restablecer": null,
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 81.3
+   },
+   "off": {
+    "panel": [
+     0,
+     545.5,
+     390,
+     298.5
+    ],
+    "camaras": [
+     [
+      16,
+      643.5,
+      175,
+      116.5
+     ],
+     [
+      199,
+      643.5,
+      175,
+      116.5
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 150.7
+     },
+     {
+      "lineas": 3,
+      "ancho": 128.2
+     }
+    ],
+    "sonido": [
+     16,
+     772,
+     175,
+     48
+    ],
+    "menos": [
+     199,
+     772,
+     48,
+     48
+    ],
+    "nivel": [
+     247,
+     772,
+     79,
+     48
+    ],
+    "mas": [
+     326,
+     772,
+     48,
+     48
+    ],
+    "restablecer": null,
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 81.3
+   },
+   "foco": {
+    "panel": [
+     0,
+     545.5,
+     390,
+     298.5
+    ],
+    "camaras": [
+     [
+      16,
+      643.5,
+      175,
+      116.5
+     ],
+     [
+      199,
+      643.5,
+      175,
+      116.5
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 150.7
+     },
+     {
+      "lineas": 3,
+      "ancho": 128.2
+     }
+    ],
+    "sonido": [
+     16,
+     772,
+     175,
+     48
+    ],
+    "menos": [
+     199,
+     772,
+     48,
+     48
+    ],
+    "nivel": [
+     247,
+     772,
+     79,
+     48
+    ],
+    "mas": [
+     326,
+     772,
+     48,
+     48
+    ],
+    "restablecer": null,
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 81.3
+   }
+  },
+  "844x390": {
+   "hoy": {
+    "panel": [
+     72,
+     88,
+     264,
+     290
+    ],
+    "camaras": [
+     [
+      88,
+      160,
+      232,
+      97
+     ],
+     [
+      88,
+      265,
+      232,
+      97
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 2,
+      "ancho": 203.6
+     },
+     {
+      "lineas": 2,
+      "ancho": 204.9
+     }
+    ],
+    "sonido": null,
+    "menos": null,
+    "nivel": null,
+    "mas": null,
+    "restablecer": null,
+    "barras": [],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 43.8
+   },
+   "on": {
+    "panel": [
+     72,
+     88,
+     264,
+     290
+    ],
+    "camaras": [
+     [
+      88,
+      160,
+      232,
+      67
+     ],
+     [
+      88,
+      235,
+      232,
+      67
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 1,
+      "ancho": 203.8
+     },
+     {
+      "lineas": 1,
+      "ancho": 159.3
+     }
+    ],
+    "sonido": [
+     88,
+     314,
+     64,
+     48
+    ],
+    "menos": [
+     160,
+     314,
+     48,
+     48
+    ],
+    "nivel": [
+     208,
+     314,
+     64,
+     48
+    ],
+    "mas": [
+     272,
+     314,
+     48,
+     48
+    ],
+    "restablecer": null,
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 43.8
+   },
+   "off": {
+    "panel": [
+     72,
+     88,
+     264,
+     290
+    ],
+    "camaras": [
+     [
+      88,
+      160,
+      232,
+      67
+     ],
+     [
+      88,
+      235,
+      232,
+      67
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 1,
+      "ancho": 203.8
+     },
+     {
+      "lineas": 1,
+      "ancho": 159.3
+     }
+    ],
+    "sonido": [
+     88,
+     314,
+     64,
+     48
+    ],
+    "menos": [
+     160,
+     314,
+     48,
+     48
+    ],
+    "nivel": [
+     208,
+     314,
+     64,
+     48
+    ],
+    "mas": [
+     272,
+     314,
+     48,
+     48
+    ],
+    "restablecer": null,
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 43.8
+   },
+   "foco": {
+    "panel": [
+     72,
+     88,
+     264,
+     290
+    ],
+    "camaras": [
+     [
+      88,
+      160,
+      232,
+      67
+     ],
+     [
+      88,
+      235,
+      232,
+      67
+     ]
+    ],
+    "descripciones": [
+     {
+      "lineas": 1,
+      "ancho": 203.8
+     },
+     {
+      "lineas": 1,
+      "ancho": 159.3
+     }
+    ],
+    "sonido": [
+     88,
+     314,
+     64,
+     48
+    ],
+    "menos": [
+     160,
+     314,
+     48,
+     48
+    ],
+    "nivel": [
+     208,
+     314,
+     64,
+     48
+    ],
+    "mas": [
+     272,
+     314,
+     48,
+     48
+    ],
+    "restablecer": null,
+    "barras": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     2,
+     2,
+     2,
+     2
+    ],
+    "desplaza": false,
+    "desborda": false,
+    "al_10_por_ciento_central": 43.8
+   }
+  }
+ },
+ "otras_ventanas": {
+  "390x664": {
+   "hoy": {
+    "panel": [
+     0,
+     379,
+     390,
+     285
+    ],
+    "al_10_por_ciento_central": 13.8,
+    "desplaza": false,
+    "desborda": false,
+    "lineas": [
+     1,
+     1
+    ],
+    "restablecer": null
+   },
+   "on": {
+    "panel": [
+     0,
+     365.5,
+     390,
+     298.5
+    ],
+    "al_10_por_ciento_central": 0.3,
+    "desplaza": false,
+    "desborda": false,
+    "lineas": [
+     2,
+     3
+    ],
+    "restablecer": null
+   }
+  },
+  "1536x730": {
+   "hoy": {
+    "panel": [
+     904,
+     64,
+     424,
+     600
+    ],
+    "al_10_por_ciento_central": 59.2,
+    "desplaza": false,
+    "desborda": false,
+    "lineas": [
+     2,
+     3
+    ],
+    "restablecer": [
+     1201.66,
+     612,
+     106.34,
+     32
+    ]
+   },
+   "on": {
+    "panel": [
+     904,
+     64,
+     424,
+     660
+    ],
+    "al_10_por_ciento_central": 59.2,
+    "desplaza": false,
+    "desborda": false,
+    "lineas": [
+     2,
+     3
+    ],
+    "restablecer": [
+     1201.66,
+     672,
+     106.34,
+     32
+    ]
+   }
+  },
+  "750x340": {
+   "hoy": {
+    "panel": [
+     72,
+     38,
+     264,
+     290
+    ],
+    "al_10_por_ciento_central": 1.5,
+    "desplaza": false,
+    "desborda": false,
+    "lineas": [
+     2,
+     2
+    ],
+    "restablecer": null
+   },
+   "on": {
+    "panel": [
+     72,
+     38,
+     264,
+     290
+    ],
+    "al_10_por_ciento_central": 1.5,
+    "desplaza": false,
+    "desborda": false,
+    "lineas": [
+     1,
+     1
+    ],
+    "restablecer": null
+   }
+  },
+  "360x800": {
+   "hoy": {
+    "panel": [
+     0,
+     515,
+     360,
+     285
+    ],
+    "al_10_por_ciento_central": 75,
+    "desplaza": false,
+    "desborda": true,
+    "lineas": [
+     1,
+     1
+    ],
+    "restablecer": null
+   },
+   "on": {
+    "panel": [
+     0,
+     501.5,
+     360,
+     298.5
+    ],
+    "al_10_por_ciento_central": 61.5,
+    "desplaza": false,
+    "desborda": false,
+    "lineas": [
+     3,
+     3
+    ],
+    "restablecer": null
+   }
+  },
+  "1366x633": {
+   "hoy": {
+    "panel": [
+     734,
+     64,
+     424,
+     600
+    ],
+    "al_10_por_ciento_central": -17.3,
+    "desplaza": false,
+    "desborda": false,
+    "lineas": [
+     2,
+     3
+    ],
+    "restablecer": [
+     1031.66,
+     612,
+     106.34,
+     32
+    ]
+   },
+   "on": {
+    "panel": [
+     734,
+     64,
+     424,
+     565
+    ],
+    "al_10_por_ciento_central": -17.3,
+    "desplaza": true,
+    "desborda": false,
+    "lineas": [
+     2,
+     3
+    ],
+    "restablecer": [
+     1031.66,
+     672,
+     106.34,
+     32
+    ]
+   }
+  }
+ },
+ "color": {
+  "fondos": [
+   "espuma",
+   "oceano",
+   "arena"
+  ],
+  "contraste": {
+   "Encendido: icono y «Sonido»": {
+    "escritorio": [
+     8.2,
+     9.2,
+     8.4
+    ],
+    "tactil": [
+     8.6,
+     9.3,
+     8.8
+    ],
+    "minimo": 4.5
+   },
+   "Apagado: icono tachado y «Sonido»": {
+    "escritorio": [
+     12.5,
+     13.9,
+     12.7
+    ],
+    "tactil": [
+     13.1,
+     14.1,
+     13.4
+    ],
+    "minimo": 4.5
+   },
+   "Volumen: número, − y +": {
+    "escritorio": [
+     12.5,
+     13.9,
+     12.7
+    ],
+    "tactil": [
+     13.1,
+     14.1,
+     13.4
+    ],
+    "minimo": 4.5
+   },
+   "Volumen silenciado: número": {
+    "escritorio": [
+     6.9,
+     7.7,
+     7.1
+    ],
+    "tactil": [
+     7.2,
+     7.8,
+     7.4
+    ],
+    "minimo": 4.5
+   },
+   "Interruptor encendido": {
+    "escritorio": [
+     7.1,
+     7.9,
+     7.2
+    ],
+    "tactil": [
+     7.4,
+     8,
+     7.6
+    ],
+    "minimo": 3
+   },
+   "Interruptor apagado": {
+    "escritorio": [
+     6.9,
+     7.7,
+     7.1
+    ],
+    "tactil": [
+     7.2,
+     7.8,
+     7.4
+    ],
+    "minimo": 3
+   },
+   "Barras llenas": {
+    "escritorio": [
+     8.4,
+     9.4,
+     8.6
+    ],
+    "tactil": [
+     8.8,
+     9.5,
+     9
+    ],
+    "minimo": 3
+   },
+   "Barras huecas y puntos": {
+    "escritorio": [
+     6.9,
+     7.7,
+     7.1
+    ],
+    "tactil": [
+     7.2,
+     7.8,
+     7.4
+    ],
+    "minimo": 3
+   },
+   "Anillo del foco": {
+    "escritorio": [
+     13.5,
+     15.1,
+     13.9
+    ],
+    "tactil": [
+     14.2,
+     15.2,
+     14.5
+    ],
+    "minimo": 3
+   }
+  },
+  "bola_sobre_el_oro": 10.5,
+  "dE76": {
+   "visiones": [
+    "normal",
+    "protan",
+    "deutan",
+    "tritan"
+   ],
+   "encendido y apagado (texto)": [
+    53,
+    55,
+    53,
+    24
+   ],
+   "barras llenas y huecas": [
+    70,
+    71,
+    70,
+    41
+   ],
+   "foco y borde de elegido": [
+    59,
+    61,
+    58,
+    33
+   ]
+  }
+ },
+ "lamina": {
+  "archivo": "D153-opciones-sonido.png",
+  "px": [
+   1950,
+   5110
+  ],
+  "bytes": 2289891,
+  "sha256": "b933714b4cddee901f9f7d37304adac9c9ec22bb199acfd0e2385a51d61a2457"
+ }
+}

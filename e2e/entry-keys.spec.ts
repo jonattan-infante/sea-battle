@@ -46,12 +46,12 @@ const tabTargets = async (page: Page) => {
 const refusedOf = async (page: Page) =>
   ((await hud(page)).toasts as { text: string }[]).some((t) => t.text === 'No puedes atacar ese objetivo');
 
-// Las teclas de O-54: ArrowRight mantenida 400 ms, Tab, Espacio, S, R y P
+// Las teclas de O-54: ArrowRight mantenida 400 ms, Tab, Espacio, S, R, N y P
 async function pressAll(page: Page): Promise<void> {
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(400);
   await page.keyboard.up('ArrowRight');
-  for (const key of ['Tab', 'Space', 'KeyS', 'KeyR', 'KeyP']) await page.keyboard.press(key);
+  for (const key of ['Tab', 'Space', 'KeyS', 'KeyR', 'KeyN', 'KeyP']) await page.keyboard.press(key);
 }
 
 test.describe('Teclado bajo la portada de la entrada (O-54)', () => {
@@ -107,15 +107,15 @@ test.describe('Teclado bajo la portada de la entrada (O-54)', () => {
     net.reset();
     await pressAll(page);
     await page.waitForTimeout(500); // un viewAt de la vista libre saldría al momento y el sync del HUD va cada 100 ms
-    const { selectedId, shopOpen } = await hud(page);
-    const covered = { entry: await entryOf(page), view: await view(page), selectedId, shopOpen, sent: intents(net) };
+    const { selectedId, shopOpen, levelsOpen } = await hud(page);
+    const covered = { entry: await entryOf(page), view: await view(page), selectedId, shopOpen, levelsOpen, sent: intents(net) };
     console.log(`O-54 con la portada: ${JSON.stringify({ before, ...covered })}`);
     expect(covered.entry).toMatchObject({ shownAt: 0, coverHidden: false }); // la portada seguía puesta al medir
     // Primero el foco: si Tab lo bajase a un botón del HUD, Espacio lo pulsaría y el rojo saldría en los mensajes
     expect(covered.view.focus).toBe(before.focus);
     expect(covered.sent).toEqual([]);
     expect(covered.selectedId).toBeNull();
-    expect(covered.shopOpen).toBe(false); // P no abrió el Astillero
+    expect([covered.shopOpen, covered.levelsOpen]).toEqual([false, false]); // P no abrió el Astillero ni N los niveles (AC-190)
     expect(covered.view.mode).toBe('follow');
     expect(Math.hypot(covered.view.x - before.x, covered.view.z - before.z)).toBeLessThanOrEqual(1);
 

@@ -4,7 +4,8 @@
 // Settings, Move y ArrowUp copian «settings», «move» y «arrow-up» de Lucide (ISC, lucide-static 0.469.0): las opciones de
 // cámara y teclas (E18, D98; ART-DIRECTION §20). Flame copia «flame» de Lucide (ISC, lucide-static 0.469.0) y ShieldOff es
 // el Shield de hoy con una barra (dibujo propio, como «shield-off» de Lucide): la zona segura bajo fuego (E20, D121-D124).
-// ChevronLeft copia «chevron-left» de Lucide (ISC): «‹ Barcos» en la vista de mejoras de la tienda (D103)
+// ChevronLeft copia «chevron-left» de Lucide (ISC): «‹ Barcos» en la vista de mejoras de la tienda (D103). VolumeOn, VolumeOff,
+// Minus y Plus copian «volume-2», «volume-x», «minus» y «plus» de Lucide (ISC, lucide-static 0.469.0): el sonido (E22, D153)
 import React from 'react';
 
 type IconProps = { size?: number; className?: string; title?: string };
@@ -93,6 +94,13 @@ export const Wrench = (p: IconProps) => (
 export const ChevronLeft = (p: IconProps) => (
   <Svg {...p}>
     <path d="m15 18-6-6 6-6" />
+  </Svg>
+);
+
+// «check» de Lucide (ISC): el nivel ya pasado en la pantalla de niveles (AC-190, §12.11)
+export const Check = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M20 6 9 17l-5-5" />
   </Svg>
 );
 
@@ -261,6 +269,38 @@ export const RoundShot = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="7" />
     <path d="M8.6 10.2a3.6 3.6 0 0 1 2.6-2.4" />
+  </Svg>
+);
+
+const SPEAKER =
+  'M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z';
+
+export const VolumeOn = (p: IconProps) => (
+  <Svg {...p}>
+    <path d={SPEAKER} />
+    <path d="M16 9a5 5 0 0 1 0 6" />
+    <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+  </Svg>
+);
+
+export const VolumeOff = (p: IconProps) => (
+  <Svg {...p}>
+    <path d={SPEAKER} />
+    <path d="m22 9-6 6" />
+    <path d="m16 9 6 6" />
+  </Svg>
+);
+
+export const Minus = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 12h14" />
+  </Svg>
+);
+
+export const Plus = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 12h14" />
+    <path d="M12 5v14" />
   </Svg>
 );
 
