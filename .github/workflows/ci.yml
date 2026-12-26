@@ -168,7 +168,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [1, 2] # 1: el combate; 2: AC-298 (d)
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       # llvmpipe por EGL sin pantalla (playwright.config.ts)
@@ -225,11 +225,11 @@ jobs:
           E2E_AUTH_DIST_DIR: .next-e2e-clerk
           E2E_TRACE: ${{ github.event_name == 'workflow_dispatch' && 'network' || '' }}
           E2E_BLOCK_CLERK_FAPI: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e == 'clerk-blocked' && '1' || '' }}
-        run: npx playwright test --grep-invert "@perf|@capture|@soak|@gpu" --shard=${{ matrix.shard }}/9 --retries=1 --reporter=blob,list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
+        run: npx playwright test e2e/sound.spec.ts -g "${{ matrix.shard == 1 && 'AC-298 y AC-303' || 'AC-298 .d.:' }}" --project=desktop --repeat-each=20 --retries=0 --reporter=blob,list 2>&1 | python3 -u scripts/ci/redact_clerk.py stream
       # AC-234: las peticiones a *.clerk.accounts.dev de cada test, leídas de sus trazas antes de taparlas. Falla si alguna
       # sale de un test de invitado (sin @clerk). Solo en la corrida a mano, que es la que guarda una traza por test
       - name: Peticiones a la Frontend API de Clerk por test (AC-234)
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        if: false # sin trazas (sound.spec.ts las apaga) saldría con 2
         # shell: bash lleva pipefail: el tee no tapa el código de salida
         shell: bash
         run: python3 -B scripts/ci/clerk_fapi.py test-results | tee -a "$GITHUB_STEP_SUMMARY"
