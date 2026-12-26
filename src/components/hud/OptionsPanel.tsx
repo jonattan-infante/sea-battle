@@ -1,15 +1,16 @@
 'use client';
-// Opciones de cámara y teclas (E18, H-1801 y H-1802, lámina D98; ART-DIRECTION §20): el botón del HUD y su panel. El
-// estado vive en src/client/options-store.ts; el teclado de la espera lo lee GameApp.tsx (routeKey). Abrirlo, cambiar una
-// opción y cerrarlo no envían nada al servidor (AC-205), salvo el viewAt(null) de volver a «Centrada» (AC-207), que sale
-// de la vista. Medidas y colores: globals.css («Opciones», §20)
+// Opciones de cámara y teclas (E18, H-1801 y H-1802, lámina D98; ART-DIRECTION §20): el botón del HUD y su panel. El sonido
+// (E22, D153, §20.9) va en SoundControls.tsx. El estado vive en src/client/options-store.ts; el teclado de la espera lo lee
+// GameApp.tsx (routeKey). Abrirlo, cambiar una opción y cerrarlo no envían nada al servidor (AC-205), salvo el viewAt(null)
+// de volver a «Centrada» (AC-207), que sale de la vista. Medidas y colores: globals.css («Opciones», §20)
 import React, { useSyncExternalStore } from 'react';
 import { Bindable, isArrowCode, keyLabel, keyText, VIEW_ACTIONS } from '../../client/key-bindings';
 import { CameraMode } from '../../client/options';
 import { useOptions } from '../../client/options-store';
 import { ACTION_NAMES, noticeText } from '../../client/options-text';
 import { ArrowCode, ArrowUp, Close, Move, Recenter, Settings } from './icons';
-import { useHudLayout } from './layout';
+import { HudLayout, useHudLayout } from './layout';
+import { SoundControls } from './SoundControls';
 
 // Las teclas solo salen en la forma de escritorio y con un puntero fino, el principal (AC-205, §20.2)
 const FINE = '(pointer: fine)';
@@ -56,10 +57,28 @@ export function OptionsButton() {
   );
 }
 
-// §20.3: la descripción de «Libre» en táctil no habla de teclas
-const CAMERA: { mode: CameraMode; name: string; desk: string; touch: string; Icon: typeof Recenter }[] = [
-  { mode: 'centered', name: 'Centrada', desk: 'La cámara sigue siempre a tu barco, como antes.', touch: 'La cámara sigue siempre a tu barco, como antes.', Icon: Recenter },
-  { mode: 'free', name: 'Libre', desk: 'Mueve la vista arrastrando o con las teclas de la vista. Centrar vuelve al barco.', touch: 'Arrastra para mover la vista. Centrar vuelve al barco.', Icon: Move }
+// §20.3: la descripción de «Libre» en táctil no habla de teclas. En 844×390, 1 línea cada una, para que quepa el sonido (§20.9)
+const CAMERA: { mode: CameraMode; name: string; text: Record<HudLayout, string>; Icon: typeof Recenter }[] = [
+  {
+    mode: 'centered',
+    name: 'Centrada',
+    text: {
+      desktop: 'La cámara sigue siempre a tu barco, como antes.',
+      portrait: 'La cámara sigue siempre a tu barco, como antes.',
+      landscape: 'La cámara sigue siempre a tu barco.'
+    },
+    Icon: Recenter
+  },
+  {
+    mode: 'free',
+    name: 'Libre',
+    text: {
+      desktop: 'Mueve la vista arrastrando o con las teclas de la vista. Centrar vuelve al barco.',
+      portrait: 'Arrastra para mover la vista. Centrar vuelve al barco.',
+      landscape: 'Arrastra para mover la vista.'
+    },
+    Icon: Move
+  }
 ];
 
 // Una fila de §20.4 y, debajo, su aviso. Estados: espera, intercambio (las 2 filas), rechazo (la tecla pulsada en rojo,
@@ -117,14 +136,14 @@ export function OptionsPanel() {
     <div className="options-scrim" onClick={(e) => e.target === e.currentTarget && setOpen(false)} data-testid="options-scrim">
       <section className="options" role="dialog" aria-label="Opciones" data-testid="options-panel">
         <header className="options__head">
-          <h2 className="options__title">{layout === 'landscape' ? 'Opciones · Cámara' : 'Opciones'}</h2>
+          <h2 className="options__title">Opciones</h2>
           <button type="button" className="options__close" onClick={() => setOpen(false)} aria-label="Cerrar (Esc)" data-testid="options-close">
             <Close size={desk ? 18 : 22} />
           </button>
         </header>
         {layout !== 'landscape' && <h3 className="options__heading">Cámara</h3>}
         <div className="options__cameras" role="radiogroup" aria-label="Cámara">
-          {CAMERA.map(({ mode, name, desk: deskText, touch, Icon }) => (
+          {CAMERA.map(({ mode, name, text, Icon }) => (
             <button
               key={mode}
               type="button"
@@ -139,10 +158,11 @@ export function OptionsPanel() {
               </span>
               <span className="options__camera-name">{name}</span>
               <span className="options__radio" aria-hidden="true" />
-              <span className="options__camera-text">{desk ? deskText : touch}</span>
+              <span className="options__camera-text">{text[layout]}</span>
             </button>
           ))}
         </div>
+        <SoundControls />
         {desk && fine && (
           <div className="options__keys" data-testid="options-keys">
             <h3 className="options__heading options__heading--keys">Teclas</h3>

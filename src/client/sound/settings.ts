@@ -10,6 +10,30 @@ const VERSION = 1;
 export const VOLUMES: readonly number[] = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 export const DEFAULT_SOUND: SoundSettings = { on: true, volume: 60 };
 
+// El volumen que pone una tecla con el foco en «Volumen» (ART-DIRECTION §20.9): ↑ y → suben un paso, ↓ y ← lo bajan, e Inicio y
+// Fin van a los extremos. `key` es el e.key. null: no es una tecla del volumen, y sigue su camino al juego
+export function volumeForKey(key: string, volume: number): number | null {
+  switch (key) {
+    case 'ArrowUp':
+    case 'ArrowRight':
+      return stepVolume(volume, 1);
+    case 'ArrowDown':
+    case 'ArrowLeft':
+      return stepVolume(volume, -1);
+    case 'Home':
+      return VOLUMES[0];
+    case 'End':
+      return VOLUMES[VOLUMES.length - 1];
+    default:
+      return null;
+  }
+}
+
+// Un paso más o menos, sin pasar de los extremos
+export function stepVolume(volume: number, dir: 1 | -1): number {
+  return VOLUMES[VOLUMES.indexOf(volume) + dir] ?? volume;
+}
+
 export type SoundStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 // Lo que no se entiende (roto, de otra versión o con un campo que esta no conoce) se descarta entero, sin aviso

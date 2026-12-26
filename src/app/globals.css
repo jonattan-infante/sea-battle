@@ -381,7 +381,7 @@ body {
 .options__note[data-kind="swap"] { color: var(--ui-info); }
 .options__note[data-kind="fixed"], .options__note[data-kind="invalid"] { color: var(--ui-danger); }
 .options__reset { display: block; height: 32px; margin: 16px 0 0 auto; padding: 0 15px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; border: 1px solid var(--ui-line); border-radius: 8px; background: none; color: var(--ui-text); cursor: pointer; } /* 106,3 × 32 */
-/* Táctil (§20.1–20.3): botón de 52 con «Opciones», ✕ de 48, cabecera de 48 y tarjetas una sobre otra */
+/* Táctil (§20.1–20.3): botón de 52 con «Opciones», ✕ de 48, cabecera de 48 */
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .hud-options { width: 52px; height: 52px; border-radius: 12px; }
   .hud-options svg { width: 22px; height: 22px; }
@@ -398,15 +398,79 @@ body {
 }
 @media (max-width: 699.98px) {
   .hud-options { left: 16px; right: auto; top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); } /* 16, 704: 20 sobre Puerto */
-  .options { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: 16px 16px 0 0; padding-bottom: calc(23px + env(safe-area-inset-bottom, 0px)); } /* hoja de 390 × 285 */
-  .options__camera { height: 77.5px; }
-  .options__camera-text { width: 334px; }
+  .options { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: 16px 16px 0 0; padding-bottom: calc(23px + env(safe-area-inset-bottom, 0px)); } /* hoja de 390 × 298,5 */
 }
 @media (max-height: 499.98px) and (min-width: 700px) {
   .hud-options { left: 12px; right: auto; top: auto; bottom: 72px; } /* 12, 266: 8 sobre Puerto */
   .options { left: 72px; right: auto; top: auto; bottom: 12px; width: 264px; border-radius: 12px; } /* 72, 88 a 336, 378 */
-  .options__camera { height: 97px; }
-  .options__camera-text { width: 208px; }
+}
+
+/* ---------- Opciones: sonido (E22; D153; ART-DIRECTION §20.9; AC-300) ----------
+   Va detrás de los @media de «Opciones» y cambia ahí las tarjetas de la cámara en 390×844 y 844×390. El borde de los
+   2 controles va por dentro (box-shadow), para que − y + midan 40 o 48 enteros */
+.options__sound { display: grid; grid-template-columns: 186px 186px; gap: 12px; height: 40px; margin-top: 20px; }
+.options__mute { display: grid; grid-template: "icon name switch" 1fr / 22px 1fr 32px; align-items: center; column-gap: 10px; padding: 0 12px; text-align: left; font: inherit; font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px var(--ui-line); color: var(--ui-text); cursor: pointer; }
+.options__mute[aria-checked="true"] { background: rgba(242, 193, 78, 0.12); box-shadow: inset 0 0 0 2px var(--ui-gold); color: var(--ui-gold-hi); }
+.options__mute-icon { grid-area: icon; line-height: 0; }
+.options__mute-icon svg { width: 22px; height: 22px; }
+.options__mute-name { grid-area: name; }
+/* El interruptor: apagado, vacío y con la bola a la izquierda; encendido, lleno y con la bola a la derecha */
+.options__switch { grid-area: switch; position: relative; width: 32px; height: 18px; border: 2px solid var(--ui-text-dim); border-radius: 9px; }
+.options__switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--ui-text-dim); }
+.options__mute[aria-checked="true"] .options__switch { border-color: var(--ui-gold); background: var(--ui-gold); }
+.options__mute[aria-checked="true"] .options__switch::after { left: 16px; background: #0b1a24; }
+.options__volume { display: grid; grid-template-columns: 40px 1fr 40px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px var(--ui-line); }
+/* :focus-within y no :focus-visible: al foco se llega con un clic o un toque, porque Tab es la tecla de Objetivo */
+.options__volume:focus-within { outline: 2px solid var(--ui-text); outline-offset: 2px; }
+.options__step { display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ui-text); cursor: pointer; }
+.options__step svg { width: 20px; height: 20px; }
+.options__step:active { background: rgba(242, 193, 78, 0.2); }
+.options__step[aria-disabled="true"] { color: var(--ui-text-dim); cursor: not-allowed; }
+.options__step[aria-disabled="true"] svg { opacity: 0.4; }
+.options__level { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; outline: none; box-shadow: inset 1px 0 0 var(--ui-line), inset -1px 0 0 var(--ui-line); cursor: default; }
+.options__level-value { font-size: 14px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; }
+/* 10 barras, una por cada 10: las del volumen, llenas y cada una 1 px más alta (de 6 a 15); las demás, un punto de 2 en la base */
+.options__bars { display: flex; align-items: flex-end; gap: 3px; height: 15px; }
+.options__bar { width: 6px; height: 2px; border-radius: 1px; background: var(--ui-text-dim); }
+.options__bar[data-on] { height: calc(5px + var(--k) * 1px); background: var(--ui-gold); }
+/* Silenciado: el volumen elegido sigue a la vista, pero hueco y en gris */
+.options__sound[data-muted] .options__level-value { color: var(--ui-text-dim); }
+.options__sound[data-muted] .options__bar[data-on] { background: none; box-shadow: inset 0 0 0 1px var(--ui-text-dim); }
+/* Escritorio: en una ventana de menos de 728 px de alto (750 con un aviso), el panel se desplaza por dentro, a 4 px del borde */
+@media (min-width: 700px) and (min-height: 500px) {
+  .options { max-height: calc(100dvh - 68px); overflow-y: auto; }
+}
+/* Táctil: 48 de alto, y − y + de 48 × 48 */
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .options__sound { height: 48px; margin-top: 12px; gap: 8px; }
+  .options__mute { grid-template-columns: 24px 1fr 32px; font-size: 16px; }
+  .options__mute-icon svg { width: 24px; height: 24px; }
+  .options__volume { grid-template-columns: 48px 1fr 48px; }
+  .options__step svg { width: 22px; height: 22px; }
+  .options__level-value { font-size: 15px; line-height: 18px; }
+  .options__bars { gap: 2px; }
+  .options__bar { width: 4px; }
+}
+/* 390×844: las 2 cámaras, una al lado de la otra, como en escritorio */
+@media (max-width: 699.98px) {
+  .options__cameras, .options__sound { grid-template-columns: 1fr 1fr; }
+  .options__camera { height: 116.5px; }
+  .options__camera-text { width: auto; right: 11px; }
+}
+/* 844×390: tarjetas de 67 con la descripción en 1 línea */
+@media (max-height: 499.98px) and (min-width: 700px) {
+  .options__camera { height: 67px; }
+  .options__camera-icon { top: 7px; }
+  .options__camera-name { top: 7px; }
+  .options__radio { top: 12px; }
+  .options__camera-text { top: 38px; width: 208px; white-space: nowrap; }
+  .options__sound { grid-template-columns: 64px 160px; }
+  .options__mute { grid-template: "icon switch" 20px "name name" 13px / 20px 28px; align-content: center; justify-content: center; gap: 3px 4px; padding: 0; font-size: 10px; font-weight: 500; }
+  .options__mute-icon svg { width: 20px; height: 20px; }
+  .options__mute-name { text-align: center; line-height: 13px; }
+  .options__switch { width: 28px; height: 16px; }
+  .options__switch::after { width: 8px; height: 8px; }
+  .options__mute[aria-checked="true"] .options__switch::after { left: 14px; }
 }
 
 /* ---------- Modales (z 40) ---------- */
