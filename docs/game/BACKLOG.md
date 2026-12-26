@@ -10786,7 +10786,7 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 - **AC-298 — Qué suena.** Dado un jugador con sonido, cuando ocurre uno de los 5 sucesos de la tabla de GDD §18, entonces empieza su sonido ≤ 50 ms después de dibujarse su efecto, y solo ese:
   - (a) una andanada da 1 cañonazo, tenga los cañones que tenga, y después 1 impacto si acierta alguna bala o 1 salpicadura si no acierta ninguna;
   - (b) un hundimiento da 1 sonido por barco, y el botín, 1 por cobro propio. El botín de otro no suena;
-  - (c) nada más suena: ni navegar, ni la tienda, ni los avisos, ni subir de nivel.
+  - (c) nada más suena: ni navegar, ni la tienda, ni los avisos, ni subir de nivel. **(d) La excepción a los 50 ms** (*añadida el 2026-12-26, después de medir; motivo en «El PR de la versión 1.5.0», §12*): si se entra directo a `/game`, lo que se pide entre el primer gesto y la creación del audio suena en cuanto el audio existe, 1 vez y sin perderse. Tope: ≤ 120 ms desde que se pide, en la GPU AMD; en cualquier equipo, si pasa de 0,5 s ya no suena (AC-302). Desde la portada no hay excepción.
 
   Verificación: Jest, con una lista de sucesos de entrada y los sonidos pedidos de salida; e2e de un combate contra un pirata hasta cobrar, con el registro de sonidos del puente de pruebas (`window.__SEA_BATTLE__`) frente a los sucesos recibidos: mismo número y mismo tipo.
 - **AC-299 — Distancia y tope.** Dado un combate, cuando se pide un sonido, entonces:
@@ -10979,7 +10979,7 @@ Si el arreglo toca `src/` o `server/`, la aceptación no vale y QA vuelve a eval
 
 | AC | Decisión | Lo que se acepta sin verificar |
 |---|---|---|
-| **AC-298** Qué suena | Aceptado | — |
+| **AC-298** Qué suena | Aceptado. *Desde el 2026-12-26, con la excepción (d): los 50 ms no se cumplían justo tras el primer gesto («El PR de la versión 1.5.0», §12)* | — |
 | **AC-299** Distancia y tope | Aceptado | — |
 | **AC-300** Volumen y silencio | Aceptado, con (b) precisado en §3 | Safari: el foco puesto a mano en el volumen |
 | **AC-301** El primer gesto | Aceptado | Safari e iOS |
@@ -11063,7 +11063,7 @@ O-366 no va: no se nota jugando. Va en el texto del PR, con su motivo, como lo d
 *Lo decide producto el 2026-12-25, a encargo del lead, sin correr nada: solo lectura. Sigue a la lista C de la 1.4.2 (`:7985-8030`) y al alcance de la 1.5 (`:10745-10925`). El código está leído en este worktree. Son datos del lead, sin comprobar por producto: la fusión de la 1.4.2 en `main` (`306098c`, con el árbol de `38ebf8c`), su deploy en curso, las 4 piezas en `feat/release-1-5` (`8a20729`), el #206 abierto y el fallo del run 51892670800, cuyo log no he leído. Va al final del archivo, sin notas en otras líneas.*
 
 **En corto:**
-- **La puerta de AC-301 (§1) está cerrada desde el 2026-12-26:** era del test (#207, QA-173). Las decisiones están en §11.
+- **La puerta de AC-301 (§1) está cerrada desde el 2026-12-26:** era del test (#207, QA-173). Las decisiones están en §11. **La primera H1 (`334b801`) queda descartada por el rojo de AC-298: lo que falta hasta H2 está en §12.**
 - **La lista tiene 9 pasos, como la 1.4.2, con menos pruebas:** salen el A/B contra la 1.3.1 y las 2 comprobaciones de las etiquetas. Se quedan `test:perf`, la soak y las capturas, y entra O-358 (§3).
 - **O-358 va antes de H2, no solo antes del botón,** porque su resultado cambia una línea del CHANGELOG.
 - **Sin cambio de formato ni migración, y la vuelta atrás es a la 1.4.2.** C1 lo comprueba con un diff.
@@ -11164,6 +11164,7 @@ AC-301 explicado ─┐
 
 - **El sonido no está probado en Safari ni en iPhone.** Las pruebas son en Chromium. Si al volver al juego no suena, toca la pantalla.
 - **Con el sonido activado, el navegador mantiene el audio en marcha aunque no suene nada.** No hemos medido cuánta batería gasta. Si lo desactivas en Opciones, se para.
+- **Si entras directo a la partida, sin pasar por la portada, lo que suene justo con tu primer clic, toque o tecla puede llegar un poco tarde.** En un equipo con tarjeta AMD medimos hasta 0,09 segundos; en uno lento puede ser más. Solo puede pasar al empezar, hasta que el audio arranca.
 - **En móviles muy pequeños, el panel de Opciones queda justo.** Con 320 px de ancho, el botón + del volumen se corta un poco por la derecha, pero funciona. Con 360×640, el panel tapa parte de tu barco mientras está abierto.
 - **En un móvil en horizontal de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical.** En horizontal solo cabe un trozo, y tu nivel puede quedar fuera de la vista al abrirla.
 - **En 2 casos, una etiqueta todavía puede quedar sobre otra.** La de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.
@@ -11251,10 +11252,12 @@ AC-301 explicado ─┐
 | **O-365** (P3) | La portada descarga 2 imágenes y enseña 1 | No se ve: sobran entre 15 y 45 KB (`:10951-10955`) |
 | **O-369** (P3 de proceso) | La prueba de AC-301 no escribe cuántas veces repitió el cobro, y pierde su línea si el oro no suena | Son pruebas |
 | **O-370** (P3, 1.5.x) | Por debajo de unos 20 fps, y entrando directo a `/game`, la marca del primer clic sale entre 37 y 188 ms más tarde | Puede notarse, 1 vez por entrada y en un equipo que ya va lento. El clic hace lo suyo igual |
-| **O-371** (P3) | La prueba de AC-298 cayó 1 vez en local, con sonidos 279 ms después de su efecto | Causa sin conocer. Si es la hipótesis de §11, puede notarse solo justo después del primer gesto |
+| **O-371** (P3, 1.5.x) | Entrando directo a `/game`, lo que ocurre en los ~55 ms siguientes al primer gesto suena entre 71 y 91 ms tarde en la GPU AMD (§12) | Sí puede notarse, y por eso va en «Límites conocidos». No sabemos si se percibe: nadie lo ha medido |
+| **El fallo de AC-298** (CI de la primera H1) | La prueba empezaba a contar tarde: en una máquina lenta, el pirata disparaba antes (§12) | Son pruebas: solo cambia `e2e/` |
+| **O-372** (P3) | La caja de un barco sobra 10 px en 2 de 7 capturas de AC-165, con tope de 8 (§12) | Es la caja que usan las pruebas; la imagen se lee igual (QA-174). *Esta fila vale si pasa el control de §12* |
 | **La documentación** (#206 y la de cada PR) | QA-169 a QA-173, las decisiones de producto y las láminas | Es documentación (`:10544`) |
 
-**O-359, O-367 y O-368 no están aquí** porque el jugador puede notarlos: van en «Límites conocidos». **O-360 y O-361 también se pueden ver,** y por eso el texto del PR los nombra; no van en el CHANGELOG porque tienen salida inmediata. **O-370 y O-371, tampoco,** por lo que dice §11.
+**O-359, O-367 y O-368 no están aquí** porque el jugador puede notarlos: van en «Límites conocidos». **O-360 y O-361 también se pueden ver,** y por eso el texto del PR los nombra; no van en el CHANGELOG porque tienen salida inmediata. **O-370, tampoco,** por lo que dice §11. **O-371 va en los 2 sitios** desde §12.
 
 ### 9. Lo que lee Jonattan (C8)
 En un solo mensaje, sin preguntas:
@@ -11310,6 +11313,8 @@ En un solo mensaje, sin preguntas:
 - **Va con O-366 y O-368,** que tocan el mismo archivo, **y con O-371 a la vista:** esperar más para crear el audio puede retrasar los primeros sonidos.
 
 #### O-371: AC-298 cayó 1 vez en local
+*Salió en la CI de H1, también en el reintento. Lo que se sabe ahora y lo que se hace está en §12, que deroga la primera fila de la tabla de abajo.*
+
 **Lo que añade el log:** los sonidos tardíos fueron al menos 2. La aserción cae con 278,7 ms y el máximo es 279,0 (`suite-nueva.log:32` y `:62`). Las cuentas cuadran: no faltó ni sobró ninguno.
 
 - **Hipótesis, la misma de QA:** se pidieron mientras el audio se creaba. Encaja con el código: tras el primer gesto, lo pedido espera 50 ms más lo que cueste crear el audio, y sale todo junto (`engine.ts:71-74` y `:123-127`). En ese test, el primer gesto va seguido del ataque (`e2e/sound.spec.ts:123-125`). **No está probado:** un frame parado entre el efecto y el sonido daría lo mismo.
@@ -11332,3 +11337,113 @@ En un solo mensaje, sin preguntas:
 2. **`chore/release-1-5-0`, rehecha o al día con los 2:** su árbol tiene que ser el de la punta de `feat/release-1-5` (§2, punto 4), y el PR, de ≤ 100 commits.
 
 No falta ninguna decisión de producto. §2, punto 1, se da por cumplido con el dato del lead.
+
+### 12. El rojo de AC-298 en la CI de H1: se arregla el test, y el retraso se acepta por escrito
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura. Se basa en `docs/game/qa/QA-REPORT-2026-12-26-174.md`, en el log de la CI (`qa-artifacts/release-1-5/c3/ci-e2e8.txt`), en las sondas de dev (`qa-artifacts/release-1-5/ac298/out/`, sin QA) y en el código de esta rama. Los hallazgos siguen a O-371: `grep` de O-372 en adelante en los `sea-battle*` da 0.*
+
+**En corto:**
+- **Salida (a), con un test más.** H1 `334b801` queda descartada: no se relanza su CI y de ella no sale H2. Hay H1 nueva, y solo cambian `e2e/` y documentos.
+- **El retraso es un defecto del motor y se publica sabiéndolo:** excepción (d) en AC-298, línea en «Límites conocidos» y arreglo en la 1.5.x, con O-370.
+- **C2 se repite entera. De C3, solo 10 corridas en la AMD,** si el diff de abajo demuestra que el juego es el mismo.
+- **QA174-2 no frena la H1 nueva, pero H2 espera a su control** con la 1.4.2.
+
+#### Lo que hay: 2 fallos en el mismo test
+
+| | El sonido de más (`:155`) | El retraso |
+|---|---|---|
+| **De quién es** | Del test | Del motor |
+| **Causa** | El pirata dispara y falla antes de que el test empiece a contar | Tras el primer gesto se esperan 50 ms y se crea el audio (~40 ms); lo pedido mientras tanto espera (`engine.ts:71-74` y `:123-127`) |
+| **Prueba** | Con la salida retrasada 5 s sale lo mismo que en la CI (8, 8 y 0 recibidos; 8, 8 y 1 oídos) en 6 de 6 corridas completas: 5 con llvmpipe y 1 con la AMD (`race-soft.log`, `race-soft-ctx.log` y `race-gpu.log`) | En la AMD, 71-91 ms si el suceso cae en los ~55 ms siguientes al gesto, y ≤ 1 ms desde los 60 (`lag-all.txt` y `worst.txt`) |
+| **Lo que no se sabe** | — | Por qué en la CI fueron 99,7 y 121,6 ms, y 279 en O-371. Tampoco si se percibe |
+
+**HIPÓTESIS:** en la CI, el sonido tardío era el mismo que sobraba. En las sondas, esa salpicadura espera al audio y sale hasta 57,3 ms tarde (`race-pre-soft.log:4`). El log de la CI no dice qué sonido llegó tarde.
+
+#### Por qué (a), y por qué no se salta la regla de §11
+- **El rojo no se admite.** La regla prohíbe seguir con una H1 que cae 2 veces, y no se sigue: se descarta, se corrige la causa de `:155` y se repite la CI.
+- **Lo que sí hago es cambiar un criterio después de medir,** y hay que decirlo así: AC-298 pedía ≤ 50 ms sin excepciones, E22 se aceptó con esa letra y no se cumplía. El test arreglado ya no lo vería, y por eso el retraso pasa a tener letra, tope, test y línea pública.
+- **Por qué se acepta el retraso:** solo pasa si se entra directo a `/game` y algo suena en los ~55 ms siguientes al primer gesto. El sonido no se pierde. Es P3.
+- **Por qué no (b) ahora:**
+  - no garantiza los 50 ms: con el audio despierto de antes, la AMD da 48-51 ms si se conserva la espera, y 31-39 si además se crea tras el primer frame (`worst.txt:11` y `:15`);
+  - **puede empeorar los equipos lentos:** con llvmpipe, crear el audio tras el primer frame dejó sin sonar los 2 sonidos en 1 de 12 corridas (`worst.txt:24`). El motor de hoy, en ninguna de 37. Son pocas para afirmarlo, y bastan para no meterlo al final de una versión;
+  - no está medido en Safari, Firefox ni móvil, y anula la aceptación de E22.
+- **Lo que cambiaría la decisión:** más de 120 ms en la AMD, un sonido perdido, o alguien que lo note jugando. Entonces O-371 sube a P2 y vuelve a producto.
+
+#### El arreglo, solo en `e2e/sound.spec.ts`
+1. **`:77` cuenta desde antes de zarpar.** Hace un gesto que no juega (`Shift`, como en `:343`), espera a que el audio esté en «running», comprueba que el motor no ha registrado ningún sonido, pone el contador y toma `t0`. Después navega. Los ≤ 50 ms siguen para todos los sonidos.
+2. **`:77` escribe cada sonido de más de 50 ms** (tipo, hora y retraso) antes de las aserciones. Así, la próxima caída trae su causa.
+3. **Un test nuevo, «AC-298 (d)».** Dado un jugador que entra directo a `/game` sin gestos, cuando su primer clic y un cañonazo coinciden, entonces el cañonazo suena 1 vez, en «played». Lo pide al motor dentro del propio clic, detrás de su escucha: así cae siempre en la espera, también en una máquina lenta. Escribe los ms desde que se pide y lo que costó crear el audio.
+   - Si sale «late», tiene que haber llegado > 500 ms tarde de verdad; entonces recarga y repite, hasta 3 veces. Si las 3 salen «late», cae.
+4. **No se tocan `:174`, `:240` ni lo que usan** (`nextCoinSounds`, `untouched`, `sailAway` y `sound-page.ts`): O-358 ya se midió con ellos. **Por eso O-369 espera otra vez,** aunque este cambio toque su archivo.
+
+**Quién vigila el retraso desde ahora:**
+
+| Dónde | Qué caza |
+|---|---|
+| Jest, `engine.test.ts:196`, que ya existe | Que el audio se cree entre 30 y 60 ms después del gesto, y que lo que espera suene en ese mismo momento |
+| El test nuevo, en cada CI | Que se pierda, se repita o llegue más de 0,5 s tarde. **No comprueba los 120 ms:** ahí se mediría el runner |
+| El test nuevo en la AMD, 5 corridas leídas por QA | El tope de 120 ms. En la H1 nueva, y en cada versión que toque `src/client/sound/` |
+| `:77`, en cada CI | Los ≤ 50 ms con el audio ya en marcha |
+
+**De dónde salen los 120:** el peor caso medido es de 91,6 ms desde el efecto, y pedido en el propio gesto serían unos 95 (calculado). Es un tope para que no empeore, no una meta.
+
+#### Con qué se cierra el arreglo
+1. **La causa, forzada:** con la salida retrasada 5 s y llvmpipe, el `:77` de hoy cae 3 de 3 y el nuevo pasa 5 de 5.
+2. **Caen los 5 mutantes,** cada uno donde toca:
+
+   | Mutante en `engine.ts` | Tiene que caer |
+   |---|---|
+   | Con el audio en marcha, cada sonido empieza 60 ms después | `:77`, por los 50 ms |
+   | La salpicadura no suena | `:77`, por las cuentas |
+   | Lo que espera se tira | El test nuevo |
+   | Lo que espera suena 600 ms después de crear el audio | El test nuevo |
+   | `WAKE_DELAY_MS` a 250 | Jest, `engine.test.ts:196` |
+
+3. **20 repeticiones de cada uno de los 2 tests en el runner Linux de la CI,** con `--retries=0` y 0 caídas, en una rama desechable, como en §1. Bastan 20 porque la causa está provocada.
+4. **`git diff 334b801 <nuevo> -- src server` sale vacío.** Los mutantes no se comitean.
+5. **La lectura de QA (QA-175), antes de subir la H1 nueva:** el diff, los logs de 1 a 3, y 2 mutantes repetidos por QA: el de los 60 ms y el de tirar lo que espera.
+
+#### Qué se repite en la H1 nueva
+
+| | Se repite | Por qué |
+|---|---|---|
+| **C1** | Sus 4 diffs, y el texto del PR y el CHANGELOG con las líneas de esta sección | Es otra cabeza |
+| **C2** | **Entera,** con la GPU y el relanzamiento de AC-128 (d) si la CI lo pide: en `334b801` se canceló. No se sube nada a la rama mientras corre | La puerta es la CI de la cabeza que da H2 |
+| **C3** | **Solo 5 de `:77` y 5 del test nuevo, en la AMD.** Pasan con 5 de 5 en verde, y ≤ 120 ms en las 5 del nuevo | QA proponía solo las de `:77`. El tope de 120 ms no tiene otro sitio donde comprobarse |
+| **C4** | Sí, del primer run completo de la H1 nueva | Sale de C2 |
+
+**Es una excepción a mi regla** («hay H1 nueva, y C2 y C3 se repiten», §1 y §11). La regla existe porque un arreglo puede cambiar el juego que se midió. Aquí no lo cambia, y se comprueba, no se supone:
+- `git diff --name-only 334b801 <H1 nueva>` solo da `e2e/sound.spec.ts`, `CHANGELOG.md` y archivos de `docs/`.
+- El diff de `e2e/sound.spec.ts` no toca `:174`, `:240` ni sus ayudas.
+
+**Si aparece cualquier otra ruta, la excepción cae** y C3 se repite entera. Si solo falla lo segundo, se repiten las 5 de `:174` y las 5 de `:240`. Con los 2 diffs limpios valen `test:perf`, la soak, las capturas y O-358 de QA-174.
+
+**Si `:77` o el test nuevo caen en la CI de la H1 nueva o de H2, es un rojo, aunque pase el reintento.** Queda derogada la fila de §11 que admitía un `flaky` por `:161`: con el audio ya en marcha, la espera del primer gesto no puede explicarlo.
+
+#### O-371 y O-370, al día
+- **O-371 (P3, 1.5.x):** el mecanismo está demostrado. Que explique los 279 ms sigue siendo HIPÓTESIS: con la creación del audio alargada a 300 ms salen 331-334 (`lag-all.txt:41`), así que cabe.
+- **Va en el mismo PR que O-370, y se deciden juntos,** porque tiran en sentidos contrarios: esperar al frame protege la marca del clic y retrasa el sonido.
+- **O-371 se cierra con:** Dado un jugador que entra directo a `/game`, cuando algo suena 0, 20, 40 o 60 ms después de su primer gesto, entonces empieza ≤ 50 ms después de su efecto en la AMD, y con llvmpipe no se pierde ninguno en 20 corridas. AC-14 y AC-301 siguen en verde, y se retira la excepción (d). Si no se puede, (d) se queda y O-371 se cierra como aceptado. Verificación: Jest con el reloj simulado, y la sonda de dev convertida en e2e.
+
+#### QA174-2 → O-372: AC-165 en escritorio cae 2 de 7
+**P3. No frena la H1 nueva ni su CI, pero H2 espera al control.** La imagen se lee igual y la rejilla no avisa (QA-174), así que AC-165 sigue aceptado. Pero 2 caídas de 7, con 24 medidas anteriores de 4,9 px o menos, no se despachan como azar sin mirarlo.
+
+**El control, de QA, en paralelo con C2:** 12 repeticiones del comando de QA-174 sobre `v1.4.2`, en la misma máquina y con `REJILLA_PYTHON`. Se usa un worktree que ya exista y esté libre; si no hay, el lead le pide a Jonattan permiso para crear uno.
+
+| Sale | Qué se hace |
+|---|---|
+| **Cae ≥ 1 por `ship-6` y la caja** | No es de la 1.5. O-372 va a la 1.5.x, y H2 sigue |
+| **0 de 12** | **No hay H2:** vuelve a producto como posible regresión. Si la 1.4.2 cayera igual que H1, 12 limpias saldrían por azar un 2 % de las veces ((5/7)¹², calculado) |
+
+- **El tope de 8 px no se sube:** es lo que delata una caja que no es la del barco.
+- **Se cierra con** la caja sin contar las caras que miden < 1 px en pantalla, o con la bandera en una pose fija, y 12 de 12 en verde. Un barco con la caja 10 px más grande a propósito tiene que seguir cayendo.
+
+#### Los pasos hasta H2
+1. **lead:** comitea esta sección y QA-174.
+2. **dev:** el arreglo, en un commit sobre `334b801`, sin subirlo a `chore/release-1-5-0`. Puntos 1 a 4 del cierre.
+3. **QA:** la lectura (QA-175). A la vez puede correr el control de O-372, si la máquina está libre.
+4. **lead:** la H1 nueva: `334b801`, más el arreglo, más esta documentación y la línea nueva del CHANGELOG. Va directa a la rama del #208, sin PR intermedio, para gastar una sola CI. Comprueba los 2 diffs, C1 y los ≤ 100 commits, y actualiza el texto del PR con §8.
+5. **C2 entera,** a la primera. En paralelo, QA hace las 10 corridas en la AMD, con la máquina en reposo y sin nada más corriendo, y acaba el control de O-372.
+6. **QA:** C4 y el resultado de todo en QA-175.
+7. **lead:** H2, si C2 está en verde, las 10 corridas pasan y el control de O-372 da ≥ 1. Rellena los huecos de §5 con la CI de la H1 nueva y O-358 de QA-174. Producto revisa el CHANGELOG.
+
+**En C6,** la fila de AC-298 cita QA-171, QA-174 y QA-175, y se añade la de O-372. **En C8,** el mensaje a Jonattan dice que el sonido puede llegar tarde justo tras el primer gesto, y que se publica sabiéndolo.
