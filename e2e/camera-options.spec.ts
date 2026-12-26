@@ -288,10 +288,10 @@ const closed = (page: Page) => expect(page.getByTestId('options-panel')).toHaveC
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const storedOptions = (page: Page) => page.evaluate((k) => localStorage.getItem(k), OPTIONS_KEY);
 
-// Cajas de ART-DIRECTION §20.1 y §20.2 (x, y, ancho, alto), con ±1 px (§20.8, reglas 1 y 2)
+// Cajas de ART-DIRECTION §20.1 y, desde el sonido, §20.9 (x, y, ancho, alto), con ±1 px (§20.8, reglas 1 y 2)
 const SPEC_BOXES: Record<string, { button: number[]; panel: number[] }> = {
-  '1440×900': { button: [1192, 16, 40, 40], panel: [808, 64, 424, 600] },
-  '390×844': { button: [16, 704, 52, 52], panel: [0, 559, 390, 285] },
+  '1440×900': { button: [1192, 16, 40, 40], panel: [808, 64, 424, 660] },
+  '390×844': { button: [16, 704, 52, 52], panel: [0, 545.5, 390, 298.5] },
   '844×390': { button: [12, 266, 52, 52], panel: [72, 88, 264, 290] }
 };
 const off = (b: Box, want: number[]) => Math.max(...[b.x, b.y, b.width, b.height].map((v, i) => Math.abs(v - want[i])));
