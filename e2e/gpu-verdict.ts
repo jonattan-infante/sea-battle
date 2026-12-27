@@ -124,10 +124,11 @@ const isVerified = (v: GpuVerdict | undefined) => v === 'verde' || v === FRAMES_
 const isNotVerified = (v: GpuVerdict) => v === CADENCE_NOT_VERIFIED || v === NOTE_NOT_VERIFIED;
 
 // La salvaguarda de §5: salta con un @gpu verificado en el run de (d) de la versión anterior que ahora da NO VERIFICADO. Sin run
-// de referencia (la 1.4 es la primera), el resumen lo dice
+// de referencia (la 1.4 es la primera), el resumen lo dice. O-373: verificado en el 1.er intento o en su relanzamiento, que
+// readReference suma a la referencia (el mismo test sale entonces 2 veces, y basta 1)
 export function regressions(rows: GpuRow[], previous: JsonReport): GpuRow[] {
-  const before = new Map(gpuRows(previous).map((r) => [key(r), r.verdict]));
-  return rows.filter((r) => isNotVerified(r.verdict) && isVerified(before.get(key(r))));
+  const before = new Set(gpuRows(previous).filter((r) => isVerified(r.verdict)).map(key));
+  return rows.filter((r) => isNotVerified(r.verdict) && before.has(key(r)));
 }
 
 // O-306 (a): si la salvaguarda salta, se relanza una vez el job de (d), y vuelve a producto solo el test que repite NO
@@ -146,19 +147,34 @@ export const relaunchLocations = (rows: GpuRow[]): string[] => [...new Set(rows.
 // versión anterior. Sin ruta, o si no se puede leer o no tiene ningún @gpu, da el motivo (un texto) y la salvaguarda no
 // inventa ninguna. Con «control:<ruta>», el control de O-306 (a): ese informe con todos los @gpu en verde, así que cada NO
 // VERIFICADO de ahora la hace saltar y se relanza
+// O-373: si junto a la referencia está el informe de su relanzamiento (relaunchReportOf), se suma a ella: sin él, un test que salió
+// NO VERIFICADO y se verificó al relanzar no haría saltar la salvaguarda en la versión siguiente. Que falte es normal (la salvaguarda
+// no saltó en esa versión); si está y no se puede leer, no hay referencia, como con el principal
 export const CONTROL_PREFIX = 'control:';
+export const relaunchReportOf = (file: string): string => file.replace(/\.json$/, '-relaunch.json');
 export function readReference(arg: string, readFile: (file: string) => string): JsonReport | string {
   const control = arg.startsWith(CONTROL_PREFIX);
   const file = control ? arg.slice(CONTROL_PREFIX.length) : arg;
   if (!file) return 'no hay ningún informe de (d) de otra versión en docs/game/qa/';
+  const report = readReport(file, readFile);
+  if (typeof report === 'string') return report;
+  if (control) return allGreen(report);
+  const relaunch = readReport(relaunchReportOf(file), readFile, true);
+  if (typeof relaunch === 'string') return relaunch;
+  return relaunch ? { ...report, suites: [...report.suites!, ...relaunch.suites!] } : report;
+}
+// Un informe de (d), o el motivo de que no valga. Con `optional`, null si el archivo no existe
+function readReport(file: string, readFile: (file: string) => string): JsonReport | string;
+function readReport(file: string, readFile: (file: string) => string, optional: true): JsonReport | string | null;
+function readReport(file: string, readFile: (file: string) => string, optional = false): JsonReport | string | null {
   let report: JsonReport;
   try {
     report = JSON.parse(readFile(file)) as JsonReport;
   } catch (e) {
+    if (optional && (e as NodeJS.ErrnoException).code === 'ENOENT') return null;
     return `no se puede leer ${file}: ${firstLine((e as Error).message) ?? 'sin mensaje'}`;
   }
-  if (!Array.isArray(report?.suites) || !gpuRows(report).length) return `${file} no es un informe de (d): no tiene ningún @gpu`;
-  return control ? allGreen(report) : report;
+  return Array.isArray(report?.suites) && gpuRows(report).length ? report : `${file} no es un informe de (d): no tiene ningún @gpu`;
 }
 const allGreen = (report: JsonReport): JsonReport => {
   const walk = (suite: JsonSuite): JsonSuite => ({
