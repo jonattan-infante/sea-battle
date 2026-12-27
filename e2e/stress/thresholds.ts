@@ -32,6 +32,7 @@ export const AC142 = {
   minSpecialVolleys: 1,
   minStoresRefusals: 20,
   minStoresRefusalKeys: 2,
+  minGalleonMinutes: 5, // AC-306 (f): de los 10, los minutos con un Galeón del tesoro a flote en algún momento
   minutes: 10
 };
 export type Bounds = typeof AC142;
@@ -98,7 +99,7 @@ export interface Measured {
   // O-257: ready, los bots que dieron su último frame listos (en la zona, parados, sin objetivo ni marca); matched, de esos, los
   // que tienen la fila de la BD igual a su último frame. Sin estar listo no hay último frame con el que comparar
   progress: { matched: number; ready: number; total: number };
-  load: { pvpSinkings: number; npcSinkings: number; purchases: number; minFiringMinutes: number; roleSwap: boolean; minStoresUse: number; minSpecialVolleys: number; storesRefusals: number; storesRefusalKeys: number };
+  load: { pvpSinkings: number; npcSinkings: number; purchases: number; minFiringMinutes: number; roleSwap: boolean; minStoresUse: number; minSpecialVolleys: number; storesRefusals: number; storesRefusalKeys: number; galleonMinutes: number };
 }
 
 // AC-280 (d), O-217: los avisos de rechazo que los bots no saben leer, sumados de todos los bots y de todos los textos (cada
@@ -185,6 +186,7 @@ export function evaluate(m: Measured, b: Bounds): { verdict: Verdict; reason: st
     ge('carga-andanadas-especiales', 'Andanadas especiales, el peor bot (O-259)', m.load.minSpecialVolleys, b.minSpecialVolleys),
     ge('carga-rechazos-pertrechos', 'Rechazos de los pertrechos de D146 reconocidos, los 20 bots (O-259)', m.load.storesRefusals, b.minStoresRefusals),
     ge('carga-claves-rechazos', 'Claves distintas de esos rechazos (O-259)', m.load.storesRefusalKeys, b.minStoresRefusalKeys),
+    ge('carga-galeon', 'Minutos con un Galeón del tesoro a flote en algún momento (AC-306 f)', m.load.galleonMinutes, b.minGalleonMinutes),
     eq('listos', 'Bots que dieron su último frame en la zona, parados, sin objetivo ni marca (O-257)', m.progress.ready, m.progress.total)
   ];
   const red = checks.filter((c) => !c.pass);

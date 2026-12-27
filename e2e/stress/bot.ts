@@ -22,13 +22,14 @@
 // serían culpa del bot, no del servidor
 import { performance } from 'perf_hooks';
 import { io, Socket } from 'socket.io-client';
-import { ATTACK_MAX_DISTANCE, CANNON_LEVELS, INTENT_BURST, INTENT_RATE_PER_SECOND, LIGHT_RANGE_BONUS, MAX_UPGRADE_LEVEL, NORMAL_AMMO, AmmoId, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, POWER_COOLDOWN, POWER_DURATION, POWER_IDS, POWER_PRICE, SAFE_ZONE_RADIUS, SHIP_CLASSES, SPECIAL_AMMO_IDS, SpecialAmmoId, StockId, TICK_RATE, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
+import { ATTACK_MAX_DISTANCE, CANNON_LEVELS, GALLEON_CLASS, INTENT_BURST, INTENT_RATE_PER_SECOND, LIGHT_RANGE_BONUS, MAX_UPGRADE_LEVEL, NORMAL_AMMO, AmmoId, PIRATE_SECTORS, PlayerShipClass, PORT_POSITION, POWER_COOLDOWN, POWER_DURATION, POWER_IDS, POWER_PRICE, SAFE_ZONE_RADIUS, SHIP_CLASSES, SPECIAL_AMMO_IDS, SpecialAmmoId, StockId, TICK_RATE, UPGRADE_LEVELS, UpgradeId, upgradePrice } from '../../src/game/constants';
 import { activeLevels, levelsOf, stockPrice } from '../../src/game/stats';
 import { C2S, S2C, shopItemId } from '../../src/game/protocol';
 import type { Notice, PlayerView, ServerFrame, ShipSnapshot, Welcome } from '../../src/game/types';
 import { createRng, distance, headingTo, Vec2 } from '../../src/game/vec';
 import { RefusalKey, refusalOf } from '../../src/game/pertrechos-texts';
 import { PORT_UNDER_FIRE_TEXT } from '../../src/game/world';
+import type { GalleonSpan } from './stats';
 
 export type Role = 'pvp' | 'pve';
 export type MeasuredKind = 'attack' | 'repair' | 'respawn' | 'buy' | 'moveTo';
@@ -280,6 +281,7 @@ export class Bot {
   readonly ammoPurchasesAt: number[] = []; // #151 (H1): compras de munición especial respondidas
   readonly combatsAt: number[] = []; // #151 (d): cada combate empezado (su objetivo pasa de ninguno a uno), en los frames
   readonly goldEarned: { at: number; gold: number }[] = []; // #151: cada subida de su oro entre 2 frames (lo ganado; las compras bajan)
+  readonly galleons: GalleonSpan[] = []; // AC-306 (f): los tramos en que sus frames traen un Galeón del tesoro a flote (se envía a todos)
   private nextWindMissAt = 0;
   readonly unsavedAt: number[] = [];
   readonly disconnects: { at: number; reason: string }[] = [];
@@ -436,6 +438,7 @@ export class Bot {
       this.ships.set(d.id, known ? { ...known, ...d } : (d as ShipSnapshot));
     }
     for (const id of f.r ?? []) this.ships.delete(id);
+    this.sampleGalleon(at);
     if (f.me) {
       for (const a of SPECIAL_AMMO_IDS) if (this.me && this.me.stock[a] >= 1 && f.me.stock[a] === 0) this.lastSpentAmmo = a;
       if (this.me && f.me.gold > this.me.gold) this.goldEarned.push({ at, gold: f.me.gold - this.me.gold });
@@ -449,6 +452,16 @@ export class Bot {
     this.resolve(now, prev, own, f);
     this.checkReady(now);
     for (const n of f.n ?? []) if (n.kind === 'error') this.onError(n);
+  }
+
+  private sampleGalleon(at: number): void {
+    const last = this.galleons[this.galleons.length - 1];
+    for (const s of this.ships.values()) {
+      if (s.c !== GALLEON_CLASS || s.st !== 'alive') continue;
+      if (last?.id === s.id) last.to = at;
+      else this.galleons.push({ id: s.id, from: at, to: at });
+      return; // nunca hay 2
+    }
   }
 
   private own(): ShipSnapshot | undefined {
