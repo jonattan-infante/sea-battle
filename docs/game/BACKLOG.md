@@ -11880,3 +11880,13 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 - **No frena la 1.6** ni va en «Límites conocidos»: no toca lo que identifica al barco.
 - **Se cierra con:** los 3 llevan en LOD1 una galería simple y cumplen «Color de LOD1» (ASSET-SPEC §7) sin excepción, con el LOD0 y el atlas idénticos. Los 2 españoles siguen dentro de la cota de 1 020 000 B, a la que hoy le quedan 4 193 (`ship-glb.test.ts:818-828`).
 - **Cuándo y quién:** en la próxima regeneración de los barcos, los 3 a la vez. `game-ux` los genera y dev los mete en el repo.
+
+## El PR de pruebas de la 1.6: el ¼ de px de O-372 y el relanzamiento en C4 (2026-12-27)
+*Producto, leyendo `test/1-6-harness` (`ef72f3ee`) sin correr nada. Las cuentas de poses son de dev. La aceptación del PR espera a QA-177.*
+
+- **O-372: vale ¼ de px de la imagen, y no 1 px.** Cambia `:11484`: no cuentan las piezas sueltas de menos de ¼ de px de ancho (`e2e/ship-box.ts:14`).
+  - **Por qué:** es más estricto. Con los 2 umbrales se arreglan las mismas 18 poses, que miden ≤ 0,06 px. Pero con 1 px no contaría la bandera en 906 de 960, y una caja que sobrara 10 px solo por arriba caería en 58; con ¼ cae en 668.
+  - **Lo demás del cierre no cambia:** el tope de 8 px, la caja 10 px más grande y los 3 puntos de `:11567`. Si otra pose pasa de 8 px, no se sube el ¼: vuelve a producto.
+- **O-373: C4 suma un archivo desde la 1.6.** Si corre `gpu-tests-relaunch`, QA guarda también su informe, `docs/game/qa/gpu-report-<versión>-relaunch.json`, salga como salga, sin correos ni diff. Sin él, C4 no está hecho.
+  - **H2 puede llevarlo,** como el otro `.json` (`:6613`).
+  - **La regla de `:11548` deja de valer** cuando este PR esté fusionado.
