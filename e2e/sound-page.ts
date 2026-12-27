@@ -16,7 +16,7 @@ export const stats = (page: Page) => page.evaluate(() => window.__SEA_BATTLE__!.
 export type Heard = { at: number; peak: number }[];
 export async function installEar(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { __heard: { at: number; peak: number }[]; __heardTo: number };
+    const w = window as unknown as { __heard: { at: number; peak: number }[]; __heardTo: number; };
     w.__heard = [];
     w.__heardTo = -Infinity;
     // En el hilo del audio no hay performance.now(): la hora de cada tramo va en Date.now()
@@ -24,7 +24,14 @@ export async function installEar(page: Page): Promise<void> {
     const tap = `registerProcessor('ear', class extends AudioWorkletProcessor {
       peak = 0;
       blocks = 0;
+      last = Date.now();
       process([input]) {
+        const now = Date.now();
+        if (now - this.last > 100 && this.blocks) { // se paró a mitad de un tramo: lo que oyó es de entonces, no de ahora
+          this.port.postMessage({ at: this.last, peak: this.peak });
+          this.peak = this.blocks = 0;
+        }
+        this.last = now;
         for (const channel of input) for (const v of channel) this.peak = Math.max(this.peak, Math.abs(v));
         if (++this.blocks === 8) { // 1024 muestras: 21 ms
           this.port.postMessage({ at: Date.now(), peak: this.peak });

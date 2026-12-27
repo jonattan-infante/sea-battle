@@ -1,10 +1,10 @@
 // Sonido (E22, GDD §18): AC-298, AC-299 (c), AC-301, AC-302 y AC-303, con el Web Audio de verdad y la política de reproducción
 // de serie del navegador. El control de Opciones (AC-300) va en sound-options.spec.ts. Lo que suena se lee de 2 sitios: el registro del motor
 // (window.__SEA_BATTLE__.sound().stats()) y la señal que llega a la salida, con un analizador puesto justo antes de ella
-import { expect, Page, test } from '@playwright/test';
+import { chromium, expect, Page, test } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
-import { PORTS } from '../playwright.config';
+import { chrome, PORTS } from '../playwright.config';
 import { EDGE_ATTACK } from '../server/scenarios';
 import { fleetCombat } from '../src/client/sound/__tests__/fleet';
 import { SOUND_KINDS, SoundKind } from '../src/client/sound/cues';
@@ -12,7 +12,9 @@ import type { MixCue } from '../src/client/sound/graph';
 import { planVoices } from '../src/client/sound/mix';
 import { SAMPLE_RATE, synthesize } from '../src/client/sound/synth';
 import { createRng } from '../src/game/vec';
-import { clickWater, closePwWelcome, commits, enterGame, entryOf, installCommitCounter, me, trackSocket, waitFor } from './helpers';
+import { NOT_VERIFIED_MS } from './cadence';
+import { cadence, msBound } from './frame-rule';
+import { clickWater, closePwWelcome, commits, enterGame, entryOf, installCommitCounter, me, slowFrames, trackSocket, waitFor } from './helpers';
 import { intentNames, sailTo } from './net';
 import { startOwnServer } from './own-server';
 import { clock, earCaughtUp, heard, installEar, peakIn, SILENCE, stats, watchConsole } from './sound-page';
@@ -35,18 +37,23 @@ const PAY_ME = () => {
 const payMe = (page: Page) => page.evaluate(PAY_ME);
 // Un cobro nuevo suena, y se oye. Se espera a cada cosa, sin plazos fijos: en la CI un frame puede tardar 800 ms. Si el frame que
 // lo reparte llega más de 0,5 s tarde, el motor lo descarta (AC-302) y se cobra otra vez, pero solo si de verdad llegó tarde
-async function nextCoinSounds(page: Page): Promise<void> {
+// Devuelve cuántas veces llegó tarde
+async function nextCoinSounds(page: Page): Promise<number> {
   const from = await earCaughtUp(page);
   let outcome = '';
+  let late = 0;
   for (let i = 0; i < 5 && outcome !== 'played'; i++) {
     const paidAt = await payMe(page);
     const coin = (await waitFor(async () => (await stats(page)).log.find((r) => r.kind === 'coin' && r.at >= paidAt), (r) => !!r, 5000, 20))!;
     outcome = coin.outcome;
-    if (outcome === 'late') expect(coin.at - paidAt, 'descartado por tarde sin haber llegado tarde').toBeGreaterThan(500);
-    else expect(outcome).toBe('played');
+    if (outcome === 'late') {
+      late++;
+      expect(coin.at - paidAt, 'descartado por tarde sin haber llegado tarde').toBeGreaterThan(500);
+    } else expect(outcome).toBe('played');
   }
   expect(outcome).toBe('played');
   await expect.poll(async () => peakIn(await heard(page), from, Infinity), { timeout: 3000 }).toBeGreaterThan(0.05);
+  return late;
 }
 
 // El agua donde estos tests hacen clic, a (260, 120) px del barco. El barco del test anterior sigue 10 s en el mundo
@@ -66,12 +73,67 @@ async function sailAway(page: Page): Promise<void> {
 // primer gesto no probaría nada
 async function untouched(page: Page) {
   const cdp = await page.context().newCDPSession(page);
-  return async <T>(f: () => T): Promise<T> => {
-    const r = await cdp.send('Runtime.evaluate', { expression: `(${f.toString()})()`, returnByValue: true, userGesture: false });
+  return async <T>(f: () => T | Promise<T>): Promise<T> => {
+    const r = await cdp.send('Runtime.evaluate', { expression: `(${f.toString()})()`, returnByValue: true, awaitPromise: true, userGesture: false });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value as T;
   };
 }
+
+// Una andanada propia que llega por el socket: su cañonazo suena en el frame de su fogonazo. Deja la hora de los 2 en
+// window.__shots, con la de cada frame (WATCH_SHOTS). drawnIn y t: la marca de tiempo del frame, la misma para todo lo que pasa en él
+type Shots = { asked: number[]; drawn: number[]; drawnIn: number[]; frames: { t: number; p: number }[]; gestureAt?: number; mark?: { at: number; context: string } };
+const WATCH_SHOTS = () => {
+  const w = window as unknown as { __shots: Shots; __shoot: () => void };
+  const shots: Shots = (w.__shots = { asked: [], drawn: [], drawnIn: [], frames: [] });
+  const rt = window.__SEA_BATTLE__!.runtime();
+  const { client } = rt;
+  const muzzle = rt.effects.muzzle.bind(rt.effects) as (...a: unknown[]) => void;
+  (rt.effects as unknown as { muzzle: typeof muzzle }).muzzle = (...a) => {
+    if (shots.drawn.length < shots.asked.length) {
+      shots.drawn.push(performance.now());
+      shots.drawnIn.push(document.timeline.currentTime as number);
+    }
+    muzzle(...a);
+  };
+  const tick = (t: number) => {
+    shots.frames.push({ t, p: performance.now() });
+    if (shots.gestureAt !== undefined && !shots.mark && rt.clickMarker) shots.mark = { at: performance.now(), context: rt.sound!.stats().context };
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  w.__shoot = () => {
+    const ship = client.getShip(client.myShipId)!;
+    const from = { x: ship.x, z: ship.z };
+    const volley = { type: 'volley', shipId: ship.id, targetId: ship.id, from, to: { x: from.x + 50, z: from.z }, duration: 5, hits: 4, cannons: 4 };
+    shots.asked.push(performance.now());
+    client.socket.listeners('frame').forEach((l: (f: unknown) => void) => l({ t: client.serverTime() - 0.05, e: [volley] }));
+  };
+};
+const SHOTS = () => {
+  const s = window.__SEA_BATTLE__!.sound()!.stats();
+  const { context, wakeMs } = s;
+  return { ...(window as unknown as { __shots: Shots }).__shots, context, wakeMs, cannons: s.log.filter((r) => r.kind === 'cannon').map((r) => ({ at: r.at, outcome: r.outcome })) };
+};
+
+// La pestaña oculta de verdad: document.hidden, su evento y ningún frame. window.__hide(true) la oculta
+const HIDEABLE = () => {
+  const w = window as unknown as { __hide: (v: boolean) => void };
+  const native = window.requestAnimationFrame.bind(window);
+  let hidden = false;
+  let waiting: FrameRequestCallback[] = [];
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+  window.requestAnimationFrame = (cb) => native((t) => (hidden ? void waiting.push(cb) : cb(t)));
+  w.__hide = (v) => {
+    hidden = v;
+    document.dispatchEvent(new Event('visibilitychange'));
+    if (v) return;
+    const run = waiting;
+    waiting = [];
+    for (const cb of run) native(cb);
+  };
+};
 
 test.describe('Sonido (E22)', () => {
   test('AC-298 y AC-303 (a), (c) y (d): un combate contra un pirata hasta cobrar suena lo que pasa, a su hora y una vez', async ({ page }) => {
@@ -93,7 +155,7 @@ test.describe('Sonido (E22)', () => {
       expect(before.preparation.at).toBeLessThan(firstFrameAt);
       // El primer gesto (Shift no hace nada en el juego), el audio en marcha y el contador van antes de zarpar. La protección de
       // entrada dura 15 s: en una máquina lenta, el pirata dispara en cuanto el barco se pone a tiro. Con el contador puesto al
-      // llegar, esa andanada no se contaba y su salpicadura sí (run 51904761311). La espera del primer gesto va en AC-298 (d)
+      // llegar, esa andanada no se contaba y su salpicadura sí (run 51904761311). El primer gesto va en los 2 tests siguientes
       await page.keyboard.press('Shift');
       await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
       expect((await stats(page)).log).toEqual([]);
@@ -179,48 +241,84 @@ test.describe('Sonido (E22)', () => {
     }
   });
 
-  // La excepción de AC-298: entrando directo a /game, el audio se crea después del primer gesto, y lo que se pide mientras tanto
-  // espera. Aquí se pide dentro del propio clic, detrás de la escucha del motor: cae siempre en la espera, también en una máquina
-  // lenta. El tope de 120 ms no se comprueba, que mediría el runner: lo lee QA en la AMD
-  test('AC-298 (d): entrando directo a /game, un cañonazo a la vez que el primer clic espera al audio y suena una vez', async ({ page }) => {
-    test.setTimeout(400_000);
-    const read = await untouched(page);
-    const shot = () =>
-      read(() => {
-        const s = window.__SEA_BATTLE__!.sound()!.stats();
-        const askedAt = (window as unknown as { __askedAt?: number }).__askedAt;
-        return { askedAt, context: s.context, wakeMs: s.wakeMs, cannons: s.log.filter((r) => r.kind === 'cannon').map((r) => ({ at: r.at, outcome: r.outcome })) };
-      });
-    let outcome = '';
-    for (let i = 1; i <= 3 && outcome !== 'played'; i++) {
-      await page.goto(`${EMPTY}/game`);
-      await waitFor(() => read(() => window.__SEA_BATTLE__?.ready() === true), (ok) => ok, 120_000, 100);
-      await waitFor(() => read(WATER_FREE), (free) => free, 15_000, 100);
-      expect(await shot()).toMatchObject({ context: 'none', cannons: [] });
-      const { sx, sy } = await read(() => {
-        const ask = () => {
-          (window as unknown as { __askedAt: number }).__askedAt = performance.now();
-          window.__SEA_BATTLE__!.sound()!.play('cannon', true, 0);
-        };
-        window.addEventListener('pointerup', ask, { capture: true, once: true });
-        return (window.__SEA_BATTLE__!.me() as { screen: { sx: number; sy: number } }).screen;
-      });
-      await page.mouse.click(sx + WATER.dx, sy + WATER.dy);
-      await waitFor(shot, (s) => s.cannons.length > 0, 10_000, 20);
-      await page.waitForTimeout(1000); // si se repitiera, ya habría salido
-      const s = await shot();
-      const ms = s.cannons[0].at - s.askedAt!;
-      outcome = s.cannons[0].outcome;
-      console.log(`AC-298 (d), intento ${i}: «${outcome}» a los ${ms.toFixed(1)} ms de pedirlo; crear el audio costó ${s.wakeMs.toFixed(1)} ms`);
-      expect(s.cannons).toHaveLength(1);
-      if (outcome === 'late') expect(ms, 'descartado por tarde sin haber llegado tarde').toBeGreaterThan(500);
-      else {
-        expect(outcome).toBe('played');
-        expect(ms).toBeLessThanOrEqual(500);
+  // O-371. Entrando directo a /game, el audio se crea después del primer gesto. Cada caso, en un navegador recién abierto: el
+  // servicio de audio del navegador arranca con el primer audio de todas sus páginas, y eso es lo que costaba. Los ms se
+  // asertan solo con la escena a ≥ 30 fps (msBound); en cualquier equipo, que suene, y como mucho en el frame siguiente. A los
+  // 0 ms se dispara dentro del clic: el fogonazo sale en el mismo frame que la marca, y el audio aún no existe. Si el frame que
+  // lo dibuja llega más de 0,5 s tarde, no suena (AC-302), con audio o sin él: solo entonces se repite el caso
+  test('AC-298: entrando directo a /game, lo que ocurre 0, 20, 40 y 60 ms después del primer clic suena en ≤ 50 ms, y no se pierde', async () => {
+    test.setTimeout(600_000);
+    const left = [0, 20, 40, 60];
+    for (let tries = 1; left.length > 0; tries++) {
+      const [after] = left;
+      const browser = await chromium.launch({ channel: chrome.channel, args: chrome.launchOptions.args });
+      try {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        await installEar(page);
+        await page.goto(`${EMPTY}/game`);
+        const read = await untouched(page);
+        await waitFor(() => read(() => window.__SEA_BATTLE__?.ready() === true), (ok) => ok, 120_000, 100);
+        await waitFor(() => read(WATER_FREE), (free) => free, 15_000, 100);
+        await read(WATCH_SHOTS);
+        await page.waitForTimeout(1500); // la entrada, ya quieta
+        expect(await read(SHOTS)).toMatchObject({ context: 'none', cannons: [] });
+        await read(`() => {
+          const { __shots, __shoot } = window;
+          window.addEventListener('pointerup', () => { __shots.gestureAt = performance.now(); ${after ? `setTimeout(__shoot, ${after})` : '__shoot()'}; }, { capture: true, once: true });
+        }` as unknown as () => void);
+        const { sx, sy } = await read(() => (window.__SEA_BATTLE__!.me() as { screen: { sx: number; sy: number } }).screen);
+        await page.mouse.click(sx + WATER.dx, sy + WATER.dy);
+        await waitFor(() => read(SHOTS), (x) => x.cannons.length > 0 && !!x.mark, 10_000, 20);
+        await page.waitForTimeout(1000); // si se repitiera, ya habría salido
+        const x = await read(SHOTS);
+        const loudAt = (await heard(page)).find((h) => h.at >= x.asked[0] && h.peak > 1e-3)?.at;
+        const [drawn] = x.drawn;
+        const { at, outcome } = x.cannons[0];
+        const between = x.frames.filter((f) => f.t > x.drawnIn[0] && f.p < at).length;
+        const label = `AC-298, a los ${after} ms del primer clic`;
+        console.log(
+          `${label}: «${outcome}» ${(at - drawn).toFixed(1)} ms después de su fogonazo, con ${between} frames en medio; se oye a los ${((loudAt ?? NaN) - drawn).toFixed(0)}; ` +
+            `crear el audio costó ${x.wakeMs.toFixed(1)} ms; la marca, a los ${(x.mark!.at - x.gestureAt!).toFixed(0)} ms, con el audio en «${x.mark!.context}»`
+        );
+        if (outcome === 'late' && x.drawnIn[0] - x.asked[0] > 400 && tries < 8) continue; // el frame tardó, no el audio
+        left.shift();
+        expect(x.cannons.map((c) => c.outcome)).toEqual(['played']);
+        expect(loudAt).toBeDefined();
+        expect(between).toBeLessThanOrEqual(1);
+        msBound(label, at - drawn, 50, cadence(x.frames.filter((f) => f.p > x.gestureAt! - 1000 && f.p < at + 1000)));
+      } finally {
+        await browser.close();
       }
     }
-    expect(outcome).toBe('played');
   });
+
+  // O-370. Con un frame cada 100 o 200 ms, el clic cae recién pintado un frame: la marca tarda casi uno entero
+  for (const ms of [100, 200]) {
+    test(`AC-14 y AC-301: con un frame cada ${ms} ms, la marca del primer clic se pinta con el audio sin crear, y lo siguiente suena`, async ({ page }) => {
+      test.setTimeout(180_000);
+      await installEar(page);
+      await slowFrames(page, ms);
+      await page.goto(`${EMPTY}/game`);
+      const read = await untouched(page);
+      await waitFor(() => read(() => window.__SEA_BATTLE__?.ready() === true), (ok) => ok, 120_000, 100);
+      await waitFor(() => read(WATER_FREE), (free) => free, 15_000, 100);
+      await read(WATCH_SHOTS);
+      await read(() => window.addEventListener('pointerup', () => ((window as unknown as { __shots: Shots }).__shots.gestureAt = performance.now()), { capture: true, once: true }));
+      const { sx, sy } = await read(() => (window.__SEA_BATTLE__!.me() as { screen: { sx: number; sy: number } }).screen);
+      await page.mouse.move(sx + WATER.dx, sy + WATER.dy);
+      await read(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
+      await page.mouse.down();
+      await page.mouse.up();
+      const { mark, gestureAt } = await waitFor(() => read(SHOTS), (x) => !!x.mark, 10_000, 20);
+      const markMs = mark!.at - gestureAt!;
+      console.log(`AC-14, un frame cada ${ms} ms: la marca, a los ${markMs.toFixed(0)} ms del clic, con el audio en «${mark!.context}»`);
+      // Sin ningún frame en 250 ms, el audio se crea igual: en una máquina que no da ni ese ritmo, esto no dice nada
+      if (markMs <= 240) expect(mark!.context).toBe('none');
+      else test.info().annotations.push({ type: NOT_VERIFIED_MS, description: `AC-14, un frame cada ${ms} ms: la marca tardó ${markMs.toFixed(0)} ms, más de los 250 de espera` });
+      await waitFor(() => read(SHOTS), (x) => x.context === 'running', 5000, 20);
+      await nextCoinSounds(page);
+    });
+  }
 
   test('AC-301: antes del primer gesto no suena nada ni hay avisos; ese gesto navega y el suceso siguiente suena', async ({ page }) => {
     test.setTimeout(150_000);
@@ -259,16 +357,15 @@ test.describe('Sonido (E22)', () => {
     await waitFor(async () => intentNames(net), (n) => n.includes('moveTo'), 3000, 50); // el clic hace lo suyo
     // La marca se ve en el frame siguiente al clic, que puede llegar después que el audio y que el moveTo
     const mark = (await waitFor(() => page.evaluate(() => (window as unknown as { __mark?: { ms: number; context: string } }).__mark), (m) => !!m, 5000, 20))!;
-    if (mark.ms < 50) expect(mark.context).toBe('none'); // crearlo bloquea el hilo: va después de la marca
+    // O-369: antes de comprobar el oro. Si no suena, el dato de la marca ya está en el log
+    console.log(`AC-301: marca del destino a los ${mark.ms.toFixed(0)} ms, con el audio en «${mark.context}»; crearlo después costó ${(await stats(page)).wakeMs.toFixed(1)} ms`);
+    if (mark.ms <= 200) expect(mark.context).toBe('none'); // crearlo puede bloquear el hilo: va después de la marca (O-370)
     await page.waitForTimeout(700);
     const t1 = await earCaughtUp(page);
     expect(peakIn(await heard(page), at.now, t1)).toBeLessThan(SILENCE); // lo de antes no suena después
-    await nextCoinSounds(page);
+    const late = await nextCoinSounds(page);
     const loud = peakIn(await heard(page), t1, Infinity);
-    console.log(
-      `AC-301: pico antes ${peakIn(await heard(page), 0, t1)}, tras el suceso siguiente ${loud.toFixed(3)}; mensajes de audio en la consola: ${out.audio().length}; ` +
-        `marca del destino a los ${mark.ms.toFixed(0)} ms, con el audio en «${mark.context}»; crearlo después costó ${(await stats(page)).wakeMs.toFixed(1)} ms`
-    );
+    console.log(`AC-301: pico antes ${peakIn(await heard(page), 0, t1)}, tras el suceso siguiente ${loud.toFixed(3)}, con ${late} «late»; mensajes de audio en la consola: ${out.audio().length}`);
     expect(loud).toBeGreaterThan(0.05);
     expect(out.audio()).toEqual([]);
   });
@@ -332,24 +429,7 @@ test.describe('Sonido (E22)', () => {
   test('AC-302: con la pestaña oculta se calla en ≤ 250 ms; al volver a los 20 s, lo viejo no suena y lo nuevo sí, sin otro gesto', async ({ page }) => {
     test.setTimeout(90_000);
     await installEar(page);
-    // La pestaña oculta de verdad: document.hidden, su evento y ningún frame
-    await page.addInitScript(() => {
-      const w = window as unknown as { __hide: (v: boolean) => void };
-      const native = window.requestAnimationFrame.bind(window);
-      let hidden = false;
-      let waiting: FrameRequestCallback[] = [];
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
-      window.requestAnimationFrame = (cb) => native((t) => (hidden ? void waiting.push(cb) : cb(t)));
-      w.__hide = (v) => {
-        hidden = v;
-        document.dispatchEvent(new Event('visibilitychange'));
-        if (v) return;
-        const run = waiting;
-        waiting = [];
-        for (const cb of run) native(cb);
-      };
-    });
+    await page.addInitScript(HIDEABLE);
     await enterGame(page, EMPTY);
     await sailAway(page);
     await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
@@ -384,6 +464,56 @@ test.describe('Sonido (E22)', () => {
     expect(back.counts.coin).toEqual({ late: 9, played: 1 });
     expect(after.context).toBe('running');
     expect(peakIn(await heard(page), backAt, Infinity)).toBeGreaterThan(0.05);
+  });
+
+  // O-366. El audio tarda unos ms en arrancar, y lo que se pide mientras tanto espera. Con un hundimiento esperando, se calla
+  test('AC-300 (a) y AC-302: silenciar u ocultar la pestaña mientras el audio arranca calla lo que ya se había pedido', async ({ page }) => {
+    test.setTimeout(120_000);
+    await installEar(page);
+    await page.addInitScript(HIDEABLE);
+    await enterGame(page, EMPTY);
+    await page.keyboard.press('Shift');
+    await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
+    await earCaughtUp(page);
+    for (const way of ['ocultar', 'silenciar'] as const) {
+      for (const ms of [0, 1, 3, 5, 20]) {
+        const r = await page.evaluate(
+          async ([way, ms]) => {
+            const sound = window.__SEA_BATTLE__!.sound()!;
+            const wait = (t: number) => new Promise((r) => setTimeout(r, t));
+            const quiet = (v: boolean) => (way === 'ocultar' ? (window as unknown as { __hide: (v: boolean) => void }).__hide(v) : sound.setMix({ on: !v, volume: 60 }));
+            quiet(true);
+            await wait(300);
+            const before = sound.stats().context;
+            quiet(false);
+            const from = performance.now();
+            sound.play('sink', true, 0);
+            if (ms > 0) await wait(ms);
+            const during = sound.stats().context;
+            quiet(true);
+            const quietAt = performance.now();
+            await wait(250);
+            const after = sound.stats();
+            await wait(200);
+            quiet(false);
+            await wait(150); // si algo del hundimiento quedara en el grafo, saldría ahora
+            const coinAt = performance.now();
+            sound.play('coin', true, 0);
+            await wait(600);
+            return { before, during, real: quietAt - from, after: after.context, active: after.active, quietAt, coinAt, outcome: sound.stats().log.slice(-1)[0].outcome };
+          },
+          [way, ms] as const
+        );
+        const h = await heard(page);
+        // Si el audio llegó a arrancar, lo que ya se oía baja con su fundido: 40 ms. El hilo del audio arranca unos ms antes de
+        // que la página lo sepa, así que solo a los 0 ms es seguro que no había empezado
+        const quietPeak = peakIn(h, r.quietAt + (ms === 0 && r.during !== 'running' ? 0 : 40), r.coinAt);
+        console.log(`O-366, ${way} a los ${r.real.toFixed(1)} ms (audio «${r.during}»): pico ${quietPeak} (${peakIn(h, r.quietAt, r.quietAt + 40).toFixed(4)} en los 40 ms del fundido), y a los 250 ms «${r.after}»; al volver, la moneda ${peakIn(h, r.coinAt, Infinity).toFixed(3)}`);
+        expect(r).toMatchObject({ before: 'suspended', after: 'suspended', active: 0, outcome: 'played' });
+        expect(quietPeak).toBe(0);
+        expect(peakIn(h, r.coinAt, Infinity)).toBeGreaterThan(0.05);
+      }
+    }
   });
 
   test('AC-303 (a) y (b): 20 sonidos con el juego en reposo: 0 commits de React y 0 mensajes', async ({ page }) => {
