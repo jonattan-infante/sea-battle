@@ -11890,3 +11890,31 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 - **O-373: C4 suma un archivo desde la 1.6.** Si corre `gpu-tests-relaunch`, QA guarda también su informe, `docs/game/qa/gpu-report-<versión>-relaunch.json`, salga como salga, sin correos ni diff. Sin él, C4 no está hecho.
   - **H2 puede llevarlo,** como el otro `.json` (`:6613`).
   - **La regla de `:11548` deja de valer** cuando este PR esté fusionado.
+
+## El PR de sonido de la 1.6: la regla de O-368, y O-366 y O-370 (2026-12-27)
+*Producto, leyendo `fix/1-6-sound` y los logs de dev (`qa-artifacts/release-1-6/sonido-dev/`), sin correr nada. La regla se fija antes de que mida QA-179, pero ya sabiendo el ciclo de 54 ms de dev.*
+
+**O-368 se queda si pasa esta medida. Si no, se quita su commit (`ee65d0a9`) y se cierra como aceptado,** como en la 1.5.0.
+
+**El ciclo de 54 ms no queda explicado por la carga.** Su corrida está anotada «en calma» (`final.txt:1-3`, carga de 3,93 al empezar), y con 3,4 a 6,3 a propósito dio 25-28 (`wake-carga.txt`). Salió al correr el archivo entero, y en ese ciclo hubo un frame de 51 ms (`final-sonido.log:65-70`). HIPÓTESIS: se paró la página, y no el audio. Por eso QA mide de las 2 formas.
+
+| | La medida de QA-179 |
+|---|---|
+| **Dónde** | La GPU AMD, sin otros agentes ni Playwright, con la carga de 1 min ≤ 4 antes de cada corrida, anotada antes de ver los ms |
+| **Cuánto** | 42 ciclos del test de O-368 (`e2e/sound.spec.ts:520`): 30 con el test solo y 12 con el archivo entero. Si una corrida se corta, sus ciclos ya medidos cuentan y se sigue hasta los 42 |
+| **Pasa** | Como mucho 1 de 42 por encima de 50 ms, ninguno por encima de 120, y los 42 cañonazos suenan |
+| **No pasa** | 2 o más por encima de 50, 1 por encima de 120, o 1 sonido perdido. No se repite para conseguirlo |
+| **No cuenta** | Un ciclo por debajo de 30 fps, o con otro proceso pesado anotado. Se repite |
+
+- **Si pasa con 1 por encima,** AC-298 suma la excepción **(e):** el primer sonido tras 10 s de silencio puede llegar hasta 120 ms después de su efecto, el tope que ya admite (d). Con 0, AC-298 no cambia.
+- **Por qué 1 y no 0:** 1 de 42 no se distingue de un tirón suelto. Si de verdad fallara 1 de cada 10, esta regla lo pararía el 93 % de las veces (calculado).
+- **El riesgo en iOS se acepta.** En el código de WebKit, el primer arranque con un gesto quita la restricción, así que despertar no debería pedir otro toque ([`AudioContext.cpp`](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/webaudio/AudioContext.cpp), `willBeginPlayback`; sin probar en un iPhone). Si lo pidiera, se pierde lo que suene hasta el toque siguiente, y ese toque lo arregla (`engine.test.ts:629`).
+- **El ahorro no se promete.** Parar el audio es lo que recomienda [MDN](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/suspend) para gastar menos, pero aquí no está medido. El CHANGELOG dice que el audio se para tras 10 s sin sonar nada, y no que ahorre batería. «Límites conocidos» dice que en iPhone está sin probar. Si alguien lo sufre, se quita el commit.
+
+**O-366: vale el fundido.** Su cierre (`:11012`) pasa a ser: si el audio aún no había arrancado, pico 0; si ya corría, ≤ 0,05 durante los 40 ms del fundido y 0 después. Cortar de golpe daría un chasquido, y AC-300 (a) y AC-302 ya dan 100 y 250 ms para callar. QA lo lee en el log.
+
+**O-370: valen los 250 ms en vez de 300.** Cubren los frames de 100 y 200 ms de su cierre y dejan más margen antes de los 0,5 s. Por debajo de 4 fps, la marca puede salir después de crear el audio, y se acepta.
+
+**O-370 y O-371 caben los dos, según dev.** Si QA-179 lo confirma con la tabla de «O-370 y O-371 en la 1.6», se retira la excepción (d) de AC-298 en equipos como la AMD.
+
+**QA comprueba además** que entrar en `/game` no enseña ningún permiso ni aviso: el motor pregunta ahora por los dispositivos de audio para arrancar antes (`engine.ts:79-82`).
