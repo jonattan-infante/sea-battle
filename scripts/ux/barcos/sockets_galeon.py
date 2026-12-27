@@ -5,8 +5,7 @@
 # Las reglas son las de las 4 clases (sockets_clase.py), porque el Galeón conserva, como ellas, los cañones del generador. La
 # única diferencia es la carga: los 4 cofres y el abierto (galeon_curvo.cargo) van en la cubierta que mira la búsqueda del
 # fuego, para que ninguna llama nazca dentro de un cofre (D22).
-# Sin sb_livery_slots: su franja de oro va pintada en el atlas, así que el GLB no lleva _LIVERY_SLOT (AS-V09 pide las 2 cosas
-# o ninguna). La ranura de D66 queda para el procedural.
+# Sin sb_livery_slots ni _LIVERY_SLOT (AS-V09 pide las 2 cosas o ninguna): su franja de oro va pintada en el atlas.
 # Ligero (segundos, un núcleo). No corre en la CI.
 import json, os, sys
 sys.dont_write_bytecode = True
