@@ -11918,3 +11918,41 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 **O-370 y O-371 caben los dos, según dev.** Si QA-179 lo confirma con la tabla de «O-370 y O-371 en la 1.6», se retira la excepción (d) de AC-298 en equipos como la AMD.
 
 **QA comprueba además** que entrar en `/game` no enseña ningún permiso ni aviso: el motor pregunta ahora por los dispositivos de audio para arrancar antes (`engine.ts:79-82`).
+
+## Triaje de QA-178: el Galeón se acepta, con 4 arreglos antes de fusionar (2026-12-27)
+*Producto, leyendo QA-178 y el código de `a88db97a`, sin correr nada. Los datos de la CI del #210 y de AC-142 son del lead.*
+
+**Se aceptan AC-166, AC-167, AC-168, AC-202 y AC-307.** AC-306 queda a falta de verlo en staging: (f) cumple con el run 52175317046 (0 perdidas de 1 653, p95 de 97,5 ms y un Galeón a flote en las 10 ventanas), y QA lo añade a su informe. AC-169 espera a los evaluadores.
+
+### Los hallazgos
+
+| Hallazgo | Decisión | Se cierra con |
+|---|---|---|
+| **QA178-1** Una andanada fallada no cuenta como agresión, y ningún test lo vigila | **Antes** | Jest: 8 balas falladas, 0 andanadas de respuesta. El mutante Q1 cae |
+| **QA178-2** El ▣ se quita al hundirse, y ningún test lo vigila | **Antes** | Test del minimapa: hundiéndose, 0 marcas ▣. El mutante Q4 cae |
+| **QA178-4** En móvil, «ha escapado» y «ha caído» salen en verde de éxito | **Antes** | Las líneas `info` llevan el borde `--ui-info`, también las del Capitán. Las de éxito, oro y peligro no cambian (`Hud.tsx:416`) |
+| **QA178-5** «Invitado 1PMA y Invitado UOIB» | **Antes** | «e» si el nombre siguiente empieza por «i» o «hi», salvo «hia», «hie», «hio» y «hiu»; en los demás, «y». Vale también para el Capitán (`hud-logic.ts:74-78`) |
+| **QA178-3** Al escapar dañado quedan llamas y humo unos 3 s | **Espera: O-375, P3** | `game-ux` elige: aceptarlo por escrito, quitarlos o cambiarlos por una nube. Hasta entonces, «sin efecto» de AC-307 (g) se lee como sin efecto nuevo |
+| **QA178-6** En móvil, el «+108 XP» queda bajo los números de daño | **Espera: O-376, P3** | En 390×844, con otro jugador disparando, el número de XP propio se lee entero ≥ 0,5 s. No se pierde el dato: el aviso del botín ya lo dice |
+| **QA178-7** En el modelo final, las portas en sombra contrastan menos que la letra de AD-41 (a) | **No frena, sin número** | `game-ux` aclara en AD-41 (a) sobre qué versión se mide. El modelo se acepta: las 8 se leen |
+
+### Las 2 observaciones de juego: O-377, para la versión siguiente
+**Nada nuevo en pantalla en la 1.6.** Ni el aviso ni el panel dicen cuánto da, y nadie sabe cuándo se va. Son mejoras reales, pero ningún AC las pide y las 2 cuestan más de lo que parecen:
+- **La recompensa** cambia el aviso o el panel de D88 v2, que aprobó Jonattan. Pide lámina y su visto bueno (AC-192).
+- **El aviso de huida** toca el tick del servidor, así que obliga a repetir AC-142 (`:7754`).
+
+**En la 1.6 lo cuentan los textos:** el CHANGELOG y la guía del jugador dicen que reparte 600 de oro según el daño, que deja una caja de 150 y que se va tras una vuelta de unos 5 minutos. «Límites conocidos» dice que el juego aún no avisa de cuándo se va.
+
+**O-377 (P3) se cierra con:** Dado un Galeón a flote, cuando un jugador recibe su aviso o lo selecciona, entonces lee cuánto oro reparte; y cuando le quedan 45 s de ruta o menos, entonces todos reciben un aviso, 1 vez. Las 2 cosas van en una sola lámina de `game-ux`.
+
+### Qué frena la fusión en `feat/release-1-6`
+
+| Qué | ¿Frena? |
+|---|---|
+| Los 4 arreglos, con la CI en verde y QA mirando solo ese diff y los mutantes Q1 y Q4 | **Sí** |
+| Los 20 evaluadores de AC-169 (b). Si no pasan, vuelve a producto con las respuestas | **Sí** |
+| O-354, fusionado antes con el PR de pruebas (`:9587`) | **Sí** |
+| AC-297 | **No.** Va sobre H1, como dice su letra (`:10411`). Se puede adelantar en la rama de la versión, y vale si después no cambia ninguna de sus rutas |
+| Verlo salir a los 10 min en staging (AC-306) | **No.** Staging se abre con el PR de la versión. Sin ese dato no hay botón |
+
+**AC-142 y los evaluadores no se repiten** por los 4 arreglos si el diff no toca `server/`, `src/game/` (salvo tests), los modelos, las etiquetas ni el dibujo del minimapa.
