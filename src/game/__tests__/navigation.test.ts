@@ -3,7 +3,7 @@ import { GAME_MAP, ISLANDS, MAP_1_0, MAP_1_1, NAV_LIMIT, PIVOT_MIN_ANGLE, PIVOT_
 import { Ship, World } from '../types';
 import { Vec2, createRng, distance, forward, headingTo } from '../vec';
 import { createWorld, moveTo, navigator, navigatorOf, stop } from '../world';
-import { DT, emptyWorld, i2World, percentile, placeCaptain, placeGunboat, placeMerchant, placePirate, placePlayer, run, runUntil } from './helpers';
+import { DT, emptyWorld, percentile, placeCaptain, placeGalleon, placeGunboat, placeMerchant, placePirate, placePlayer, run, runUntil } from './helpers';
 
 describe('E1 — Navegación', () => {
   test('AC-15: llega a ≤ 2 m del destino con velocidad 0 y no oscila', () => {
@@ -64,7 +64,7 @@ describe('E1 — Navegación', () => {
   });
 
   // AC-20 con el mapa del juego (las 1 000 rutas por clase): en ac20-<clase>.test.ts, un archivo por clase para que Jest los
-  // reparta (ac20-routes.ts), con las 7 clases del juego (AC-210 c). Este test vigila que no falte ni sobre ninguno (O-8 de
+  // reparta (ac20-routes.ts), con todas las clases del juego (AC-210 c). Este test vigila que no falte ni sobre ninguno (O-8 de
   // QA-74): una clase nueva en SHIP_CLASSES sin su archivo, o un archivo de una clase que ya no existe, lo ponen en rojo
   test('AC-20: un archivo ac20-<clase>.test.ts por cada clase de SHIP_CLASSES, ni uno más ni uno menos, y cada uno corre su clase', () => {
     const files = fs.readdirSync(__dirname).flatMap((f) => {
@@ -189,12 +189,13 @@ describe('E1 — Navegación', () => {
 
   // DT-06 (como DT-05 en AC-03): la carga ajena de la máquina solo suma tiempo a una ruta, nunca lo resta, así que el
   // menor de 3 p99 estima el coste del cálculo; un p99 suelto medía también la máquina
-  test(`AC-22: con el mapa del juego (${GAME_MAP.id}), el menor de 3 p99 del cálculo de ruta (1 000 rutas cada uno) es ≤ 2 ms`, () => {
-    const radius = navClearance('frigate');
+  // Con el margen de la Fragata (19 m) y el del Galeón (20 m, AC-168 d)
+  test.each(['frigate', 'galleon'])(`AC-22: con el mapa del juego (${GAME_MAP.id}) y el margen de %s, el menor de 3 p99 del cálculo de ruta (1 000 rutas cada uno) es ≤ 2 ms`, (classId) => {
+    const radius = navClearance(classId);
     gameNav().findPath({ x: -480, z: -480 }, { x: 480, z: 480 }, radius); // precalienta el grafo
     const runs = [routeTimes(radius), routeTimes(radius), routeTimes(radius)];
     const best = Math.min(...runs.map((r) => r.p99));
-    console.log(`AC-22 (mapa ${GAME_MAP.id}): p99 ${runs.map((r) => r.p99.toFixed(3)).join(' · ')} ms (p50 ${runs.map((r) => r.p50.toFixed(3)).join(' · ')} ms) → menor ${best.toFixed(3)} ms`);
+    console.log(`AC-22 (mapa ${GAME_MAP.id}, margen ${radius}): p99 ${runs.map((r) => r.p99.toFixed(3)).join(' · ')} ms (p50 ${runs.map((r) => r.p50.toFixed(3)).join(' · ')} ms) → menor ${best.toFixed(3)} ms`);
     expect(best).toBeLessThanOrEqual(2);
   });
 
@@ -219,18 +220,24 @@ describe('E1 — Navegación', () => {
         ship.pos = { x, z };
         return ship;
       }
+      case 'galleon': {
+        const ship = placeGalleon(world, 0);
+        ship.pos = { x, z };
+        ship.heading = heading;
+        return ship;
+      }
       default:
         throw new Error(`Clase sin colocar en el test: ${classId}`);
     }
   }
 
-  // 7 clases × 3 rumbos relativos × 2 bandas × 4 distancias (a 180°, las 2 bandas dan el mismo punto)
+  // Cada clase × 3 rumbos relativos × 2 bandas × 4 distancias (a 180°, las 2 bandas dan el mismo punto)
   const ARRIVAL_CASES = Object.keys(SHIP_CLASSES).flatMap((classId) =>
     [100, 135, 180].flatMap((rel) => [1, -1].flatMap((band) => [2.5, 4, 6, 8].map((d) => [classId, rel * band, d] as const)))
   );
 
   test.each(ARRIVAL_CASES)('O-70: %s con el destino final a %i° a la espalda y a %d m, a 1,5 m/s, se para a ≤ 2 m en ≤ 10 s', (classId, rel, d) => {
-    const world = i2World();
+    const world = createWorld({ seed: 42, spawnNpcs: false, i2: true, galleon: Infinity });
     const heading = Math.PI / 3;
     const ship = placeOf(world, classId, 200, 0, heading);
     const f = forward(heading + (rel * Math.PI) / 180);

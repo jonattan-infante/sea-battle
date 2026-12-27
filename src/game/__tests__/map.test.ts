@@ -254,8 +254,8 @@ describe('E16 — Mapa de la 1.1 (D83 y el puerto de D92)', () => {
     const t0 = performance.now();
     cold.findPath({ x: -40, z: -40 }, lair, navClearance('frigate'));
     console.log(`AC-171: ${prepared} grafos y conjuntos de cruces preparados al crear el mundo · primera ruta (ms): ${firstRoute.join(' · ')} · sin preparar (frigate): ${(performance.now() - t0).toFixed(3)}`);
-    // El grafo de cada margen de las clases del juego (hoy 7; 9 cuando entren la Goleta, el Galeón y el Navío), y además los
-    // cruces de cada margen y de cada radio de colisión: 7 + 7 + 5 = 19 construcciones hoy
+    // El grafo de cada margen de las 10 clases del juego (9 distintos), y además los cruces de cada margen y de cada radio de
+    // colisión: 9 + 9 + 7 = 25 construcciones hoy
     const classes = Object.values(SHIP_CLASSES);
     expect(graphsAtBoot).toEqual([...new Set(Object.keys(SHIP_CLASSES).map(navClearance))].sort((a, b) => a - b));
     expect(prepared).toBe(2 * new Set(classes.map((c) => c.length)).size + new Set(classes.map((c) => c.radius)).size);

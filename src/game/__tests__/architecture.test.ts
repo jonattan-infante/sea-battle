@@ -19,6 +19,7 @@ import {
   setRepair,
   shipOfPlayer,
   spawnCaptain,
+  spawnGalleon,
   step,
   stockWith,
   usePower
@@ -197,15 +198,16 @@ describe('E0 — Arquitectura de la simulación', () => {
   }
 
   // p50 y p99 del tick en 2 000 ticks (tras 200 de calentamiento del JIT) con 20 jugadores con intenciones aleatorias,
-  // 20 NPC y el jefe (H-305; con el I2 encendido, el peor caso). Mismas semillas en cada llamada: la carga de la simulación
+  // 20 NPC, el jefe (H-305; con el I2 encendido, el peor caso) y el Galeón (AC-168 c): 42 barcos. Mismas semillas en cada llamada: la carga de la simulación
   // es idéntica y solo cambia la de la máquina. Con el mapa que se le pase: el de hoy (1.0) o el de la 1.1 (C3). Con
   // `pertrechos`, los jugadores los usan además (AC-281 d); sin él, AC-03 corre como antes
   function tickTimes(map: C.MapDef, pertrechos = false): { p50: number; p99: number; use: PertrechosUse | null } {
-    const world = createWorld({ seed: 3, i2: true, map });
-    const boss = spawnCaptain(world);
-    expect(boss).not.toBeNull();
+    const world = createWorld({ seed: 3, i2: true, galleon: Infinity, map });
+    expect(spawnCaptain(world)).not.toBeNull();
+    expect(spawnGalleon(world)).not.toBeNull();
     const rng = createRng(5);
     for (let i = 0; i < 20; i++) addPlayer(world, `p${i}`, `P${i}`);
+    expect(world.ships.size).toBe(42);
     for (const s of world.ships.values()) s.protectedUntil = 0;
     const driver = pertrechos ? pertrechosDriver(world) : null;
     const times: number[] = [];
@@ -238,7 +240,7 @@ describe('E0 — Arquitectura de la simulación', () => {
   test.each([
     [`del juego (${C.GAME_MAP.id})`, C.GAME_MAP],
     ['1.0 (E-1)', C.MAP_1_0]
-  ])('AC-03: con el mapa %s, 20 jugadores con intenciones aleatorias, 20 NPC y el jefe, el menor de 3 p99 del tick (2 000 ticks cada uno) es ≤ 4 ms', (id, map) => {
+  ])('AC-03: con el mapa %s, 20 jugadores con intenciones aleatorias, 20 NPC, el jefe y el Galeón, el menor de 3 p99 del tick (2 000 ticks cada uno) es ≤ 4 ms', (id, map) => {
     const runs = [tickTimes(map), tickTimes(map), tickTimes(map)];
     const best = Math.min(...runs.map((r) => r.p99));
     console.log(`AC-03: p99 ${runs.map((r) => r.p99.toFixed(3)).join(' · ')} ms (p50 ${runs.map((r) => r.p50.toFixed(3)).join(' · ')} ms) → menor ${best.toFixed(3)} ms (mapa ${id})`);

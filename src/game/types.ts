@@ -143,7 +143,18 @@ export type GameEvent =
   | { type: 'wreckGone'; wreckId: string }
   // Capitán pirata (§9): se envían a todos los jugadores, estén donde estén (AC-111)
   | { type: 'captain'; shipId: string; sector: PirateSectorId; pos: Vec2 } // cuadrante y punto de la guarida (aviso de D49)
-  | { type: 'captainDown'; shipId: string; names: string[]; more: number; pos: Vec2 }; // hasta 3 nombres por daño y "y N más"
+  | { type: 'captainDown'; shipId: string; names: string[]; more: number; pos: Vec2 } // hasta 3 nombres por daño y "y N más"
+  // Galeón del tesoro (§9, 1.6): también para todos. Aparece, escapa al cerrar la vuelta o se hunde (AC-166)
+  | { type: 'galleon'; shipId: string; sector: PirateSectorId; pos: Vec2 }
+  | { type: 'galleonGone'; shipId: string }
+  | { type: 'galleonDown'; shipId: string; names: string[]; more: number; pos: Vec2 };
+
+// El reloj y el azar del Galeón (AC-306). Su azar es aparte del de `rng`: con él encendido, el resto del mundo sale igual
+export interface GalleonClock {
+  wait: number; // s entre uno y otro; ∞: solo sale a mano (tests, escenarios y el servidor sin NPC)
+  nextAt: number; // s de mundo en que sale el siguiente; ∞ mientras hay uno
+  rng: () => number;
+}
 
 export interface World {
   time: number;
@@ -158,6 +169,7 @@ export interface World {
   rng: () => number;
   nextId: number;
   killsSinceBoss: number;
+  galleon: GalleonClock | null; // Galeón del tesoro (1.6); null: apagado, y entonces no sale ni a mano
   i2: boolean; // I2 encendido (AC-187): sin él no aparece el Capitán pirata. Lo decide el servidor (SEA_BATTLE_I2)
   xpPairs: Map<string, Map<string, XpPair>>; // atacante → víctima (ids de jugador): ventana de repetición (§10b)
   pvpLog: PvpSinkRecord[]; // hundimientos entre jugadores para el log del servidor (AC-148); lo vacía el servidor

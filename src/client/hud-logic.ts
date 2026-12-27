@@ -57,10 +57,25 @@ export function captainSpawnText(sector: PirateSectorId, lair: Vec2): string {
 }
 
 export function captainDownText(names: string[], more: number): string {
-  if (names.length === 0) return 'El Capitán pirata ha caído';
+  return downText('El Capitán pirata', names, more);
+}
+
+// Los avisos del Galeón del tesoro (1.6, AC-166 e), con las mismas reglas
+export function galleonSpawnText(sector: PirateSectorId, at: Vec2): string {
+  return `¡Galeón del tesoro en el ${REGIONS[sector]}, sector ${sectorOf(at.x, at.z)}!`;
+}
+
+export const GALLEON_GONE_TEXT = 'El Galeón del tesoro ha escapado';
+
+export function galleonDownText(names: string[], more: number): string {
+  return downText('El Galeón del tesoro', names, more);
+}
+
+function downText(who: string, names: string[], more: number): string {
+  if (names.length === 0) return `${who} ha caído`;
   const list = more > 0 ? [...names, `${more} más`] : names;
   const text = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}`;
-  return `El Capitán pirata ha caído: ${text}`;
+  return `${who} ha caído: ${text}`;
 }
 
 // ---------- Experiencia (1.1; GDD §10b y §14, ART-DIRECTION §12.9) ----------

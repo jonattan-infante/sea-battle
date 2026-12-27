@@ -7,7 +7,7 @@ import { CAPTAIN_CLASS, CAPTAIN_KILLS_TO_SPAWN, CAPTAIN_LAIR_RADIUS, INTEREST_RA
 import { C2S, S2C } from '../../src/game/protocol';
 import { GameEvent, Notice, ServerFrame, ShipDelta, Welcome } from '../../src/game/types';
 import { createRng, distance } from '../../src/game/vec';
-import { shipOfPlayer, spawnCaptain, spawnMerchant, spawnPirate } from '../../src/game/world';
+import { shipOfPlayer, spawnCaptain, spawnGalleon, spawnMerchant, spawnPirate } from '../../src/game/world';
 import { authenticateHandshake } from '../auth';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
 
@@ -310,13 +310,15 @@ describe('Servidor — red y conexión', () => {
     expect(events.some((e) => e.type === 'impact' && e.byShipId === ship.id)).toBe(true);
   });
 
-  // Servidor lleno (GDD §13: 20 + 20 + 1 jefe, que se envía a todos con el I2 encendido) en combate durante 30 s; con viewOf,
+  // Servidor lleno (GDD §13: 20 + 20, el jefe y el Galeón, que se envían a todos; AC-168 c) en combate durante 30 s; con viewOf,
   // cada cliente mira además otra zona en vista libre (E13). Devuelve el peor cliente y las andanadas vistas
   async function fullServerRates(viewOf?: (i: number) => { x: number; z: number }) {
-    await start({ spawnNpcs: true, i2: true });
+    await start({ spawnNpcs: true, i2: true, galleon: Infinity });
     expect(spawnCaptain(game.world)).not.toBeNull();
+    expect(spawnGalleon(game.world)).not.toBeNull();
     const bots: Joined[] = [];
     for (let i = 0; i < MAX_PLAYERS; i++) bots.push(await join(`bot${i}`, `Bot ${i}`));
+    expect(game.world.ships.size).toBe(42);
     if (viewOf) bots.forEach((b, i) => b.c.emit(C2S.viewAt, viewOf(i)));
     await flush();
     const baseline = bots.map((b) => ({ frames: b.frames.length, bytes: b.bytes() }));
@@ -351,7 +353,7 @@ describe('Servidor — red y conexión', () => {
     return { worst, mean, volleys };
   }
 
-  test('AC-88: con 20 clientes, 20 NPC y el jefe en combate, cada cliente recibe ≤ 10 mensajes/s y ≤ 12 KB/s (30 s)', async () => {
+  test('AC-88: con 20 clientes, 20 NPC, el jefe y el Galeón en combate, cada cliente recibe ≤ 10 mensajes/s y ≤ 12 KB/s (30 s)', async () => {
     const { worst, mean, volleys } = await fullServerRates();
     console.log(`AC-88: peor cliente ${worst.msgs.toFixed(2)} msg/s, ${worst.kbps.toFixed(2)} KB/s; media ${mean.toFixed(2)} KB/s; andanadas vistas ${volleys}`);
     expect(volleys).toBeGreaterThan(50); // hubo combate de verdad
