@@ -1,0 +1,28 @@
+/* ---------- Niveles por debajo de 700 px de ancho (1.6; ART-DIRECTION §12.11; O-359) ----------
+   Sustituye en levels.css a los 2 bloques «390×844» y «844×390». El corte de las 2 columnas pasa a ser «apaisado y de menos
+   de 500 px de alto», sin mínimo de ancho; la hoja se queda con todo lo demás por debajo de 700 px */
+/* Es del HUD, no de esta pantalla: conserva el corte del HUD, que a 667×375 sigue siendo el vertical */
+@media (max-width: 699.98px) { .hud-player__open { --open-out: -8px; } }
+
+/* 390×844: la hoja de 82dvh de la tienda, con su asa de 36 × 4 a 10 px del borde */
+@media (max-width: 699.98px) and (orientation: portrait), (max-width: 699.98px) and (min-height: 500px) {
+  .levels { height: 82dvh; padding-top: 8px; box-shadow: none; } /* sin el filete dorado del modal (D78) */
+  .levels::before { content: ''; position: absolute; left: 50%; top: 6px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--paper-line); }
+  .levels__body { padding: 12px 16px; }
+  .levels__own { height: 140px; }
+}
+
+/* 844×390 y todo móvil apaisado: lo propio a la izquierda (296) y la lista a la derecha, que nunca baja de 234 */
+@media (max-height: 499.98px) and (orientation: landscape) {
+  .modal-scrim--sheet:has(> .levels) { place-items: center; }
+  .levels { width: 880px; max-width: calc(100vw - 32px); height: 660px; border-width: 6px; border-radius: 12px; }
+  .levels .shop__title { font-size: 22px; }
+  .levels__body { flex-direction: row; padding: 12px; }
+  .levels__own { width: min(296px, calc(100vw - 314px)); height: auto; }
+}
+/* Con menos de 700 de ancho: lo que falta puede ir en 2 líneas, y las celdas ceden 2 px por lado */
+@media (max-width: 699.98px) and (max-height: 499.98px) and (orientation: landscape) {
+  .levels__own { column-gap: 10px; }
+  .levels__own-next p { white-space: normal; }
+  .levels__cell { padding-inline: 10px; }
+}
