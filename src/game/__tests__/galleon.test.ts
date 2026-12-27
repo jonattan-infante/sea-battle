@@ -20,7 +20,7 @@ import { GameEvent, Ship, World } from '../types';
 import { angleDelta, distance, forward, headingTo } from '../vec';
 import { attack, createWorld, maxSpeedOf, navigatorOf, npcClasses, shipOfPlayer, spawnGalleon, step } from '../world';
 import { hullTouchesIsland } from './ac20-routes';
-import { DT, galleonWorld, placeGalleon, placePlayer, run } from './helpers';
+import { DT, galleonWorld, onlyShip, placeGalleon, placePlayer, run } from './helpers';
 
 const galleons = (world: World) => [...world.ships.values()].filter((s) => s.classId === GALLEON_CLASS);
 const ofType = <T extends GameEvent['type']>(events: GameEvent[], type: T) => events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
@@ -287,6 +287,24 @@ describe('AC-167 — Solo responde a quien le hace daño', () => {
     console.log(`AC-167 (a): ${at.length} andanadas de 8, cada ${5 * TICK_RATE} ticks; aciertan ${((100 * hits) / balls).toFixed(1)} %`);
     expect(hits / balls).toBeGreaterThan(0.56);
     expect(hits / balls).toBeLessThan(0.64);
+  });
+
+  // QA178-1: agresor es quien le hizo daño, no quien le disparó
+  test('(a) una andanada que falla entera no cuenta como agresión: 8 balas al agua, 0 de respuesta y sigue a 5 m/s', () => {
+    const { world, g, ships, go } = scene({ a: 50 });
+    onlyShip(world.players.get('a')!, 'frigate', { cannons: 1, hull: 1, sails: 1 });
+    ships.a.classId = 'frigate';
+    ships.a.accuracyOverride = 0;
+    ships.a.attackTargetId = g.id;
+    const events = go(30);
+    const misses = ofType(events, 'impact').filter((e) => e.byShipId === ships.a.id);
+    expect(misses.length).toBeGreaterThan(3);
+    for (const e of misses) expect([e.shipId, e.damage, e.hits, e.misses]).toEqual([g.id, 0, 0, 8]);
+    expect(volleysOf(events, g)).toEqual([]);
+    expect([g.damage, g.speed]).toEqual([[], 5]);
+    // Control: con la misma escena, la primera que le da sí tiene respuesta
+    ships.a.accuracyOverride = 1;
+    expect(volleysOf(go(10), g).length).toBeGreaterThan(0);
   });
 
   test('(b) elige al que más daño acumula de los que le dieron en los últimos 10 s; si no hay, al más cercano, sin conservar el de antes', () => {
