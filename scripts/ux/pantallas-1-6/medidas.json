@@ -1,0 +1,4183 @@
+{
+ "laminas": {
+  "D154": {
+   "archivo": "D154-opciones-moviles-pequenos.png",
+   "px": [
+    1950,
+    3602
+   ],
+   "bytes": 1447106,
+   "sha256": "999499817ce5aa1f3a30be1dcc6f584077f47c53e25de0ce3e382975863213bd",
+   "desborda": false
+  },
+  "D155": {
+   "archivo": "D155-niveles-motivo-puerto.png",
+   "px": [
+    1950,
+    2555
+   ],
+   "bytes": 887101,
+   "sha256": "4026f86b7ad1c37aa80d637fcf90e315aa7f8e10921c42b512518067ba3a34b7",
+   "desborda": false
+  },
+  "O359": {
+   "archivo": "O359-niveles-apaisado-referencia.png",
+   "px": [
+    1950,
+    1967
+   ],
+   "bytes": 605499,
+   "sha256": "646d001cb61a50ca21aa1f4e151b22f58e41461b318b00ad1c3712bbc1ae807e",
+   "desborda": false
+  }
+ },
+ "opciones": {
+  "320x568": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      0,
+      269.5,
+      320,
+      298.5
+     ],
+     "cerrar": [
+      256,
+      285.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       367.5,
+       140,
+       116.5
+      ],
+      [
+       164,
+       367.5,
+       140,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      496,
+      149,
+      48
+     ],
+     "menos": [
+      173,
+      496,
+      48,
+      48
+     ],
+     "numero": [
+      221,
+      496,
+      58,
+      48
+     ],
+     "mas": [
+      279,
+      496,
+      48,
+      48
+     ],
+     "central_tapado": [
+      32,
+      42.9
+     ],
+     "central_hueco": -42.9,
+     "nombre_a_circulo": [
+      -0.6,
+      27.3
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 10,
+     "fuera": [
+      "volume-up"
+     ],
+     "desplaza": false,
+     "desborda": true
+    },
+    "silenciado": {
+     "panel": [
+      0,
+      269.5,
+      320,
+      298.5
+     ],
+     "cerrar": [
+      256,
+      285.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       367.5,
+       140,
+       116.5
+      ],
+      [
+       164,
+       367.5,
+       140,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      496,
+      149,
+      48
+     ],
+     "menos": [
+      173,
+      496,
+      48,
+      48
+     ],
+     "numero": [
+      221,
+      496,
+      58,
+      48
+     ],
+     "mas": [
+      279,
+      496,
+      48,
+      48
+     ],
+     "central_tapado": [
+      32,
+      42.9
+     ],
+     "central_hueco": -42.9,
+     "nombre_a_circulo": [
+      -0.6,
+      27.3
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 10,
+     "fuera": [
+      "volume-up"
+     ],
+     "desplaza": false,
+     "desborda": true
+    },
+    "foco": {
+     "panel": [
+      0,
+      269.5,
+      320,
+      298.5
+     ],
+     "cerrar": [
+      256,
+      285.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       367.5,
+       140,
+       116.5
+      ],
+      [
+       164,
+       367.5,
+       140,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      496,
+      149,
+      48
+     ],
+     "menos": [
+      173,
+      496,
+      48,
+      48
+     ],
+     "numero": [
+      221,
+      496,
+      58,
+      48
+     ],
+     "mas": [
+      279,
+      496,
+      48,
+      48
+     ],
+     "central_tapado": [
+      32,
+      42.9
+     ],
+     "central_hueco": -42.9,
+     "nombre_a_circulo": [
+      -0.6,
+      27.3
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 10,
+     "fuera": [
+      "volume-up"
+     ],
+     "desplaza": false,
+     "desborda": true
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      0,
+      315,
+      320,
+      253
+     ],
+     "cerrar": [
+      256,
+      331,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       387,
+       140,
+       97
+      ],
+      [
+       164,
+       387,
+       140,
+       97
+      ]
+     ],
+     "interruptor": [
+      16,
+      496,
+      64,
+      48
+     ],
+     "menos": [
+      88,
+      496,
+      48,
+      48
+     ],
+     "numero": [
+      136,
+      496,
+      120,
+      48
+     ],
+     "mas": [
+      256,
+      496,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 2.6,
+     "nombre_a_circulo": [
+      11.4,
+      37.6
+     ],
+     "lineas": [
+      2,
+      2
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": -17.2,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    },
+    "silenciado": {
+     "panel": [
+      0,
+      315,
+      320,
+      253
+     ],
+     "cerrar": [
+      256,
+      331,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       387,
+       140,
+       97
+      ],
+      [
+       164,
+       387,
+       140,
+       97
+      ]
+     ],
+     "interruptor": [
+      16,
+      496,
+      64,
+      48
+     ],
+     "menos": [
+      88,
+      496,
+      48,
+      48
+     ],
+     "numero": [
+      136,
+      496,
+      120,
+      48
+     ],
+     "mas": [
+      256,
+      496,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 2.6,
+     "nombre_a_circulo": [
+      11.4,
+      37.6
+     ],
+     "lineas": [
+      2,
+      2
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": -17.2,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    },
+    "foco": {
+     "panel": [
+      0,
+      315,
+      320,
+      253
+     ],
+     "cerrar": [
+      256,
+      331,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       387,
+       140,
+       97
+      ],
+      [
+       164,
+       387,
+       140,
+       97
+      ]
+     ],
+     "interruptor": [
+      16,
+      496,
+      64,
+      48
+     ],
+     "menos": [
+      88,
+      496,
+      48,
+      48
+     ],
+     "numero": [
+      136,
+      496,
+      120,
+      48
+     ],
+     "mas": [
+      256,
+      496,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 2.6,
+     "nombre_a_circulo": [
+      11.4,
+      37.6
+     ],
+     "lineas": [
+      2,
+      2
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": -17.2,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  },
+  "360x640": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      0,
+      341.5,
+      360,
+      298.5
+     ],
+     "cerrar": [
+      296,
+      357.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       439.5,
+       160,
+       116.5
+      ],
+      [
+       184,
+       439.5,
+       160,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      568,
+      160,
+      48
+     ],
+     "menos": [
+      184,
+      568,
+      48,
+      48
+     ],
+     "numero": [
+      232,
+      568,
+      64,
+      48
+     ],
+     "mas": [
+      296,
+      568,
+      48,
+      48
+     ],
+     "central_tapado": [
+      36,
+      10.5
+     ],
+     "central_hueco": -10.5,
+     "nombre_a_circulo": [
+      19.4,
+      47.3
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 21,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    },
+    "silenciado": {
+     "panel": [
+      0,
+      341.5,
+      360,
+      298.5
+     ],
+     "cerrar": [
+      296,
+      357.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       439.5,
+       160,
+       116.5
+      ],
+      [
+       184,
+       439.5,
+       160,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      568,
+      160,
+      48
+     ],
+     "menos": [
+      184,
+      568,
+      48,
+      48
+     ],
+     "numero": [
+      232,
+      568,
+      64,
+      48
+     ],
+     "mas": [
+      296,
+      568,
+      48,
+      48
+     ],
+     "central_tapado": [
+      36,
+      10.5
+     ],
+     "central_hueco": -10.5,
+     "nombre_a_circulo": [
+      19.4,
+      47.3
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 21,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    },
+    "foco": {
+     "panel": [
+      0,
+      341.5,
+      360,
+      298.5
+     ],
+     "cerrar": [
+      296,
+      357.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       439.5,
+       160,
+       116.5
+      ],
+      [
+       184,
+       439.5,
+       160,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      568,
+      160,
+      48
+     ],
+     "menos": [
+      184,
+      568,
+      48,
+      48
+     ],
+     "numero": [
+      232,
+      568,
+      64,
+      48
+     ],
+     "mas": [
+      296,
+      568,
+      48,
+      48
+     ],
+     "central_tapado": [
+      36,
+      10.5
+     ],
+     "central_hueco": -10.5,
+     "nombre_a_circulo": [
+      19.4,
+      47.3
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 21,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      0,
+      387,
+      360,
+      253
+     ],
+     "cerrar": [
+      296,
+      403,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       459,
+       160,
+       97
+      ],
+      [
+       184,
+       459,
+       160,
+       97
+      ]
+     ],
+     "interruptor": [
+      16,
+      568,
+      160,
+      48
+     ],
+     "menos": [
+      184,
+      568,
+      48,
+      48
+     ],
+     "numero": [
+      232,
+      568,
+      64,
+      48
+     ],
+     "mas": [
+      296,
+      568,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 35,
+     "nombre_a_circulo": [
+      19.4,
+      47.3
+     ],
+     "lineas": [
+      2,
+      2
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 21,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    },
+    "silenciado": {
+     "panel": [
+      0,
+      387,
+      360,
+      253
+     ],
+     "cerrar": [
+      296,
+      403,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       459,
+       160,
+       97
+      ],
+      [
+       184,
+       459,
+       160,
+       97
+      ]
+     ],
+     "interruptor": [
+      16,
+      568,
+      160,
+      48
+     ],
+     "menos": [
+      184,
+      568,
+      48,
+      48
+     ],
+     "numero": [
+      232,
+      568,
+      64,
+      48
+     ],
+     "mas": [
+      296,
+      568,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 35,
+     "nombre_a_circulo": [
+      19.4,
+      47.3
+     ],
+     "lineas": [
+      2,
+      2
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 21,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    },
+    "foco": {
+     "panel": [
+      0,
+      387,
+      360,
+      253
+     ],
+     "cerrar": [
+      296,
+      403,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       459,
+       160,
+       97
+      ],
+      [
+       184,
+       459,
+       160,
+       97
+      ]
+     ],
+     "interruptor": [
+      16,
+      568,
+      160,
+      48
+     ],
+     "menos": [
+      184,
+      568,
+      48,
+      48
+     ],
+     "numero": [
+      232,
+      568,
+      64,
+      48
+     ],
+     "mas": [
+      296,
+      568,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 35,
+     "nombre_a_circulo": [
+      19.4,
+      47.3
+     ],
+     "lineas": [
+      2,
+      2
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 21,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  },
+  "390x844": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      0,
+      545.5,
+      390,
+      298.5
+     ],
+     "cerrar": [
+      326,
+      561.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       643.5,
+       175,
+       116.5
+      ],
+      [
+       199,
+       643.5,
+       175,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      772,
+      175,
+      48
+     ],
+     "menos": [
+      199,
+      772,
+      48,
+      48
+     ],
+     "numero": [
+      247,
+      772,
+      79,
+      48
+     ],
+     "mas": [
+      326,
+      772,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 81.3,
+     "nombre_a_circulo": [
+      34.4,
+      62.3
+     ],
+     "lineas": [
+      2,
+      3
+     ],
+     "texto_a_borde": [
+      34,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 36,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      0,
+      545.5,
+      390,
+      298.5
+     ],
+     "cerrar": [
+      326,
+      561.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       643.5,
+       175,
+       116.5
+      ],
+      [
+       199,
+       643.5,
+       175,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      772,
+      175,
+      48
+     ],
+     "menos": [
+      199,
+      772,
+      48,
+      48
+     ],
+     "numero": [
+      247,
+      772,
+      79,
+      48
+     ],
+     "mas": [
+      326,
+      772,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 81.3,
+     "nombre_a_circulo": [
+      34.4,
+      62.3
+     ],
+     "lineas": [
+      2,
+      3
+     ],
+     "texto_a_borde": [
+      34,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 36,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  },
+  "844x390": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      72,
+      88,
+      264,
+      290
+     ],
+     "cerrar": [
+      272,
+      104,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       88,
+       160,
+       232,
+       67
+      ],
+      [
+       88,
+       235,
+       232,
+       67
+      ]
+     ],
+     "interruptor": [
+      88,
+      314,
+      64,
+      48
+     ],
+     "menos": [
+      160,
+      314,
+      48,
+      48
+     ],
+     "numero": [
+      208,
+      314,
+      64,
+      48
+     ],
+     "mas": [
+      272,
+      314,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 43.8,
+     "nombre_a_circulo": [
+      91.4,
+      119.3
+     ],
+     "lineas": [
+      1,
+      1
+     ],
+     "texto_a_borde": [
+      11,
+      11
+     ],
+     "nombre_sonido_a_palanca": -17.2,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      72,
+      88,
+      264,
+      290
+     ],
+     "cerrar": [
+      272,
+      104,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       88,
+       160,
+       232,
+       67
+      ],
+      [
+       88,
+       235,
+       232,
+       67
+      ]
+     ],
+     "interruptor": [
+      88,
+      314,
+      64,
+      48
+     ],
+     "menos": [
+      160,
+      314,
+      48,
+      48
+     ],
+     "numero": [
+      208,
+      314,
+      64,
+      48
+     ],
+     "mas": [
+      272,
+      314,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 43.8,
+     "nombre_a_circulo": [
+      91.4,
+      119.3
+     ],
+     "lineas": [
+      1,
+      1
+     ],
+     "texto_a_borde": [
+      11,
+      11
+     ],
+     "nombre_sonido_a_palanca": -17.2,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  },
+  "375x667": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      0,
+      368.5,
+      375,
+      298.5
+     ],
+     "cerrar": [
+      311,
+      384.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       466.5,
+       167.5,
+       116.5
+      ],
+      [
+       191.5,
+       466.5,
+       167.5,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      595,
+      167.5,
+      48
+     ],
+     "menos": [
+      191.5,
+      595,
+      48,
+      48
+     ],
+     "numero": [
+      239.5,
+      595,
+      71.5,
+      48
+     ],
+     "mas": [
+      311,
+      595,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 1.6,
+     "nombre_a_circulo": [
+      26.9,
+      54.8
+     ],
+     "lineas": [
+      2,
+      3
+     ],
+     "texto_a_borde": [
+      34,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 28.5,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      0,
+      414,
+      375,
+      253
+     ],
+     "cerrar": [
+      311,
+      430,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       486,
+       167.5,
+       97
+      ],
+      [
+       191.5,
+       486,
+       167.5,
+       97
+      ]
+     ],
+     "interruptor": [
+      16,
+      595,
+      167.5,
+      48
+     ],
+     "menos": [
+      191.5,
+      595,
+      48,
+      48
+     ],
+     "numero": [
+      239.5,
+      595,
+      71.5,
+      48
+     ],
+     "mas": [
+      311,
+      595,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 47.1,
+     "nombre_a_circulo": [
+      26.9,
+      54.8
+     ],
+     "lineas": [
+      2,
+      2
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 28.5,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  },
+  "390x664": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      0,
+      365.5,
+      390,
+      298.5
+     ],
+     "cerrar": [
+      326,
+      381.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       463.5,
+       175,
+       116.5
+      ],
+      [
+       199,
+       463.5,
+       175,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      592,
+      175,
+      48
+     ],
+     "menos": [
+      199,
+      592,
+      48,
+      48
+     ],
+     "numero": [
+      247,
+      592,
+      79,
+      48
+     ],
+     "mas": [
+      326,
+      592,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 0.3,
+     "nombre_a_circulo": [
+      34.4,
+      62.3
+     ],
+     "lineas": [
+      2,
+      3
+     ],
+     "texto_a_borde": [
+      34,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 36,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      0,
+      411,
+      390,
+      253
+     ],
+     "cerrar": [
+      326,
+      427,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       483,
+       175,
+       97
+      ],
+      [
+       199,
+       483,
+       175,
+       97
+      ]
+     ],
+     "interruptor": [
+      16,
+      592,
+      175,
+      48
+     ],
+     "menos": [
+      199,
+      592,
+      48,
+      48
+     ],
+     "numero": [
+      247,
+      592,
+      79,
+      48
+     ],
+     "mas": [
+      326,
+      592,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 45.8,
+     "nombre_a_circulo": [
+      34.4,
+      62.3
+     ],
+     "lineas": [
+      2,
+      2
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 36,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  },
+  "360x800": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      0,
+      501.5,
+      360,
+      298.5
+     ],
+     "cerrar": [
+      296,
+      517.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       599.5,
+       160,
+       116.5
+      ],
+      [
+       184,
+       599.5,
+       160,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      728,
+      160,
+      48
+     ],
+     "menos": [
+      184,
+      728,
+      48,
+      48
+     ],
+     "numero": [
+      232,
+      728,
+      64,
+      48
+     ],
+     "mas": [
+      296,
+      728,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 61.5,
+     "nombre_a_circulo": [
+      19.4,
+      47.3
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 21,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      0,
+      501.5,
+      360,
+      298.5
+     ],
+     "cerrar": [
+      296,
+      517.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       599.5,
+       160,
+       116.5
+      ],
+      [
+       184,
+       599.5,
+       160,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      728,
+      160,
+      48
+     ],
+     "menos": [
+      184,
+      728,
+      48,
+      48
+     ],
+     "numero": [
+      232,
+      728,
+      64,
+      48
+     ],
+     "mas": [
+      296,
+      728,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 61.5,
+     "nombre_a_circulo": [
+      19.4,
+      47.3
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 21,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  },
+  "344x882": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      0,
+      583.5,
+      344,
+      298.5
+     ],
+     "cerrar": [
+      280,
+      599.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       681.5,
+       152,
+       116.5
+      ],
+      [
+       176,
+       681.5,
+       152,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      810,
+      150,
+      48
+     ],
+     "menos": [
+      174,
+      810,
+      48,
+      48
+     ],
+     "numero": [
+      222,
+      810,
+      58,
+      48
+     ],
+     "mas": [
+      280,
+      810,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 98.4,
+     "nombre_a_circulo": [
+      11.4,
+      39.3
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": 11,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      0,
+      583.5,
+      344,
+      298.5
+     ],
+     "cerrar": [
+      280,
+      599.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       681.5,
+       152,
+       116.5
+      ],
+      [
+       176,
+       681.5,
+       152,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      810,
+      64,
+      48
+     ],
+     "menos": [
+      88,
+      810,
+      48,
+      48
+     ],
+     "numero": [
+      136,
+      810,
+      144,
+      48
+     ],
+     "mas": [
+      280,
+      810,
+      48,
+      48
+     ],
+     "central_tapado": 0,
+     "central_hueco": 98.4,
+     "nombre_a_circulo": [
+      23.4,
+      49.6
+     ],
+     "lineas": [
+      3,
+      3
+     ],
+     "texto_a_borde": [
+      14.5,
+      14.5
+     ],
+     "nombre_sonido_a_palanca": -17.2,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  },
+  "667x375": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      0,
+      76.5,
+      667,
+      298.5
+     ],
+     "cerrar": [
+      603,
+      92.5,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       174.5,
+       313.5,
+       116.5
+      ],
+      [
+       337.5,
+       174.5,
+       313.5,
+       116.5
+      ]
+     ],
+     "interruptor": [
+      16,
+      303,
+      313.5,
+      48
+     ],
+     "menos": [
+      337.5,
+      303,
+      48,
+      48
+     ],
+     "numero": [
+      385.5,
+      303,
+      217.5,
+      48
+     ],
+     "mas": [
+      603,
+      303,
+      48,
+      48
+     ],
+     "central_tapado": [
+      66.7,
+      37.5
+     ],
+     "central_hueco": -129.8,
+     "nombre_a_circulo": [
+      172.9,
+      200.8
+     ],
+     "lineas": [
+      1,
+      2
+     ],
+     "texto_a_borde": [
+      53.5,
+      34
+     ],
+     "nombre_sonido_a_palanca": 174.5,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      0,
+      122,
+      667,
+      253
+     ],
+     "cerrar": [
+      603,
+      138,
+      48,
+      48
+     ],
+     "camaras": [
+      [
+       16,
+       194,
+       313.5,
+       97
+      ],
+      [
+       337.5,
+       194,
+       313.5,
+       97
+      ]
+     ],
+     "interruptor": [
+      16,
+      303,
+      313.5,
+      48
+     ],
+     "menos": [
+      337.5,
+      303,
+      48,
+      48
+     ],
+     "numero": [
+      385.5,
+      303,
+      217.5,
+      48
+     ],
+     "mas": [
+      603,
+      303,
+      48,
+      48
+     ],
+     "central_tapado": [
+      66.7,
+      37.5
+     ],
+     "central_hueco": -84.3,
+     "nombre_a_circulo": [
+      172.9,
+      200.8
+     ],
+     "lineas": [
+      1,
+      1
+     ],
+     "texto_a_borde": [
+      34,
+      34
+     ],
+     "nombre_sonido_a_palanca": 174.5,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  },
+  "1440x900": {
+   "hoy": {
+    "con_sonido": {
+     "panel": [
+      808,
+      64,
+      424,
+      660
+     ],
+     "cerrar": [
+      1180,
+      84,
+      32,
+      32
+     ],
+     "camaras": [
+      [
+       828,
+       158,
+       186,
+       110
+      ],
+      [
+       1026,
+       158,
+       186,
+       110
+      ]
+     ],
+     "interruptor": [
+      828,
+      288,
+      186,
+      40
+     ],
+     "menos": [
+      1026,
+      288,
+      40,
+      40
+     ],
+     "numero": [
+      1066,
+      288,
+      106,
+      40
+     ],
+     "mas": [
+      1172,
+      288,
+      40,
+      40
+     ],
+     "central_tapado": 0,
+     "central_hueco": 16,
+     "nombre_a_circulo": [
+      51.4,
+      77.6
+     ],
+     "lineas": [
+      2,
+      3
+     ],
+     "texto_a_borde": [
+      32,
+      14
+     ],
+     "nombre_sonido_a_palanca": 52.1,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   },
+   "nuevo": {
+    "con_sonido": {
+     "panel": [
+      808,
+      64,
+      424,
+      660
+     ],
+     "cerrar": [
+      1180,
+      84,
+      32,
+      32
+     ],
+     "camaras": [
+      [
+       828,
+       158,
+       186,
+       110
+      ],
+      [
+       1026,
+       158,
+       186,
+       110
+      ]
+     ],
+     "interruptor": [
+      828,
+      288,
+      186,
+      40
+     ],
+     "menos": [
+      1026,
+      288,
+      40,
+      40
+     ],
+     "numero": [
+      1066,
+      288,
+      106,
+      40
+     ],
+     "mas": [
+      1172,
+      288,
+      40,
+      40
+     ],
+     "central_tapado": 0,
+     "central_hueco": 16,
+     "nombre_a_circulo": [
+      51.4,
+      77.6
+     ],
+     "lineas": [
+      2,
+      3
+     ],
+     "texto_a_borde": [
+      32,
+      14
+     ],
+     "nombre_sonido_a_palanca": 52.1,
+     "fuera": [],
+     "desplaza": false,
+     "desborda": false
+    }
+   }
+  }
+ },
+ "aviso": {
+  "1440x900": {
+   "hoy": {
+    "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+    "aviso_encima": "levels-panel",
+    "aviso_caja": {
+     "x": 540,
+     "y": 140,
+     "width": 360,
+     "height": 36
+    },
+    "abierta": true
+   },
+   "nuevo": {
+    "panel": [
+     280,
+     120,
+     880,
+     660
+    ],
+    "propio": [
+     306,
+     206,
+     828,
+     88
+    ],
+    "lista": [
+     306,
+     306,
+     828,
+     452
+    ],
+    "lista_visible": 452,
+    "lista_total": 452,
+    "celda_actual": [
+     482,
+     307,
+     162.8,
+     82
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 162.8,
+    "insignia": 64,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 10,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ],
+    "aviso": {
+     "caja": [
+      540,
+      722,
+      360,
+      36
+     ],
+     "lineas": 1,
+     "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+     "debajo": "level-18"
+    }
+   },
+   "peor": {
+    "caja": [
+     540,
+     722,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+    "debajo": "level-18"
+   },
+   "zona": {
+    "caja": [
+     540,
+     722,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "El puerto solo abre en la zona segura",
+    "debajo": "level-18"
+   },
+   "sin_guardar": {
+    "caja": [
+     540,
+     722,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "La tienda no está disponible: no podemos guardar",
+    "debajo": "level-18"
+   }
+  },
+  "390x844": {
+   "hoy": {
+    "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+    "aviso_encima": "levels-panel",
+    "aviso_caja": {
+     "x": 16,
+     "y": 200,
+     "width": 358,
+     "height": 36
+    },
+    "abierta": true
+   },
+   "nuevo": {
+    "panel": [
+     0,
+     151.9,
+     390,
+     692.1
+    ],
+    "propio": [
+     16,
+     227.9,
+     358,
+     140
+    ],
+    "lista": [
+     16,
+     379.9,
+     358,
+     452.1
+    ],
+    "lista_visible": 452,
+    "lista_total": 858,
+    "celda_actual": [
+     17,
+     424.9,
+     178,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 178,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ],
+    "aviso": {
+     "caja": [
+      16,
+      792,
+      358,
+      36
+     ],
+     "lineas": 1,
+     "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+     "debajo": "level-10"
+    }
+   },
+   "peor": {
+    "caja": [
+     16,
+     792,
+     358,
+     36
+    ],
+    "lineas": 1,
+    "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+    "debajo": "level-10"
+   },
+   "zona": {
+    "caja": [
+     16,
+     792,
+     358,
+     36
+    ],
+    "lineas": 1,
+    "texto": "El puerto solo abre en la zona segura",
+    "debajo": "level-10"
+   },
+   "sin_guardar": {
+    "caja": [
+     16,
+     792,
+     358,
+     36
+    ],
+    "lineas": 1,
+    "texto": "La tienda no está disponible: no podemos guardar",
+    "debajo": "level-10"
+   }
+  },
+  "844x390": {
+   "hoy": {
+    "texto": "Bajo fuego: el puerto abre tras 9 s sin disparos",
+    "aviso_encima": "levels-group-1",
+    "aviso_caja": {
+     "x": 272,
+     "y": 74,
+     "width": 300,
+     "height": 54
+    },
+    "abierta": true
+   },
+   "nuevo": {
+    "panel": [
+     16,
+     16,
+     812,
+     358
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     270
+    ],
+    "lista": [
+     342,
+     86,
+     468,
+     270
+    ],
+    "lista_visible": 270,
+    "lista_total": 858,
+    "celda_actual": [
+     343,
+     131,
+     233,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 233,
+    "insignia": 56,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 130,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ],
+    "aviso": {
+     "caja": [
+      242,
+      316,
+      360,
+      36
+     ],
+     "lineas": 1,
+     "texto": "Bajo fuego: el puerto abre tras 9 s sin disparos",
+     "debajo": "level-5"
+    }
+   },
+   "peor": {
+    "caja": [
+     242,
+     316,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+    "debajo": "level-5"
+   },
+   "zona": {
+    "caja": [
+     242,
+     316,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "El puerto solo abre en la zona segura",
+    "debajo": "level-5"
+   },
+   "sin_guardar": {
+    "caja": [
+     242,
+     316,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "La tienda no está disponible: no podemos guardar",
+    "debajo": "level-5"
+   }
+  },
+  "360x640": {
+   "hoy": {
+    "texto": "Bajo fuego: el puerto abre tras 9 s sin disparos",
+    "aviso_encima": "levels-own",
+    "aviso_caja": {
+     "x": 16,
+     "y": 200,
+     "width": 328,
+     "height": 54
+    },
+    "abierta": true
+   },
+   "nuevo": {
+    "panel": [
+     0,
+     115.2,
+     360,
+     524.8
+    ],
+    "propio": [
+     16,
+     191.2,
+     328,
+     140
+    ],
+    "lista": [
+     16,
+     343.2,
+     328,
+     284.8
+    ],
+    "lista_visible": 285,
+    "lista_total": 858,
+    "celda_actual": [
+     17,
+     388.2,
+     163,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 163,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ],
+    "aviso": {
+     "caja": [
+      16,
+      570,
+      328,
+      54
+     ],
+     "lineas": 2,
+     "texto": "Bajo fuego: el puerto abre tras 9 s sin disparos",
+     "debajo": "level-6"
+    }
+   },
+   "peor": {
+    "caja": [
+     16,
+     570,
+     328,
+     54
+    ],
+    "lineas": 2,
+    "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+    "debajo": "level-6"
+   },
+   "zona": {
+    "caja": [
+     16,
+     588,
+     328,
+     36
+    ],
+    "lineas": 1,
+    "texto": "El puerto solo abre en la zona segura",
+    "debajo": "level-6"
+   },
+   "sin_guardar": {
+    "caja": [
+     16,
+     570,
+     328,
+     54
+    ],
+    "lineas": 2,
+    "texto": "La tienda no está disponible: no podemos guardar",
+    "debajo": "level-6"
+   }
+  },
+  "320x568": {
+   "hoy": {
+    "texto": "Bajo fuego: el puerto abre tras 7 s sin disparos",
+    "aviso_encima": "levels-own",
+    "aviso_caja": {
+     "x": 16,
+     "y": 218,
+     "width": 288,
+     "height": 54
+    },
+    "abierta": true
+   },
+   "nuevo": {
+    "panel": [
+     0,
+     102.3,
+     320,
+     465.8
+    ],
+    "propio": [
+     16,
+     178.3,
+     288,
+     140
+    ],
+    "lista": [
+     16,
+     330.3,
+     288,
+     225.8
+    ],
+    "lista_visible": 226,
+    "lista_total": 858,
+    "celda_actual": [
+     17,
+     375.3,
+     143,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 143,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ],
+    "aviso": {
+     "caja": [
+      16,
+      498,
+      288,
+      54
+     ],
+     "lineas": 2,
+     "texto": "Bajo fuego: el puerto abre tras 7 s sin disparos",
+     "debajo": "levels-group-2"
+    }
+   },
+   "peor": {
+    "caja": [
+     16,
+     498,
+     288,
+     54
+    ],
+    "lineas": 2,
+    "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+    "debajo": "levels-group-2"
+   },
+   "zona": {
+    "caja": [
+     16,
+     516,
+     288,
+     36
+    ],
+    "lineas": 1,
+    "texto": "El puerto solo abre en la zona segura",
+    "debajo": "levels-group-2"
+   },
+   "sin_guardar": {
+    "caja": [
+     16,
+     498,
+     288,
+     54
+    ],
+    "lineas": 2,
+    "texto": "La tienda no está disponible: no podemos guardar",
+    "debajo": "levels-group-2"
+   }
+  },
+  "667x375": {
+   "hoy": {
+    "texto": "Bajo fuego: el puerto abre tras 8 s sin disparos",
+    "aviso_encima": "levels-track",
+    "aviso_caja": {
+     "x": 16,
+     "y": 200,
+     "width": 358,
+     "height": 36
+    },
+    "abierta": true
+   },
+   "nuevo": {
+    "panel": [
+     16,
+     16,
+     635,
+     343
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     255
+    ],
+    "lista": [
+     342,
+     86,
+     291,
+     255
+    ],
+    "lista_visible": 255,
+    "lista_total": 858,
+    "celda_actual": [
+     343,
+     131,
+     144.5,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 144.5,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 123,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ],
+    "aviso": {
+     "caja": [
+      153.5,
+      301,
+      360,
+      36
+     ],
+     "lineas": 1,
+     "texto": "Bajo fuego: el puerto abre tras 8 s sin disparos",
+     "debajo": "levels-panel"
+    }
+   },
+   "peor": {
+    "caja": [
+     153.5,
+     301,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+    "debajo": "levels-panel"
+   },
+   "zona": {
+    "caja": [
+     153.5,
+     301,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "El puerto solo abre en la zona segura",
+    "debajo": "levels-panel"
+   },
+   "sin_guardar": {
+    "caja": [
+     153.5,
+     301,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "La tienda no está disponible: no podemos guardar",
+    "debajo": "levels-panel"
+   }
+  },
+  "568x320": {
+   "hoy": {
+    "texto": "Bajo fuego: el puerto abre tras 8 s sin disparos",
+    "aviso_encima": "levels-own",
+    "aviso_caja": {
+     "x": 16,
+     "y": 200,
+     "width": 358,
+     "height": 36
+    },
+    "abierta": true
+   },
+   "nuevo": {
+    "panel": [
+     16,
+     16,
+     536,
+     288
+    ],
+    "propio": [
+     34,
+     86,
+     254,
+     200
+    ],
+    "lista": [
+     300,
+     86,
+     234,
+     200
+    ],
+    "lista_visible": 200,
+    "lista_total": 858,
+    "celda_actual": [
+     301,
+     131,
+     116,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 116,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 68,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ],
+    "aviso": {
+     "caja": [
+      104,
+      246,
+      360,
+      36
+     ],
+     "lineas": 1,
+     "texto": "Bajo fuego: el puerto abre tras 8 s sin disparos",
+     "debajo": "levels-own"
+    }
+   },
+   "peor": {
+    "caja": [
+     104,
+     246,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+    "debajo": "levels-own"
+   },
+   "zona": {
+    "caja": [
+     104,
+     246,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "El puerto solo abre en la zona segura",
+    "debajo": "levels-own"
+   },
+   "sin_guardar": {
+    "caja": [
+     104,
+     246,
+     360,
+     36
+    ],
+    "lineas": 1,
+    "texto": "La tienda no está disponible: no podemos guardar",
+    "debajo": "levels-own"
+   }
+  }
+ },
+ "apaisado": {
+  "667x375": {
+   "xp-5-hoy": {
+    "panel": [
+     0,
+     67.5,
+     667,
+     307.5
+    ],
+    "propio": [
+     16,
+     143.5,
+     635,
+     140
+    ],
+    "lista": [
+     16,
+     295.5,
+     635,
+     67.5
+    ],
+    "lista_visible": 68,
+    "lista_total": 862,
+    "celda_actual": [
+     17,
+     340.5,
+     316.5,
+     84
+    ],
+    "actual_entera": false,
+    "columnas": 1,
+    "celda_ancho": 316.5,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-5-nuevo": {
+    "panel": [
+     16,
+     16,
+     635,
+     343
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     255
+    ],
+    "lista": [
+     342,
+     86,
+     291,
+     255
+    ],
+    "lista_visible": 255,
+    "lista_total": 862,
+    "celda_actual": [
+     343,
+     131,
+     144.5,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 144.5,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 123,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-hoy": {
+    "panel": [
+     0,
+     67.5,
+     667,
+     307.5
+    ],
+    "propio": [
+     16,
+     143.5,
+     635,
+     140
+    ],
+    "lista": [
+     16,
+     295.5,
+     635,
+     67.5
+    ],
+    "lista_visible": 68,
+    "lista_total": 870,
+    "celda_actual": [
+     333.5,
+     408.5,
+     316.5,
+     68
+    ],
+    "actual_entera": false,
+    "columnas": 1,
+    "celda_ancho": 316.5,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-nuevo": {
+    "panel": [
+     16,
+     16,
+     635,
+     343
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     255
+    ],
+    "lista": [
+     342,
+     86,
+     291,
+     255
+    ],
+    "lista_visible": 255,
+    "lista_total": 870,
+    "celda_actual": [
+     487.5,
+     199,
+     144.5,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 144.5,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 123,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "peor_caso": {
+    "recortados": [],
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 123
+   }
+  },
+  "568x320": {
+   "xp-5-hoy": {
+    "panel": [
+     0,
+     57.6,
+     568,
+     262.4
+    ],
+    "propio": [
+     16,
+     133.6,
+     536,
+     140
+    ],
+    "lista": [
+     16,
+     285.6,
+     536,
+     22.4
+    ],
+    "lista_visible": 22,
+    "lista_total": 862,
+    "celda_actual": [
+     17,
+     330.6,
+     267,
+     84
+    ],
+    "actual_entera": false,
+    "columnas": 1,
+    "celda_ancho": 267,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-5-nuevo": {
+    "panel": [
+     16,
+     16,
+     536,
+     288
+    ],
+    "propio": [
+     34,
+     86,
+     254,
+     200
+    ],
+    "lista": [
+     300,
+     86,
+     234,
+     200
+    ],
+    "lista_visible": 200,
+    "lista_total": 862,
+    "celda_actual": [
+     301,
+     131,
+     116,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 116,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     2
+    ],
+    "propio_sobra": 52,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-hoy": {
+    "panel": [
+     0,
+     57.6,
+     568,
+     262.4
+    ],
+    "propio": [
+     16,
+     133.6,
+     536,
+     140
+    ],
+    "lista": [
+     16,
+     285.6,
+     536,
+     22.4
+    ],
+    "lista_visible": 22,
+    "lista_total": 870,
+    "celda_actual": [
+     284,
+     398.6,
+     267,
+     68
+    ],
+    "actual_entera": false,
+    "columnas": 1,
+    "celda_ancho": 267,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-nuevo": {
+    "panel": [
+     16,
+     16,
+     536,
+     288
+    ],
+    "propio": [
+     34,
+     86,
+     254,
+     200
+    ],
+    "lista": [
+     300,
+     86,
+     234,
+     200
+    ],
+    "lista_visible": 200,
+    "lista_total": 870,
+    "celda_actual": [
+     417,
+     199,
+     116,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 116,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 68,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "peor_caso": {
+    "recortados": [],
+    "lineas_lo_que_falta": [
+     1,
+     2
+    ],
+    "propio_sobra": 52
+   }
+  },
+  "640x360": {
+   "xp-5-hoy": {
+    "panel": [
+     0,
+     64.8,
+     640,
+     295.2
+    ],
+    "propio": [
+     16,
+     140.8,
+     608,
+     140
+    ],
+    "lista": [
+     16,
+     292.8,
+     608,
+     55.2
+    ],
+    "lista_visible": 55,
+    "lista_total": 862,
+    "celda_actual": [
+     17,
+     337.8,
+     303,
+     84
+    ],
+    "actual_entera": false,
+    "columnas": 1,
+    "celda_ancho": 303,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-5-nuevo": {
+    "panel": [
+     16,
+     16,
+     608,
+     328
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     240
+    ],
+    "lista": [
+     342,
+     86,
+     264,
+     240
+    ],
+    "lista_visible": 240,
+    "lista_total": 862,
+    "celda_actual": [
+     343,
+     131,
+     131,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 131,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 108,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-hoy": {
+    "panel": [
+     0,
+     64.8,
+     640,
+     295.2
+    ],
+    "propio": [
+     16,
+     140.8,
+     608,
+     140
+    ],
+    "lista": [
+     16,
+     292.8,
+     608,
+     55.2
+    ],
+    "lista_visible": 55,
+    "lista_total": 870,
+    "celda_actual": [
+     320,
+     405.8,
+     303,
+     68
+    ],
+    "actual_entera": false,
+    "columnas": 1,
+    "celda_ancho": 303,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-nuevo": {
+    "panel": [
+     16,
+     16,
+     608,
+     328
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     240
+    ],
+    "lista": [
+     342,
+     86,
+     264,
+     240
+    ],
+    "lista_visible": 240,
+    "lista_total": 870,
+    "celda_actual": [
+     474,
+     199,
+     131,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 131,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 108,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "peor_caso": {
+    "recortados": [],
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 108
+   }
+  },
+  "740x360": {
+   "xp-5-hoy": {
+    "panel": [
+     16,
+     16,
+     708,
+     328
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     240
+    ],
+    "lista": [
+     342,
+     86,
+     364,
+     240
+    ],
+    "lista_visible": 240,
+    "lista_total": 862,
+    "celda_actual": [
+     343,
+     131,
+     181,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 181,
+    "insignia": 56,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 100,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-5-nuevo": {
+    "panel": [
+     16,
+     16,
+     708,
+     328
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     240
+    ],
+    "lista": [
+     342,
+     86,
+     364,
+     240
+    ],
+    "lista_visible": 240,
+    "lista_total": 862,
+    "celda_actual": [
+     343,
+     131,
+     181,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 181,
+    "insignia": 56,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 100,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-hoy": {
+    "panel": [
+     16,
+     16,
+     708,
+     328
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     240
+    ],
+    "lista": [
+     342,
+     86,
+     364,
+     240
+    ],
+    "lista_visible": 240,
+    "lista_total": 870,
+    "celda_actual": [
+     524,
+     199,
+     181,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 181,
+    "insignia": 56,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 100,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-nuevo": {
+    "panel": [
+     16,
+     16,
+     708,
+     328
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     240
+    ],
+    "lista": [
+     342,
+     86,
+     364,
+     240
+    ],
+    "lista_visible": 240,
+    "lista_total": 870,
+    "celda_actual": [
+     524,
+     199,
+     181,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 181,
+    "insignia": 56,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 100,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "peor_caso": {
+    "recortados": [],
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 100
+   }
+  },
+  "844x390": {
+   "xp-5-hoy": {
+    "panel": [
+     16,
+     16,
+     812,
+     358
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     270
+    ],
+    "lista": [
+     342,
+     86,
+     468,
+     270
+    ],
+    "lista_visible": 270,
+    "lista_total": 862,
+    "celda_actual": [
+     343,
+     131,
+     233,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 233,
+    "insignia": 56,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 130,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-5-nuevo": {
+    "panel": [
+     16,
+     16,
+     812,
+     358
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     270
+    ],
+    "lista": [
+     342,
+     86,
+     468,
+     270
+    ],
+    "lista_visible": 270,
+    "lista_total": 862,
+    "celda_actual": [
+     343,
+     131,
+     233,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 233,
+    "insignia": 56,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 130,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-hoy": {
+    "panel": [
+     16,
+     16,
+     812,
+     358
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     270
+    ],
+    "lista": [
+     342,
+     86,
+     468,
+     270
+    ],
+    "lista_visible": 270,
+    "lista_total": 870,
+    "celda_actual": [
+     576,
+     199,
+     233,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 233,
+    "insignia": 56,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 130,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-nuevo": {
+    "panel": [
+     16,
+     16,
+     812,
+     358
+    ],
+    "propio": [
+     34,
+     86,
+     296,
+     270
+    ],
+    "lista": [
+     342,
+     86,
+     468,
+     270
+    ],
+    "lista_visible": 270,
+    "lista_total": 870,
+    "celda_actual": [
+     576,
+     199,
+     233,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 2,
+    "celda_ancho": 233,
+    "insignia": 56,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 130,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "peor_caso": {
+    "recortados": [],
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 130
+   }
+  },
+  "390x844": {
+   "xp-5-hoy": {
+    "panel": [
+     0,
+     151.9,
+     390,
+     692.1
+    ],
+    "propio": [
+     16,
+     227.9,
+     358,
+     140
+    ],
+    "lista": [
+     16,
+     379.9,
+     358,
+     452.1
+    ],
+    "lista_visible": 452,
+    "lista_total": 862,
+    "celda_actual": [
+     17,
+     424.9,
+     178,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 178,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-5-nuevo": {
+    "panel": [
+     0,
+     151.9,
+     390,
+     692.1
+    ],
+    "propio": [
+     16,
+     227.9,
+     358,
+     140
+    ],
+    "lista": [
+     16,
+     379.9,
+     358,
+     452.1
+    ],
+    "lista_visible": 452,
+    "lista_total": 862,
+    "celda_actual": [
+     17,
+     424.9,
+     178,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 178,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-hoy": {
+    "panel": [
+     0,
+     151.9,
+     390,
+     692.1
+    ],
+    "propio": [
+     16,
+     227.9,
+     358,
+     140
+    ],
+    "lista": [
+     16,
+     379.9,
+     358,
+     452.1
+    ],
+    "lista_visible": 452,
+    "lista_total": 870,
+    "celda_actual": [
+     195,
+     492.9,
+     178,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 178,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-nuevo": {
+    "panel": [
+     0,
+     151.9,
+     390,
+     692.1
+    ],
+    "propio": [
+     16,
+     227.9,
+     358,
+     140
+    ],
+    "lista": [
+     16,
+     379.9,
+     358,
+     452.1
+    ],
+    "lista_visible": 452,
+    "lista_total": 870,
+    "celda_actual": [
+     195,
+     492.9,
+     178,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 178,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   }
+  },
+  "375x667": {
+   "xp-5-hoy": {
+    "panel": [
+     0,
+     120.1,
+     375,
+     546.9
+    ],
+    "propio": [
+     16,
+     196.1,
+     343,
+     140
+    ],
+    "lista": [
+     16,
+     348.1,
+     343,
+     306.9
+    ],
+    "lista_visible": 307,
+    "lista_total": 862,
+    "celda_actual": [
+     17,
+     393.1,
+     170.5,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 170.5,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-5-nuevo": {
+    "panel": [
+     0,
+     120.1,
+     375,
+     546.9
+    ],
+    "propio": [
+     16,
+     196.1,
+     343,
+     140
+    ],
+    "lista": [
+     16,
+     348.1,
+     343,
+     306.9
+    ],
+    "lista_visible": 307,
+    "lista_total": 862,
+    "celda_actual": [
+     17,
+     393.1,
+     170.5,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 170.5,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-hoy": {
+    "panel": [
+     0,
+     120.1,
+     375,
+     546.9
+    ],
+    "propio": [
+     16,
+     196.1,
+     343,
+     140
+    ],
+    "lista": [
+     16,
+     348.1,
+     343,
+     306.9
+    ],
+    "lista_visible": 307,
+    "lista_total": 870,
+    "celda_actual": [
+     187.5,
+     461.1,
+     170.5,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 170.5,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-nuevo": {
+    "panel": [
+     0,
+     120.1,
+     375,
+     546.9
+    ],
+    "propio": [
+     16,
+     196.1,
+     343,
+     140
+    ],
+    "lista": [
+     16,
+     348.1,
+     343,
+     306.9
+    ],
+    "lista_visible": 307,
+    "lista_total": 870,
+    "celda_actual": [
+     187.5,
+     461.1,
+     170.5,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 170.5,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   }
+  },
+  "320x568": {
+   "xp-5-hoy": {
+    "panel": [
+     0,
+     102.3,
+     320,
+     465.8
+    ],
+    "propio": [
+     16,
+     178.3,
+     288,
+     140
+    ],
+    "lista": [
+     16,
+     330.3,
+     288,
+     225.8
+    ],
+    "lista_visible": 226,
+    "lista_total": 862,
+    "celda_actual": [
+     17,
+     375.3,
+     143,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 143,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-5-nuevo": {
+    "panel": [
+     0,
+     102.3,
+     320,
+     465.8
+    ],
+    "propio": [
+     16,
+     178.3,
+     288,
+     140
+    ],
+    "lista": [
+     16,
+     330.3,
+     288,
+     225.8
+    ],
+    "lista_visible": 226,
+    "lista_total": 862,
+    "celda_actual": [
+     17,
+     375.3,
+     143,
+     84
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 143,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-hoy": {
+    "panel": [
+     0,
+     102.3,
+     320,
+     465.8
+    ],
+    "propio": [
+     16,
+     178.3,
+     288,
+     140
+    ],
+    "lista": [
+     16,
+     330.3,
+     288,
+     225.8
+    ],
+    "lista_visible": 226,
+    "lista_total": 870,
+    "celda_actual": [
+     160,
+     443.3,
+     143,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 143,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   },
+   "xp-12-nuevo": {
+    "panel": [
+     0,
+     102.3,
+     320,
+     465.8
+    ],
+    "propio": [
+     16,
+     178.3,
+     288,
+     140
+    ],
+    "lista": [
+     16,
+     330.3,
+     288,
+     225.8
+    ],
+    "lista_visible": 226,
+    "lista_total": 870,
+    "celda_actual": [
+     160,
+     443.3,
+     143,
+     68
+    ],
+    "actual_entera": true,
+    "columnas": 1,
+    "celda_ancho": 143,
+    "insignia": 48,
+    "lineas_lo_que_falta": [
+     1,
+     1
+    ],
+    "propio_sobra": 8,
+    "recortados": [],
+    "pagina": [
+     0,
+     0
+    ]
+   }
+  }
+ }
+}
