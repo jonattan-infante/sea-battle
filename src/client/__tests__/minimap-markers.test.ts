@@ -3,7 +3,7 @@
 // jugador un ○ de 8, con la banda de su color de radio 2 a 3,5 px y el contorno de 1 a 4,5 (el centro, vacío). Se graba lo
 // que dibuja drawShipMarker con un contexto falso: el trazado entre beginPath y fill, y el relleno y cada trazo (color y
 // grosor) en el momento de fill y stroke
-import { GUNBOAT_CLASS, ISLAND_SHAPES_1_1, ISLANDS, MAP_1_0, MAP_1_1, MAP_HALF_SIZE, PORT_SHAPE_1_1, SAFE_ZONE_RADIUS } from '../../game/constants';
+import { GALLEON_CLASS, GUNBOAT_CLASS, ISLAND_SHAPES_1_1, ISLANDS, MAP_1_0, MAP_1_1, MAP_HALF_SIZE, PORT_SHAPE_1_1, SAFE_ZONE_RADIUS } from '../../game/constants';
 import {
   AnchorContext,
   drawIslands,
@@ -82,6 +82,18 @@ describe('Marcadores del minimapa (O-40 y D63)', () => {
         fill: '#6CC3F5',
         strokes: [{ color: OUTLINE, width: dpr }]
       });
+    });
+
+    test(`D73 a DPR ${dpr}: el Galeón del tesoro es un ▣ de 10 px con un hueco de 4: banda azul de 3 px y contorno de 1 px por fuera y por dentro, igual en 8 rumbos`, () => {
+      const d = record('merchant', GALLEON_CLASS, 0, AT.x, AT.y, dpr);
+      expect(d).toEqual({
+        path: [['rect', AT.x - 3.5 * dpr, AT.y - 3.5 * dpr, 7 * dpr, 7 * dpr]],
+        fill: null,
+        strokes: [{ color: OUTLINE, width: 5 * dpr }, { color: '#6CC3F5', width: 3 * dpr }]
+      });
+      // Medio lado en px CSS: el trazo va centrado en el cuadrado, así que cubre de 3,5 − ancho / 2 a 3,5 + ancho / 2
+      expect(d.strokes.map((s) => [2 * (3.5 - s.width / dpr / 2), 2 * (3.5 + s.width / dpr / 2)])).toEqual([[2, 12], [4, 10]]);
+      for (const heading of HEADINGS) expect(record('merchant', GALLEON_CLASS, heading, AT.x, AT.y, dpr)).toEqual(d);
     });
 
     test(`D63 a DPR ${dpr}: el otro jugador es un ○ de 8 px: banda de radio 2 a 3,5 px, contorno de 1 a 4,5 y el centro vacío`, () => {

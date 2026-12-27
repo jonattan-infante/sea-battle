@@ -44,7 +44,11 @@ describe('AC-298: la regla, suceso a suceso', () => {
       { type: 'wreck', wreckId: 'w', pos: at(0, 0), gold: 5, expiresAt: 9 },
       { type: 'wreckGone', wreckId: 'w' },
       { type: 'captain', shipId: 'c', sector: 'ne' as never, pos: at(0, 0) },
-      { type: 'captainDown', shipId: 'c', names: [], more: 0, pos: at(0, 0) }
+      { type: 'captainDown', shipId: 'c', names: [], more: 0, pos: at(0, 0) },
+      // AC-307 (a): el Galeón aparece y escapa sin sonar; su andanada y su hundimiento suenan como los de cualquiera
+      { type: 'galleon', shipId: 'g', sector: 'NE', pos: at(0, 0) },
+      { type: 'galleonGone', shipId: 'g' },
+      { type: 'galleonDown', shipId: 'g', names: ['Ana'], more: 0, pos: at(0, 0) }
     ];
     expect(silent.map((e) => cueOf(e, ME, PLAYER))).toEqual(silent.map(() => null));
   });

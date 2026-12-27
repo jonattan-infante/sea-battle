@@ -1,7 +1,7 @@
 // Marcadores de los barcos en el minimapa (ART-DIRECTION §4.3, D43 y D63), en px del canvas (px CSS × dpr). Se rellenan
 // con el color de su relación y llevan un contorno de 1 px #07121B; el ○ del otro jugador es un anillo con el contorno
 // por dentro y por fuera. Ninguno gira con el rumbo: solo el ▲ propio, que dibuja Minimap.tsx junto con el ★ del Capitán
-import { GUNBOAT_CLASS, PORT_POSITION, SAFE_ZONE_RADIUS } from '../game/constants';
+import { GALLEON_CLASS, GUNBOAT_CLASS, PORT_POSITION, SAFE_ZONE_RADIUS } from '../game/constants';
 import type { RenderShip } from './game-client';
 
 export const MARKER_COLORS = {
@@ -29,6 +29,18 @@ export function drawShipMarker(ctx: MarkerContext, ship: Pick<RenderShip, 'kind'
     ctx.lineTo(x - r, y);
     ctx.closePath();
     ctx.fillStyle = MARKER_COLORS.pirate;
+  } else if (ship.classId === GALLEON_CLASS) {
+    // ▣ del Galeón del tesoro (D73): 10 px de lado con un hueco de 4, y el contorno de 1 px por fuera y por dentro. Como el ○,
+    // 2 trazos sobre la misma línea, un cuadrado de 7 px: el contorno de 5 px y la banda azul de 3
+    const h = 3.5 * dpr;
+    ctx.rect(x - h, y - h, h * 2, h * 2);
+    ctx.lineWidth = 5 * dpr;
+    ctx.strokeStyle = MARKER_COLORS.outline;
+    ctx.stroke();
+    ctx.lineWidth = 3 * dpr;
+    ctx.strokeStyle = MARKER_COLORS.merchant;
+    ctx.stroke();
+    return;
   } else if (ship.kind === 'merchant') {
     const h = 3.5 * dpr; // ■ 7 px (D63)
     ctx.rect(x - h, y - h, h * 2, h * 2);

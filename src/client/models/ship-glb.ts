@@ -19,6 +19,7 @@ import { getShipModel, LOD_PX, ShipExtras, ShipModel, ShipSockets } from './ship
 export const SHIP_GLB: Partial<Record<string, string>> = {
   gunboat: '/models/npc_pirate_gunboat.c0e38d17.glb', // la Cañonera de D91, v6 (D97; ASSET-SPEC §13; sha256 6785c435…4ab8)
   captain: '/models/npc_pirate_captain.73eb940c.glb', // el Capitán de D91 (ASSET-SPEC §13; sha256 7a9b694c…ef92)
+  galleon: '/models/npc_merchant_galleon.87deee1c.glb', // el Galeón del tesoro de D88 v2 (1.6; ASSET-SPEC §13; sha256 17c6027d…7525)
   // Las 10 combinaciones de la 1.3 (AC-227 a), con sockets, la bandera de D104 y, en la Fragata, la KTX2 _a512 de D105
   // (entregar.py familias; ASSET-SPEC §13, sus sha256). Las 10 suman 1 015 807 B en archivo, frente a la cota de 1 020 000
   'sloop:gb': '/models/ship_sloop_gb.9688272b.glb', // D95, la Balandra (sha256 c7610837…)

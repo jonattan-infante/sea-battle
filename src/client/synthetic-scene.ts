@@ -371,10 +371,11 @@ export function heroScene(view: SceneView): SceneSpec {
 // pantalla con el zoom por defecto, una isla en una esquina, 8 duelos simultáneos y daño variado (humo y fuego).
 // Encuadre (AC-210, opción B de producto, BACKLOG :1936): I1 arriba a la izquierda, con la cala G4 también en pantalla. Con I1
 // arriba a la derecha, como hasta la 1.1, los escollos de E1 caían en el centro y los 41 no cabían fuera de su margen
-// i2: la población del I2 de GDD §0 (8 piratas, 4 Cañoneras y 8 mercantes) con el Capitán en el sitio de la Fragata, en las
+// i2: la población del juego (8 piratas, 4 Cañoneras y 8 mercantes) con el Capitán en el sitio de la Fragata, en las
 // mismas posiciones, rumbos, vidas y duelos (producto, P2 del punto 3 de dev-render). islands: las del mapa del juego
-// (sceneIslands). standard-scene.test.ts comprueba que ningún punto de la órbita de ningún barco queda a menos de su margen
-// (radio + navClearance) de un círculo, con las islas de la 1.0 y con las de la 1.1 (AC-210). families: el peor caso de
+// (sceneIslands). Con i2 va además el Galeón del tesoro, el 42.º (AC-168 c), en un hueco de la rejilla. standard-scene.test.ts
+// comprueba que ningún punto de la órbita de ningún barco queda a menos de su margen (radio + navClearance) de un círculo, con
+// las islas de la 1.0 y con las de la 1.1 (AC-210). families: el peor caso de
 // AC-197 (AC-227 b), con los 20 jugadores en Navío, la mitad de cada familia (alternas); el 21.º, el del jefe, no cambia
 // powers (1.4; AC-281 a, VFX-33): el peor caso de los pertrechos, con los 20 jugadores con los 2 poderes (en ciclos que empiezan y
 // acaban) y sus andanadas con munición especial y la Pólvora
@@ -412,12 +413,22 @@ export function standardScene(view: SceneView, options: { i2?: boolean; islands?
     }
   }
   if (cells.length < roster.length) throw new Error(`La escena estándar no cabe en ${view.w}×${view.h} (está pensada para 1440×900)`);
+  // El Galeón va al final, en el hueco más despejado: los otros 41 y sus duelos quedan igual que sin él
+  const galleonAt = () => {
+    const nearest = (p: { x: number; z: number }) => Math.min(...cells.slice(0, roster.length).map((c) => Math.hypot(c.x - p.x, c.z - p.z)));
+    const reach = navClearance('galleon') + 2 * 5;
+    const free: { x: number; z: number }[] = [];
+    for (let u = 0.1; u <= 0.9; u += 0.02) for (let v = 0.16; v <= 0.86; v += 0.02) free.push(at(view, focus, u, v));
+    const fits = free.filter((p) => avoid.every((i) => Math.hypot(p.x - i.x, p.z - i.z) >= i.radius + reach));
+    return fits.reduce((a, b) => (nearest(b) > nearest(a) ? b : a));
+  };
   const hpFor = (i: number) => (i % 7 === 0 ? 0.2 : i % 5 === 0 ? 0.4 : 0.7 + 0.3 * rng());
   const ships: SceneShip[] = roster.map((r, i) => ({
     id: `s${i + 1}`, kind: r.kind, classId: r.classId, name: r.name, ...(r.family ? { family: r.family } : {}), x: cells[i].x + (rng() - 0.5) * 4, z: cells[i].z + (rng() - 0.5) * 4,
     heading: rng() * Math.PI * 2, hp: hpFor(i), speed: r.kind === 'merchant' ? 2 : 3, orbit: 5,
     ...(options.powers && r.kind === 'player' ? { powers: { w: true, p: true } } : {})
   }));
+  if (options.i2) ships.push({ id: 's42', kind: 'merchant', classId: 'galleon', name: SHIP_CLASSES.galleon.label, ...galleonAt(), heading: Math.PI / 3, hp: 0.6, speed: 2, orbit: 5 });
   // 8 duelos jugador ↔ pirata (en los dos sentidos) entre barcos cercanos
   const duels: SceneDuel[] = [];
   for (let k = 0; k < 8; k++) {

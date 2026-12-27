@@ -316,6 +316,24 @@ describe('BACKLOG :423-:427: solo se precargan los modelos de los barcos que pue
     expect(prefetchClasses(I2_ON)).toEqual(['sloop', 'brig', 'schooner', 'frigate', 'line', 'pirate', 'merchant', 'gunboat', 'captain']);
   });
 
+  // AC-307 (f): el Galeón se baja en segundo plano, detrás del propio, solo si la bienvenida dice que puede salir
+  test('el GLB del Galeón se encola solo si está en npcClasses, detrás del propio, y mientras tanto se pinta su versión sencilla', async () => {
+    const { calls, loader, fetchGlb } = fakeLoader();
+    const store = new ShipGlbStore({ sloop: '/models/ship_sloop.glb', galleon: SHIP_GLB.galleon! }, () => loader, fetchGlb);
+    store.request('sloop', true);
+    store.prefetchAll(prefetchClasses(I2_ON));
+    store.pump(gl);
+    calls[0].resolve(await glb('sloop'));
+    await settle();
+    store.pump(gl);
+    expect(calls.map((c) => c.url)).toEqual(['/models/ship_sloop.glb']);
+    store.prefetchAll(prefetchClasses({ npcClasses: [...I2_ON.npcClasses, 'galleon'] }));
+    store.pump(gl);
+    expect(calls.map((c) => c.url)).toEqual(['/models/ship_sloop.glb', SHIP_GLB.galleon]);
+    expect(store.model('galleon')).toBe(getShipModel('galleon'));
+    expect(getShipModel('galleon').recipe.assetId).toBe('npc_merchant_galleon'); // nunca la Balandra de respaldo
+  });
+
   test('con el I2 apagado no se encolan la Cañonera ni el Capitán; encendido, sí, una vez cada uno y detrás del propio', async () => {
     const { calls, loader, fetchGlb } = fakeLoader();
     const store = new ShipGlbStore(manifest, () => loader, fetchGlb);
@@ -827,6 +845,15 @@ describe('§13: los GLB de public/models llevan el hash de su contenido', () => 
     expect(total).toBeLessThanOrEqual(1_020_000);
     expect(total).toBe(1_015_807);
   });
+});
+
+// AC-307 (f): el Galeón, fuera de la cota de las 10, con la suya: ≤ 400 KB en archivo con su KTX2 (ASSET-SPEC §5 y §13)
+test('el Galeón del tesoro pesa 175 766 B en archivo con su KTX2, ≤ 400 000', () => {
+  const file = path.join(ROOT, 'public', SHIP_GLB.galleon!);
+  const [ktx2] = externalUris(new Uint8Array(fs.readFileSync(file))).filter((u) => u.endsWith('.ktx2'));
+  const total = fs.statSync(file).size + fs.statSync(path.join(ROOT, 'public', 'models', ktx2)).size;
+  expect(total).toBeLessThanOrEqual(400_000);
+  expect(total).toBe(175_766);
 });
 
 describe('§1: el GLB comprimido como pide el contrato (meshopt, cuantización y KTX2 ETC1S)', () => {
