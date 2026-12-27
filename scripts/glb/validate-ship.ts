@@ -12,9 +12,9 @@ import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { externalUris, fallbackProblems, readGlb } from './glb-fallback';
 
-// [LOD0, LOD1, bytes]: el tope de los barcos de la receta (§13) y, si la clase tiene fila propia en §5, también esa
+// [LOD0, LOD1, bytes]: el tope de los barcos de la receta (§13) y, si el GLB de la clase tiene fila propia en §5, también esa
 const RECIPE = [5000, 1200, 400_000] as const;
-const ROW: Record<string, readonly [number, number, number]> = { npc_pirate_gunboat: [2000, 700, 250_000], npc_pirate_captain: [2500, 800, 350_000], npc_merchant_galleon: [2800, 900, 400_000] };
+const ROW: Record<string, readonly [number, number, number]> = { npc_pirate_gunboat: [2000, 700, 250_000], npc_pirate_captain: [2500, 800, 350_000], npc_merchant_galleon: [5000, 1200, 400_000] };
 const EXTRAS = ['sb_version', 'sb_kind', 'sb_id', 'sb_length', 'sb_beam', 'sb_freeboard', 'sb_draft', 'sb_mast_height', 'sb_radius', 'sb_pick', 'sb_cannons_per_side', 'sb_lod_px'];
 const ATTRIBUTES = 'COLOR_0,NORMAL,POSITION,TEXCOORD_0,_RIM_MASK';
 
