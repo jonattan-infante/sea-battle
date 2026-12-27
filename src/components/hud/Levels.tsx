@@ -3,14 +3,15 @@
 // propio en una tarjeta oscura y los 20 niveles en 5 grupos. No envía nada: lee la XP que el cliente ya tiene
 // (PlayerView.xp) y solo hay un commit cuando cambia. La abren y la cierran N, Esc y el panel del jugador (GameApp.tsx)
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
-import { xpFill, xpNumbers, xpProgress } from '../../client/hud-logic';
+import { PORT_FIRE_TOAST_KEY, xpFill, xpNumbers, xpProgress } from '../../client/hud-logic';
 import { useHud } from '../../client/hud-store';
 import { LevelCell, levelGroups, LEVELS_TITLE, levelTitle, nextLevelText, nextRankText, xpText } from '../../client/levels-logic';
 import { RankBadge, RankBadgeLarge } from './badges';
-import { Check, Close, Sailboat } from './icons';
+import { Check, Close, Flame, Sailboat } from './icons';
 import { useHudLayout } from './layout';
 
 const OWN_BADGE = { desktop: 64, portrait: 48, landscape: 56 } as const;
+const SCRIM_GUARD_MS = 300; // O-360: el 2.º toque de un doble toque en lo que la abre cae ya en el velo, y no la cierra
 
 function Cell({ cell }: { cell: LevelCell }) {
   return (
@@ -26,12 +27,30 @@ function Cell({ cell }: { cell: LevelCell }) {
   );
 }
 
+// El motivo por el que P no abre el puerto (O-361; §12.11, D155), en la caja del aviso del Astillero. Sin key: otra P cambia
+// el texto en el mismo elemento
+function PortNotice() {
+  const notice = useHud((s) => s.levelsNotice);
+  if (!notice) return null;
+  const { kind, text, fire } = notice;
+  return (
+    <div className={`toast toast--${kind} ${fire ? 'is-fire' : ''} shop__notice levels__notice`} role="status" data-testid="levels-notice" data-toast-key={fire && PORT_FIRE_TOAST_KEY}>
+      {fire && <Flame size={16} />}
+      <span className="toast__text">{text}</span>
+    </div>
+  );
+}
+
 export default function Levels() {
   const xp = useHud((s) => s.player?.xp ?? 0);
   const setLevelsOpen = useHud((s) => s.setLevelsOpen);
   const layout = useHudLayout();
   const list = useRef<HTMLDivElement>(null);
   const currentGroup = useRef<HTMLElement>(null);
+  const openedAt = useRef(0);
+  useLayoutEffect(() => {
+    openedAt.current = performance.now();
+  }, []);
 
   // Al abrirla (y al girar el móvil), el grupo del nivel actual arriba, antes del primer pintado; donde cabe entera no se
   // mueve. Una subida de nivel con ella abierta no desplaza la lista (§12.11)
@@ -54,8 +73,9 @@ export default function Levels() {
 
   const progress = xpProgress(xp);
   return (
-    // Un clic o un toque fuera solo la cierra: el velo lo recibe entero, así que no navega ni selecciona (AC-190 a)
-    <div className="modal-scrim modal-scrim--blur modal-scrim--sheet" onClick={(e) => e.target === e.currentTarget && setLevelsOpen(false)} data-testid="levels">
+    // Un clic o un toque fuera solo la cierra: el velo lo recibe entero, así que no navega ni selecciona (AC-190 a). Recién
+    // abierta, ni eso (O-360). Cuenta cuándo fue el toque (timeStamp), no cuándo lo atiende un hilo ocupado
+    <div className="modal-scrim modal-scrim--blur modal-scrim--sheet" onClick={(e) => e.target === e.currentTarget && e.timeStamp - openedAt.current >= SCRIM_GUARD_MS && setLevelsOpen(false)} data-testid="levels">
       <div className="shop levels" role="dialog" aria-modal="true" aria-labelledby="levels-title" data-testid="levels-panel">
         <header className="shop__head levels__head">
           <h2 id="levels-title" className="shop__title font-pirate">{LEVELS_TITLE}</h2>
@@ -105,6 +125,7 @@ export default function Levels() {
             ))}
           </div>
         </div>
+        <PortNotice />
       </div>
     </div>
   );
