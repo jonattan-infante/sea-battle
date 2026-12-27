@@ -11839,12 +11839,13 @@ Verificación: Jest del arranque (sin variable, con 0, con 60, con un valor roto
 ### AC-307 — En el HUD y al oído, uno más
 - (a) **Sonido:** su andanada da 1 cañonazo y su resultado, y su hundimiento, 1 sonido, con las distancias de AC-299. Aparecer y escapar no suenan. Ningún sonido nuevo.
 - (b) **Etiqueta:** la moneda y «Galeón del tesoro» sin recortar en 1440×900, 390×844 y 844×390. En el reparto cuenta como cualquier NPC, sin prioridad propia.
-- (c) **Panel del objetivo:** «pasivo» y la marca de peligro con la regla de AC-189: sale con la Balandra N1 y con el Bergantín de cañones y casco N2, y no con la Fragata con todo a N3. `stats.test.ts:40`, que hoy pide lo contrario, cambia a propósito.
+- (c) **Panel del objetivo:** la marca de peligro sigue la regla de AC-189: sale con la Balandra N1 y con el Bergantín de cañones y casco N2, y no con la Fragata con todo a N3. Con marca dice «Pasivo · muy fuerte para tu barco», sin recortar en los 3 tamaños; sin ella, «Galeón del tesoro · pasivo» en escritorio y nada en móvil, como el mercante. Los piratas conservan su texto. `stats.test.ts:40`, que hoy pide lo contrario, cambia a propósito.
 - (d) **Feed:** «Hundiste a Galeón del tesoro +600 oro · +160 XP», por el camino de siempre.
 - (e) **Fuera de pantalla:** si te dispara sin verse, sale el indicador del borde, como con cualquier atacante.
 - (f) **Modelo:** va en `npcClasses` solo si está encendido, y se baja en segundo plano. La entrada no lo espera, y no cuenta en la cota de las 10 combinaciones (`ship-glb.test.ts:818`). Pesa ≤ 400 KB. Hasta que llega, se ve su versión sencilla.
+- (g) **La forma, de `game-ux`** (ART-DIRECTION `:908-916`; aceptada por producto el 2026-12-27): aparecer es un aviso `warn`, y hundirse o escapar, una línea `info` del feed (en móvil, un aviso). Con el Astillero o los niveles abiertos quedan detrás, como los del Capitán. El indicador de (e) lleva la moneda. Al escapar desaparece de golpe, sin efecto, y su panel se cierra.
 
-Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón para (b), (e) y (f).
+Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón para el texto de (c) en los 3 tamaños, (b), (e), (f) y (g).
 
 ### Orden y reparto
 1. **dev, ya:** la simulación y la red (AC-166 a AC-168, AC-202 y AC-306). No espera al modelo.
