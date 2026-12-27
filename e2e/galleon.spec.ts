@@ -198,7 +198,9 @@ test.describe('Galeón del tesoro (AC-307)', () => {
         console.log(`AC-307 (g) ${size}: ${JSON.stringify(seen)}`);
         expect(seen).toEqual([{ ship: true, plate: true }, { ship: false, plate: false }]);
         await expect(page.getByTestId('target-frame')).toHaveCount(0);
-        await expect(page.getByTestId(size === '1440×900' ? 'feed' : 'toasts')).toContainText('El Galeón del tesoro ha escapado');
+        const line = page.getByTestId(size === '1440×900' ? 'feed' : 'toasts').locator('[data-hud-block]', { hasText: 'El Galeón del tesoro ha escapado' });
+        await expect(line).toBeVisible();
+        if (size !== '1440×900') await expect(line).toHaveCSS('border-left-color', 'rgb(108, 195, 245)'); // --ui-info (QA178-4)
       } finally {
         await ctx.close();
         await server.kill();
