@@ -9,7 +9,7 @@ import { CameraMode } from '../../client/options';
 import { useOptions } from '../../client/options-store';
 import { ACTION_NAMES, noticeText } from '../../client/options-text';
 import { ArrowCode, ArrowUp, Close, Move, Recenter, Settings } from './icons';
-import { HudLayout, useHudLayout } from './layout';
+import { HudLayout, useHudLayout, useShortSheet } from './layout';
 import { SoundControls } from './SoundControls';
 
 // Las teclas solo salen en la forma de escritorio y con un puntero fino, el principal (AC-205, §20.2)
@@ -57,7 +57,8 @@ export function OptionsButton() {
   );
 }
 
-// §20.3: la descripción de «Libre» en táctil no habla de teclas. En 844×390, 1 línea cada una, para que quepa el sonido (§20.9)
+// §20.3: la descripción de «Libre» en táctil no habla de teclas. En 844×390, 1 línea cada una, para que quepa el sonido (§20.9), y
+// en la hoja baja, las mismas en 2 líneas (§20.10)
 const CAMERA: { mode: CameraMode; name: string; text: Record<HudLayout, string>; Icon: typeof Recenter }[] = [
   {
     mode: 'centered',
@@ -127,9 +128,11 @@ export function OptionsPanel() {
   const setCamera = useOptions((s) => s.setCamera);
   const reset = useOptions((s) => s.reset);
   const layout = useHudLayout();
+  const shortSheet = useShortSheet();
   const fine = useFinePointer();
   if (!open) return null;
   const desk = layout === 'desktop';
+  const brief = layout === 'landscape' || shortSheet; // sin el rótulo «Cámara» y con las descripciones cortas
   // Un clic o un toque fuera solo cierra el panel: el velo, transparente, lo recibe entero, así que no navega ni
   // selecciona (AC-205). Es un diálogo no modal: no atrapa el foco, porque las teclas del juego siguen activas (§20.2)
   return (
@@ -141,7 +144,7 @@ export function OptionsPanel() {
             <Close size={desk ? 18 : 22} />
           </button>
         </header>
-        {layout !== 'landscape' && <h3 className="options__heading">Cámara</h3>}
+        {!brief && <h3 className="options__heading">Cámara</h3>}
         <div className="options__cameras" role="radiogroup" aria-label="Cámara">
           {CAMERA.map(({ mode, name, text, Icon }) => (
             <button
@@ -158,7 +161,7 @@ export function OptionsPanel() {
               </span>
               <span className="options__camera-name">{name}</span>
               <span className="options__radio" aria-hidden="true" />
-              <span className="options__camera-text">{text[layout]}</span>
+              <span className="options__camera-text">{text[brief ? 'landscape' : layout]}</span>
             </button>
           ))}
         </div>
