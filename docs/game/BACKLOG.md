@@ -11951,8 +11951,24 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 |---|---|
 | Los 4 arreglos, con la CI en verde y QA mirando solo ese diff y los mutantes Q1 y Q4 | **Sí** |
 | Los 20 evaluadores de AC-169 (b) | **Ya no:** pasan |
-| O-354, fusionado antes con el PR de pruebas (`:9587`) | **Sí** |
+| O-354, fusionado antes con el PR de pruebas (`:9587`) | **Sí,** hasta que se fusione el #209, ya aceptado |
 | AC-297 | **No.** Va sobre H1, como dice su letra (`:10411`). Se puede adelantar en la rama de la versión, y vale si después no cambia ninguna de sus rutas |
 | Verlo salir a los 10 min en staging (AC-306) | **No.** Staging se abre con el PR de la versión. Sin ese dato no hay botón |
 
 **AC-142 y los evaluadores no se repiten** por los 4 arreglos si el diff no toca `server/`, `src/game/` (salvo tests), los modelos, las etiquetas ni el dibujo del minimapa.
+
+## Aceptación de QA-177: el PR de pruebas (#209) se fusiona (2026-12-27)
+*Producto, leyendo QA-177 sobre `ef72f3ee`, sin correr nada.*
+
+**O-354, O-362, O-372 y O-373, aceptados y cerrados.** Con la fusión caducan la firma de O-362 (`:10903`) y la regla de `:11548`, y el Galeón ya no espera a O-354.
+
+- **«CI en verde a la primera»: se da por cumplida, con 1 excepción.** El run 52174513942 pasó al primer intento y con los tests del PR en verde; su único `flaky` es U5. La regla de `:4056` pide además que QA atribuya la causa con la traza, y QA-177 la deja sin comprobar. **Aquí no se espera a eso:** la traza sirve para saber si la caída es del PR, y no puede serlo, porque ni U5 ni el juego cambian (QA-177 §1 y §6). La causa pasa a O-378. Vale solo para este PR.
+- **O-372 se cierra con la frecuencia sin explicar,** como permitía `:11567`: las poses salen repartidas, y las 2 caídas de 7 encajan con el azar (3 %). Lo que prueba el arreglo son las 18 poses, no las 12 corridas.
+- **Cifras corregidas:** con el umbral de 1 px, QA mide 57 y 891 poses donde dev daba 58 y 906 (`:11888`). El 668 de ¼ coincide. No cambia la decisión.
+
+| Hallazgo | Se cierra con | Cuándo |
+|---|---|---|
+| **QA177-1 → O-378 (P3).** U5 cae a veces: la razón mínima del Capitán a 315° dio 0,6276, y la cota es 0,6297 (`e2e/ship-shadow.spec.ts:263`) | Primero, la causa: la traza de ese run, que QA guarda antes de que caduque, y un barrido de la fase del balanceo que diga en cuáles baja de la cota y en cuántos píxeles. Si son píxeles sueltos del borde, fase fija y 20 de 20 en la CI, **sin bajar la cota.** Si es una zona del casco, decide `game-ux` | En el próximo PR de pruebas. No frena la 1.6 |
+| **QA177-2 → O-379 (P3).** La prueba de la caja no vigila por separado los lados derecho y de abajo | Un caso por lado en `e2e/__tests__/ship-box.test.ts`. El mutante B7 cae | En el próximo PR que toque ese test |
+
+**Si U5 vuelve a caer en la 1.6, también en H1 o H2** (fijado ahora): se admite solo si cae por la razón mínima del Capitán a 315°, con ≥ 0,62, y pasa al reintentar. Cualquier otra caída de U5 es un rojo de verdad.
