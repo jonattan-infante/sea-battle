@@ -919,7 +919,7 @@ El único es el Galeón del tesoro (GDD §9, P2: lo primero que se recorta). Des
 | **Bajo fuego** (1.3) | Su andanada te pone bajo fuego, y lo dice el HUD de siempre (D120 a D128). Nada en su barco (D127) | No |
 | **Pertrechos** (1.4) | No los usa: su andanada nunca lleva los colores de la Calibrada, la Ligera ni la Pólvora | No |
 | **Sonido** (1.5) | Como los demás (AC-307 a). No pide nada al arte | No |
-| **Triángulos** | El GLB entregado mide 3 895 / 867, con el tope de la receta (5 000 / 1 200). La receta sencilla se queda en 2 800 / 900 (ASSET-SPEC §5 y §13) | Corregido en ASSET-SPEC |
+| **Triángulos** | El GLB entregado mide 3 895 / 867, con el tope de la receta (5 000 / 1 200). La receta sencilla pasa a 3 200 / 1 000 (ASSET-SPEC §5 y §13) | Corregido en ASSET-SPEC |
 | **De lejos en el móvil** | En LOD1 queda un hueco oscuro donde iba la galería de popa: 3,7 × 4,7 px CSS, casi solo con el zoom más lejano. **Aceptado** (ASSET-SPEC §13, «Entrega de la 1.6») | Nuevo |
 
 *El texto de la marca y lo de escapar son decisiones de `game-ux` sin lámina: no cambian ninguna forma aprobada. El primero necesita que `game-product` confirme que cumple AC-307 (c).*
