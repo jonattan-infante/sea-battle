@@ -125,6 +125,7 @@ async function newPage(browser: Browser, size: Size, url: string) {
 }
 
 const levels = (page: Page) => page.getByTestId('levels');
+const SCRIM_READY_MS = 350; // O-360: en los 300 ms siguientes a abrirla, un clic o un toque fuera no la cierra (small-screens.spec.ts)
 const NINE = { xp: 2400, level: 9, title: 'Contramaestre · Nivel 9', numbers: '0 / 900 XP', next: 'Te faltan 900 XP para el nivel 10', rank: 'Te faltan 5600 XP para Teniente (nivel 13)' };
 
 test.describe('Pantalla de niveles e insignias (AC-190)', () => {
@@ -188,6 +189,7 @@ test.describe('Pantalla de niveles e insignias (AC-190)', () => {
         await expect(levels(page)).toHaveCount(0);
         await page.keyboard.press('KeyN');
         await expect(levels(page)).toBeVisible();
+        await page.waitForTimeout(SCRIM_READY_MS);
         const [x, y] = OUTSIDE[size];
         if (touch) await page.touchscreen.tap(x, y);
         else await page.mouse.click(x, y);
@@ -280,6 +282,7 @@ test.describe('Pantalla de niveles e insignias (AC-190)', () => {
       net.reset();
       await page.keyboard.press('KeyN');
       await expect(levels(page)).toBeVisible();
+      await page.waitForTimeout(SCRIM_READY_MS);
       await page.mouse.click(...OUTSIDE.desktop);
       await expect(levels(page)).toHaveCount(0);
       await page.waitForTimeout(400);
@@ -333,7 +336,7 @@ test.describe('Pantalla de niveles e insignias (AC-190)', () => {
       await step('KeyN', { levels: 1, shop: 0, options: 0 });
       // N y luego Opciones: ni con el botón, que está tapado, ni con un clic encima de él, que solo cierra la de niveles
       await options.evaluate((el: HTMLElement) => el.click());
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(SCRIM_READY_MS);
       expect(await open()).toEqual({ levels: 1, shop: 0, options: 0 });
       const at = (await options.boundingBox())!;
       await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
