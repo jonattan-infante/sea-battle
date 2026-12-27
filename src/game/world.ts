@@ -522,7 +522,9 @@ function galleonTarget(world: World, ship: Ship): Ship | null {
 function updateGalleon(world: World, ship: Ship): void {
   const ai = ship.ai!;
   const waypoint = () => ai.route[ai.routeIndex % ai.route.length];
-  if (distance(ship.pos, waypoint()) <= classOf(ship).radius) {
+  if (ship.anchored) {
+    // escenarios de prueba: no navega ni escapa, y responde desde su puesto
+  } else if (distance(ship.pos, waypoint()) <= classOf(ship).radius) {
     if (ai.routeIndex >= ai.route.length) {
       removeShip(world, ship);
       restartGalleonClock(world);

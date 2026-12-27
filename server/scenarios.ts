@@ -1,9 +1,9 @@
 // Escenarios deterministas para capturas de QA y UX (ART-DIRECTION §18). Solo se aplican con el modo
 // invitado permitido (nunca en Railway); en producción el mundo es siempre el del GDD.
-import { CAPTAIN_CLASS, CAPTAIN_KILLS_TO_SPAWN, GUNBOAT_CLASS, LEVEL_XP, SHIP_CLASSES, STARTER_STOCK, STARTING_GOLD, STARTING_SHIP, WRECK_LIFETIME, navClearance, upgradePrice } from '../src/game/constants';
+import { CAPTAIN_CLASS, CAPTAIN_KILLS_TO_SPAWN, GALLEON_ROUTE, GUNBOAT_CLASS, LEVEL_XP, SHIP_CLASSES, STARTER_STOCK, STARTING_GOLD, STARTING_SHIP, WRECK_LIFETIME, navClearance, upgradePrice } from '../src/game/constants';
 import { Ship, World } from '../src/game/types';
 import { headingTo } from '../src/game/vec';
-import { navigatorOf, spawnCaptain, spawnGunboat, spawnMerchant, spawnPirate } from '../src/game/world';
+import { navigatorOf, spawnCaptain, spawnGalleon, spawnGunboat, spawnMerchant, spawnPirate } from '../src/game/world';
 
 // Oro de los escenarios que compran Cañones N2 y N3 con la Balandra (endurance, combat-i2): desde la 1.3, su precio por barco
 const SLOOP_CANNONS_2_3 = upgradePrice(STARTING_SHIP, 'cannons', 2) + upgradePrice(STARTING_SHIP, 'cannons', 3);
@@ -201,6 +201,15 @@ export const VIEW_RETURN = { pirate: { x: 0, z: 150 }, hull: 0.3 } as const;
 // `volley-miss` (AC-119, una andanada contra ti devuelve la cámara aunque falle): el mismo pirata, con puntería 0
 export const EDGE_ATTACK = { pirate: { x: 0, z: 215 }, standoff: 52, accuracy: 0.25 } as const;
 
+// Galeón del tesoro (1.6, AC-307; e2e/galleon.spec.ts): anclado en el sitio del pirata de edge-attack, así que a 1,0× se ve entero
+// desde `post` (a 52 m, a tiro de los dos) y a 0,7× queda bajo el borde. Responde a quien lo ataca, con puntería baja, y no se
+// hunde. Exige el Galeón encendido (sin SEA_BATTLE_GALLEON=0), como los del Capitán el I2
+export const GALLEON_SCENE = { galleon: EDGE_ATTACK.pirate, post: { x: 0, z: EDGE_ATTACK.pirate.z - EDGE_ATTACK.standoff }, accuracy: 0.25, hp: 100_000 } as const;
+// `galleon-escape` (AC-307 c sin marca, y g): le quedan 4 de los 8 tramos de su vuelta (157 s) y escapa a 45 m de `post`. El
+// jugador entra con la Fragata con todo a N3, así que el Galeón no lleva la marca de peligro
+const GALLEON_END = GALLEON_ROUTE[0];
+export const GALLEON_ESCAPE = { end: GALLEON_END, post: { x: GALLEON_END.x * 0.82, z: GALLEON_END.z * 0.82 }, legs: 4 } as const;
+
 // Zona segura bajo fuego (E20, H-2005; e2e/under-fire.spec.ts): un mercante quieto, sin IA y que no se hunde, al norte del
 // puerto y dentro de la zona segura, a tiro del cañón inicial (60 m) desde un puesto dentro de la zona y desde otro fuera.
 // Dentro, disparar es lo único que pone bajo fuego a quien está en paz (GDD §11): así se llega a los 3 estados del aviso
@@ -272,10 +281,13 @@ export const PERTRECHOS = {
   stockStarter: STARTER_STOCK
 } as const;
 
-export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'targets-toggle', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-5', 'xp-7', 'xp-9', 'xp-13', 'xp-12', 'xp-20', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire', 'pertrechos', 'pertrechos-out', 'pertrechos-starter'] as const;
+export const SCENARIOS = ['showcase', 'shipyard', 'shop-13', 'family-13', 'navio-13', 'targets', 'targets-toggle', 'endurance', 'repair', 'legibility', 'legibility-165', 'legibility-165-390', 'captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'xp', 'xp-5', 'xp-7', 'xp-9', 'xp-13', 'xp-12', 'xp-20', 'view-return', 'edge-attack', 'volley-miss', 'combat-i2', 'under-fire', 'pertrechos', 'pertrechos-out', 'pertrechos-starter', 'galleon', 'galleon-escape'] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 // Escenarios con NPC del I2: con el I2 apagado no existen (AC-187), así que no arrancan con SEA_BATTLE_I2=0
 export const I2_SCENARIOS: readonly ScenarioName[] = ['captain', 'captain-down', 'legibility-i2', 'legibility-i2-90', 'danger', 'combat-i2'];
+
+// Y con el Galeón del tesoro (AC-306): no arrancan con SEA_BATTLE_GALLEON=0
+export const GALLEON_SCENARIOS: readonly ScenarioName[] = ['galleon', 'galleon-escape'];
 
 export function parseScenario(value: string | undefined): ScenarioName | null {
   return (SCENARIOS as readonly string[]).includes(value ?? '') ? (value as ScenarioName) : null;
@@ -329,6 +341,23 @@ function placeScenario(world: World, name: ScenarioName): void {
     pirate.destination = null;
     pirate.path = [];
     pirate.accuracyOverride = 1;
+    return;
+  }
+  if (name === 'galleon') {
+    const galleon = spawnGalleon(world, GALLEON_SCENE.galleon)!;
+    galleon.heading = Math.PI / 2; // de costado al puesto del jugador
+    galleon.anchored = true;
+    galleon.accuracyOverride = GALLEON_SCENE.accuracy;
+    galleon.hp = galleon.maxHp = GALLEON_SCENE.hp;
+    return;
+  }
+  if (name === 'galleon-escape') {
+    const base = { cannons: 1, hull: 1, sails: 1 } as const;
+    world.startingProgress = { ships: { sloop: { ...base }, frigate: { cannons: 3, hull: 3, sails: 3 } }, activeShip: 'frigate', families: [], family: 'none' };
+    const galleon = spawnGalleon(world, GALLEON_ESCAPE.end)!;
+    const at = GALLEON_ROUTE.length - GALLEON_ESCAPE.legs;
+    galleon.pos = { ...galleon.ai!.route[at] };
+    galleon.ai!.routeIndex = at + 1;
     return;
   }
   if (name === 'edge-attack' || name === 'volley-miss') {
