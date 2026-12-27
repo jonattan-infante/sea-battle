@@ -1,0 +1,136 @@
+{
+  "suites": [
+    {
+      "title": "input-toggle.spec.ts",
+      "file": "input-toggle.spec.ts",
+      "specs": [],
+      "suites": [
+        {
+          "title": "Doble pulsación con el estado del servidor en camino",
+          "file": "input-toggle.spec.ts",
+          "specs": [
+            {
+              "title": "AC-125: Espacio ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → exactamente attack → cancelAttack, el servidor sin ataque y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "tags": [
+                "gpu"
+              ],
+              "file": "input-toggle.spec.ts",
+              "line": 334,
+              "tests": [
+                {
+                  "projectName": "desktop",
+                  "expectedStatus": "passed",
+                  "results": [
+                    {
+                      "status": "passed",
+                      "duration": 45907,
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjEwMDEsIm9rU2hhcmUiOjAuMjIyMzA4NTExNzgxMTM2NiwicDUwIjo0OS45LCJwOTAiOjY2LjcsIm1heCI6NzE2LjcsImZwcyI6MjIuNCwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "AC-125: Esc ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → 1 cancelAttack, la 2.ª deselecciona sin red y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "tags": [
+                "gpu"
+              ],
+              "file": "input-toggle.spec.ts",
+              "line": 377,
+              "tests": [
+                {
+                  "projectName": "desktop",
+                  "expectedStatus": "passed",
+                  "results": [
+                    {
+                      "status": "passed",
+                      "duration": 50223,
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjEyMzksIm9rU2hhcmUiOjAuMjY2NTUzODk3Njk2OTc1NzQsInA1MCI6MzMuNCwicDkwIjo2Ni43LCJtYXgiOjEzMy40LCJmcHMiOjI1LjQsIm1heE1zIjozNCwib2tTaGFyZU1pbiI6MC45fQ=="
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Reparar, navegar y reparar con el casco dañado (AC-128 d)",
+          "file": "input-toggle.spec.ts",
+          "specs": [
+            {
+              "title": "AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 0 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "tags": [
+                "gpu"
+              ],
+              "file": "input-toggle.spec.ts",
+              "line": 733,
+              "tests": [
+                {
+                  "projectName": "desktop",
+                  "expectedStatus": "passed",
+                  "results": [
+                    {
+                      "status": "passed",
+                      "duration": 22182,
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjUwOCwib2tTaGFyZSI6MC4yNjUzMTk1MjQ4OTM5MzE1LCJwNTAiOjQ5LjksInA5MCI6NjYuNywibWF4IjoxMDAsImZwcyI6MjQsIm1heE1zIjozNCwib2tTaGFyZU1pbiI6MC45fQ=="
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 100 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "tags": [
+                "gpu"
+              ],
+              "file": "input-toggle.spec.ts",
+              "line": 733,
+              "tests": [
+                {
+                  "projectName": "desktop",
+                  "expectedStatus": "passed",
+                  "results": [
+                    {
+                      "status": "passed",
+                      "duration": 23207,
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjU3NSwib2tTaGFyZSI6MC4zMzMwOTMyNjI4NzI2NTE2LCJwNTAiOjMzLjQsInA5MCI6NjYuNywibWF4Ijo4My4zLCJmcHMiOjI1LjksIm1heE1zIjozNCwib2tTaGFyZU1pbiI6MC45fQ=="
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": []
+}
