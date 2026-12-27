@@ -10,7 +10,7 @@ import { createGameServer, GameServer, GameServerOptions } from './game-server';
 import { Health, healthPayload } from './health';
 import { createPgStore } from './persistence';
 import { galleonWait, i2Enabled, mapId, mapOfId, unrecognizedSwitches } from './features';
-import { applyScenario, I2_SCENARIOS, parseScenario } from './scenarios';
+import { applyScenario, GALLEON_SCENARIOS, I2_SCENARIOS, parseScenario } from './scenarios';
 
 type Env = Record<string, string | undefined>;
 
@@ -40,6 +40,7 @@ export async function startGame(io: Server, env: Env = process.env, log: (msg: s
   const scenario = isAuthBypassAllowed(env) && parseScenario(env.SEA_BATTLE_SCENARIO);
   const i2 = i2Enabled(env);
   if (scenario && I2_SCENARIOS.includes(scenario) && !i2) throw new Error(`El escenario «${scenario}» necesita el I2 encendido (sin SEA_BATTLE_I2=0, AC-187)`);
+  if (scenario && GALLEON_SCENARIOS.includes(scenario) && !galleonWait(env)) throw new Error(`El escenario «${scenario}» necesita el Galeón encendido (sin SEA_BATTLE_GALLEON=0, AC-306)`);
   const map = mapId(env);
   let pool: Pool | null = null;
   let migrationsApplied: number[] | null = null;

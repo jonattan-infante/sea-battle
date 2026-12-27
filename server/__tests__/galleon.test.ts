@@ -10,10 +10,11 @@ import { GALLEON_CLASS, GALLEON_PERIOD, GALLEON_ROUTE, INTEREST_RADIUS, SINKING_
 import { C2S, S2C } from '../../src/game/protocol';
 import { GameEvent, ServerFrame, ShipDelta, Welcome } from '../../src/game/types';
 import { distance } from '../../src/game/vec';
-import { shipOfPlayer, spawnGalleon } from '../../src/game/world';
+import { addPlayer, attack, drainEvents, shipOfPlayer, spawnGalleon, step } from '../../src/game/world';
 import { startGame } from '../bootstrap';
 import { galleonWait, unrecognizedSwitches } from '../features';
 import { createGameServer, GameServer } from '../game-server';
+import { GALLEON_ESCAPE, GALLEON_SCENE } from '../scenarios';
 import { createTestDb } from './pg/test-db';
 
 const testAuth = async (auth: unknown) => ({ userId: (auth as { token: string }).token, guest: false });
@@ -187,6 +188,45 @@ describe('AC-306 — SEA_BATTLE_GALLEON y el arranque', () => {
     expect(logs.filter((l) => /^(Galeón|Aviso: SEA_BATTLE_GALLEON)/.test(l))).toEqual(['Aviso: SEA_BATTLE_GALLEON no hace nada en Railway: es solo para pruebas', EVERY(600)]);
     await stack.pool!.end();
     await db.drop();
+  });
+
+  test('el escenario "galleon" no arranca con SEA_BATTLE_GALLEON=0; con él encendido, el Galeón no se mueve ni escapa, y responde a quien le da', async () => {
+    const env = { SEA_BATTLE_NPCS: '0', AUTH_BYPASS: '1', SEA_BATTLE_SCENARIO: 'galleon' };
+    io = new Server(createServer());
+    await expect(startGame(io, { ...env, SEA_BATTLE_GALLEON: '0' })).rejects.toThrow(/necesita el Galeón encendido \(sin SEA_BATTLE_GALLEON=0/);
+    ({ game } = await startGame(io, env, () => {}, { autoStart: false }));
+    const g = galleon()!;
+    addPlayer(game.world, 'a', 'Ana');
+    const me = shipOfPlayer(game.world, 'a')!;
+    me.pos = { ...GALLEON_SCENE.post };
+    me.protectedUntil = 0;
+    me.accuracyOverride = 1;
+    const volleys: string[] = [];
+    for (let i = 0; i < 400 * TICK_RATE; i++) {
+      if (i === 20 * TICK_RATE) attack(game.world, 'a', g.id);
+      if (i === 21 * TICK_RATE) me.attackTargetId = null;
+      step(game.world, 1 / TICK_RATE);
+      for (const e of drainEvents(game.world)) if (e.type === 'volley') volleys.push(e.shipId === g.id ? 'galeón' : 'Ana');
+    }
+    expect(galleon()!.pos).toEqual(GALLEON_SCENE.galleon);
+    expect(volleys).toEqual(['Ana', 'galeón', 'galeón', 'galeón']);
+  });
+
+  test('el escenario "galleon-escape": con la Fragata a N3, escapa a 45 m del puesto a los 150-165 s', async () => {
+    io = new Server(createServer());
+    ({ game } = await startGame(io, { SEA_BATTLE_NPCS: '0', AUTH_BYPASS: '1', SEA_BATTLE_SCENARIO: 'galleon-escape' }, () => {}, { autoStart: false }));
+    expect(addPlayer(game.world, 'a', 'Ana').activeShip).toBe('frigate');
+    let last = galleon()!.pos;
+    let gone = 0;
+    while (!gone && game.world.time < 200) {
+      last = { ...galleon()!.pos };
+      step(game.world, 1 / TICK_RATE);
+      if (drainEvents(game.world).some((e) => e.type === 'galleonGone')) gone = game.world.time;
+    }
+    expect(gone).toBeGreaterThan(150);
+    expect(gone).toBeLessThan(165);
+    expect(Math.hypot(last.x - GALLEON_ESCAPE.end.x, last.z - GALLEON_ESCAPE.end.z)).toBeLessThan(20);
+    expect(Math.hypot(GALLEON_ESCAPE.post.x - GALLEON_ESCAPE.end.x, GALLEON_ESCAPE.post.z - GALLEON_ESCAPE.end.z)).toBeCloseTo(45, 0);
   });
 
   test('sin NPC no sale solo en 700 s, y a mano sí (los escenarios); apagado, ni a mano', async () => {
