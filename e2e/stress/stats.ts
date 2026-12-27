@@ -44,6 +44,20 @@ export function slope(values: number[]): number {
   return num / den;
 }
 
+// AC-306 (f): los tramos con un Galeón del tesoro a flote, repartidos en las `count` ventanas de `size` ms desde `start`: en
+// cuántas ventanas hubo uno en algún momento, cuántos Galeones distintos y los segundos a flote
+export interface GalleonSpan {
+  id: string;
+  from: number;
+  to: number;
+}
+export function galleonPresence(spans: readonly GalleonSpan[], start: number, size: number, count: number): { windows: number; galleons: number; afloatS: number } {
+  const end = start + size * count;
+  const inside = spans.filter((s) => s.to > start && s.from < end);
+  const windows = Array.from({ length: count }, (_, w) => inside.some((s) => s.to > start + w * size && s.from < start + (w + 1) * size)).filter(Boolean).length;
+  return { windows, galleons: new Set(inside.map((s) => s.id)).size, afloatS: Math.round(inside.reduce((a, s) => a + Math.min(s.to, end) - Math.max(s.from, start), 0) / 1000) };
+}
+
 // #151, cierre de H1 (producto, 2026-12-06; no es parte del veredicto de AC-142): de las 2 mitades de cada bot, los bots con
 // ≥ 1 compra de munición, las andanadas especiales de todos en cada mitad y la 2.ª en % de la 1.ª (null si la 1.ª es 0).
 // Para cerrar el cambio: ≥ 10 de 20 bots y ≥ 50 %

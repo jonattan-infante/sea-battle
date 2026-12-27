@@ -31,7 +31,7 @@ const ok = (): Measured => ({
   unsavedFrames: 0,
   unknownRejections: 0,
   progress: { matched: 20, ready: 20, total: 20 },
-  load: { pvpSinkings: 25, npcSinkings: 60, purchases: 14, minFiringMinutes: 9, roleSwap: true, minStoresUse: 12, minSpecialVolleys: 3, storesRefusals: 60, storesRefusalKeys: 2 }
+  load: { pvpSinkings: 25, npcSinkings: 60, purchases: 14, minFiringMinutes: 9, roleSwap: true, minStoresUse: 12, minSpecialVolleys: 3, storesRefusals: 60, storesRefusalKeys: 2, galleonMinutes: 8 }
 });
 
 const failed = (r: ReturnType<typeof evaluate>) => [...r.noise, ...r.checks, ...r.load].filter((c) => !c.pass).map((c) => c.id);
@@ -128,6 +128,7 @@ describe('veredicto de AC-142', () => {
     ['carga-andanadas-especiales', (m: Measured) => (m.load.minSpecialVolleys = 0)], // O-259: ≥ 1 andanada especial por bot
     ['carga-rechazos-pertrechos', (m: Measured) => (m.load.storesRefusals = 19)], // O-259: ≥ 20 rechazos de D146 en total
     ['carga-claves-rechazos', (m: Measured) => (m.load.storesRefusalKeys = 1)], // O-259: de ≥ 2 claves distintas
+    ['carga-galeon', (m: Measured) => (m.load.galleonMinutes = 4)], // AC-306 (f): ≥ 5 de los 10 minutos con un Galeón a flote
     ['listos', (m: Measured) => (m.progress = { matched: 19, ready: 19, total: 20 })] // O-257: un bot sin dar su último frame
   ])('todo en verde con la carga incompleta (%s): NO VERIFICADO', (id, breakIt) => {
     const m = ok();

@@ -971,3 +971,28 @@ test('#151: guarda la vista privada de su primer frame y cada subida de oro, sin
   expect(bot.firstMe?.gold).toBe(100);
   expect(bot.goldEarned.map((g) => g.gold)).toEqual([105, 210]);
 });
+
+// AC-306 (f): el de PvE ataca al Galeón y la orden se cruza con su huida (el servidor la acepta y en el tick siguiente el Galeón
+// sale del mundo): anulada, no perdida. Y los tramos con él a flote que ve en sus frames
+test('una orden de ataque que se cruza con la huida del Galeón del tesoro queda anulada, y el bot anota cuándo estuvo a flote', () => {
+  const socket = new FakeSocket();
+  (io as unknown as jest.Mock).mockReturnValue(socket);
+  bot = new Bot({ index: 1, url: 'http://localhost:1', name: 'Bot 01', userId: 'u1', auth: {}, role: 'pve', seed: 1, t0: 0 });
+  bot.start();
+  socket.fire(S2C.welcome, WELCOME);
+  const galleon = ship({ id: 'g1', k: 'merchant', c: 'galleon', x: 0, z: 250 });
+  socket.fire(S2C.frame, { t: 100, full: true, s: [ship({ id: 'me', o: 'u1', x: 0, z: 200 }), galleon] });
+  decideNow(bot);
+  expect(socket.sent.filter(([e]) => e === C2S.attack)).toEqual([[C2S.attack, { targetId: 'g1' }]]);
+  socket.fire(S2C.frame, { t: 101, r: ['g1'], e: [{ type: 'galleonGone', shipId: 'g1' }] });
+  expireNow(bot);
+  expect(bot.orders).toEqual([expect.objectContaining({ kind: 'attack', outcome: 'anulada', reason: 'el objetivo salió del mundo o del área de interés' })]);
+  // El siguiente, a flote en 2 frames y hundiéndose en el 3.º
+  socket.fire(S2C.frame, { t: 102, s: [{ ...galleon, id: 'g2' }] });
+  socket.fire(S2C.frame, { t: 103, s: [{ id: 'g2', x: 5 }] });
+  const { to } = bot.galleons[1];
+  socket.fire(S2C.frame, { t: 104, s: [{ id: 'g2', st: 'sinking' }] });
+  expect(bot.galleons.map((g) => g.id)).toEqual(['g1', 'g2']);
+  expect(bot.galleons[1].to).toBe(to);
+  expect(to).toBeGreaterThanOrEqual(bot.galleons[1].from);
+});
