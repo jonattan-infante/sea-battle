@@ -11832,7 +11832,7 @@ Verificación: `qa:capture`, las reglas de ux y 20 llamadas a evaluadores con So
 - (c) **`SEA_BATTLE_GALLEON`:** `0` lo apaga, y un entero de 1 a 600 es la espera en segundos. Con otro valor quedan los 600, y el arranque lo avisa. **En Railway no hace nada:** es una herramienta de pruebas, dentro de E-2 (`:1957`), y no una palanca para prod.
 - (d) Con `SEA_BATTLE_NPCS=0` no aparece solo. Los escenarios lo ponen a mano, como al Capitán.
 - (e) **`startOwnServer` y los servidores de invitado de `playwright.config.ts` (`:78-81`) llevan `SEA_BATTLE_GALLEON=0` por defecto.** En el de Clerk (`:80`) no hace falta: ningún test juega en él. Ningún e2e de antes cambia lo que espera. La soak (AC-91) no cambia: va sin NPC.
-- (f) **AC-142 va con `SEA_BATTLE_GALLEON=60`.** La corrida solo cuenta si en ≥ 5 de las 10 ventanas de 1 min hubo un Galeón a flote en algún momento, y el informe da cuántos salieron y los segundos a flote. Así vale también si los bots lo hunden pronto. Una orden de ataque que se cruza con su huida es «anulada», no «perdida».
+- (f) **AC-142 va con `SEA_BATTLE_GALLEON=60`.** La corrida solo cuenta si en ≥ 5 de las 10 ventanas de 1 min hubo un Galeón a flote en algún momento, y el informe da cuántos salieron y los segundos a flote. Así vale también si los bots lo hunden pronto. Una orden de ataque que se cruza con su huida es «rechazada» si llega cuando ya ha escapado (el servidor avisa, como con un barco hundido) y «anulada» si la aceptó y escapó justo después; nunca «perdida». La «rechazada» solo cuenta en el tiempo de respuesta, como cualquier orden contestada (`e2e/stress/run.ts:460`).
 
 Verificación: Jest del arranque (sin variable, con 0, con 60, con un valor roto y con el entorno de Railway) y el informe de AC-142. En staging, QA ve salir uno a los 10 min del arranque.
 
@@ -11872,3 +11872,11 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 
 - **Sustituye a `:11471`,** que pedía 0 sonidos perdidos con llvmpipe.
 - **O-368 cede ante AC-298,** como ya decía `:11029`: si despertar el audio no cabe en 50 ms, el audio no se para.
+
+## O-374 (P3): de lejos, un hueco oscuro en la popa de 3 barcos (2026-12-27)
+*Hallazgo de `game-ux` al entregar el Galeón (ASSET-SPEC §13, `:964-967`). Las medidas son suyas.*
+
+- **Qué pasa:** el modelo lejano (LOD1) quita la galería de popa y deja a la vista la sombra que había debajo. Lo llevan el Galeón y, ya en prod, la Fragata y el Navío españoles. En el Galeón mide 3,7 × 4,7 px y se lee como una ventana más; en los otros 2 no hay medida.
+- **No frena la 1.6** ni va en «Límites conocidos»: no toca lo que identifica al barco.
+- **Se cierra con:** los 3 llevan en LOD1 una galería simple y cumplen «Color de LOD1» (ASSET-SPEC §7) sin excepción, con el LOD0 y el atlas idénticos. Los 2 españoles siguen dentro de la cota de 1 020 000 B, a la que hoy le quedan 4 193 (`ship-glb.test.ts:818-828`).
+- **Cuándo y quién:** en la próxima regeneración de los barcos, los 3 a la vez. `game-ux` los genera y dev los mete en el repo.
