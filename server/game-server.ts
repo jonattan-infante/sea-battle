@@ -67,6 +67,9 @@ import { createServerMetrics } from './metrics';
 import { createPersistence, FlushResult, InvalidProgressError, ProgressStore, StoredProgress } from './persistence';
 import { progressOf, SavedProgress } from './progress';
 
+// MUTANTE de AC-142 (rama desechable, nunca se fusiona): lo que se envía no se libera nunca
+const AC142_LEAK: Buffer[] = [];
+
 export interface GameServerOptions {
   authenticate: (auth: unknown) => Promise<Identity>;
   seed?: number;
@@ -467,6 +470,7 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
     }
     // Sin cambios no se envía nada (AC-87)
     if (!full && !frame.s && !frame.r && !frame.e && !frame.me && !frame.n) return;
+    AC142_LEAK.push(Buffer.alloc(256)); // MUTANTE de AC-142 (control del entorno): fuga de 256 B por frame enviado
     client.socket.emit(S2C.frame, frame);
   }
 
