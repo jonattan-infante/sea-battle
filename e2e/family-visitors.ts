@@ -93,10 +93,12 @@ class ProtocolPlayer {
   }
 }
 
-// El nombre de invitado que pone el cliente (GameApp.tsx): «Invitado» y las 4 primeras letras de su id, que empieza al azar
-// como el de un invitado real (un prefijo fijo se leería en la placa: «Invitado LEG0»)
+// El nombre de invitado que pone el cliente (GameApp.tsx): «Invitado» y las 4 primeras letras de su id. Con letras como las de un
+// invitado real (un prefijo se leería en la placa: «Invitado LEG0») y siempre las mismas: la placa tapa parte del barco, y con un nombre
+// al azar la medida de su caja cambiaba hasta 4 px de una corrida a otra (O-372)
+const GUEST_IDS = ['m4x9t2hc', 'r8b3w6zk', 'h5n7d1vp'];
 const guest = (prefix: string, index: number) => {
-  const guestId = `${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}-${prefix}${index}`;
+  const guestId = `${GUEST_IDS[index]}-${prefix}${index}`;
   return { guestId, name: `Invitado ${guestId.slice(0, 4).toUpperCase()}` };
 };
 

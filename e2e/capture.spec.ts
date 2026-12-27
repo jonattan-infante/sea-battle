@@ -12,6 +12,7 @@ import { postFamilyPlayers } from './family-visitors';
 import { closePwWelcome, enterGame, me, ships, waitFor } from './helpers';
 import { startOwnServer } from './own-server';
 import { describeDistances, distances, unjustified } from './plate-swings';
+import { Box, BOX_OUTSIDE_PX, BOX_SLACK_PX, fit, meshPieces, solidBox, THIN_PX } from './ship-box';
 
 const OUT = path.join(__dirname, '..', 'qa-artifacts');
 const SHOWCASE = `http://localhost:${PORTS.showcase}`;
@@ -84,12 +85,12 @@ const AC115: LegibilityScene = {
   questions: [['pirate', 'un pirata'], ['gunboat', 'una cañonera pirata'], ['captain', 'el capitán pirata'], ['merchant', 'un mercante'], ['player', 'otro jugador']]
 };
 
-type Box = [number, number, number, number]; // x, y, ancho, alto en px CSS
 interface Legible {
   id: string;
   role: string; // self, player, pirate o merchant
   selected: boolean;
   ship: Box; // casco, velas y palos: los vértices de la malla, proyectados
+  solid: Box; // la misma sin las piezas de canto (ship-box.ts, O-372)
   plate: Box | null; // nombre y barra; null si está oculta
   ring: Box | null; // anillo de selección, solo en el objetivo
   // D107 (recolocar las escenas, «Lejos de las líneas» de §18.1): dónde está el barco, para calcular sus puestos. `pos`, x y z
@@ -97,6 +98,10 @@ interface Legible {
   pos: [number, number];
   anchor: [number, number];
   headingDeg: number;
+  // O-372: la familia y el balanceo del barco (su fase al azar, en grados, y el reloj del runtime, en s), para saber en qué pose se midió
+  family: string | null;
+  phaseDeg: number;
+  clock: number;
 }
 interface Frame {
   viewport: { width: number; height: number; dpr: number };
@@ -125,16 +130,20 @@ const freeze = (page: Page) =>
 const thaw = (page: Page) => page.evaluate(() => (window as unknown as { __thaw: () => void }).__thaw());
 
 // Cajas de todos los barcos a flote en pantalla, leídas del puente de depuración en el frame congelado
-const legibleFrame = (page: Page) =>
-  page.evaluate((): Frame => {
+const legibleFrame = async (page: Page) => {
+  await page.evaluate(`window.__shipBox = { meshPieces: ${meshPieces.toString()}, solidBox: ${solidBox.toString()}, pieces: window.__shipBox?.pieces ?? new WeakMap() }`);
+  return page.evaluate((thinPx): Frame => {
     type View = {
       id: string;
-      ship: { kind: string; state: string };
+      phase: number;
+      ship: { kind: string; state: string; family?: string | null };
       model: { extras: { sb_radius: number } };
-      mesh: { visible: boolean; position: { x: number; z: number }; rotation: { y: number }; matrixWorld: { elements: number[] }; geometry: { attributes: { position: { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number } } } };
+      mesh: { visible: boolean; position: { x: number; z: number }; rotation: { y: number }; matrixWorld: { elements: number[] }; geometry: { index: Parameters<typeof meshPieces>[1]; attributes: { position: Parameters<typeof meshPieces>[0] } } };
     };
+    const box3 = (window as unknown as { __shipBox: { meshPieces: typeof meshPieces; solidBox: typeof solidBox; pieces: WeakMap<object, number[][]> } }).__shipBox;
     const rt = window.__SEA_BATTLE__!.runtime() as unknown as {
       views: Map<string, View>;
+      ocean: { material: { uniforms: { uTime: { value: number } } } };
       myShipId(): string | null;
       focusId(): string | null;
       plateRects(): { id: string; x: number; y: number; w: number; h: number }[];
@@ -151,12 +160,17 @@ const legibleFrame = (page: Page) =>
       const pos = v.mesh.geometry.attributes.position;
       const m = v.mesh.matrixWorld.elements;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const [sx, sy] = [new Float64Array(pos.count), new Float64Array(pos.count)];
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
         rt.projectInto(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], pt);
+        [sx[i], sy[i]] = [pt.sx, pt.sy];
         x0 = Math.min(x0, pt.sx); y0 = Math.min(y0, pt.sy); x1 = Math.max(x1, pt.sx); y1 = Math.max(y1, pt.sy);
       }
       if (x1 < 0 || y1 < 0 || x0 > innerWidth || y0 > innerHeight) continue;
+      let pieces = box3.pieces.get(v.mesh.geometry);
+      if (!pieces) box3.pieces.set(v.mesh.geometry, (pieces = box3.meshPieces(pos, v.mesh.geometry.index)));
+      const solid = box(...box3.solidBox(sx, sy, pieces, thinPx / devicePixelRatio)); // en px de la imagen
       const p = plates.get(v.id);
       let ring: Box | null = null;
       if (v.id === selected) {
@@ -172,7 +186,7 @@ const legibleFrame = (page: Page) =>
       const world: [number, number] = [r1(v.mesh.position.x), r1(v.mesh.position.z)];
       const anchor: [number, number] = [r1(pt.sx), r1(pt.sy)];
       const headingDeg = Math.round(((((v.mesh.rotation.y * 180) / Math.PI) % 360) + 360) % 360);
-      elements.push({ id: v.id, role: v.id === rt.myShipId() ? 'self' : v.ship.kind, selected: v.id === selected, ship: box(x0, y0, x1, y1), plate: p ? box(p.x, p.y, p.x + p.w, p.y + p.h) : null, ring, pos: world, anchor, headingDeg });
+      elements.push({ id: v.id, role: v.id === rt.myShipId() ? 'self' : v.ship.kind, selected: v.id === selected, ship: box(x0, y0, x1, y1), solid, plate: p ? box(p.x, p.y, p.x + p.w, p.y + p.h) : null, ring, pos: world, anchor, headingDeg, family: v.ship.family ?? null, phaseDeg: r1((v.phase * 180) / Math.PI), clock: r1(rt.ocean.material.uniforms.uTime.value) });
     }
     const hud = [...document.querySelectorAll<HTMLElement>('[data-hud-block]')]
       .filter((el) => getComputedStyle(el).visibility !== 'hidden' && el.getClientRects().length > 0)
@@ -180,7 +194,8 @@ const legibleFrame = (page: Page) =>
       .filter((r) => r.width > 0 && r.height > 0)
       .map((r) => box(r.left, r.top, r.right, r.bottom));
     return { viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio }, hud, elements };
-  });
+  }, THIN_PX);
+};
 
 // Clase de cada barco del runtime (RenderShip.classId), por id
 const classIds = (page: Page) =>
@@ -217,19 +232,6 @@ const powerFrame = (page: Page, vp: Vp, ids: string[]) =>
 // Separación entre dos cajas en el eje en que más se separan (D57 b); negativa si se cruzan
 const separation = (a: Box, b: Box) => Math.max(b[0] - (a[0] + a[2]), a[0] - (b[0] + b[2]), b[1] - (a[1] + a[3]), a[1] - (b[1] + b[3]));
 const inside = (b: Box, vp: { width: number; height: number }) => b[0] >= 0 && b[1] >= 0 && b[0] + b[2] <= vp.width && b[1] + b[3] <= vp.height;
-
-// Cómo encaja la caja del JSON (vértices de la malla) con los píxeles del barco en la captura: `outside`, lo que los píxeles se
-// salen de la caja (lo que delata un DOM encima o un frame distinto del de la captura); `slack`, lo que la caja sobra. La caja
-// puede sobrar algo en las puntas de los palos y del bauprés, que miden 1-2 px y quedan bajo el umbral de la diferencia
-// (medido en la 1.3: de 2,5 a 6,6 px en los Navíos y las Goletas del GLB; el máximo, el gallardete azul marino del Navío
-// británico sobre el agua). Lo que delata un DOM encima o un frame distinto es `outside` (≤ 0,9 px en las mismas capturas)
-const BOX_OUTSIDE_PX = 2;
-const BOX_SLACK_PX = 8;
-const fit = (b: Box, p: Box | null) => {
-  if (!p) return { outside: Infinity, slack: Infinity };
-  const [bx1, by1, px1, py1] = [b[0] + b[2], b[1] + b[3], p[0] + p[2], p[1] + p[3]];
-  return { outside: Math.max(b[0] - p[0], b[1] - p[1], px1 - bx1, py1 - by1, 0), slack: Math.max(p[0] - b[0], p[1] - b[1], bx1 - px1, by1 - py1, 0) };
-};
 
 // Caja de los píxeles de cada barco en la captura: la diferencia con una segunda captura del mismo frame congelado sin
 // las mallas de los barcos (el HUD y las placas, que son DOM, salen iguales en las dos)
@@ -296,9 +298,9 @@ async function legibilityShot(page: Page, vp: Vp, scene: LegibilityScene = AC72)
   const px = (b: Box | null) => b && (b.map((v) => Math.round(v * dpr)) as Box);
   const json = { ...frame, ...(scene.questions ? { roles: scene.questions } : {}), ...(powers ? { por_barco: true } : {}), elements: frame.elements.map((e) => ({ ...e, ...(powers ? { powers: powers.ships[e.id] } : {}), imagePx: { ship: px(e.ship), plate: px(e.plate), ring: px(e.ring) } })) };
   fs.writeFileSync(path.join(OUT, `${vp.name}-${scene.name}.json`), JSON.stringify(json, null, 1).replace(/\[\s+([\d.,\s-]+?)\s+\]/g, (_, v: string) => `[${v.replace(/\s+/g, ' ')}]`));
-  const fits = frame.elements.map((e, i) => fit(e.ship, fromPixels[i]));
+  const fits = frame.elements.map((e, i) => fit(e.ship, e.solid, fromPixels[i]));
   for (const [i, e] of frame.elements.entries())
-    console.log(`${scene.ac} ${vp.name}: ${e.role}${e.selected ? ' (objetivo)' : ''} ${e.id} · barco [${e.ship.join(', ')}] · en la captura [${fromPixels[i]?.map((v) => v.toFixed(1)).join(', ') ?? '—'}] (fuera ${fits[i].outside.toFixed(1)} px, sobra ${fits[i].slack.toFixed(1)} px) · placa ${e.plate ? `[${e.plate.join(', ')}]` : '—'}${e.ring ? ` · anillo [${e.ring.join(', ')}]` : ''}`);
+    console.log(`${scene.ac} ${vp.name}: ${e.role}${e.selected ? ' (objetivo)' : ''} ${e.id} · barco [${e.ship.join(', ')}] · en la captura [${fromPixels[i]?.map((v) => v.toFixed(1)).join(', ') ?? '—'}] (fuera ${fits[i].outside.toFixed(1)} px, sobra ${fits[i].slack.toFixed(1)} px; con la bandera, ${fit(e.ship, e.ship, fromPixels[i]).slack.toFixed(1)}) · familia ${e.family ?? '—'}, fase ${e.phaseDeg}°, reloj ${e.clock} s, rumbo ${e.headingDeg}° · placa ${e.plate ? `[${e.plate.join(', ')}]` : '—'}${e.ring ? ` · anillo [${e.ring.join(', ')}]` : ''}`);
 
   expect(after, 'las cajas son las del frame de la captura (el frame congelado no cambió)').toEqual(frame);
   expect(frame.elements.map((e) => e.role), `los ${scene.roles.length} tipos de ${scene.ac}`).toEqual(expect.arrayContaining(scene.roles));
@@ -475,61 +477,135 @@ test.describe('Capturas @capture', () => {
   // La captura espera a que los 4 estén quietos y sin protección, y a que el cliente propio pinte a cada uno con su modelo final
   // (el GLB con su KTX2, o el procedural sin familia). El mismo JSON y las mismas comprobaciones que AC-72; la instrucción es la
   // de AC-72, sin cambios. Archivos: <vp>-legibility-165-<clase>.{png,json}
+  // Los nombres de los 4 jugadores van fijos (O-372): la placa cae sobre la popa del Navío, y las letras de un nombre al azar mueven la
+  // medida hasta 4 px (QA-175 §1). Y se mide siempre en la calidad alta, con la densidad de píxeles de la imagen
+  async function relation165(browser: Browser, vp: Vp, classId: 'schooner' | 'line', measure: (page: Page) => Promise<void>) {
+    const rel = vp.mobile ? { scenario: 'legibility-165-390', spec: LEGIBILITY_165_390 } : { scenario: 'legibility-165', spec: LEGIBILITY_165 };
+    const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: rel.scenario });
+    const page = await newPage(browser, vp);
+    let others: ReturnType<typeof postFamilyPlayers> | null = null;
+    try {
+      await page.addInitScript(() => {
+        localStorage.setItem('sea-battle-hints', '3'); // pistas vistas
+        localStorage.setItem('sea-battle-guest-id', 'k7q2propio'); // «Invitado K7Q2» (GameApp.tsx)
+      });
+      await enterGame(page, server.url);
+      await closePwWelcome(page);
+      const bots = postFamilyPlayers(server.url, rel.spec.posts.map((p) => ({ classId, family: p.family, harbor: LEGIBILITY_165_HARBOR, via: p.via, post: p.post })));
+      others = bots;
+      await moveTo(page, LEGIBILITY.self.x, LEGIBILITY.self.z);
+      await bots.ready;
+      // Los 4 jugadores, quietos en su puesto y sin protección
+      await waitFor(
+        () => page.evaluate(() => ({ list: window.__SEA_BATTLE__!.ships() as { kind: string; x: number; z: number; protectedUntil: number }[], t: window.__SEA_BATTLE__!.serverTime() })),
+        ({ list, t }) => list.filter((s) => s.kind === 'player' && s.protectedUntil <= t).length === 4,
+        60_000,
+        250
+      );
+      await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - LEGIBILITY.self.x, s.z - LEGIBILITY.self.z) < 2, 60_000, 250);
+      const want = rel.spec.posts.map((p) => ({ sbId: `ship_${classId}${p.family === 'none' ? '' : `_${p.family}`}`, current: true, ktx2: p.family === 'none' ? null : true })).sort((a, b) => a.sbId.localeCompare(b.sbId));
+      await expect
+        .poll(
+          () =>
+            page.evaluate((ids) => {
+              type View = { ship: { classId: string; family: string | null }; model: { extras: { sb_id: string }; map?: { isCompressedTexture?: boolean } | null } };
+              const rt = window.__SEA_BATTLE__!.runtime() as unknown as { views: Map<string, View>; shipGlb: { model(k: string): unknown } };
+              return ids
+                .map((id) => rt.views.get(id))
+                .map((v) => {
+                  if (!v) return null;
+                  const key = v.ship.family && v.ship.family !== 'none' ? `${v.ship.classId}:${v.ship.family}` : v.ship.classId;
+                  return { sbId: v.model.extras.sb_id, current: v.model === rt.shipGlb.model(key), ktx2: v.model.map ? v.model.map.isCompressedTexture === true : null };
+                })
+                .sort((a, b) => (a?.sbId ?? '').localeCompare(b?.sbId ?? ''));
+            }, bots.shipIds()),
+          { timeout: 60_000 }
+        )
+        .toEqual(want);
+      await page.waitForTimeout(700); // los barcos terminan de frenar
+      await selectNear(page, vp, 'pirate', rel.spec.pirate.x, rel.spec.pirate.z);
+      await waitFor(() => page.evaluate(() => (window.__SEA_BATTLE__!.runtime() as unknown as { lowQuality: boolean }).lowQuality), (low) => !low, 60_000, 250);
+      await measure(page);
+    } finally {
+      others?.stop();
+      await page.context().close();
+      await server.kill();
+    }
+  }
+
   for (const vp of VIEWPORTS) {
     test(`legibilidad con 3 Goletas y 3 Navíos en ${vp.name} (AC-165 relación, con las familias; D106)`, async ({ browser }) => {
       test.setTimeout(600_000);
-      const rel = vp.mobile ? { scenario: 'legibility-165-390', spec: LEGIBILITY_165_390 } : { scenario: 'legibility-165', spec: LEGIBILITY_165 };
-      for (const classId of ['schooner', 'line'] as const) {
-        const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_SCENARIO: rel.scenario });
-        const page = await newPage(browser, vp);
-        let others: ReturnType<typeof postFamilyPlayers> | null = null;
-        try {
-          await page.addInitScript(() => localStorage.setItem('sea-battle-hints', '3')); // pistas vistas
-          await enterGame(page, server.url);
-          await closePwWelcome(page);
-          const bots = postFamilyPlayers(server.url, rel.spec.posts.map((p) => ({ classId, family: p.family, harbor: LEGIBILITY_165_HARBOR, via: p.via, post: p.post })));
-          others = bots;
-          await moveTo(page, LEGIBILITY.self.x, LEGIBILITY.self.z);
-          await bots.ready;
-          // Los 4 jugadores, quietos en su puesto y sin protección
-          await waitFor(
-            () => page.evaluate(() => ({ list: window.__SEA_BATTLE__!.ships() as { kind: string; x: number; z: number; protectedUntil: number }[], t: window.__SEA_BATTLE__!.serverTime() })),
-            ({ list, t }) => list.filter((s) => s.kind === 'player' && s.protectedUntil <= t).length === 4,
-            60_000,
-            250
-          );
-          await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - LEGIBILITY.self.x, s.z - LEGIBILITY.self.z) < 2, 60_000, 250);
-          const want = rel.spec.posts.map((p) => ({ sbId: `ship_${classId}${p.family === 'none' ? '' : `_${p.family}`}`, current: true, ktx2: p.family === 'none' ? null : true })).sort((a, b) => a.sbId.localeCompare(b.sbId));
-          await expect
-            .poll(
-              () =>
-                page.evaluate((ids) => {
-                  type View = { ship: { classId: string; family: string | null }; model: { extras: { sb_id: string }; map?: { isCompressedTexture?: boolean } | null } };
-                  const rt = window.__SEA_BATTLE__!.runtime() as unknown as { views: Map<string, View>; shipGlb: { model(k: string): unknown } };
-                  return ids
-                    .map((id) => rt.views.get(id))
-                    .map((v) => {
-                      if (!v) return null;
-                      const key = v.ship.family && v.ship.family !== 'none' ? `${v.ship.classId}:${v.ship.family}` : v.ship.classId;
-                      return { sbId: v.model.extras.sb_id, current: v.model === rt.shipGlb.model(key), ktx2: v.model.map ? v.model.map.isCompressedTexture === true : null };
-                    })
-                    .sort((a, b) => (a?.sbId ?? '').localeCompare(b?.sbId ?? ''));
-                }, bots.shipIds()),
-              { timeout: 60_000 }
-            )
-            .toEqual(want);
-          await page.waitForTimeout(700); // los barcos terminan de frenar
-          await selectNear(page, vp, 'pirate', rel.spec.pirate.x, rel.spec.pirate.z);
+      for (const classId of ['schooner', 'line'] as const)
+        await relation165(browser, vp, classId, async (page) => {
           await legibilityShot(page, vp, { ...AC72, name: `legibility-165-${classId}`, ac: `AC-165 ${classId}` });
           gridCheck(vp, `legibility-165-${classId}`);
-        } finally {
-          others?.stop();
-          await page.context().close();
-          await server.kill();
-        }
-      }
+        });
     });
   }
+
+  // O-372: la bandera del español, de canto. Las 18 poses de las 960 del barrido de QA-175 §1 bis en las que la caja de todos los vértices
+  // sobraba > 8 px, 9 por clase: [fase, en pasos de 7,5°; reloj, en s]. En una corrida normal sale una un 4 % de las veces, así que el test
+  // de arriba no basta para ver si se arregla o se rompe. La pose la calcula el runtime (updateShips): aquí solo se le dan la fase, el
+  // reloj, los 2 puestos y los rumbos con los que se paran, los del barrido
+  const EDGE_ON = {
+    schooner: [[4, 20], [26, 23], [43, 23], [1, 26], [18, 26], [24, 29], [21, 35], [13, 38], [42, 44]],
+    line: [[20, 20], [43, 23], [2, 26], [18, 26], [24, 29], [22, 35], [38, 35], [13, 38], [42, 44]]
+  } as const;
+  const EDGE_ON_ES = { ...LEGIBILITY_165.posts.find((p) => p.family === 'es')!.post, heading: (-2 * Math.PI) / 180 };
+  const EDGE_ON_SELF = { ...LEGIBILITY.self, heading: (-15 * Math.PI) / 180 };
+  const poseSpanish = (page: Page, phase: number, clock: number) =>
+    page.evaluate(
+      ([phase, clock, spanish, own]) => {
+        type Ship = { x: number; z: number; heading: number; family: string | null; kind: string };
+        const rt = window.__SEA_BATTLE__!.runtime() as unknown as {
+          views: Map<string, { id: string; phase: number; ship: Ship }>; src: { getShip(id: string | null): Ship | undefined }; t0: number; camera: unknown; viewW: number; viewH: number;
+          ocean: { material: { uniforms: { uTime: { value: number } } } };
+          myShipId(): string | null; updateCamera(s: unknown, now: number): void; updateShips(now: number): void; renderFrame(): unknown;
+        };
+        const es = [...rt.views.values()].filter((v) => v.ship.kind === 'player' && v.ship.family === 'es');
+        if (es.length !== 1) throw new Error(`barcos españoles: ${es.length}`);
+        for (const v of rt.views.values()) v.phase = 0; // los demás, siempre en la misma pose
+        es[0].phase = phase;
+        Object.assign(es[0].ship, spanish);
+        Object.assign(rt.views.get(rt.myShipId()!)!.ship, own);
+        Object.assign(rt.src.getShip(rt.myShipId())!, own);
+        const now = performance.now();
+        rt.t0 = now - clock * 1000;
+        rt.updateCamera({ camera: rt.camera, size: { width: rt.viewW, height: rt.viewH } }, now);
+        rt.updateShips(now);
+        rt.ocean.material.uniforms.uTime.value = clock;
+        rt.renderFrame();
+        return es[0].id;
+      },
+      [phase, clock, EDGE_ON_ES, EDGE_ON_SELF] as const
+    );
+
+  test('la caja del barco no cuenta la bandera de canto en las 18 poses del barrido (AC-165, O-372)', async ({ browser }) => {
+    test.setTimeout(600_000);
+    for (const classId of ['schooner', 'line'] as const)
+      await relation165(browser, VIEWPORTS[0], classId, async (page) => {
+        await page.waitForTimeout(8000); // nada de la llegada (la estela, el fundido de la protección) queda en el frame parado
+        await freeze(page);
+        const before: number[] = [];
+        for (const [step, clock] of EDGE_ON[classId]) {
+          const id = await poseSpanish(page, (step * 2 * Math.PI) / 48, clock);
+          const e = (await legibleFrame(page)).elements.find((x) => x.id === id)!;
+          const [pixels] = await shipPixels(page, await page.screenshot(), [e.ship]);
+          const f = fit(e.ship, e.solid, pixels);
+          const grow = ([x, y, w, h]: Box): Box => [x - 10, y - 10, w + 20, h + 20];
+          before.push(fit(e.ship, e.ship, pixels).slack);
+          const pose = `${classId}, fase ${e.phaseDeg}° y reloj ${e.clock} s`;
+          console.log(`O-372 ${pose}: barco [${e.ship.join(', ')}] · sin las piezas de canto [${e.solid.join(', ')}] · en la captura [${pixels?.join(', ') ?? '—'}] · fuera ${f.outside.toFixed(1)} px, sobra ${f.slack.toFixed(1)} px (con la bandera, ${before.at(-1)!.toFixed(1)})`);
+          expect.soft(f.outside, `${pose}: los píxeles caben en la caja`).toBeLessThanOrEqual(BOX_OUTSIDE_PX);
+          expect.soft(f.slack, `${pose}: la caja no sobra`).toBeLessThanOrEqual(BOX_SLACK_PX);
+          expect.soft(fit(grow(e.ship), grow(e.solid), pixels).slack, `${pose}: una caja 10 px más grande por cada lado cae`).toBeGreaterThan(BOX_SLACK_PX);
+        }
+        await thaw(page);
+        // Si el modelo o la cámara cambian y la bandera ya no queda de canto en ninguna, las poses no prueban nada: hay que buscarlas otra vez
+        expect(before.filter((s) => s > BOX_SLACK_PX).length, `${classId}: poses en las que la bandera de canto no se pinta`).toBeGreaterThan(0);
+      });
+  });
 
   // AC-165 (clases; AD-37 c, ART-DIRECTION §18.2), sin familia y en las 2 familias (AC-194 b): la escena «fleet-1-1» con la
   // galería de familias. Por familia: (1) la tira de referencia en color, con las 5 clases a 225° en el orden de la tienda y
@@ -651,7 +727,7 @@ test.describe('Capturas @capture', () => {
     for (const e of elements) expect.soft(inside(e.ship, frame.viewport), `${family} ${e.id}: dentro del viewport`).toBe(true);
     elements.forEach((a, i) => elements.slice(i + 1).forEach((b) => expect.soft(separation(a.ship, b.ship), `D57 b: ${a.id} y ${b.id} a ≥ ${LEG_GAP} px CSS`).toBeGreaterThanOrEqual(LEG_GAP)));
     for (const [i, e] of elements.entries()) {
-      const f = fit(e.ship, fromPixels[i]);
+      const f = fit(e.ship, e.solid, fromPixels[i]);
       expect.soft(f.outside, `${family} ${e.id}: los píxeles del barco caben en su caja (px CSS fuera)`).toBeLessThanOrEqual(BOX_OUTSIDE_PX);
       expect.soft(f.slack, `${family} ${e.id}: la caja no sobra más que las puntas finas (px CSS)`).toBeLessThanOrEqual(BOX_SLACK_PX);
     }
@@ -883,7 +959,7 @@ test.describe('Capturas @capture', () => {
     for (const e of elements) expect.soft(inside(e.ship, frame.viewport), `${seed} ${e.id}: dentro del viewport`).toBe(true);
     elements.forEach((a, i) => elements.slice(i + 1).forEach((b) => expect.soft(separation(a.ship, b.ship), `D57 b: ${a.id} y ${b.id} a ≥ ${LEG_GAP} px CSS`).toBeGreaterThanOrEqual(LEG_GAP)));
     for (const [i, e] of elements.entries()) {
-      const f = fit(e.ship, fromPixels[i]);
+      const f = fit(e.ship, e.solid, fromPixels[i]);
       expect.soft(f.outside, `${seed} ${e.id}: los píxeles del barco caben en su caja (px CSS fuera)`).toBeLessThanOrEqual(BOX_OUTSIDE_PX);
       expect.soft(f.slack, `${seed} ${e.id}: la caja no sobra más que las puntas finas (px CSS)`).toBeLessThanOrEqual(BOX_SLACK_PX);
     }
