@@ -12,8 +12,8 @@
 //     ◆, 5 × 5 y 5 × 4,5. Ventana de cada uno: ±6,5 px en x para el ▬ (el coral del ◆ empieza a 7,9) y ±4,5 para el ◆ (el
 //     del ▬ empieza a 6,0: con ±6,5 entraba una columna y el ◆ daba 10 × 5)
 import { BrowserContextOptions, expect, Page, test } from '@playwright/test';
-import { MAP_HALF_SIZE } from '../src/game/constants';
-import { DANGER, LEGIBILITY_I2 } from '../server/scenarios';
+import { INTEREST_RADIUS, MAP_HALF_SIZE } from '../src/game/constants';
+import { DANGER, GALLEON_SCENE, LEGIBILITY_I2 } from '../server/scenarios';
 import { enterGame, me, ships, waitFor } from './helpers';
 import { sailTo } from './net';
 import { startOwnServer } from './own-server';
@@ -220,6 +220,34 @@ test.describe('Marcadores de D63 en el minimapa', () => {
         }
       } finally {
         await otherCtx.close();
+        await server.kill();
+      }
+    });
+  }
+});
+
+// ▣ del Galeón del tesoro (D73; ART-DIRECTION §4.3; AC-166 e): un cuadrado de 7 × 7 px CSS sin relleno, con el contorno de 5 px y
+// la banda azul de 3, y siempre visible: con el jugador al norte del puerto, el Galeón queda fuera de su área de interés
+test.describe('▣ del Galeón del tesoro en el minimapa', () => {
+  for (const [size, { pixels: _pixels, ...options }] of Object.entries(SIZES)) {
+    test(`D73 en ${size}: el Galeón es un ▣ de 10 px con un hueco de 4, también a más de ${INTEREST_RADIUS} m`, async ({ browser }) => {
+      test.setTimeout(150_000);
+      const server = await startOwnServer({ SEA_BATTLE_NPCS: '0', SEA_BATTLE_GALLEON: '600', SEA_BATTLE_SCENARIO: 'galleon' });
+      const ctx = await browser.newContext(options);
+      try {
+        await ctx.addInitScript(minimapRecorder);
+        const page = await ctx.newPage();
+        await enterGame(page, server.url);
+        const { x, z } = GALLEON_SCENE.galleon;
+        await sailTo(page, 0, -120);
+        await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - x, s.z - z) > INTEREST_RADIUS + 10, 60_000, 200);
+        await page.waitForTimeout(1_200); // dos redibujados completos (2 Hz)
+        const m = await measure(page, { galleon: { x, z } }, {});
+        console.log(`D73 ${size}: ${JSON.stringify(m)}`);
+        expect(m.at.galleon.shapes.map((s) => `${s.op} ${s.style} ${s.lineWidth}`)).toEqual(['stroke #07121b 5', 'stroke #6cc3f5 3']);
+        for (const s of m.at.galleon.shapes) expect(s.path.map((p) => [p[0], p[3], p[4]])).toEqual([['rect', 7, 7]]);
+      } finally {
+        await ctx.close();
         await server.kill();
       }
     });

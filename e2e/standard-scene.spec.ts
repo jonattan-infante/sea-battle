@@ -35,8 +35,8 @@ async function samples(page: Page, n: number): Promise<Sample[]> {
 }
 const maxOf = (list: Sample[], k: keyof Sample) => Math.max(...list.map((s) => s[k]));
 
-// La escena estándar (con la población del I2 si i2; con el peor caso de AC-197 si families) con N3 y 1,0×, y que los 41
-// barcos y la isla quepan en pantalla
+// La escena estándar (con la población del I2 y el Galeón, 42, si i2; con el peor caso de AC-197 si families) con N3 y 1,0×, y
+// que los 41 (o 42) barcos y la isla quepan en pantalla
 // powers (1.4; AC-281 a): los 20 jugadores con los 2 poderes, en ciclos que empiezan y acaban, y andanadas especiales
 async function startStandard(page: Page, i2 = false, families = false, powers = false) {
   const setup = await page.evaluate(([i2, families, powers]) => {
@@ -46,7 +46,8 @@ async function startStandard(page: Page, i2 = false, families = false, powers = 
     const scene = rt.startScene('standard', { cannonLevel: 3, i2, families, powers }); // con N3 cabe entera (D31)
     return { ships: scene.spec.ships.length, duels: scene.spec.duels.length, ids: scene.spec.ships.map((s) => s.id), classes: scene.spec.ships.map((s) => s.classId), families: scene.spec.ships.map((s) => s.family ?? null) };
   }, [i2, families, powers] as const);
-  expect(setup.ships).toBe(41);
+  const total = i2 ? 42 : 41;
+  expect(setup.ships).toBe(total);
   await page.waitForTimeout(3000); // transición de zoom, primeras andanadas y pools en régimen
   const onScreen = await page.evaluate((ids) => {
     const rt = window.__SEA_BATTLE__!.runtime();
@@ -57,17 +58,17 @@ async function startStandard(page: Page, i2 = false, families = false, powers = 
     }).length;
     return { ships, island: inside(rt.project(260, 200)) }; // I1, la isla de la esquina (arriba a la izquierda, encuadre B de AC-210)
   }, setup.ids);
-  expect(onScreen.ships).toBe(41);
+  expect(onScreen.ships).toBe(total);
   expect(onScreen.island).toBe(true);
   return { ...setup, onScreen };
 }
 
-// Que la Cañonera y el Capitán tengan su GLB con la KTX2 del atlas
+// Que la Cañonera, el Capitán y el Galeón tengan su GLB con la KTX2 del atlas
 const glbsReady = (page: Page) =>
   expect
     .poll(() => page.evaluate(() => {
       const glb = (window.__SEA_BATTLE__!.runtime() as unknown as { shipGlb: { loaded(c: string): boolean; model(c: string): { map?: { isCompressedTexture?: boolean } | null } } }).shipGlb;
-      return ['gunboat', 'captain'].every((c) => glb.loaded(c) && glb.model(c).map?.isCompressedTexture === true);
+      return ['gunboat', 'captain', 'galleon'].every((c) => glb.loaded(c) && glb.model(c).map?.isCompressedTexture === true);
     }), { timeout: 60_000 })
     .toBe(true);
 
@@ -124,11 +125,11 @@ test.describe('Escena estándar @perf', () => {
   // Producto (P2 del punto 3 de dev-render; BACKLOG :421): la misma escena con la población del I2 de GDD §0, con los GLB de
   // D91 y sus sombras en el agua. La base es la misma escena con los procedurales de la Cañonera y el Capitán, que es lo
   // que dibuja la base (sin GLB ni sombra): sus GLB se retienen hasta medirla
-  test('AC-89 con la población del I2 (8 piratas, 4 Cañoneras, 8 mercantes y el Capitán): con sus GLB y sus 5 sombras, ≤ 100 draw calls y ≤ 250 000 triángulos; la diferencia con la base, sin VFX, al log', async ({ page }) => {
+  test('AC-89 con la población del I2 (8 piratas, 4 Cañoneras, 8 mercantes y el Capitán) y el Galeón, 42 barcos (AC-168 c): con sus GLB y sus 6 sombras, ≤ 100 draw calls y ≤ 250 000 triángulos; la diferencia con la base, sin VFX, al log', async ({ page }) => {
     test.setTimeout(150_000);
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
-    const glbs = [SHIP_GLB.gunboat!, SHIP_GLB.captain!];
+    const glbs = [SHIP_GLB.gunboat!, SHIP_GLB.captain!, SHIP_GLB.galleon!];
     for (const url of glbs) {
       await page.route(`**${url}`, async (route) => {
         await held;
@@ -137,7 +138,7 @@ test.describe('Escena estándar @perf', () => {
     }
     await enterGame(page);
     const { onScreen, classes } = await startStandard(page, true);
-    expect([classes.filter((c) => c === 'gunboat').length, classes.filter((c) => c === 'captain').length]).toEqual([4, 1]);
+    expect([classes.filter((c) => c === 'gunboat').length, classes.filter((c) => c === 'captain').length, classes.filter((c) => c === 'galleon').length]).toEqual([4, 1, 1]);
     const base = await samples(page, 10);
     release();
     await glbsReady(page);
@@ -154,7 +155,7 @@ test.describe('Escena estándar @perf', () => {
     const d = (k: keyof Sample) => max(k) - maxOf(base, k);
     console.log(`AC-89 (I2): ${onScreen.ships} barcos en pantalla · máx. ${max('calls')} draw calls · máx. ${max('triangles')} triángulos · VFX-01 máx. ${max('vfxCalls')} · sombras ${JSON.stringify(shadows)} · memoria ${JSON.stringify(memory0)} → ${JSON.stringify(memory1)}`);
     console.log(`AC-89 (I2), sin VFX: base (procedurales) máx. ${maxOf(base, 'callsNoVfx')} draw calls y ${maxOf(base, 'trianglesNoVfx')} triángulos · con GLB y sombras ${max('callsNoVfx')} y ${max('trianglesNoVfx')} · diferencia ${d('callsNoVfx')} draw calls y ${d('trianglesNoVfx')} triángulos`);
-    expect(shadows).toEqual([1, 4]); // el Capitán y las 4 Cañoneras
+    expect(shadows).toEqual([1, 1, 4]); // el Capitán, el Galeón y las 4 Cañoneras
     expect(max('calls')).toBeLessThanOrEqual(100);
     expect(max('triangles')).toBeLessThanOrEqual(250_000);
     expect(max('vfxCalls')).toBeLessThanOrEqual(11);
