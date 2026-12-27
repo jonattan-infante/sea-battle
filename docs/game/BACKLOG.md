@@ -11922,7 +11922,7 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 ## Triaje de QA-178: el Galeón se acepta, con 4 arreglos antes de fusionar (2026-12-27)
 *Producto, leyendo QA-178 y el código de `a88db97a`, sin correr nada. Los datos de la CI del #210 y de AC-142 son del lead.*
 
-**Se aceptan AC-166, AC-167, AC-168, AC-202 y AC-307.** AC-306 queda a falta de verlo en staging: (f) cumple con el run 52175317046 (0 perdidas de 1 653, p95 de 97,5 ms y un Galeón a flote en las 10 ventanas), y QA lo añade a su informe. AC-169 espera a los evaluadores.
+**Se aceptan AC-166, AC-167, AC-168, AC-202 y AC-307.** AC-306 queda a falta de verlo en staging: (f) cumple con el run 52175317046 (0 perdidas de 1 653, p95 de 97,5 ms y un Galeón a flote en las 10 ventanas), y QA lo añade a su informe. **AC-169, aceptado:** en (b), las 20 respuestas aciertan los 6 barcos y ninguna cruza el Galeón con otro (`qa-178/evaluadores/salida/respuestas.md`, leídas por producto contra la clave). El guion da 19 porque lee mal la primera línea de `g1 · e04`; su tabla es correcta, y con 19 también pasa. *Lo que no prueba:* las imágenes llevan las etiquetas con el nombre, como en la partida, así que dice que se reconoce jugando, y no que baste la silueta. De eso responden las reglas medidas de (a).
 
 ### Los hallazgos
 
@@ -11950,7 +11950,7 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 | Qué | ¿Frena? |
 |---|---|
 | Los 4 arreglos, con la CI en verde y QA mirando solo ese diff y los mutantes Q1 y Q4 | **Sí** |
-| Los 20 evaluadores de AC-169 (b). Si no pasan, vuelve a producto con las respuestas | **Sí** |
+| Los 20 evaluadores de AC-169 (b) | **Ya no:** pasan |
 | O-354, fusionado antes con el PR de pruebas (`:9587`) | **Sí** |
 | AC-297 | **No.** Va sobre H1, como dice su letra (`:10411`). Se puede adelantar en la rama de la versión, y vale si después no cambia ninguna de sus rutas |
 | Verlo salir a los 10 min en staging (AC-306) | **No.** Staging se abre con el PR de la versión. Sin ese dato no hay botón |
