@@ -1,4 +1,4 @@
-# Uso (desde la raíz del repo): python3 -I scripts/ux/barcos/galeon_curvo.py
+# Uso (desde la raíz del repo): python3 -I scripts/ux/barcos/galeon_curvo.py   (la cadena entera, hasta el GLB: cadena_galeon.sh)
 #   →  $UX_OUT/cadena/galeon_lod{0,1}.npz, atlas_galeon_base.png y, si existe ao_galeon.npy (blender_curvo.py galeon bake),
 #      atlas_galeon.png y atlas_galeon_out.png, el de la entrega a 1024² (ligero: segundos)
 # Necesita $UX_OUT/cadena/galleon-rig.json: el Galeón armado del generador del juego (code/export-rig-galeon2.ts). No corre
