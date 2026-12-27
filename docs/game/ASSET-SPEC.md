@@ -955,7 +955,7 @@ Los GLB de entrega (con la KTX2 y el respaldo dentro), la forma 4c y `entrega-fa
 
 | `sb_id` | Bytes (entrega) | sha256 | Tris LOD0 / LOD1 | En archivo (GLB + KTX2) |
 |---|---|---|---|---|
-| `npc_merchant_galleon` | 175 788 | **PENDIENTE: la pone `game-developer`.** En esta columna va la del GLB de entrega, con la KTX2 y el respaldo en el BIN, que es la que comprueba `stage-model.ts` | 3 895 / 867 | 104 192 + 71 574 |
+| `npc_merchant_galleon` | 175 788 | `17c6027d349ad62bbcb893f94290bbf8999fd835a7b985780057fe58eb757525` | 3 895 / 867 | 104 192 + 71 574 |
 
 - **En el repo** (paso 4c): `public/models/npc_merchant_galleon.87deee1c.glb` y `npc_merchant_galleon_atlas.8af44eae.ktx2`.
 - **Coincide con la lámina** a la vista (`game-ux`, 2026-12-27): el GLB en three.js, con el material y la luz del juego, junto a `D88-galeon-v2.png` en 3 vistas. Solo cambia la sombra del agua, que en el juego tiene el borde duro (paso 6).
