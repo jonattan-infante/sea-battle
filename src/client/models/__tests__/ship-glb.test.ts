@@ -1151,6 +1151,7 @@ describe('AS-V10 (D90): cada textura KTX2 de un GLB lleva su respaldo', () => {
       ['ship_line_gb', 256, 'image/png'],
       ['npc_pirate_gunboat', 128, 'image/png'], // la medida de ux, en ASSET-SPEC §13 (la Cañonera y el Capitán de la receta)
       ['npc_pirate_captain', 128, 'image/png'],
+      ['npc_merchant_galleon', 256, 'image/png'], // el Galeón de D88 v2 (1.6, §8.4): el de 128² no pasa la regla de 4b
       ['islands', 128, 'image/png'], // la medida de ux en ASSET-SPEC §9.7 (las 15 islas, una fila por archivo) y §9.8 (el puerto)
       ['island_port', 256, 'image/jpeg'],
       // Las 4 clases de D95 en las 2 familias (1.3, AC-227): PNG de 128², el más pequeño que pasa (<clase>-medidas.json de ux)
