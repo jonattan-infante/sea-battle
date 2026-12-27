@@ -16,6 +16,9 @@ import {
   captainSpawnText,
   classLabel,
   cycleTarget,
+  GALLEON_GONE_TEXT,
+  galleonDownText,
+  galleonSpawnText,
   hudSignals,
   inCannonRange,
   inSafeZone,
@@ -253,6 +256,16 @@ export default function GameApp({ guest }: { guest: boolean }) {
           break;
         case 'captainDown':
           hud.pushFeed('info', captainDownText(e.names, e.more));
+          break;
+        // Galeón del tesoro (AC-166 e): el aviso al aparecer, y en el feed de todos si escapa o se hunde
+        case 'galleon':
+          hud.pushToast('warn', galleonSpawnText(e.sector, e.pos));
+          break;
+        case 'galleonGone':
+          hud.pushFeed('info', GALLEON_GONE_TEXT);
+          break;
+        case 'galleonDown':
+          hud.pushFeed('info', galleonDownText(e.names, e.more));
           break;
       }
     };

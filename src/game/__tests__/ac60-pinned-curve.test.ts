@@ -4,7 +4,7 @@
 // AC-164 sigue en verde). Este sí: el bot de AC-60 no usa pertrechos, así que E21 no puede mover ni un tick.
 // Los valores salen de `simulateShipFirst` en `ea19143` (economy-bot.ts no cambia entre `ea19143` y `4b6ed5d`, que solo
 // añade `line`). Si un cambio de balance los mueve a propósito, se actualizan aquí con la decisión de producto que lo pide
-import { MAP_1_1, TICK_RATE } from '../constants';
+import { GALLEON_PERIOD, MAP_1_1, TICK_RATE } from '../constants';
 import { OUTSIDE_PAUSES, simulateShipFirst, tOutside } from './economy-bot';
 import { median } from './helpers';
 import { T_FUERA } from './t-fuera';
@@ -34,4 +34,16 @@ test.each(PINNED)('AC-287 (b): %s, semillas 1–5: 500 de oro, Bergantín y Frag
     if (pause === OUTSIDE_PAUSES[0]) expect(medians.filter((m) => m < T_FUERA)).toEqual([]);
   }
   expect(runs.map((r) => r.outside.crossings[OUTSIDE_PAUSES[0]])).toEqual(runs.map(() => 0));
+});
+
+// AC-168 (b): el Galeón del tesoro (1.6) no mueve la curva. Encendido como en el servidor, el bot da los mismos ticks de arriba
+// con las semillas 1 y 2: tiene su propio azar (AC-306 a), así que ni aparecer ni navegar cambian una tirada del mundo
+test('AC-168 (b): con el Galeón encendido, las semillas 1 y 2 dan los mismos ticks, con ≥ 3 Galeones por corrida y sin una andanada entre él y el bot', () => {
+  const [, i2, map, pinned] = PINNED[0];
+  const runs = [1, 2].map((seed) => simulateShipFirst(seed, i2, map, { galleon: GALLEON_PERIOD }));
+  const got = runs.map((r) => [tick(r.t500), tick(r.tBrig), tick(r.tAll)]);
+  console.log(`AC-168 (b): Galeones que salieron, ${runs.map((r, i) => `semilla ${i + 1}: ${r.galleons} en ${(r.tAll / 60).toFixed(1)} min`).join(' · ')}`);
+  expect(got).toEqual(pinned.slice(0, 2));
+  expect(Math.min(...runs.map((r) => r.galleons))).toBeGreaterThanOrEqual(3);
+  expect(runs.map((r) => r.galleonVolleys)).toEqual([0, 0]);
 });

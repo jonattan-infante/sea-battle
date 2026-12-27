@@ -10,7 +10,7 @@ import { MAX_PLAYERS, POWER_COOLDOWN, POWER_DURATION, STOCK_IDS, TICK_RATE, UNDE
 import { C2S, S2C } from '../../src/game/protocol';
 import { GameEvent, Notice, PlayerView, ServerFrame, ShipDelta, Welcome } from '../../src/game/types';
 import { noChargesText, NOT_AFLOAT_TEXT, stockFullText } from '../../src/game/pertrechos-texts';
-import { PORT_UNDER_FIRE_TEXT, shipOfPlayer, spawnCaptain, spawnMerchant } from '../../src/game/world';
+import { PORT_UNDER_FIRE_TEXT, shipOfPlayer, spawnCaptain, spawnGalleon, spawnMerchant } from '../../src/game/world';
 import { createGameServer, GameServer, GameServerOptions } from '../game-server';
 
 const testAuth = async (auth: unknown) => {
@@ -413,10 +413,11 @@ describe('AC-280 — Red', () => {
     expect(changes).toBe(6);
   });
 
-  // El servidor lleno de AC-88 (20 clientes, 20 NPC y el jefe) con los bots usando poderes y munición especial cada 2 s
+  // El servidor lleno de AC-88 (20 clientes, 20 NPC, el jefe y el Galeón) con los bots usando poderes y munición especial cada 2 s
   test('(c) con 20 clientes usando poderes y munición especial en combate: cada cliente recibe ≤ 10 mensajes/s y ≤ 12 KB/s (30 s)', async () => {
-    await start({ spawnNpcs: true, i2: true });
+    await start({ spawnNpcs: true, i2: true, galleon: Infinity });
     expect(spawnCaptain(game.world)).not.toBeNull();
+    expect(spawnGalleon(game.world)).not.toBeNull();
     const bots: Joined[] = [];
     for (let i = 0; i < MAX_PLAYERS; i++) bots.push(await join(`bot${i}`));
     for (let i = 0; i < MAX_PLAYERS; i++) Object.assign(game.world.players.get(`bot${i}`)!.stock, { wind: 5, powder: 5, calibrated: 100, light: 100 });

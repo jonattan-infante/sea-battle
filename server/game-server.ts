@@ -3,6 +3,7 @@
 import type { Server, Socket } from 'socket.io';
 import {
   CAPTAIN_CLASS,
+  GALLEON_CLASS,
   INTENT_BURST,
   INTENT_RATE_PER_SECOND,
   INTEREST_RADIUS,
@@ -83,6 +84,7 @@ export interface GameServerOptions {
   metricsIntervalMs?: number; // por defecto 60 s (los tests lo acortan)
   i2?: boolean; // AC-187: I2 encendido. Sin la opción, apagado (createWorld, la base de los tests); el arranque (bootstrap.ts) lo
   // pasa siempre, encendido salvo con SEA_BATTLE_I2=0 (server/features.ts, AC-210)
+  galleon?: number; // AC-306: s entre un Galeón del tesoro y el siguiente (createWorld). Sin la opción, apagado; el arranque lo pasa siempre
   map?: MapDef; // mapa del mundo. Sin la opción, el de la 1.0 (createWorld, la base de los tests); el arranque lo pasa siempre, el de
   // la 1.1 salvo con SEA_BATTLE_MAP=1.0 (server/features.ts, AC-210)
 }
@@ -137,7 +139,7 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
   const snapshotEvery = Math.max(1, Math.round(tickRate / (options.snapshotRate ?? SNAPSHOT_RATE)));
   const log = options.log ?? (() => {});
   const now = options.now ?? Date.now;
-  const world = createWorld({ seed: options.seed, spawnNpcs: options.spawnNpcs, i2: options.i2, map: options.map });
+  const world = createWorld({ seed: options.seed, spawnNpcs: options.spawnNpcs, i2: options.i2, galleon: options.galleon, map: options.map });
   options.setup?.(world);
   const clients = new Map<string, ClientState>(); // por userId: una sola pestaña por usuario
   let progressReadsRejected = 0; // O-326
@@ -369,9 +371,10 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
   });
 
   // Área de interés de un cliente (§13): 300 m alrededor de cada uno de sus centros (su barco y, en la vista libre de E13,
-  // también el centro de la vista) y, además, lo que se envía siempre: su barco y el Capitán pirata vivo (AC-111)
+  // también el centro de la vista) y, además, lo que se envía siempre: su barco, el Capitán pirata vivo (AC-111) y el Galeón
+  // del tesoro (AC-166 f)
   function inInterest(snap: ShipSnapshot, centers: Point[], ownShipId: string | null): boolean {
-    if (snap.id === ownShipId || snap.c === CAPTAIN_CLASS) return true;
+    if (snap.id === ownShipId || snap.c === CAPTAIN_CLASS || snap.c === GALLEON_CLASS) return true;
     return centers.some((c) => Math.hypot(snap.x - c.x, snap.z - c.z) <= INTEREST_RADIUS);
   }
 
@@ -422,7 +425,10 @@ export function createGameServer(io: Server, options: GameServerOptions): GameSe
         return true; // raros y pequeños: todos mantienen la lista de restos al día
       case 'captain':
       case 'captainDown':
-        return true; // aviso y feed del Capitán pirata para todos, estén donde estén (AC-111)
+      case 'galleon':
+      case 'galleonGone':
+      case 'galleonDown':
+        return true; // avisos y feed del Capitán pirata (AC-111) y del Galeón (AC-166 e) para todos, estén donde estén
       case 'volley':
         return near(e.from) || near(e.to);
       case 'respawn': {

@@ -1,6 +1,6 @@
-import { NO_FAMILY, PlayerShipClass, TICK_RATE } from '../constants';
+import { GALLEON_ROUTE, MapDef, NO_FAMILY, PlayerShipClass, TICK_RATE } from '../constants';
 import { GameEvent, Player, Ship, ShipLevels, Upgrades, World } from '../types';
-import { addPlayer, createWorld, drainEvents, PlayerSeed, shipOfPlayer, spawnCaptain, spawnGunboat, spawnMerchant, spawnPirate, step } from '../world';
+import { addPlayer, createWorld, drainEvents, PlayerSeed, shipOfPlayer, spawnCaptain, spawnGalleon, spawnGunboat, spawnMerchant, spawnPirate, step } from '../world';
 
 // Progreso con las mejoras de la 1.2, que eran del jugador: cada barco con los mismos niveles, la regla de la migración de
 // la 1.3 (Q35), y sin familia
@@ -26,6 +26,11 @@ export function emptyWorld(seed = 42): World {
 // Mundo vacío con el I2 encendido (AC-187): el Capitán pirata solo aparece con él
 export function i2World(seed = 42): World {
   return createWorld({ seed, spawnNpcs: false, i2: true });
+}
+
+// Mundo vacío con el Galeón del tesoro encendido (AC-306): `wait`, los segundos hasta que sale; sin él, solo sale a mano
+export function galleonWorld(seed = 42, wait = Infinity, map?: MapDef): World {
+  return createWorld({ seed, spawnNpcs: false, galleon: wait, map });
 }
 
 export function run(world: World, seconds: number, onTick?: (w: World) => void): GameEvent[] {
@@ -78,6 +83,14 @@ export function placeCaptain(world: World, x: number, z: number, heading = 0): S
   ship.ai!.wait = 999;
   ship.destination = null;
   ship.path = [];
+  return ship;
+}
+
+// Galeón del tesoro en el punto k de su ruta, al empezar la vuelta y ya a su velocidad de crucero
+export function placeGalleon(world: World, k: number): Ship {
+  const ship = spawnGalleon(world, GALLEON_ROUTE[k]);
+  if (!ship) throw new Error('No se pudo colocar el Galeón: ¿apagado, o ya hay uno?');
+  ship.speed = 5;
   return ship;
 }
 

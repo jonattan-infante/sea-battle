@@ -3,6 +3,8 @@
 // Servidores: invitado con NPC (3100), invitado sin NPC para medir reposo y con 2 000 de oro (3101), sin invitado (3102)
 // y escenario determinista de capturas (3103). Ninguno fija el mapa ni el I2: corren lo de por defecto, el mapa 1.1 con el
 // I2 (AC-210). Un spec que necesite la palanca de E-1 (SEA_BATTLE_MAP=1.0 o SEA_BATTLE_I2=0) la pide con startOwnServer.
+// Los 3 de invitado van sin el Galeón del tesoro (SEA_BATTLE_GALLEON=0, AC-306 e): viven más de 10 min, y un barco más
+// cambiaría pruebas que no hablan de él. En el de Clerk ningún test juega.
 import { defineConfig, devices } from '@playwright/test';
 
 // PW_PORT_BASE permite correr una copia aislada del harness en paralelo sin chocar con otra corrida (por defecto 3100).
@@ -75,10 +77,10 @@ export default defineConfig({
     screenshot: 'only-on-failure'
   },
   webServer: [
-    server(PORTS.game, 'AUTH_BYPASS=1'),
-    server(PORTS.empty, 'AUTH_BYPASS=1 SEA_BATTLE_NPCS=0 SEA_BATTLE_SCENARIO=shipyard'),
+    server(PORTS.game, 'AUTH_BYPASS=1 SEA_BATTLE_GALLEON=0'),
+    server(PORTS.empty, 'AUTH_BYPASS=1 SEA_BATTLE_GALLEON=0 SEA_BATTLE_NPCS=0 SEA_BATTLE_SCENARIO=shipyard'),
     server(PORTS.auth, '', AUTH_DIST_DIR),
-    server(PORTS.showcase, 'AUTH_BYPASS=1 SEA_BATTLE_NPCS=0 SEA_BATTLE_SCENARIO=showcase')
+    server(PORTS.showcase, 'AUTH_BYPASS=1 SEA_BATTLE_GALLEON=0 SEA_BATTLE_NPCS=0 SEA_BATTLE_SCENARIO=showcase')
   ],
   projects: [
     { name: 'desktop', use: { ...chrome, viewport: { width: 1440, height: 900 } }, grepInvert: /@mobile/ },

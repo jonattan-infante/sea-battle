@@ -9,7 +9,7 @@ const own = (activeShip: PlayerShipClass, upgrades: Partial<Upgrades> = {}) => (
 });
 
 describe('AC-189: coste de hundir un NPC en solitario y marca de peligro', () => {
-  // Los 9 casos de referencia de BACKLOG AC-189, con el coste que calculó producto redondeado al 1 %
+  // Los 9 casos de referencia de BACKLOG AC-189 y los 3 del Galeón, con el coste que calculó producto redondeado al 1 %
   test.each([
     ['Balandra N1', 'gunboat', 71, true, own('sloop')],
     ['Balandra N1', 'pirate', 31, false, own('sloop')],
@@ -19,7 +19,11 @@ describe('AC-189: coste de hundir un NPC en solitario y marca de peligro', () =>
     ['Bergantín con cañones N1', 'gunboat', 27, false, own('brig')],
     ['Bergantín con cañones N2', 'gunboat', 17, false, own('brig', { cannons: 2 })],
     ['Bergantín con cañones y casco N2', 'captain', 60, true, own('brig', { cannons: 2, hull: 2 })],
-    ['Fragata con todo a N3', 'captain', 16, false, own('frigate', { cannons: 3, hull: 3, sails: 3 })]
+    ['Fragata con todo a N3', 'captain', 16, false, own('frigate', { cannons: 3, hull: 3, sails: 3 })],
+    // El Galeón (1.6, AC-307 c y AC-202): pasivo, pero responde, así que también se marca. El coste, de GDD §9
+    ['Balandra N1', 'galleon', 329, true, own('sloop')],
+    ['Bergantín con cañones y casco N2', 'galleon', 67, true, own('brig', { cannons: 2, hull: 2 })],
+    ['Fragata con todo a N3', 'galleon', 18, false, own('frigate', { cannons: 3, hull: 3, sails: 3 })]
   ])('%s contra %s: %i %%, marca %s', (_name, npc, percent, marked, player) => {
     expect(Math.round(soloSinkCost(npc, player) * 100)).toBe(percent);
     expect(tooStrong(npc, player)).toBe(marked);
@@ -37,7 +41,7 @@ describe('AC-189: coste de hundir un NPC en solitario y marca de peligro', () =>
 
   test('un NPC sin cañones (el mercante) o de una clase que el cliente no conoce no se marca', () => {
     expect(soloSinkCost('merchant', own('sloop'))).toBe(0);
-    expect(tooStrong('galleon', own('sloop'))).toBe(false);
+    expect(tooStrong('clase-nueva', own('sloop'))).toBe(false);
   });
 });
 

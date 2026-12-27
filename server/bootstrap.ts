@@ -9,7 +9,7 @@ import { createPool } from './db/pool';
 import { createGameServer, GameServer, GameServerOptions } from './game-server';
 import { Health, healthPayload } from './health';
 import { createPgStore } from './persistence';
-import { i2Enabled, mapId, mapOfId, unrecognizedSwitches } from './features';
+import { galleonWait, i2Enabled, mapId, mapOfId, unrecognizedSwitches } from './features';
 import { applyScenario, I2_SCENARIOS, parseScenario } from './scenarios';
 
 type Env = Record<string, string | undefined>;
@@ -62,11 +62,17 @@ export async function startGame(io: Server, env: Env = process.env, log: (msg: s
   log(i2 ? 'I2 encendido (por defecto): el Capitán pirata y las cañoneras entran en partida (se apaga con SEA_BATTLE_I2=0)' : 'I2 apagado (SEA_BATTLE_I2=0, palanca de emergencia): sin Capitán pirata ni cañoneras');
   warnings.filter((w) => w.startsWith('Aviso: SEA_BATTLE_MAP')).forEach(log);
   log(map === '1.1' ? 'Mapa 1.1 (por defecto): las islas de la 1.1 y los amarres del puerto (se cambia con SEA_BATTLE_MAP=1.0)' : 'Mapa 1.0 (SEA_BATTLE_MAP=1.0, palanca de emergencia): las islas de la 1.0, sin amarres');
+  // AC-306: sin NPC (SEA_BATTLE_NPCS=0) no sale solo, pero los escenarios lo pueden poner a mano
+  const npcs = env.SEA_BATTLE_NPCS !== '0';
+  const wait = galleonWait(env);
+  warnings.filter((w) => w.startsWith('Aviso: SEA_BATTLE_GALLEON')).forEach(log);
+  if (!wait) log('Galeón del tesoro apagado (SEA_BATTLE_GALLEON=0, solo pruebas)');
+  else log(npcs ? `Galeón del tesoro encendido: sale cada ${wait} s` : 'Galeón del tesoro encendido, pero sin NPC (SEA_BATTLE_NPCS=0) no sale solo');
   let game: GameServer;
   try {
     game = createGameServer(io, {
       authenticate: (auth) => authenticateHandshake(auth, env),
-      spawnNpcs: env.SEA_BATTLE_NPCS !== '0', // servidor de prueba sin NPC (AC-83, AC-87)
+      spawnNpcs: npcs, // servidor de prueba sin NPC (AC-83, AC-87)
       // Con el mapa 1.1, un escenario con un barco en un sitio no navegable no arranca (server/scenarios.ts)
       setup: scenario ? (world) => applyScenario(world, scenario, { requireNavigable: map !== '1.0' }) : undefined,
       store: pool ? createPgStore(pool) : undefined,
@@ -74,6 +80,7 @@ export async function startGame(io: Server, env: Env = process.env, log: (msg: s
       metricsIntervalMs: metricsInterval(env.SEA_BATTLE_METRICS_MS),
       i2,
       map: mapOfId(map),
+      galleon: wait && !npcs ? Infinity : wait,
       log,
       ...overrides
     });

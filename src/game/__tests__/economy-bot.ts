@@ -1,7 +1,7 @@
 // Bot "barco primero" de AC-60 (§10), compartido por economy.test.ts (mapa de la 1.0, en `npm test`), por el arnés de
 // AC-173 (b) con el mapa de la 1.1 y 20 semillas (src/game/__map11__, `npm run test:map11`; producto, r11 d2814e1) y, con
 // `line`, por el de AC-164 (AC-232 b)
-import { CAPTAIN_CLASS, GUNBOAT_CLASS, MAP_1_0, PlayerShipClass, UNDER_FIRE_WINDOW, MapDef, MAX_UPGRADE_LEVEL, PORT_POSITION, SHIP_MIN_LEVEL, TICK_RATE } from '../constants';
+import { CAPTAIN_CLASS, GALLEON_CLASS, GUNBOAT_CLASS, MAP_1_0, PlayerShipClass, UNDER_FIRE_WINDOW, MapDef, MAX_UPGRADE_LEVEL, PORT_POSITION, SHIP_MIN_LEVEL, TICK_RATE } from '../constants';
 import { Player, Ship } from '../types';
 import { distance } from '../vec';
 import { addPlayer, attack, buy, cannonOf, createWorld, isInSafeZone, itemPrice, moveTo, PORT_UNDER_FIRE_TEXT, respawn, selectAmmo, setRepair, shipOfPlayer, ShopItem } from '../world';
@@ -20,6 +20,8 @@ import { DT, run } from './helpers';
 // Con `spend` (AC-288, 1.4; política de producto del 2026-11-29): carga la Bala calibrada en cada combate mientras le queden
 // cargas y, cuando se queda sin ellas, su siguiente compra es un lote de calibrada, antes que la mejora o el barco que tocaba.
 // Sin `spend` no cambia nada: ac60-pinned-curve.test.ts lo fija al tick.
+// Con `galleon` (AC-168 b, 1.6), el Galeón del tesoro encendido con esa espera en s. El bot no lo elige como objetivo ni se
+// aparta de él (no ataca a quien no le ha hecho daño), y tiene su propio azar: la curva sale igual al tick.
 // T_fuera (AC-287 a, 1.4; producto, 2026-11-29, «cómo se cuenta T_fuera»): por clase, los segundos jugados con ella menos
 // los de combate, entre los NPC hundidos con ella. Combate: los tramos de fuego contra cada NPC que acaba hundido por el bot,
 // todos, cortados por una pausa de ≥ UNDER_FIRE_WINDOW (la ventana «bajo fuego» del juego, importada) sin dispararle; cada
@@ -72,8 +74,8 @@ function canBuy(p: Player, item: ShopItem): boolean {
   return p.gold >= itemPrice(item) && (minLevel === undefined || levelOf(p.xp) >= minLevel);
 }
 
-export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1_0, { line = false, spend = false }: { line?: boolean; spend?: boolean } = {}) {
-  const world = createWorld({ seed, i2, map });
+export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1_0, { line = false, spend = false, galleon }: { line?: boolean; spend?: boolean; galleon?: number } = {}) {
+  const world = createWorld({ seed, i2, map, galleon });
   addPlayer(world, 'g', 'Bot');
   const p = world.players.get('g')!;
   let earned = 0;
@@ -86,6 +88,8 @@ export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1
   let underFire = 0; // compras rechazadas porque el puerto está bajo fuego (E20); el bot reintenta a los 0,5 s, como siempre
   let earnedAtBrig = 0;
   let captains = 0;
+  let galleons = 0; // AC-168 (b): Galeones que salieron
+  let galleonVolleys = 0; // andanadas contra él o de él: con el bot, ninguna
   let fled = 0;
   let minLair = Infinity;
   let lots = 0; // AC-288: lotes de calibrada comprados
@@ -139,7 +143,7 @@ export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1
         } else {
           let best: Ship | null = null;
           for (const o of world.ships.values()) {
-            if (o.kind === 'player' || o.state !== 'alive' || o.classId === CAPTAIN_CLASS) continue;
+            if (o.kind === 'player' || o.state !== 'alive' || o.classId === CAPTAIN_CLASS || o.classId === GALLEON_CLASS) continue;
             if (o.classId === GUNBOAT_CLASS && cannonOf(world, s)!.range < cannonOf(world, o)!.range) continue;
             // Para dispararle tendría que acercarse a ≤ 40 m: nada a menos de 240 m de la guarida
             if (lair && distance(o.pos, lair) < LAIR_AVOID + DUEL_DISTANCE) continue;
@@ -157,6 +161,8 @@ export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1
     outside.played[key] = (outside.played[key] ?? 0) + DT;
     for (const e of run(world, DT)) {
       if (e.type === 'loot' && e.playerId === 'g') earned += e.gold;
+      if (e.type === 'galleon') galleons++;
+      if (e.type === 'volley' && [e.shipId, e.targetId].some((id) => world.ships.get(id)?.classId === GALLEON_CLASS)) galleonVolleys++;
       if (e.type === 'volley' && e.am === 'c' && e.shipId === own.id) volleysSpent++;
       if (e.type === 'volley' && e.shipId === own.id && world.ships.get(e.targetId)?.kind !== 'player') {
         const list = fire.get(e.targetId) ?? [];
@@ -185,5 +191,5 @@ export function simulateShipFirst(seed: number, i2: boolean, map: MapDef = MAP_1
     }
     if (t500 === Infinity && earned >= 500) t500 = t;
   }
-  return { t500, tBrig, tAll, tLevel9, tLine, tLineAll, underFire, deaths: p.deaths, n1PerMin: earnedAtBrig / (tBrig / 60), captains, fled, minLair, lots, volleysSpent, outside, lastBuy };
+  return { t500, tBrig, tAll, tLevel9, tLine, tLineAll, underFire, deaths: p.deaths, n1PerMin: earnedAtBrig / (tBrig / 60), captains, galleons, galleonVolleys, fled, minLair, lots, volleysSpent, outside, lastBuy };
 }
