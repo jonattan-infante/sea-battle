@@ -8,7 +8,7 @@ import type { GameClient } from '../../client/game-client';
 import { HINTS } from '../../client/hints';
 import {
   addTicker,
-  DANGER_TEXT,
+  dangerText,
   hudSignals,
   isLowHp,
   levelText,
@@ -254,7 +254,7 @@ function TargetPanel({ actions }: { actions: HudActions }) {
         ) : danger ? (
           <div className="hud-target__meta is-danger" data-testid="target-type">
             <Alert size={12} />
-            <span>{DANGER_TEXT}</span>
+            <span>{dangerText(target.relation)}</span>
           </div>
         ) : (
           <div className="hud-target__meta" data-testid="target-type">{target.classLabel} · {attitudeOf(target)}</div>

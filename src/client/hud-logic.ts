@@ -227,7 +227,10 @@ export function rangeText(target: Pick<TargetHud, 'relation' | 'attackable' | 'i
 // Marca de peligro (AC-189, D77): «este barco es demasiado fuerte para ti ahora», con el coste de hundirlo en solitario de
 // src/game/stats.ts. Solo los NPC a flote: el cliente no conoce las mejoras de los demás jugadores, el mercante no
 // dispara, y al empezar el hundimiento ya no hay nada que costar (se quita en el mismo commit que «Hundido»)
-export const DANGER_TEXT = 'Demasiado fuerte para tu barco';
+// El texto sustituye a «<clase> · hostil», así que el del Galeón, pasivo pero con cañones, lo dice él (§10.1; AC-307 c)
+export function dangerText(relation: Relation): string {
+  return relation === 'merchant' ? 'Pasivo · muy fuerte para tu barco' : 'Demasiado fuerte para tu barco';
+}
 
 export function targetDanger(target: { kind: ShipKind; classId: string; state: ShipState }, player: PlayerView | null): boolean {
   return target.kind !== 'player' && target.state === 'alive' && !!player && tooStrong(target.classId, player);

@@ -2,7 +2,7 @@
 // Se posicionan por frame con transform, por ref y sin estado de React (CLAUDE.md, regla 3; AC-83). El
 // contenido y el declutter se recalculan a 10 Hz y solo se escribe en el DOM lo que cambia. Los estilos
 // estáticos (clases wo-*) viven en src/styles/world-overlays.css.
-import { AmmoId, CAPTAIN_CLASS, GUNBOAT_CLASS, NORMAL_AMMO } from '../game/constants';
+import { AmmoId, CAPTAIN_CLASS, GALLEON_CLASS, GUNBOAT_CLASS, NORMAL_AMMO } from '../game/constants';
 import { rankOf } from '../game/xp';
 import { DAMAGE_TEXT, DamageTextKind, LABEL, Relation, RELATIONS, relationOf } from './art';
 import { rankBadgeSvg } from './badges';
@@ -46,9 +46,13 @@ export function relationIcons(relation: Relation, classId: string): readonly Ico
   if (relation === 'pirate' && classId === GUNBOAT_CLASS) return GUNBOAT_ICONS;
   return [RELATIONS[relation].icon];
 }
-// D43: las placas de 2 iconos llevan un nombre fijo («Capitán pirata», «Cañonera pirata») que nunca se trunca; su ancho
-// máximo sube 14 px
-const TWO_ICONS_EXTRA_W = 14;
+// D43: las placas de 2 iconos («Capitán pirata», «Cañonera pirata») y la del Galeón del tesoro llevan un nombre fijo largo que
+// nunca se trunca; su ancho máximo sube 14 px (§11.1)
+const LONG_NAME_EXTRA_W = 14;
+export function plateMaxWidth(relation: Relation, classId: string, mobile: boolean): number {
+  const long = relationIcons(relation, classId).length > 1 || classId === GALLEON_CLASS;
+  return (mobile ? LABEL.maxWMobile : LABEL.maxW) + (long ? LONG_NAME_EXTRA_W : 0);
+}
 
 export function iconSvg(name: IconName, size: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -66,8 +70,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, pa
 const DY_STEPS = [0, ...LABEL.steps];
 const DY_STEPS_UP = DY_STEPS.map((dy) => -dy);
 
-function truncateName(name: string): string {
-  return name.length > LABEL.nameMax ? `${name.slice(0, LABEL.nameMax - 1)}…` : name;
+// El nombre de un jugador, hasta 16 letras; el de un NPC es fijo y sale entero (§11.1)
+export function plateName(ship: Pick<RenderShip, 'kind' | 'name'>): string {
+  return ship.kind === 'player' && ship.name.length > LABEL.nameMax ? `${ship.name.slice(0, LABEL.nameMax - 1)}…` : ship.name;
 }
 
 // ---- Lo que la capa necesita del runtime (sin depender de three) ----
@@ -323,6 +328,7 @@ interface Plate {
   relation: Relation | null;
   rank: number; // insignia escrita: 1–5, 0 sin insignia (NPC) y −1 sin escribir
   iconKey: string;
+  maxW: number;
   nameText: string;
   statusKey: string;
   fillPx: number;
@@ -429,7 +435,7 @@ export class LabelLayer {
     const w = barW + 2 * LABEL.padX + 2;
     return {
       id: '', target: null, root, body, row, icon, name, status, badge, bar, trail, fill, reload: null, powers, ammo: null, powersKey: '', ammoKey: '', ammoW: 0,
-      relation: null, rank: -1, iconKey: '', nameText: '', statusKey: '', fillPx: -1, low: false, attacker: false,
+      relation: null, rank: -1, iconKey: '', maxW: 0, nameText: '', statusKey: '', fillPx: -1, low: false, attacker: false,
       mode: 'full', display: false, dy: 0, sx: NaN, sy: NaN, opacity: 1, w, h: 35, sizeDirty: true,
       bx: -w / 2, bw: w, bh: 35, slot: -1, side: 'below', right: true, box: { w, h: 35, lead: 0, trail: 0 }, hud: false, entering: false, enterUntil: 0,
       priority: 4, dist: 0, onScreen: false, ay: 0, reloadP: -1, reloadVisible: false, reloadReady: false, reloadFlash: false
@@ -516,7 +522,11 @@ export class LabelLayer {
         plate.iconKey = iconKey;
         plate.icon.innerHTML = icons.map((i) => iconSvg(i, 12)).join('');
         plate.icon.dataset.icons = String(icons.length);
-        const maxW = (this.host.mobile ? LABEL.maxWMobile : LABEL.maxW) + (icons.length > 1 ? TWO_ICONS_EXTRA_W : 0);
+        plate.sizeDirty = true;
+      }
+      const maxW = plateMaxWidth(relation, ship.classId, this.host.mobile);
+      if (maxW !== plate.maxW) {
+        plate.maxW = maxW;
         plate.root.style.setProperty('--plate-max', `${maxW}px`);
         plate.sizeDirty = true;
       }
@@ -530,7 +540,7 @@ export class LabelLayer {
         plate.root.classList.toggle('has-badge', rank > 0);
         plate.sizeDirty = true;
       }
-      const name = truncateName(ship.name);
+      const name = plateName(ship);
       if (name !== plate.nameText) {
         plate.nameText = name;
         plate.name.textContent = name;

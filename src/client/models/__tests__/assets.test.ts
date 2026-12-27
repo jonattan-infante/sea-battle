@@ -7,10 +7,10 @@ import { buildBuoyGeometry, buildIslands, buildLootGeometry, buildPalmGeometry, 
 import { SHIP_LOOKS, TOP_FACE } from '../../art';
 import { buildShipAsset, clothTones, deckHalfBeam, deckTones, deckY, getShipModel, SHIP_RECIPES, ShipExtras, shipLook } from '../ship-geometry';
 
-const CLASSES = ['sloop', 'brig', 'schooner', 'frigate', 'line', 'pirate', 'merchant', 'captain', 'gunboat'] as const;
+const CLASSES = ['sloop', 'brig', 'schooner', 'frigate', 'line', 'pirate', 'merchant', 'captain', 'gunboat', 'galleon'] as const;
 const BUDGET = { ship: [2500, 800], npc: [2000, 700] } as const;
-// §5: el Capitán pirata, NPC con presupuesto propio; el Navío de línea, la fila de L > 34 m (AS-V08, D64)
-const BUDGET_BY_ID: Record<string, readonly [number, number]> = { npc_pirate_captain: [2500, 800], ship_line: [3200, 1000] };
+// §5: el Capitán pirata, NPC con presupuesto propio; el Navío de línea y la versión sencilla del Galeón (36 m), la fila de L > 34 m (AS-V08, D64)
+const BUDGET_BY_ID: Record<string, readonly [number, number]> = { npc_pirate_captain: [2500, 800], ship_line: [3200, 1000], npc_merchant_galleon: [3200, 1000] };
 const EXTRAS_KEYS: (keyof ShipExtras)[] = [
   'sb_version', 'sb_kind', 'sb_id', 'sb_length', 'sb_beam', 'sb_freeboard', 'sb_draft', 'sb_mast_height',
   'sb_radius', 'sb_pick', 'sb_cannons_per_side', 'sb_lod_px'
@@ -232,7 +232,8 @@ describe.each(CLASSES)('Barco procedural %s', (classId) => {
     const pos = model.lods[0].getAttribute('position');
     const color = model.lods[0].getAttribute('color');
     const ys: number[] = [];
-    for (let v = 0; v < pos.count; v++) if (Math.abs(pos.getZ(v)) < 1e-6 && pos.getX(v) > 0 && sameColor(color, v, look.band)) ys.push(pos.getY(v));
+    // Bajo la cubierta: la borda dorada del Galeón es del mismo color que su franja
+    for (let v = 0; v < pos.count; v++) if (Math.abs(pos.getZ(v)) < 1e-6 && pos.getX(v) > 0 && pos.getY(v) < deckY(r, 0) - 1e-6 && sameColor(color, v, look.band)) ys.push(pos.getY(v));
     const [lo, hi] = [Math.min(...ys), Math.max(...ys)];
     if (r.bands) {
       // D102: el Navío, con sus 2 franjas de portas (S6), de bandH cada una y centradas en su línea de cañones
@@ -506,8 +507,10 @@ describe.each(CLASSES)('Barco procedural %s', (classId) => {
     for (const name of ['socket_fire_01', 'socket_fire_02', 'socket_fire_03']) {
       const s = child(name)!.position;
       const surface = s.y - 0.3;
-      // Sobre una superestructura, el socket va en su tapa + 0,3 m
-      const under = r.boxes.find((b) => b.kind === 'castle' && Math.abs(s.x - b.pos[0]) <= b.size[0] / 2 && Math.abs(s.z - b.pos[2]) <= b.size[2] / 2);
+      // Sobre una superestructura, el socket va en su tapa + 0,3 m; con 2 pisos, en la del más alto
+      const under = r.boxes
+        .filter((b) => b.kind === 'castle' && Math.abs(s.x - b.pos[0]) <= b.size[0] / 2 && Math.abs(s.z - b.pos[2]) <= b.size[2] / 2)
+        .sort((a, b) => b.pos[1] + b.size[1] / 2 - (a.pos[1] + a.size[1] / 2))[0];
       if (under) expect(s.y).toBeCloseTo(under.pos[1] + under.size[1] / 2 + 0.3, 5);
       // Obstáculos: cajas (castillos, carga, faroles) y barriles (cilindro de r 0,45 y 1 m de alto); sin mástiles ni jarcia
       const boxes = r.boxes.filter((b) => b.pos[1] + b.size[1] / 2 - surface > 0.5);
