@@ -803,7 +803,7 @@ Lo verifica AD-37. **Los pares sin S1 son los que más riesgo tienen** en 390×8
 
 **El Galeón, pasivo y rico.** Usa los canales del mercante (vela crema con 2 franjas azules, sin caída, casco lleno y bandera azul), así que nunca se lee como hostil. Desde el 2026-10-18 lleva además 8 cañones por banda para responder si lo atacan (GDD §9; §10.1, «Sin escolta y armado»): lo pasivo lo siguen diciendo las velas, la bandera, la placa y el marcador. Su rasgo de riqueza es la **popa alta dorada**: un alcázar de 2 pisos con los costados en `trim` `#D9A93F`, 3 faroles y la franja de oro con sus portas. Detalle en §10.
 
-**Libreas (D66): mecanismo interno.** El jugador no elige aspecto en la 1.1 (GDD Q28: los aspectos sin cambio de juego quedan fuera, P3). El mecanismo se queda en el contrato de assets (ASSET-SPEC §6, `_livery_slot` y `uLivery[3]`) porque sale gratis y el Galeón lo usa para su franja dorada sobre la receta del mercante. Si se retoman los aspectos, cada librea pasa AS-V23:
+**Libreas (D66): mecanismo interno.** El jugador no elige aspecto en la 1.1 (GDD Q28: los aspectos sin cambio de juego quedan fuera, P3). El mecanismo se queda en el contrato de assets (ASSET-SPEC §6, `_livery_slot` y `uLivery[3]`) porque sale gratis ~~y el Galeón lo usa para su franja dorada sobre la receta del mercante~~. *2026-12-27:* el Galeón ya no lo usa, porque su oro es fijo; queda reservado, sin construir (ASSET-SPEC §4). Si se retoman los aspectos, cada librea pasa AS-V23:
 
 | Ranura | Qué pinta | Regla (AS-V23) |
 |---|---|---|
@@ -919,7 +919,8 @@ El único es el Galeón del tesoro (GDD §9, P2: lo primero que se recorta). Des
 | **Bajo fuego** (1.3) | Su andanada te pone bajo fuego, y lo dice el HUD de siempre (D120 a D128). Nada en su barco (D127) | No |
 | **Pertrechos** (1.4) | No los usa: su andanada nunca lleva los colores de la Calibrada, la Ligera ni la Pólvora | No |
 | **Sonido** (1.5) | Como los demás (AC-307 a). No pide nada al arte | No |
-| **Triángulos** | Para el GLB vale el tope de ASSET-SPEC §13 (5 000 / 1 200): D88 v2 mide 3 898 / 870. La fila de §5 (2 800 / 900) es la de la receta sencilla | Aclarado |
+| **Triángulos** | El GLB entregado mide 3 895 / 867, con el tope de la receta (5 000 / 1 200). La receta sencilla se queda en 2 800 / 900 (ASSET-SPEC §5 y §13) | Corregido en ASSET-SPEC |
+| **De lejos en el móvil** | En LOD1 queda un hueco oscuro donde iba la galería de popa: 3,7 × 4,7 px CSS, casi solo con el zoom más lejano. **Aceptado** (ASSET-SPEC §13, «Entrega de la 1.6») | Nuevo |
 
 *El texto de la marca y lo de escapar son decisiones de `game-ux` sin lámina: no cambian ninguna forma aprobada. El primero necesita que `game-product` confirme que cumple AC-307 (c).*
 
