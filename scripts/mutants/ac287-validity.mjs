@@ -1,9 +1,9 @@
-// O-200 (BACKLOG, triaje de QA-86 a QA-88, decisión 5, y la fila 5 de la 1.4.2): los mutantes de la condición de validez de
-// AC-287 (a), uno a uno. Como plate-passes.mjs: cada uno cambia la fuente con sustituciones exactas (cada texto tiene que estar 1 sola
-// vez: si no, el script para), corre el test aseverado de ac287-sink.test.ts (test:map11, ~10 min por corrida en 1 worker) y dice si
-// cae y por qué. Un mutante solo cuenta como muerto si cae por la condición de validez («medida inválida»), no por la cota. Al terminar,
-// o si algo falla, deja el archivo como estaba.
-// Uso, desde la raíz del repo: node scripts/mutants/ac287-validity.mjs [M0 V1 V2]
+// O-200 (BACKLOG, triaje de QA-86 a QA-88, decisión 5, y la fila 5 de la 1.4.2) y O-354: los mutantes de las condiciones de validez
+// de AC-287 (a), uno a uno. Como plate-passes.mjs: cada uno cambia la fuente con sustituciones exactas (cada texto tiene que estar 1 sola
+// vez: si no, el script para), corre el test aseverado de ac287-sink.test.ts (test:map11, unos 5 min por corrida en 1 worker; con 4 a la vez, 8-10) y dice si
+// cae y por qué. Un mutante solo cuenta como muerto si cae por su condición de validez (`by`: el tope de O-200 o las islas de O-354), no
+// por la cota ni por la otra. Al terminar, o si algo falla, deja el archivo como estaba.
+// Uso, desde la raíz del repo: node scripts/mutants/ac287-validity.mjs [M0 V1 V2 V3]
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,19 +11,32 @@ import path from 'node:path';
 
 const SINK = 'src/game/__map11__/ac287-sink.test.ts';
 const ASSERTED = 'en las 18 parejas';
-const BY = 'medida inválida';
+const CAPPED = 'al tope de 120 s sin hundir';
+const ISLANDS = 'cambian sin las islas';
 
 const MUTANTS = [
   { id: 'M0', name: 'sin mutar (tiene que pasar)', edits: [] },
   {
     id: 'V1',
-    name: 'el arranque de antes de O-200: la ligera contra la Cañonera arranca a 50 m, como el resto, y no la hunde (el falso verde de QA-87)',
-    edits: [[SINK, "const row3 = kite && npc === 'gunboat';", 'const row3 = false;']]
+    name: 'el arranque de antes de O-200: la ligera contra la Cañonera arranca a 50 m, junto a I4, y no la hunde (el falso verde de QA-87)',
+    by: CAPPED,
+    // Desde O-354 el resto ya no arranca junto a I4: el sitio de antes va aquí, solo para esa ligera
+    edits: [
+      [SINK, "const row3 = kite && npc === 'gunboat';", 'const row3 = false;'],
+      [SINK, 'const { x, z } = START;', "const { x, z } = kite && npc === 'gunboat' ? { x: 260, z: -330 } : START;"]
+    ]
   },
   {
     id: 'V2',
     name: 'una pareja que no hunde en el brazo sin pertrecho: la Fragata N3 no ataca al mercante sin pertrechos',
+    by: CAPPED,
     edits: [[SINK, "  attack(world, 'a', foe.id);\n", "  if (!(side.label === 'Fragata N3' && npc === 'merchant' && store === 'none')) attack(world, 'a', foe.id);\n"]]
+  },
+  {
+    id: 'V3',
+    name: 'el arranque de antes de O-354: todas menos la ligera contra la Cañonera, con el NPC en (260, −330), a 31 m del borde de I4',
+    by: ISLANDS,
+    edits: [[SINK, 'const { x, z } = START;', 'const { x, z } = row3 ? START : { x: 260, z: -330 };']]
   }
 ];
 
@@ -78,9 +91,9 @@ try {
   restore();
 }
 
-// M0 tiene que pasar; cada mutante, caer por aserción y con al menos una pareja por medida inválida
+// M0 tiene que pasar; cada mutante, caer por aserción y con al menos una pareja por su condición de validez
 const bad = rows.filter(({ m, failed }) =>
-  m.id === 'M0' ? failed.length > 0 : !failed.some((f) => f.matcher?.includes('expect(') && f.pairs?.some((p) => p.includes(BY)))
+  m.id === 'M0' ? failed.length > 0 : !failed.some((f) => f.matcher?.includes('expect(') && f.pairs?.some((p) => p.includes(m.by)))
 );
-console.log(`\n${rows.length} corridas: ${bad.length ? `${bad.map((r) => r.m.id).join(', ')} fuera de lo esperado` : 'M0 pasa y cada mutante cae por la condición de validez'}`);
+console.log(`\n${rows.length} corridas: ${bad.length ? `${bad.map((r) => r.m.id).join(', ')} fuera de lo esperado` : 'M0 pasa y cada mutante cae por su condición de validez'}`);
 process.exit(bad.length ? 1 : 0);
