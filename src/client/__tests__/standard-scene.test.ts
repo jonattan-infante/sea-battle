@@ -65,6 +65,13 @@ describe('La escena estándar de AC-89', () => {
     expect(worstGap(standardScene(VIEW, { families: true, islands: MAP_1_0.islands }), MAP_1_0.islands).gap).toBeGreaterThanOrEqual(0);
   });
 
+  test('el peor caso con el I2 y el Galeón (42; AC-168 c): los 20 Navíos, los mismos en su sitio, y todos fuera del margen de las islas', () => {
+    const [worst, i2] = [false, true].map((on) => standardScene(VIEW, { families: true, i2: on }));
+    expect(census(i2.ships)).toEqual({ 'player:line': 20, 'pirate:captain': 1, 'pirate:pirate': 8, 'pirate:gunboat': 4, 'merchant:merchant': 8, 'merchant:galleon': 1 });
+    expect(i2.ships.slice(0, 41).map((s) => [s.id, s.x, s.z])).toEqual(worst.ships.map((s) => [s.id, s.x, s.z]));
+    expect(worstGap(i2, MAP_1_1.islands).gap).toBeGreaterThanOrEqual(0);
+  });
+
   // AC-210: la escena va con las islas del mapa del juego. Antes se colocaba con las de la 1.0 (ISLANDS) y, con las de la 1.1,
   // 9 barcos quedaban dentro de su margen de los lóbulos de I1 y de los escollos de E1 (el peor, a −24,6 m)
   test('AC-210: sin islas, las del juego (la 1.1), y ningún punto de la órbita de ningún barco a menos de su margen de un círculo', () => {
