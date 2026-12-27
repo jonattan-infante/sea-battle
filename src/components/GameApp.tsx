@@ -35,7 +35,7 @@ import {
   targetDistance,
   underFireSeconds
 } from '../client/hud-logic';
-import { dismissPwWelcome, familyArrived, MeHud, noticeArrived, pwWelcomeArrived, resetSaveWarning, sameShallow, startFamilyIntent, syncUnsaved, TargetHud, useHud } from '../client/hud-store';
+import { dismissPwWelcome, familyArrived, MeHud, noticeArrived, pwWelcomeArrived, resetSaveWarning, sameShallow, showPortBlock, startFamilyIntent, syncUnsaved, TargetHud, useHud } from '../client/hud-store';
 import { actionOf, isArrowCode, routeKey, ViewAction } from '../client/key-bindings';
 import { closeOnOtherWindows, useOptions } from '../client/options-store';
 import { predictedShip, rememberShip } from '../client/own-ship-memory';
@@ -469,11 +469,12 @@ export default function GameApp({ guest }: { guest: boolean }) {
       togglePort: () => {
         const st = useHud.getState();
         if (st.shopOpen) return st.setShopOpen(false);
-        // Fuera de la zona (AC-66), con la BD caída (AC-132) o bajo fuego (AC-253) no abre: el toast explica por qué (en
-        // móvil no hay title). Bajo fuego, con los segundos del momento, y sustituye al anterior de su tipo (D125)
+        // Fuera de la zona (AC-66), con la BD caída (AC-132) o bajo fuego (AC-253) no abre: el aviso explica por qué (en
+        // móvil no hay title). Bajo fuego, con los segundos del momento, y sustituye al anterior de su tipo (D125). Con la
+        // pantalla de niveles abierta sale dentro de ella, que sigue abierta (O-361)
         const seconds = st.me ? underFireSeconds(st.me.underFireUntil, client.serverTime()) : undefined;
         const block = portBlock(st.me, st.saveWarning, seconds);
-        if (block) st.pushToast(block.toast.kind, block.toast.text, undefined, block.toast.fire ? { key: PORT_FIRE_TOAST_KEY, fire: true } : undefined);
+        if (block) showPortBlock(block.toast);
         else st.setShopOpen(true);
       },
       toggleLevels: () => {
