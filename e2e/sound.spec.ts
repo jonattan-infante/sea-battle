@@ -516,6 +516,42 @@ test.describe('Sonido (E22)', () => {
     }
   });
 
+  // O-368. Que despierte a tiempo lo dice el hilo del audio (window.__woke), y no el de la página
+  test('AC-298: en reposo el audio se para a los 10 s, y el disparo siguiente lo despierta en ≤ 50 ms, 3 veces', async ({ page }) => {
+    test.setTimeout(150_000);
+    await installEar(page);
+    await enterGame(page, EMPTY);
+    await closePwWelcome(page);
+    await page.keyboard.press('Shift');
+    await waitFor(() => stats(page), (s) => s.context === 'running', 5000, 20);
+    await earCaughtUp(page);
+    let quietFrom = await clock(page);
+    await page.evaluate(WATCH_SHOTS);
+    for (let i = 1; i <= 3; i++) {
+      await page.waitForTimeout(9000 - ((await clock(page)) - quietFrom));
+      expect((await stats(page)).context).toBe('running');
+      await waitFor(() => stats(page), (s) => s.context === 'suspended', 5000, 20);
+      const stoppedAt = (await page.evaluate(() => (window as unknown as { __states: { at: number; state: string }[] }).__states)).filter((x) => x.state === 'suspended').slice(-1)[0].at;
+      const idle = stoppedAt - quietFrom;
+      await page.waitForTimeout(8000); // la salida de audio del equipo también se duerme, unos segundos después
+      await page.evaluate(() => (window as unknown as { __shoot: () => void }).__shoot());
+      await waitFor(() => page.evaluate(SHOTS), (x) => x.cannons.length === i, 5000, 20);
+      await page.waitForTimeout(1300); // el cañonazo dura 1,05 s
+      const x = await page.evaluate(SHOTS);
+      const drawn = x.drawn[i - 1];
+      const woke = (await page.evaluate(() => (window as unknown as { __woke: number[] }).__woke)).find((t) => t >= drawn - 5);
+      console.log(`O-368, ciclo ${i}: parado a los ${(idle / 1000).toFixed(1)} s sin sonar nada; el cañonazo, «${x.cannons[i - 1].outcome}»; el audio corre ${((woke ?? NaN) - drawn).toFixed(0)} ms después del fogonazo; pico ${peakIn(await heard(page), drawn, Infinity).toFixed(3)}`);
+      const near = (at: number) => cadence(x.frames.filter((f) => f.p > at - 500 && f.p < at + 500));
+      msBound(`O-368, ciclo ${i}: sin sonar nada hasta parar`, idle, 11_000, near(stoppedAt));
+      expect(x.cannons[i - 1].outcome).toBe('played');
+      expect(x.cannons[i - 1].at - drawn).toBeLessThanOrEqual(50);
+      expect(woke).toBeDefined();
+      expect(peakIn(await heard(page), drawn, Infinity)).toBeGreaterThan(0.05);
+      msBound(`O-368, ciclo ${i}: del fogonazo al audio en marcha`, woke! - drawn, 50, near(drawn));
+      quietFrom = x.cannons[i - 1].at + 1050;
+    }
+  });
+
   test('AC-303 (a) y (b): 20 sonidos con el juego en reposo: 0 commits de React y 0 mensajes', async ({ page }) => {
     await installCommitCounter(page);
     const net = trackSocket(page);

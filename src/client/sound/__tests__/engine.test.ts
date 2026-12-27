@@ -175,6 +175,10 @@ const wait = async (seconds: number) => {
   contexts[contexts.length - 1]?.advance(seconds);
   await jest.advanceTimersByTimeAsync(seconds * 1000);
 };
+// Lo mismo a pasos de 50 ms: cada sonido acaba a su hora, y los plazos que cuentan desde ahí, también
+const live = async (seconds: number) => {
+  for (let i = 0; i < Math.round(seconds * 20); i++) await wait(0.05);
+};
 
 beforeEach(async () => {
   jest.resetModules();
@@ -571,6 +575,80 @@ describe('O-366: callar mientras el audio arranca', () => {
       });
     }
   }
+});
+
+describe('O-368: el audio se para en reposo', () => {
+  test('10 s después del último sonido está parado antes de 1 s, y el siguiente lo despierta sin otro gesto; 3 veces', async () => {
+    gesture();
+    const [ctx] = contexts;
+    for (let i = 1; i <= 3; i++) {
+      engine.play('sink', true, 0);
+      expect(ctx.state).toBe('running');
+      expect(ctx.sounding()).toHaveLength(1);
+      await live(2.9); // acaba (2,7 s, ±5 %)
+      expect(engine.stats().active).toBe(0);
+      await live(9.5);
+      expect(ctx.state).toBe('running');
+      await live(1.4);
+      expect(ctx.state).toBe('suspended');
+      await live(30);
+      expect(outcomes()).toEqual(Array(i).fill('played'));
+    }
+    expect(contexts).toHaveLength(1);
+  });
+
+  test('sin haber sonado nunca nada, también; y con algo sonando cada 5 s, no', async () => {
+    gesture();
+    for (let i = 0; i < 6; i++) {
+      engine.play('coin', true, 0);
+      await live(5);
+      expect(contexts[0].state).toBe('running');
+    }
+    engine.dispose();
+    engine = new SoundEngine({ on: true, volume: 60 });
+    gesture();
+    await live(10.9);
+    expect(contexts[1].state).toBe('suspended');
+  });
+
+  test('en reposo no lo despiertan ni un clic, ni un suceso que no suena, ni ocultar y volver', async () => {
+    gesture();
+    await live(11);
+    gesture();
+    engine.play('cannon', false, 300);
+    engine.play('cannon', true, 0, 0.6);
+    setHidden(true);
+    await live(1);
+    setHidden(false);
+    expect(contexts[0].state).toBe('suspended');
+    engine.play('cannon', true, 0);
+    expect(contexts[0].state).toBe('running');
+    expect(outcomes()).toEqual(['far', 'late', 'played']);
+  });
+
+  test('si al despertar el navegador no lo deja (iOS), lo hace el toque siguiente', async () => {
+    gesture();
+    await live(11);
+    resumes = 'never';
+    engine.play('cannon', true, 0);
+    now += 600;
+    engine.play('cannon', true, 0);
+    expect(outcomes()).toEqual(['played', 'locked']);
+    resumes = 'at-once';
+    window.dispatchEvent(new Event('touchend'));
+    expect(contexts[0].state).toBe('running');
+    expect(engine.stats().active).toBe(0); // lo de hace 0,6 s ya no suena
+    engine.play('hit', true, 0);
+    expect(outcomes().slice(-1)).toEqual(['played']);
+  });
+
+  test('el volumen que se cambia en reposo ya está puesto cuando suena el cañonazo de prueba', async () => {
+    gesture();
+    await live(11);
+    engine.setMix({ on: true, volume: 100 });
+    expect(contexts[0].state).toBe('suspended');
+    expect(contexts[0].master().calls).toEqual([['set', 1, contexts[0].currentTime]]);
+  });
 });
 
 describe('AC-303 (c) y (d): coste', () => {
