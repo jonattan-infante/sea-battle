@@ -1554,7 +1554,7 @@ Si A tumba el proceso o pierde progreso, el fallo es P0, y con la 1.0 ya en prod
 
 ### H-1502 Galeón del tesoro, pasivo que responde al fuego (§9) · P2
 *Cambiada el 2026-10-18 a petición de Jonattan, sobre la lámina D88 (cita en AC-192): sin escolta pirata, y responde con fuerza si lo atacan. Antes era «Galeón del tesoro con escolta»: 2 piratas lo escoltaban, y él huía como el mercante y no disparaba. Las cifras nuevas son de producto (GDD §9).*
-- **AC-166** — Dado el servidor en marcha, cuando pasan 10 min desde el arranque o desde que el último galeón se hundió o escapó, entonces aparece 1 galeón (nunca 2), sin escolta, en el anillo de 250 m, a ≥ 150 m de todos los jugadores; todos reciben el aviso «¡Galeón del tesoro en el <región>, sector <celda>!» (texto de ux, ART-DIRECTION §10.1 con D49: la región es el cuadrante de su punto de aparición, escrito entero, y la celda, la de la rejilla del minimapa) y ven su marcador en el minimapa desde cualquier punto, fuera del área de interés. Si completa la vuelta sin hundirse, el galeón desaparece y todos ven «El Galeón del tesoro ha escapado»; si se hunde, «El Galeón del tesoro ha caído: A, B y C». Verificación: unitario + Jest+socket (aviso y marcador fuera del área de interés).
+- **AC-166** (*en la 1.6 manda la letra de «El Galeón en la 1.6: criterios definitivos», al final del archivo; vale para AC-166 a AC-169 y AC-202*) — Dado el servidor en marcha, cuando pasan 10 min desde el arranque o desde que el último galeón se hundió o escapó, entonces aparece 1 galeón (nunca 2), sin escolta, en el anillo de 250 m, a ≥ 150 m de todos los jugadores; todos reciben el aviso «¡Galeón del tesoro en el <región>, sector <celda>!» (texto de ux, ART-DIRECTION §10.1 con D49: la región es el cuadrante de su punto de aparición, escrito entero, y la celda, la de la rejilla del minimapa) y ven su marcador en el minimapa desde cualquier punto, fuera del área de interés. Si completa la vuelta sin hundirse, el galeón desaparece y todos ven «El Galeón del tesoro ha escapado»; si se hunde, «El Galeón del tesoro ha caído: A, B y C». Verificación: unitario + Jest+socket (aviso y marcador fuera del área de interés).
 - **AC-167** — Dado un galeón en su ruta y dos jugadores atacables, A y B, a ≤ 60 m, cuando A le hace daño, entonces en el tick siguiente el galeón elige a A como objetivo y le dispara una andanada de 8 balas (24 de daño, 60 % de precisión), y no dispara a B mientras B no le haga daño. Además:
   - (a) con A y B agresores, elige al que más daño le hizo en los últimos 10 s, y si ninguno se lo hizo en ese tiempo, al más cercano;
   - (b) a los 15 s del último daño de A, A deja de ser agresor y el galeón deja de dispararle;
@@ -11673,18 +11673,18 @@ Con llvmpipe en local no hubo ningún «late» en 5, pero 2 pasaron de 399 ms. S
 2. **Espera a que te confirme** que lo que ha quedado en `main` es exactamente lo que se probó. Entonces pulsa **«Review deployments»** y aprueba `production`.
 ```
 
-## La 1.6: propuesta de alcance (2026-12-27, sin decidir)
-*Propuesta de producto, a encargo del lead y a petición de Jonattan («Sí, que producto proponga el alcance de la 1.6»). **Nada de esto está aprobado.** No he corrido nada: solo lectura de esta rama (`docs/1-6-scope`, el código de la 1.5.0) y búsqueda web. Sin AC ni ids nuevos hasta que él elija. Los tamaños (S, M, L) son relativos y son estimación mía (HIPÓTESIS).*
+## La 1.6: alcance decidido, el Galeón del tesoro y 3 grupos de arreglos (2026-12-27)
+***Decidido por Jonattan el 2026-12-27 («Si, adelante», dato del lead):** la opción A y los 3 PR de §2. También aceptó que `game-ux` apruebe las láminas de O-361 y O-367, y solo esas 2; las demás siguen con AC-192. Lo de abajo es la propuesta que leyó. La escribió producto sin correr nada, con lectura de esta rama (el código de la 1.5.0) y búsqueda web. Los tamaños (S, M, L) son relativos y estimados (HIPÓTESIS). Los criterios están en las 2 secciones siguientes.*
 
 **En corto:**
-- **Recomiendo el Galeón del tesoro (opción A)** y 3 PR de arreglos. Es la única opción con reglas, criterios y lámina ya hechos.
-- **No cambia la partida guardada.** La vuelta atrás sería a la 1.5.0.
-- **Su punto débil:** da oro, no lo gasta. Si lo que más importa es que el oro sirva al acabar la progresión, la opción es B, más grande.
+- **Entra el Galeón del tesoro (opción A)** y 3 PR de arreglos. Era la única opción con reglas, criterios y lámina ya hechos.
+- **No cambia la partida guardada.** La vuelta atrás es a la 1.5.0.
+- **Su punto débil:** da oro, no lo gasta. El uso del oro al acabar la progresión sigue pendiente, y B queda como candidata para después.
 - **Las herramientas del modelo ya están en este Linux** (comprobado por el lead el 2026-12-27): Blender y KTX-Software, en `~/.local/bin`. Falta comprobar que la cadena entera genera el Galeón aquí.
 
 ### 1. La feature principal: 3 opciones
 
-| | **A. El Galeón del tesoro (recomendada)** | B. Cofres y llaves | C. Encargos del puerto |
+| | **A. El Galeón del tesoro (elegida)** | B. Cofres y llaves | C. Encargos del puerto |
 |---|---|---|---|
 | **Qué gana quien juega** | Un evento cerca del puerto, cada 10 min como poco: aviso a todos, marca en el minimapa y un barco rico que no ataca, pero responde con 8 cañones por banda. Se hunde en grupo, o solo con un barco mejorado, antes de que escape | Un motivo para volver a mares peligrosos: compras una llave en el puerto y buscas un cofre en el mar, que otro puede abrir antes | Un objetivo corto en cada salida («hunde 3 piratas»), con premio al cumplirlo |
 | **Qué hace Seafight** | Tiene NPC que aparecen por tiempo: Gilded Lion, «Spawns every 15 minutes»; HRMA Valencia, «Spawns every 4 hours» ([S12](https://board-en.seafight.com/threads/npcs.1823/)). Un galeón del tesoro no lo encuentro en Seafight: es adaptación nuestra (REFERENCE `:252`) | «These can only be opened using Chest Keys which can be purchased at various times.» / «Once the Chest has been opened, the Key will be lost.» ([S14](https://board-en.seafight.com/threads/chests-chest-loot-table.1974/)). El precio de la llave no lo he verificado | Encargos diarios por nivel: «Daily quests reset every 6 hours.» Uno pide hundir 2 NPC de un tipo y 3 de otro ([Seren, Team Leader, 2018-03-02](https://board-en.seafight.com/threads/daily-quests-levels-1-20.171927/)) |
@@ -11716,7 +11716,7 @@ Con llvmpipe en local no hubo ningún «late» en 5, pero 2 pasaron de 399 ms. S
 | Monstruo marino (GDD Q10) | Modelo, IA y quizá una segunda arma. Es más grande que B |
 | Tercera familia de barcos | Gastaría oro, pero pide versión puente (`server/progress.ts:93` y `:245`) y 5 modelos |
 | Chat, gremios, ranking | Sistemas aparte, sin nada hecho (GDD `:81`) |
-| Jugar sin tarjeta gráfica (`ROADMAP.md:16`) | Lo primero es contar cuántos entran así, y eso no se disfruta jugando |
+| Jugar sin tarjeta gráfica (`ROADMAP.md:22`) | Lo primero es contar cuántos entran así, y eso no se disfruta jugando |
 
 ### 2. Los arreglos que entran: 3 PR
 **Los 9 candidatos del lead y O-373 siguen abiertos,** y entran todos. Sumo 3 de pruebas, porque su propia regla los trae aquí. Van agrupados por archivo, para gastar 1 CI y 1 informe de QA por grupo.
@@ -11749,16 +11749,125 @@ Con llvmpipe en local no hubo ningún «late» en 5, pero 2 pasaron de 399 ms. S
 | **O-363 y O-364** | Van en la próxima regeneración de `islands.glb`, con la portada recapturada (`:10925`). La 1.6 no la necesita |
 | **O-365** | Va con el primer PR que toque `LandingBackdrop.tsx` (`:10949`). La 1.6 no lo toca. Sobran 15-45 KB, sin efecto visible |
 
-**Del «Ahora» del `ROADMAP.md` (`:11` y `:12`), tampoco entra nada.** El tirón de la entrada es P2 (`:2182`), más grave que estos P3, pero su criterio se mide en el Mac, que ya no existe (`:2102`), y nadie sabe aún qué causa su parte mayor (`:2103`). Antes hay que rehacer el criterio. La revisión de los escollos (`:2181`) no depende de la versión. Si Jonattan acepta esta propuesta, el ROADMAP se corrige.
+**De lo que el `ROADMAP.md` tenía en «Ahora» con la 1.5 (hoy `:19` y `:20`), tampoco entra nada.** El tirón de la entrada es P2 (`:2182`), más grave que estos P3, pero su criterio se mide en el Mac, que ya no existe (`:2102`), y nadie sabe aún qué causa su parte mayor (`:2103`). Antes hay que rehacer el criterio. La revisión de los escollos (`:2181`) no depende de la versión. Los 2 bajan a «Próximo» en el ROADMAP.
 
-### 4. Lo que tiene que decidir Jonattan
+### 4. Lo que decidió Jonattan
 
-| # | Pregunta | Recomendación |
+| # | Pregunta | Respuesta (2026-12-27) |
 |---|---|---|
-| 1 | ¿Qué feature lleva la 1.6: el Galeón, los cofres o los encargos? | **El Galeón.** Elige los cofres si prefieres que el oro tenga uso ya, aunque la versión sea más grande |
-| 2 | ¿Quién aprueba las 2 láminas pequeñas del PR 2, el panel de Opciones (O-367) y el aviso de `P` (O-361)? | **`game-ux`.** Son retoques de pantallas que ya aprobaste. Hoy, AC-192 pide tu visto bueno (`:10875-10876`) |
+| 1 | ¿Qué feature lleva la 1.6: el Galeón, los cofres o los encargos? | **El Galeón** |
+| 2 | ¿Quién aprueba las láminas del panel de Opciones (O-367) y del aviso de `P` (O-361)? | **`game-ux`, solo esas 2** |
 
-**No hace falta que conteste sobre el sonido,** pero si quiere cambiar alguno, lo más barato es decirlo antes del PR 1.
+**Si quiere cambiar algún sonido,** lo más barato es decirlo antes del PR 1. No frena nada.
 
-### 5. Qué pasa después
-Con sus respuestas, producto escribe los criterios que falten, revisa los del Galeón, que son del 2026-10-18 y anteriores a la 1.3 y la 1.4, y pone al día GDD y ROADMAP. Hasta entonces no se construye nada. El PR 1, el PR 2 y O-373 no dependen de la pregunta 1: el lead puede pedir permiso para adelantarlos.
+### 5. Qué manda para trabajar
+- **El Galeón:** «El Galeón en la 1.6: criterios definitivos», abajo.
+- **El PR de sonido:** «O-370 y O-371 en la 1.6», abajo, y los cierres de O-366 (`:11012`), O-368 (`:11028`) y O-369 (`:11307`).
+- **El PR de pantallas pequeñas:** los cierres de O-359 a O-361 (`:10891-10893`) y de O-367 (`:11017-11022`).
+- **El PR de pruebas:** los de O-354 (`:9589-9593`), O-362 (`:10904`), O-372 (`:11484` y `:11567`) y O-373 (`:11549`).
+- **El plan del PR de la versión** se escribe cuando estén las piezas.
+
+## El Galeón en la 1.6: criterios definitivos (2026-12-27)
+*Producto, leyendo el código de la 1.5.0 y sin correr nada. **Esta letra sustituye a la de AC-166 a AC-169 y AC-202** (`:1557-1574`), que es de antes de la 1.3 y la 1.4. Los números del barco no cambian: GDD §9, tabla «Estadísticas» y «Galeón del tesoro». AC-306 y AC-307 son nuevos. Los nombres de eventos, opciones y variables son propuesta: dev puede cambiarlos si lo dice en el PR.*
+
+**Lo que se decide aquí:**
+
+| Pregunta | Decisión | Por qué |
+|---|---|---|
+| ¿Qué pasa en los e2e? | **Apagado por defecto en todos.** Lo enciende el test que lo necesita | Sus servidores viven más de 10 min, y un barco nuevo cambiaría pruebas que no hablan de él |
+| ¿Y en el estrés (AC-142)? | **Encendido, con una espera de 60 s en vez de 600** | Es el peor caso del servidor. Con 600 s saldría solo al final de la medida |
+| ¿Cómo no se mueve AC-60? | **El Galeón tiene su propio azar** y el bot no lo mira | Así la curva sale igual al tick, y no solo parecida |
+| ¿Suena distinto? | **No: como los demás** | Su andanada ya es un cañonazo, su hundimiento también suena, y los avisos no suenan (AC-298 c) |
+| ¿Qué ve quien entra con él vivo? | **Su marca en el minimapa, sin el aviso** | Es la regla del Capitán (GDD `:758`), y el primer frame no lleva eventos (`server/game-server.ts:448`) |
+
+**2 reglas viejas que se corrigen:**
+- **La ruta.** Los 8 puntos van a 22,5° + 45° × k, y no en los múltiplos de 45°: en el mapa 1.1, los del NE y el SO caerían en el margen de T1 y T2 (a 37,9 y 27,6 m de su centro; hacen falta 42, calculado).
+- **El bot de AC-60 ya no se aparta 150 m.** Era por los piratas de la escolta. El Galeón no ataca a quien no le ha hecho daño, y apartarse movería la curva.
+
+### AC-166 — Aparece, avisa y escapa
+Dado el servidor con el Galeón encendido, entonces:
+- (a) **cuándo:** aparece 1 a los 600 s de mundo del arranque, y otro a los 600 s de que el anterior se hunda o escape. Nunca hay 2;
+- (b) **dónde:** en uno de los 8 puntos a 250 m del puerto, a 22,5° + 45° × k, todos navegables con su margen de 20 m en los mapas 1.0 y 1.1. Es el que tiene más lejos a su jugador más cercano; en empate o sin jugadores, al azar. Si ninguno está a ≥ 150 m de todos los jugadores, lo intenta en el tick siguiente;
+- (c) **ruta:** recorre los 8 puntos siempre en el mismo sentido y vuelve al primero. Sin que nadie lo ataque, tarda de 290 a 360 s en el mapa 1.1 (unos 312 calculados a mano, HIPÓTESIS: si la simulación da otra cosa, dev trae el dato y no cambia la velocidad);
+- (d) **escapa** al cerrar la vuelta, también en combate: sale del mundo sin oro, XP ni restos, quien lo atacaba deja de atacar y las andanadas en vuelo se pierden;
+- (e) **aviso a todos,** estén donde estén: al aparecer, «¡Galeón del tesoro en el <región>, sector <celda>!», con las funciones del Capitán; al escapar, «El Galeón del tesoro ha escapado»; al hundirse, «El Galeón del tesoro ha caído: A, B y C», con quienes cobran;
+- (f) **marca:** su ▣ se ve en el minimapa desde cualquier punto mientras está a flote. Quien entra con él vivo la ve desde el primer frame, sin aviso;
+- (g) al terminar de hundirse sale del mundo, como el Capitán. No cuenta para los 10 hundidos que llaman al Capitán.
+
+Verificación: Jest para (a) a (d) y (g), con la semilla fija; Jest con sockets para (e) y (f), con un cliente a > 300 m y otro que entra tarde.
+
+### AC-167 — Solo responde a quien le hace daño
+**Agresor:** jugador que le hizo daño (> 0) en los últimos 15 s. Dado un Galeón con jugadores cerca, entonces:
+- (a) dispara en el tick siguiente al primer daño: 8 balas de 24, al 60 %, y luego cada 5 s;
+- (b) elige entre los agresores atacables a ≤ 60 m: de los que le dieron en los últimos 10 s, el que más daño acumula, como el pirata (`src/game/world.ts:1356-1364`); si no hay, el más cercano, sin conservar el objetivo de antes. «Atacable» es `isAttackablePlayer`, la misma regla de todos: el que está en la zona segura bajo fuego también cuenta (E20), aunque desde su ruta no lo alcanza (GDD `:1084`);
+- (c) no dispara a un agresor a > 60 m, con protección o protegido por la zona, ni a nadie pasados 15 s de su último daño;
+- (d) con algún agresor, aunque esté lejos, va a 7 m/s; sin ninguno, a 5. Ni persigue ni huye: sigue su ruta;
+- (e) su andanada pone «bajo fuego» al blanco, como cualquiera. Pasar a su lado sin atacarlo, no;
+- (f) en 600 s simulados, con unos que lo atacan y otros que solo pasan a ≤ 60 m, 0 disparos a quien no era agresor.
+
+Mutantes que caen por aserción: dispara al atacable más cercano, en (f); conserva la huida del mercante, en (d). Verificación: Jest.
+
+### AC-168 — Recompensa, curva y límites
+- (a) Dado un Galeón dañado al 70 % por A y al 30 % por B, cuando se hunde, entonces cobran 420 y 180 de oro y 112 y 48 de XP, y quedan restos de 150.
+- (b) **AC-60 no se mueve:** con el Galeón encendido y las semillas 1 y 2, el bot da los mismos ticks que fija `ac60-pinned-curve.test.ts:18`, y el log dice cuántos Galeones salieron (≥ 3 por corrida). El bot no lo elige como objetivo. Mutante: si el Galeón usa el azar del mundo, cae.
+- (c) **Con 42 barcos** (20 jugadores, 20 NPC, el Capitán y el Galeón) siguen en verde AC-03, AC-88 y AC-89, con sus cotas de siempre.
+- (d) **Navegación:** AC-20 suma su clase, y AC-22 y AC-171, su margen de 20 m.
+
+Verificación: Jest, Jest con sockets y `test:perf`.
+
+### AC-202 — Duelos
+La letra de `:1567-1573` vale entera, **sin pertrechos en ningún bando.** Con Bala ligera, un barco con cañones N1 (75 m) también lo hunde sin recibir daño: es lo que hace esa munición (GDD §7b, duelo 3), y no sale a cuenta como atajo. A la Balandra N1 le costaría unos 540 de oro por 750, en unos 143 s (calculado, sin cota). Verificación: Jest.
+
+### AC-169 — Se reconoce de un vistazo
+Dadas capturas a 1,0× en 1440×900 y 390×844, en color y en grises, entonces:
+- (a) el Galeón coincide con su lámina, `docs/game/art/D88-galeon-v2.png`, y cumple las reglas medibles de `game-ux` (AD-37 y AD-41), también frente al Navío español, al británico y al sin familia (cierra O-D106-6, `:2674`);
+- (b) en las 4 imágenes de la escena de ART-DIRECTION `:2042`, con el otro jugador en un Navío español, el que más se le parece, ≥ 4 de 5 evaluadores aciertan los 6 barcos, y nadie pone el Galeón como hostil ni como otro jugador;
+- (c) su ▣ se distingue de las otras 6 marcas del minimapa (AD-29).
+
+Verificación: `qa:capture`, las reglas de ux y 20 llamadas a evaluadores con Sonnet. **El lead pide el sí de Jonattan antes de la tanda,** como en AC-277.
+
+### AC-306 — Azar propio e interruptor de pruebas
+- (a) **Azar propio:** todo lo que el Galeón sortea (dónde sale en un empate y si sus balas aciertan) sale de un generador suyo, sembrado con la semilla del mundo. Lo prueba AC-168 (b).
+- (b) **En `createWorld` está apagado por defecto,** como el I2: es la base de los tests. El servidor sin variables lo enciende, con 600 s.
+- (c) **`SEA_BATTLE_GALLEON`:** `0` lo apaga, y un entero de 1 a 600 es la espera en segundos. Con otro valor quedan los 600, y el arranque lo avisa. **En Railway no hace nada:** es una herramienta de pruebas, dentro de E-2 (`:1957`), y no una palanca para prod.
+- (d) Con `SEA_BATTLE_NPCS=0` no aparece solo. Los escenarios lo ponen a mano, como al Capitán.
+- (e) **`startOwnServer` y los servidores de invitado de `playwright.config.ts` (`:78-81`) llevan `SEA_BATTLE_GALLEON=0` por defecto.** En el de Clerk (`:80`) no hace falta: ningún test juega en él. Ningún e2e de antes cambia lo que espera. La soak (AC-91) no cambia: va sin NPC.
+- (f) **AC-142 va con `SEA_BATTLE_GALLEON=60`.** La corrida solo cuenta si en ≥ 5 de las 10 ventanas de 1 min hubo un Galeón a flote en algún momento, y el informe da cuántos salieron y los segundos a flote. Así vale también si los bots lo hunden pronto. Una orden de ataque que se cruza con su huida es «anulada», no «perdida».
+
+Verificación: Jest del arranque (sin variable, con 0, con 60, con un valor roto y con el entorno de Railway) y el informe de AC-142. En staging, QA ve salir uno a los 10 min del arranque.
+
+### AC-307 — En el HUD y al oído, uno más
+- (a) **Sonido:** su andanada da 1 cañonazo y su resultado, y su hundimiento, 1 sonido, con las distancias de AC-299. Aparecer y escapar no suenan. Ningún sonido nuevo.
+- (b) **Etiqueta:** la moneda y «Galeón del tesoro» sin recortar en 1440×900, 390×844 y 844×390. En el reparto cuenta como cualquier NPC, sin prioridad propia.
+- (c) **Panel del objetivo:** «pasivo» y la marca de peligro con la regla de AC-189: sale con la Balandra N1 y con el Bergantín de cañones y casco N2, y no con la Fragata con todo a N3. `stats.test.ts:40`, que hoy pide lo contrario, cambia a propósito.
+- (d) **Feed:** «Hundiste a Galeón del tesoro +600 oro · +160 XP», por el camino de siempre.
+- (e) **Fuera de pantalla:** si te dispara sin verse, sale el indicador del borde, como con cualquier atacante.
+- (f) **Modelo:** va en `npcClasses` solo si está encendido, y se baja en segundo plano. La entrada no lo espera, y no cuenta en la cota de las 10 combinaciones (`ship-glb.test.ts:818`). Pesa ≤ 400 KB. Hasta que llega, se ve su versión sencilla.
+
+Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón para (b), (e) y (f).
+
+### Orden y reparto
+1. **dev, ya:** la simulación y la red (AC-166 a AC-168, AC-202 y AC-306). No espera al modelo.
+2. **`game-ux`:** el GLB del Galeón con su cadena, y la corrección de ART-DIRECTION `:1445`.
+3. **dev:** el cliente (AC-307 y el ▣) y la receta sencilla en `ship-geometry.ts`; después, el GLB. No puede salir ningún Galeón encendido con la forma de la Balandra, que es la de respaldo (`ship-geometry.ts:950`).
+4. **QA:** AC-169, la regresión, AC-142 y AC-297.
+
+**O-354 va antes de fusionar el Galeón** (`:9587`).
+
+## O-370 y O-371 en la 1.6: gana la marca del clic (2026-12-27)
+*Producto, sin correr nada: lee los datos de «El PR de la versión 1.5.0», §12, y `src/client/sound/engine.ts` de la 1.5.0.*
+
+**Si no caben los dos, gana O-370.** Quien entra directo a `/game` hace siempre un primer clic y mira si el juego responde. Que algo suene justo en los ~55 ms siguientes es una coincidencia.
+
+**En la AMD deberían caber los dos** (HIPÓTESIS, por las sondas de dev, `:11366`): crear el audio tras el primer frame dio 31-39 ms, frente a los 71-91 de hoy. El conflicto solo queda en equipos lentos.
+
+**La regla para dev:** los 50 ms fijos (`WAKE_DELAY_MS`, `engine.ts:12` y `:123-127`) se cambian por «cuando se haya pintado el primer frame después del gesto», con un tope de 300 ms si no llega ninguno. Con frames de 200 ms, la marca sale antes que el audio, y aun con el tope el sonido debería entrar antes de los 0,5 s en que se descarta (HIPÓTESIS: lo dice la fila 2.ª). `engine.test.ts:196`, que hoy pide crearlo entre 30 y 60 ms, cambia a propósito.
+
+| Orden | Qué | Con qué se cierra |
+|---|---|---|
+| 1.º | **La marca del clic (O-370)** | Su letra de `:11312`, sin cambios. AC-14 y AC-301 siguen en verde |
+| 2.º | **No perder sonidos** | Con llvmpipe, 20 corridas con un sonido pedido en el gesto. Si se pierde alguno en más de 2, **vuelve a producto antes de fusionar.** Con el motor de hoy no se perdió en ninguna de 37 (`:11367`) |
+| 3.º | **Que suene pronto (O-371)** | ≤ 50 ms en la AMD con el sonido 0, 20, 40 y 60 ms después del gesto, 5 corridas. **Si cumple,** se retira la excepción (d) de AC-298 en equipos como ese; en los lentos, el tope es el de siempre, 0,5 s. **Si no cumple,** la excepción se queda con sus 120 ms y O-371 se cierra como aceptado |
+
+- **Sustituye a `:11471`,** que pedía 0 sonidos perdidos con llvmpipe.
+- **O-368 cede ante AC-298,** como ya decía `:11029`: si despertar el audio no cabe en 50 ms, el audio no se para.
