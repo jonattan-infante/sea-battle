@@ -167,10 +167,11 @@ test.describe('Escena estándar @perf', () => {
   // AC-197 (a) y (c) con las 10 combinaciones reales (AC-227 b): el peor caso, con los 20 jugadores en Navío (la mitad de
   // cada familia, con sus GLB y sus sombras), los 20 NPC y la isla en pantalla. La memoria no crece con los modelos: cada
   // modelo y cada textura se cargan una vez. AC-90 (el tiempo de frame en el M4 Pro) lo mide QA a mano
-  test('AC-197 (a, c), AC-227 (b): 20 Navíos con familia (10 británicos y 10 españoles) y los 20 NPC, ≤ 100 draw calls y ≤ 250 000 triángulos, sin crecer la memoria', async ({ page }) => {
+  // Desde la 1.6, también con la población del I2 y el Galeón, 42 barcos (AC-168 c): el mayor número de triángulos del juego
+  for (const i2 of [false, true]) test(`AC-197 (a, c), AC-227 (b)${i2 ? ', AC-168 (c)' : ''}: 20 Navíos con familia (10 británicos y 10 españoles) y los 20 NPC${i2 ? ' del I2, con el Capitán y el Galeón (42 barcos)' : ''}, ≤ 100 draw calls y ≤ 250 000 triángulos, sin crecer la memoria`, async ({ page }) => {
     test.setTimeout(150_000);
     await enterGame(page);
-    const { onScreen, classes, families } = await startStandard(page, false, true);
+    const { onScreen, classes, families } = await startStandard(page, i2, true);
     expect([classes.filter((c) => c === 'line').length, families.filter((f) => f === 'gb').length, families.filter((f) => f === 'es').length]).toEqual([20, 10, 10]);
     await expect
       .poll(() => page.evaluate(() => {
@@ -178,6 +179,7 @@ test.describe('Escena estándar @perf', () => {
         return ['line:gb', 'line:es'].every((k) => glb.loaded(k) && glb.model(k).map?.isCompressedTexture === true);
       }), { timeout: 90_000 })
       .toBe(true);
+    if (i2) await glbsReady(page);
     await page.waitForTimeout(1000);
     const memory0 = await page.evaluate(() => window.__SEA_BATTLE__!.runtime().memoryInfo());
     const list = await samples(page, 20);
@@ -187,8 +189,9 @@ test.describe('Escena estándar @perf', () => {
       return group.children.filter((m) => m.visible).map((m) => m.count).sort((a, b) => a - b);
     });
     const max = (k: keyof Sample) => maxOf(list, k);
-    console.log(`AC-197 (familias): ${onScreen.ships} barcos en pantalla · máx. ${max('calls')} draw calls · máx. ${max('triangles')} triángulos · VFX-01 máx. ${max('vfxCalls')} · sin VFX, máx. ${max('callsNoVfx')} y ${max('trianglesNoVfx')} · sombras ${JSON.stringify(shadows)} · memoria ${JSON.stringify(memory0)} → ${JSON.stringify(memory1)}`);
-    expect(shadows).toEqual([10, 10]); // los 2 modelos del Navío, 10 barcos cada uno
+    console.log(`AC-197 (familias${i2 ? ' e I2' : ''}): ${onScreen.ships} barcos en pantalla · máx. ${max('calls')} draw calls · máx. ${max('triangles')} triángulos · VFX-01 máx. ${max('vfxCalls')} · sin VFX, máx. ${max('callsNoVfx')} y ${max('trianglesNoVfx')} · sombras ${JSON.stringify(shadows)} · memoria ${JSON.stringify(memory0)} → ${JSON.stringify(memory1)}`);
+    // Los 2 modelos del Navío, 10 barcos cada uno, y con el I2 el Capitán, el Galeón y las 4 Cañoneras
+    expect(shadows).toEqual(i2 ? [1, 1, 4, 10, 10] : [10, 10]);
     expect(max('calls')).toBeLessThanOrEqual(100);
     expect(max('triangles')).toBeLessThanOrEqual(250_000);
     expect(memory1.geometries).toBe(memory0.geometries);

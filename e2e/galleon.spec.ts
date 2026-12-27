@@ -10,7 +10,7 @@ import { GALLEON_ESCAPE, GALLEON_SCENE } from '../server/scenarios';
 import type { ChipRect } from '../src/client/edge-chip-layer';
 import { shapeEdge } from '../src/client/edge-chips';
 import { SHIP_GLB } from '../src/client/models/ship-glb';
-import { enterGame, hud, me, ships, waitFor } from './helpers';
+import { enterGame, hud, me, presetOptions, ships, waitFor } from './helpers';
 import { sailTo } from './net';
 import { startOwnServer } from './own-server';
 
@@ -38,31 +38,37 @@ async function select(page: Page, size: Size, id: string) {
   await expect(page.getByTestId('target-frame')).toHaveAttribute('data-target-id', id);
 }
 
-// AD-31, en grises: los 2 indicadores del borde que hay en pantalla, copiados sobre el azul de la lámina D89 con el mismo triángulo
-// (−30°) y la misma distancia, y la correlación normalizada de sus luminancias
-async function chipCorrelation(page: Page, ids: [string, string]): Promise<number> {
-  const BOX = 128;
-  const edges = { attacker: shapeEdge('attacker', 'desk', -Math.PI / 6), self: shapeEdge('self', 'desk', -Math.PI / 6) };
-  await page.evaluate(
-    ([ids, edges, BOX]) => {
-      const board = document.createElement('div');
-      board.id = 'ad31';
-      board.style.cssText = `position:fixed;left:0;top:0;width:${2 * BOX}px;height:${BOX}px;background:rgb(31,88,128);z-index:999`;
-      ids.forEach((id, i) => {
-        const chip = document.querySelector(`[data-edge-chip][data-ship-id="${id}"]`)!.cloneNode(true) as HTMLElement;
-        const [w, cy] = [parseFloat(chip.style.width), parseFloat(chip.style.getPropertyValue('--cy'))];
-        chip.dataset.side = 'below';
-        chip.style.transform = `translate(${i * BOX + BOX / 2 - w / 2}px, ${BOX / 2 - cy}px)`;
-        chip.style.opacity = '1';
-        (chip.querySelector('.wo-chip__shape') as HTMLElement).style.transform = '';
-        (chip.querySelector('.wo-chip__tri') as SVGElement).style.transform = `rotate(-30deg) translateX(${edges[chip.dataset.chip as 'self' | 'attacker'] + 2}px)`;
-        chip.querySelector('.wo-chip__dist')!.textContent = '80 m';
-        board.appendChild(chip);
-      });
-      (document.querySelector('.layer-chips')!.parentElement as HTMLElement).appendChild(board);
+// AD-31, en grises: copia un indicador del borde de los que hay en pantalla al tablero (el azul de la lámina D89, oculto), con el
+// mismo triángulo (−30°) y la misma distancia. De uno en uno: la andanada de un atacante devuelve la cámara (AC-119), así que
+// el suyo y el propio no se ven a la vez
+const BOX = 128;
+const copyChip = (page: Page, id: string, slot: 0 | 1) =>
+  page.evaluate(
+    ([id, slot, edges, BOX]) => {
+      let board = document.getElementById('ad31');
+      if (!board) {
+        board = document.createElement('div');
+        board.id = 'ad31';
+        board.style.cssText = `position:fixed;left:0;top:0;width:${2 * BOX}px;height:${BOX}px;background:rgb(31,88,128);z-index:999;visibility:hidden;pointer-events:none`;
+        document.querySelector('.layer-chips')!.parentElement!.appendChild(board);
+      }
+      const chip = document.querySelector(`[data-edge-chip][data-ship-id="${id}"]`)!.cloneNode(true) as HTMLElement;
+      const [w, cy] = [parseFloat(chip.style.width), parseFloat(chip.style.getPropertyValue('--cy'))];
+      delete chip.dataset.edgeChip;
+      chip.dataset.side = 'below';
+      chip.style.transform = `translate(${slot * BOX + BOX / 2 - w / 2}px, ${BOX / 2 - cy}px)`;
+      chip.style.opacity = '1';
+      (chip.querySelector('.wo-chip__shape') as HTMLElement).style.transform = '';
+      (chip.querySelector('.wo-chip__tri') as SVGElement).style.transform = `rotate(-30deg) translateX(${edges[chip.dataset.chip as 'self' | 'attacker'] + 2}px)`;
+      chip.querySelector('.wo-chip__dist')!.textContent = '80 m';
+      board.appendChild(chip);
     },
-    [ids, edges, BOX] as const
+    [id, slot, { attacker: shapeEdge('attacker', 'desk', -Math.PI / 6), self: shapeEdge('self', 'desk', -Math.PI / 6) }, BOX] as const
   );
+
+// La correlación normalizada de las luminancias de los 2 indicadores del tablero
+async function chipCorrelation(page: Page): Promise<number> {
+  await page.evaluate(() => (document.getElementById('ad31')!.style.visibility = 'visible'));
   const png = await page.screenshot({ clip: { x: 0, y: 0, width: 2 * BOX, height: BOX }, path: test.info().outputPath('ad31.png') });
   return page.evaluate(
     async ([b64, BOX]) => {
@@ -122,6 +128,7 @@ test.describe('Galeón del tesoro (AC-307)', () => {
   test('AC-307 (e): si lo atacas y responde sin verse, sale su chip en el borde, con la moneda y del color del pasivo; en grises no se confunde con el tuyo (AD-31, ≤ 0,80); antes de atacarlo, no', async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await presetOptions(page, 'free'); // para ver el indicador propio
     const server = await startOwnServer(SCENARIO);
     try {
       await enterGame(page, server.url);
@@ -130,6 +137,16 @@ test.describe('Galeón del tesoro (AC-307)', () => {
       await page.evaluate(() => window.__SEA_BATTLE__!.runtime().setZoomLevel(0)); // a 0,7× queda bajo el borde de abajo
       await page.waitForTimeout(6_000); // más de una recarga: en paz no dispara
       expect(await chips()).toHaveLength(0);
+
+      // El indicador propio, con la vista libre lejos del barco, y de vuelta con C
+      const own = (await me(page))!;
+      await page.evaluate(([x, z]) => window.__SEA_BATTLE__!.runtime().freeView.centerOn({ x, z }, performance.now()), [own.x - 150, own.z + 60]);
+      await expect(page.locator('[data-edge-chip][data-chip="self"]')).toBeVisible();
+      await page.waitForTimeout(500); // su fundido
+      await copyChip(page, own.id, 0);
+      await page.keyboard.press('c');
+      await waitFor(() => page.evaluate(() => window.__SEA_BATTLE__!.runtime().freeView.mode as string), (m) => m === 'follow', 5_000, 50);
+
       await page.keyboard.press('Tab');
       await waitFor(() => hud(page), (h) => h.selectedId === galleon.id, 5_000, 50);
       await page.keyboard.press('Space');
@@ -138,13 +155,8 @@ test.describe('Galeón del tesoro (AC-307)', () => {
       console.log(`AC-307 (e): ${JSON.stringify({ chip, drawn })}`);
       expect(chip.id).toBe(galleon.id);
       expect(drawn).toEqual({ relation: 'merchant', icons: '1' });
-
-      // Con la vista libre lejos del barco propio salen los 2
-      const own = (await me(page))!;
-      await page.evaluate(([x, z]) => window.__SEA_BATTLE__!.runtime().freeView.centerOn({ x, z }, performance.now()), [own.x - 150, own.z + 60]);
-      const all = async () => ((await page.evaluate(() => window.__SEA_BATTLE__!.runtime().chipRects())) as ChipRect[]).map((c) => c.kind).sort();
-      await waitFor(all, (l) => l.join() === 'attacker,self', 30_000, 50);
-      const corr = await chipCorrelation(page, [galleon.id, own.id]);
+      await copyChip(page, galleon.id, 1);
+      const corr = await chipCorrelation(page);
       console.log(`AD-31, el Galeón y el propio en grises: ${corr.toFixed(3)}`);
       expect(corr).toBeLessThanOrEqual(0.8);
     } finally {
