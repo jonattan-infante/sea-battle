@@ -71,10 +71,14 @@ export function galleonDownText(names: string[], more: number): string {
   return downText('El Galeón del tesoro', names, more);
 }
 
+// «e» ante «i» o «hi», salvo en «hia», «hie», «hio» y «hiu» (hielo). NFD separa la tilde: «Íñigo» también empieza por «i»
+const andBefore = (next: string) => (/^(i|hi(?![aeou]))/i.test(next.normalize('NFD')) ? 'e' : 'y');
+
 function downText(who: string, names: string[], more: number): string {
   if (names.length === 0) return `${who} ha caído`;
   const list = more > 0 ? [...names, `${more} más`] : names;
-  const text = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}`;
+  const last = list[list.length - 1];
+  const text = list.length === 1 ? last : `${list.slice(0, -1).join(', ')} ${andBefore(last)} ${last}`;
   return `${who} ha caído: ${text}`;
 }
 

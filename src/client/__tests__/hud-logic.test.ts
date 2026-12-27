@@ -45,6 +45,29 @@ describe('Avisos del Capitán pirata (AC-111)', () => {
     expect(captainDownText(['Ana', 'Bea', 'Caro'], 1)).toBe('El Capitán pirata ha caído: Ana, Bea, Caro y 1 más');
     expect(captainDownText(['Ana', 'Bea', 'Caro'], 17)).toBe('El Capitán pirata ha caído: Ana, Bea, Caro y 17 más');
   });
+
+  // QA178-5: «e» si el último nombre empieza por «i» o «hi», salvo «hia», «hie», «hio» y «hiu». Vale para el Galeón y el Capitán
+  test.each([
+    ['Invitado UOIB', 'e'],
+    ['inés', 'e'],
+    ['Íñigo', 'e'],
+    ['Hilario', 'e'],
+    ['hímero', 'e'],
+    ['Hiato', 'y'],
+    ['Hielo', 'y'],
+    ['Hiolanda', 'y'],
+    ['hiull', 'y'],
+    ['Yago', 'y'],
+    ['Helena', 'y'],
+    ['Ana', 'y']
+  ])('delante de «%s», «%s»', (name, and) => {
+    expect(galleonDownText(['Invitado 1PMA', name], 0)).toBe(`El Galeón del tesoro ha caído: Invitado 1PMA ${and} ${name}`);
+    expect(captainDownText(['Ana', 'Bea', name], 0)).toBe(`El Capitán pirata ha caído: Ana, Bea ${and} ${name}`);
+  });
+
+  test('con «N más» al final siempre va «y», aunque el último nombre empiece por «i»', () => {
+    expect(galleonDownText(['Ana', 'Bea', 'Invitado UOIB'], 2)).toBe('El Galeón del tesoro ha caído: Ana, Bea, Invitado UOIB y 2 más');
+  });
 });
 
 // AC-31, 1.1 («el panel dice exactamente lo que hace el servidor»): el panel del objetivo compara la distancia sin
