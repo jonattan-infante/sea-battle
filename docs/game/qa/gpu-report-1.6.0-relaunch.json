@@ -1,0 +1,382 @@
+{
+  "config": {
+    "configFile": "/Users/runner/work/sea-battle/sea-battle/playwright.config.ts",
+    "rootDir": "/Users/runner/work/sea-battle/sea-battle/e2e",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": "/Users/runner/work/sea-battle/sea-battle/e2e/global-setup.ts",
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "ci": {
+        "commitHref": "https://github.com/jonattan-infante/sea-battle/commit/d47c27939a4023848fed44784be3a963bd8a48cc",
+        "commitHash": "d47c27939a4023848fed44784be3a963bd8a48cc",
+        "prHref": "https://github.com/jonattan-infante/sea-battle/pull/213",
+        "prTitle": "chore(release): 1.6.0",
+        "prBaseHash": "c4bbd77aca90b53ac1aba0cbc1cd2361d53c23a7",
+        "buildHref": "https://github.com/jonattan-infante/sea-battle/actions/runs/52239360530"
+      },
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "quiet": false,
+    "projects": [
+      {
+        "outputDir": "/Users/runner/work/sea-battle/sea-battle/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/jonattan-infante/sea-battle/commit/d47c27939a4023848fed44784be3a963bd8a48cc",
+            "commitHash": "d47c27939a4023848fed44784be3a963bd8a48cc",
+            "prHref": "https://github.com/jonattan-infante/sea-battle/pull/213",
+            "prTitle": "chore(release): 1.6.0",
+            "prBaseHash": "c4bbd77aca90b53ac1aba0cbc1cd2361d53c23a7",
+            "buildHref": "https://github.com/jonattan-infante/sea-battle/actions/runs/52239360530"
+          },
+          "actualWorkers": 1
+        },
+        "id": "desktop",
+        "name": "desktop",
+        "testDir": "/Users/runner/work/sea-battle/sea-battle/e2e",
+        "testIgnore": [
+          "remote/**"
+        ],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 60000
+      },
+      {
+        "outputDir": "/Users/runner/work/sea-battle/sea-battle/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/jonattan-infante/sea-battle/commit/d47c27939a4023848fed44784be3a963bd8a48cc",
+            "commitHash": "d47c27939a4023848fed44784be3a963bd8a48cc",
+            "prHref": "https://github.com/jonattan-infante/sea-battle/pull/213",
+            "prTitle": "chore(release): 1.6.0",
+            "prBaseHash": "c4bbd77aca90b53ac1aba0cbc1cd2361d53c23a7",
+            "buildHref": "https://github.com/jonattan-infante/sea-battle/actions/runs/52239360530"
+          },
+          "actualWorkers": 1
+        },
+        "id": "mobile",
+        "name": "mobile",
+        "testDir": "/Users/runner/work/sea-battle/sea-battle/e2e",
+        "testIgnore": [
+          "remote/**"
+        ],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "shard": null,
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.56.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "input-toggle.spec.ts",
+      "file": "input-toggle.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Doble pulsación con el estado del servidor en camino",
+          "file": "input-toggle.spec.ts",
+          "line": 331,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-125: Esc ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → 1 cancelAttack, la 2.ª deselecciona sin red y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 360000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 57506,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-125 Esc: Clerk sale de loading a +15.67 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.80 s\n"
+                        },
+                        {
+                          "text": "AC-125 (Esc ×2) · mercantes agotados: []\n  retardo 0 ms · Δ 80 (real 85) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 12 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99910/100000 · 2 intentos: Δ real 83 ms, 1 frames → corto; Δ real 85 ms, 12 frames → OK · OK\n  retardo 0 ms · Δ 120 (real 116) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 12 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99820/100000 · OK\n  retardo 0 ms · Δ 200 (real 202) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 14 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99820/100000 · OK\n  retardo 0 ms · Δ 300 (real 315) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 14 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99760/100000 · 2 intentos: Δ real 326 ms, 9 frames → corto; Δ real 315 ms, 14 frames → OK · OK\n  retardo 100 ms · Δ 80 (real 96) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 13 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99700/100000 · OK\n  retardo 100 ms · Δ 120 (real 119) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 3 ms · estados [\"idle\"] · 12 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99700/100000 · OK\n  retardo 100 ms · Δ 200 (real 211) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 1 ms · estados [\"idle\"] · 12 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99670/100000 · OK\n  retardo 100 ms · Δ 300 (real 302) ms → [\"cancelAttack\"] · servidor: sin ataque · HUD 2 ms · estados [\"idle\"] · 11 frames en 500 ms, 0 cambios tras 50 ms · selección ninguna · objetivo alive 99670/100000 · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-125: Esc ×2 a Δ ∈ {80, 120, 200, 300} ms con 0 y 100 ms de retardo → 1 cancelAttack, la 2.ª deselecciona sin red y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 25.4 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 33.3 / p90 66.7 / máx. 999.9 ms, 24.5 fps, 1358 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-28T07:13:38.937Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjEzNTgsIm9rU2hhcmUiOjAuMjU0MDA3NTExNTUxMDM5MSwicDUwIjozMy4zLCJwOTAiOjY2LjcsIm1heCI6OTk5LjksImZwcyI6MjQuNSwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-bfdf5072e7a9ed1d4f75",
+              "file": "input-toggle.spec.ts",
+              "line": 377,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Reparar, navegar y reparar con el casco dañado (AC-128 d)",
+          "file": "input-toggle.spec.ts",
+          "line": 696,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 0 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 23201,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-128 (d): Clerk sale de loading a +15.44 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.52 s\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d): R, clic en el agua y R (retardo 0 ms)\n  retardo 0 ms · Δ 80 (real 87 / 85) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 2 ms / 3 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 12 frames en 500 ms, 0 cambios tras 50 ms · casco 10 % · OK\n  retardo 0 ms · Δ 120 (real 127 / 124) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 1 ms / 1 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 10 frames en 500 ms, 0 cambios tras 50 ms · casco 14 % · OK\n  retardo 0 ms · Δ 200 (real 209 / 209) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 1 ms / 1 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 11 frames en 500 ms, 0 cambios tras 50 ms · casco 18 % · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 0 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 29.1 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 33.4 / p90 66.7 / máx. 216.7 ms, 25.5 fps, 545 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-28T07:14:38.004Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjU0NSwib2tTaGFyZSI6MC4yOTEyMjQwMjcxMjk4MjA5LCJwNTAiOjMzLjQsInA5MCI6NjYuNywibWF4IjoyMTYuNywiZnBzIjoyNS41LCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-867cb882bef78a602376",
+              "file": "input-toggle.spec.ts",
+              "line": 733,
+              "column": 9
+            },
+            {
+              "title": "AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 100 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu",
+              "ok": true,
+              "tags": [
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 23700,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-128 (d): Clerk sale de loading a +15.43 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.50 s\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 778 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d) punto de agua: (560, 340) · pick null · barco ajeno más cercano: 777 px\n"
+                        },
+                        {
+                          "text": "AC-128 (d): R, clic en el agua y R (retardo 100 ms)\n  retardo 100 ms · Δ 80 (real 90 / 82) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 3 ms / 4 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 13 frames en 500 ms, 0 cambios tras 50 ms · casco 10 % · OK\n  retardo 100 ms · Δ 120 (real 124 / 126) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 1 ms / 1 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 10 frames en 500 ms, 0 cambios tras 50 ms · casco 16 % · OK\n  retardo 100 ms · Δ 200 (real 208 / 203) ms → [\"repair(true)\",\"moveTo\",\"repair(true)\"] · servidor: reparando, 0.00 m en 400 ms · HUD 1 ms / 1 ms / 1 ms · estados [\"repairing\",\"idle\",\"repairing\"] · 12 frames en 500 ms, 0 cambios tras 50 ms · casco 22 % · OK\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [desktop] AC-128 (d): R → clic en el agua → R a Δ ∈ {80, 120, 200} ms con 100 ms de retardo → exactamente repair(true) → moveTo → repair(true), el servidor reparando y el HUD al día en ≤ 50 ms sin desdecirse @gpu: 30.9 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 33.3 / p90 66.6 / máx. 100.1 ms, 28.4 fps, 631 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-28T07:15:01.222Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjYzMSwib2tTaGFyZSI6MC4zMDkzNDI3NjMxODc1Mjk5LCJwNTAiOjMzLjMsInA5MCI6NjYuNiwibWF4IjoxMDAuMSwiZnBzIjoyOC40LCJtYXhNcyI6MzQsIm9rU2hhcmVNaW4iOjAuOX0="
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "29d046ce693c2e33de6f-ae7902f13ba906668ff3",
+              "file": "input-toggle.spec.ts",
+              "line": 733,
+              "column": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "camera.spec.ts",
+      "file": "camera.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Cámara",
+          "file": "camera.spec.ts",
+          "line": 51,
+          "column": 6,
+          "specs": [
+            {
+              "title": "AC-24 @mobile: al comprar el cañón N2 y luego el N3, ppm₀ pasa a 2,61 y a 2,29 en 390×844 al cerrar la tienda, en 600 ms @gpu",
+              "ok": true,
+              "tags": [
+                "mobile:",
+                "gpu"
+              ],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "mobile",
+                  "projectName": "mobile",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 22019,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "AC-24 móvil: Clerk sale de loading a +15.59 s (error (failed_to_load_clerk_js_timeout)); la ventana empieza a +15.71 s\n"
+                        },
+                        {
+                          "text": "AC-24 N2 móvil: R 70 m · ppm₀ 2.815 → a ~300 ms 2.714 → 2.614 (tabla 2.61)\n"
+                        },
+                        {
+                          "text": "AC-24 N3 móvil: R 80 m · ppm₀ 2.614 → a ~300 ms 2.461 → 2.288 (tabla 2.29)\n"
+                        },
+                        {
+                          "text": "AC-235 (d) cadencia [mobile] AC-24 @mobile: al comprar el cañón N2 y luego el N3, ppm₀ pasa a 2,61 y a 2,29 en 390×844 al cerrar la tienda, en 600 ms @gpu: 34.9 % del tiempo en frames de ≤ 34 ms (vara ≥ 90 %), p50 33.3 / p90 66.6 / máx. 950 ms, 24.8 fps, 504 intervalos · passed → verde\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-28T07:15:26.283Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "cadence",
+                          "contentType": "application/json",
+                          "body": "eyJpbnRlcnZhbHMiOjUwNCwib2tTaGFyZSI6MC4zNDg2MzAxMzAyNDM0NTQ4LCJwNTAiOjMzLjMsInA5MCI6NjYuNiwibWF4Ijo5NTAsImZwcyI6MjQuOCwibWF4TXMiOjM0LCJva1NoYXJlTWluIjowLjl9"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "46b3768d175a3aa7b8eb-c97a2d4f94114ce35385",
+              "file": "camera.spec.ts",
+              "line": 104,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-28T07:13:33.658Z",
+    "duration": 179378.90899999999,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

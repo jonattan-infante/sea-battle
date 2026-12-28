@@ -6,7 +6,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
-## [1.6.0] - [[fecha]]
+## [1.6.0] - 2026-12-28
 
 ### Añadido
 
@@ -40,7 +40,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - **En 2 casos, una etiqueta todavía puede quedar sobre otra.** La de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.
 - **El juego da al navegador más trabajo que la 1.3.1 en las imágenes más costosas: un 5 %, medido con la 1.4.2 en un equipo con tarjeta AMD.** En la 1.6.0 no lo hemos vuelto a medir, y nada de lo que trae lo reduce. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse.
 - **Las pruebas automáticas no miden cuántas imágenes por segundo da el juego con una tarjeta gráfica real,** porque las máquinas de GitHub donde corren no la tienen. Solo se ha medido en un equipo con tarjeta AMD, con la 1.4.0: iba a 60 con 41 barcos en combate.
-- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar en GitHub.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Detalle técnico: [[cuántas de 21, cuáles con su AC, y cuáles pasan en la AMD]].
+- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar en GitHub.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Detalle técnico: son 2 de 21, las mismas 2 que en la 1.5.0, y las 2 pasan en un equipo con tarjeta AMD, 5 de 5 veces cada una. La primera es que, al hacer clic en el agua, la marca del destino salga en 0,05 s y el barco empiece a moverse en 0,35 s (AC-14). La otra es que el ataque quede parado al pulsar dos veces seguidas Atacar en el móvil (AC-125).
 - **No está comprobado cuánto alarga la entrada esperar al modelo de tu barco, si tiene familia.** La espera tiene un tope de medio segundo, y eso sí se comprueba. La máquina de pruebas no es lo bastante fluida para medir la diferencia.
 
 ## [1.5.0] - 2026-12-26
