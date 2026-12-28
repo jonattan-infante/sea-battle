@@ -1,5 +1,5 @@
-// Pantallas pequeñas (1.6): el panel de Opciones en 320×568 y 360×640 (O-367; ART-DIRECTION §20.10, D154), el velo de la
-// pantalla de niveles recién abierta (O-360) y el motivo de P dentro de ella (O-361; §12.11, D155). Los 3 tamaños de AC-205 los
+// Pantallas pequeñas (1.6): el panel de Opciones en 320×568 y 360×640 (O-367; ART-DIRECTION §20.10, D154), el doble toque en
+// la pantalla de niveles (O-360) y en Opciones (O-381), y el motivo de P dentro de ella (O-361; §12.11, D155). Los 3 tamaños de AC-205 los
 // mide sound-options.spec.ts, y las cajas de la pantalla de niveles, levels.spec.ts. El motivo del guardado caído, con la BD
 // cortada de verdad, va en persistence-db.spec.ts (AC-132)
 import { Browser, expect, Page, test } from '@playwright/test';
@@ -7,7 +7,9 @@ import fs from 'fs';
 import path from 'path';
 import { PORTS } from '../playwright.config';
 import { UNDER_FIRE } from '../server/scenarios';
-import { closePwWelcome, enterGame, hud, me, ships, trackSocket, waitFor } from './helpers';
+import { OPTIONS_KEY } from '../src/client/options';
+import { SOUND_KEY } from '../src/client/sound/settings';
+import { closePwWelcome, enterGame, hud, me, PANEL_READY_MS, ships, trackSocket, waitFor } from './helpers';
 import { Net, sailTo } from './net';
 import { OwnServer, startOwnServer } from './own-server';
 
@@ -91,6 +93,12 @@ async function checkSheet(page: Page, size: Sheet, state: string): Promise<void>
   expect({ cut: m.cut, over: m.over, page: m.page }, label).toEqual({ cut: [], over: [0, 0], page: [0, 0, 0, 0] });
 }
 
+async function openSheet(page: Page): Promise<void> {
+  await page.getByTestId('options-button').tap();
+  await expect(page.getByTestId('options-panel')).toBeVisible();
+  await page.waitForTimeout(PANEL_READY_MS); // O-381
+}
+
 // Los 3 estados de la lámina: con sonido, silenciado y con el foco en el volumen
 async function eachState(page: Page, act: (state: string) => Promise<unknown>): Promise<void> {
   await act('con sonido');
@@ -110,8 +118,7 @@ test('O-367: en 320×568 y 360×640 los controles caben enteros y el panel no ta
     const panel = page.getByTestId('options-panel');
     for (const size of Object.keys(SHEET) as Sheet[]) {
       await page.setViewportSize({ width: SHEET[size].w, height: SHEET[size].h });
-      await page.getByTestId('options-button').tap();
-      await expect(panel).toBeVisible();
+      await openSheet(page);
       await eachState(page, (state) => checkSheet(page, size, state));
       await page.getByTestId('options-close').tap();
       await expect(panel).toHaveCount(0);
@@ -119,7 +126,7 @@ test('O-367: en 320×568 y 360×640 los controles caben enteros y el panel no ta
 
     // De 360×800 a 360×640 con el panel abierto, y girar el móvil: es el mismo panel, con la cámara y el volumen elegidos
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.getByTestId('options-button').tap();
+    await openSheet(page);
     await page.getByTestId('camera-free').tap();
     await page.getByTestId('volume-up').tap();
     await panel.evaluate((e) => (e.dataset.same = 'yes'));
@@ -152,44 +159,63 @@ test('O-367: en 320×568 y 360×640 los controles caben enteros y el panel no ta
 // ---------- O-360 ----------
 
 // Los toques y los clics van por CDP con su hora puesta: así la separación es la que dice el test aunque la máquina vaya lenta.
-// Es la hora que llega a la página como `timeStamp`, la que mira el juego
+// Es la hora que llega a la página como `timeStamp`, la que mira el juego. `opens`: lo que se abre con el 1.º
+type Point = [number, number];
+type Taps = { __clicks: { at: number; on?: string }[]; __openAt: number };
+async function tapper(page: Page, touch: boolean, opens: string) {
+  await page.evaluate((id) => {
+    const w = window as unknown as Taps;
+    window.addEventListener('click', (e) => w.__clicks.push({ at: e.timeStamp, on: (e.target as Element).closest<HTMLElement>('[data-testid]')?.dataset.testid }), true);
+    w.__clicks = [];
+    new MutationObserver((ms) => {
+      if (ms.some((m) => [...m.addedNodes].some((n) => n instanceof HTMLElement && n.dataset.testid === id))) w.__openAt = performance.now();
+    }).observe(document.querySelector('.game-root')!, { childList: true, subtree: true });
+  }, opens);
+  const cdp = await page.context().newCDPSession(page);
+  const hit = async ([x, y]: Point, timestamp = Date.now() / 1000, clickCount = 1) => {
+    if (touch) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }], timestamp });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp });
+    } else {
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount, timestamp });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount, timestamp });
+    }
+  };
+  return {
+    hit,
+    // 2 toques en el mismo punto, separados `gap` ms. Devuelve en qué cae cada uno
+    double: async (at: Point, gap: number) => {
+      await page.evaluate(() => void ((window as unknown as Taps).__clicks = []));
+      const t = Date.now() / 1000;
+      await hit(at, t, 1);
+      await page.waitForTimeout(gap);
+      await hit(at, t + gap / 1000, 2);
+      const [first, second] = await waitFor(() => page.evaluate(() => (window as unknown as Taps).__clicks), (c) => c.length === 2, 5000, 50);
+      expect(Math.abs(second.at - first.at - gap), `${gap} ms pedidos, ${(second.at - first.at).toFixed(1)} medidos`).toBeLessThanOrEqual(5);
+      return [first.on, second.on];
+    },
+    // Un toque `ms` después de abrirse
+    afterOpen: async (at: Point, ms: number) => {
+      await page.waitForTimeout(ms);
+      await hit(at, await page.evaluate((d) => (performance.timeOrigin + (window as unknown as Taps).__openAt + d) / 1000, ms));
+    }
+  };
+}
+const centreOf = async (page: Page, id: string): Promise<Point> => {
+  const b = (await page.getByTestId(id).boundingBox())!;
+  return [b.x + b.width / 2, b.y + b.height / 2];
+};
+
 for (const touch of [true, false]) {
   test(`O-360: 2 ${touch ? 'toques' : 'clics'} seguidos en el icono dejan abierta la pantalla de niveles; a los 400 ms de abrirse, el velo la cierra, en ${touch ? '390×844' : '1440×900'}`, async ({ browser }) => {
     test.setTimeout(120_000);
     const { page, net } = await enter(browser, EMPTY, touch ? 390 : 1440, touch ? 844 : 900, touch);
     try {
-      await page.evaluate(() => {
-        const w = window as unknown as { __clicks: { at: number; on?: string }[]; __openAt: number };
-        w.__clicks = [];
-        window.addEventListener('click', (e) => w.__clicks.push({ at: e.timeStamp, on: (e.target as Element).closest<HTMLElement>('[data-testid]')?.dataset.testid }), true);
-        new MutationObserver((ms) => {
-          if (ms.some((m) => [...m.addedNodes].some((n) => n instanceof HTMLElement && n.dataset.testid === 'levels'))) w.__openAt = performance.now();
-        }).observe(document.querySelector('.game-root')!, { childList: true, subtree: true });
-      });
       const levels = page.getByTestId('levels');
-      const cdp = await page.context().newCDPSession(page);
-      const b = (await page.getByTestId('open-levels').boundingBox())!;
-      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-      const hit = async (timestamp: number, clickCount: number) => {
-        if (touch) {
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }], timestamp });
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp });
-        } else {
-          await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount, timestamp });
-          await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount, timestamp });
-        }
-      };
-      const clicks = () => page.evaluate(() => (window as unknown as { __clicks: { at: number; on?: string }[] }).__clicks.splice(0));
-
+      const taps = await tapper(page, touch, 'levels');
+      const icon = await centreOf(page, 'open-levels');
       for (const gap of [0, 80, 200]) {
-        const t = Date.now() / 1000;
-        await hit(t, 1);
-        await page.waitForTimeout(gap);
-        await hit(t + gap / 1000, 2);
-        const [first, second] = await waitFor(clicks, (c) => c.length === 2, 5000, 50).catch(() => []);
-        console.log(`O-360 ${touch ? 'toques' : 'clics'}: ${gap} ms pedidos, ${(second.at - first.at).toFixed(1)} medidos; el 1.º en ${first.on} y el 2.º en ${second.on}`);
-        expect(Math.abs(second.at - first.at - gap)).toBeLessThanOrEqual(5);
-        expect([first.on, second.on]).toEqual(['open-levels', 'levels']); // el 2.º cae en el velo
+        expect(await taps.double(icon, gap), `${gap} ms`).toEqual(['open-levels', 'levels']); // el 2.º cae en el velo
         await page.waitForTimeout(300);
         await expect(levels).toHaveCount(1);
         await page.keyboard.press('KeyN');
@@ -203,12 +229,69 @@ for (const touch of [true, false]) {
       await page.keyboard.press('KeyN');
       await page.keyboard.press('Escape');
       await expect(levels).toHaveCount(0);
-      await hit(Date.now() / 1000, 1);
+      await taps.hit(icon);
       await expect(levels).toHaveCount(1);
-      await page.waitForTimeout(400);
-      await hit(await page.evaluate(() => (performance.timeOrigin + (window as unknown as { __openAt: number }).__openAt + 400) / 1000), 1);
+      await taps.afterOpen(icon, 400);
       await expect(levels).toHaveCount(0);
       expect(net.sent).toEqual([]); // ni navega ni selecciona
+    } finally {
+      await page.context().close();
+    }
+  });
+}
+
+// ---------- O-381 ----------
+
+// Dónde cae el 2.º toque: en vertical, la hoja sale debajo del dedo, y en los demás queda el velo
+for (const [w, h, under] of [[320, 568, 'camera-centered'], [360, 640, 'camera-centered'], [390, 844, 'camera-centered'], [844, 390, 'options-scrim'], [1440, 900, 'options-scrim']] as const) {
+  test(`O-381: 2 toques seguidos en Opciones dejan el panel abierto, la cámara en «Libre» y lo guardado como estaba; a los 400 ms, todo responde, en ${w}×${h}`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const touch = w !== 1440;
+    const { page, net } = await enter(browser, EMPTY, w, h, touch);
+    try {
+      const panel = page.getByTestId('options-panel');
+      const press = (id: string) => (touch ? page.getByTestId(id).tap() : page.getByTestId(id).click());
+      const saved = () => page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), [OPTIONS_KEY, SOUND_KEY]);
+      const closed = async () => {
+        await page.keyboard.press('Escape');
+        await expect(panel).toHaveCount(0);
+      };
+      await press('options-button');
+      await page.waitForTimeout(PANEL_READY_MS);
+      await press('camera-free');
+      await press('volume-up');
+      await closed();
+      const before = await saved();
+      expect(before).toEqual([expect.stringContaining('"free"'), expect.stringContaining('70')]);
+
+      const taps = await tapper(page, touch, 'options-scrim');
+      const button = await centreOf(page, 'options-button');
+      net.reset();
+      for (const gap of [0, 80, 200]) {
+        expect(await taps.double(button, gap), `${gap} ms`).toEqual(['options-button', under]);
+        await page.waitForTimeout(400); // el toque perdido tampoco se aplica después
+        await expect(panel, `${gap} ms`).toBeVisible();
+        await expect(page.getByTestId('camera-free'), `${gap} ms`).toHaveAttribute('aria-checked', 'true');
+        expect(await saved(), `${gap} ms`).toEqual(before);
+        await closed();
+      }
+      // La ✕, al instante
+      await taps.hit(button);
+      await expect(panel).toBeVisible();
+      await taps.afterOpen(await centreOf(page, 'options-close'), 0);
+      await expect(panel).toHaveCount(0);
+      expect(net.sent).toEqual([]);
+
+      // A los 400 ms de abrirse, el velo cierra y «Centrada» se elige
+      await taps.hit(button);
+      await expect(panel).toBeVisible();
+      await taps.afterOpen([w * 0.95, h * 0.3], 400);
+      await expect(panel).toHaveCount(0);
+      await taps.hit(button);
+      await expect(panel).toBeVisible();
+      await taps.afterOpen(await centreOf(page, 'camera-centered'), 400);
+      await expect(page.getByTestId('camera-centered')).toHaveAttribute('aria-checked', 'true');
+      expect(await saved()).toEqual([expect.stringContaining('"centered"'), before[1]]);
     } finally {
       await page.context().close();
     }
@@ -415,7 +498,7 @@ test.describe('O-361: con los niveles abiertos, P dice dentro de ellos por qué 
     await goTo(sheet, { x: 0, z: 92 }); // en el agua, como en la lámina: se ve qué tapa el panel
     for (const size of Object.keys(SHEET) as Sheet[]) {
       await sheet.setViewportSize({ width: SHEET[size].w, height: SHEET[size].h });
-      await sheet.getByTestId('options-button').tap();
+      await openSheet(sheet);
       await eachState(sheet, async (state) => {
         await sheet.waitForTimeout(300);
         await shot(sheet, `opciones-${size}-${state}`);
