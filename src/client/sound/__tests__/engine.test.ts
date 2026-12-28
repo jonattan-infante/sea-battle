@@ -516,15 +516,28 @@ describe('O-370 y O-371: el primer gesto, con frames largos y con el audio frío
     test.each([
       ['no está (http, navegadores viejos)', undefined],
       ['no sabe hacerlo', {}],
-      ['dice que no', { enumerateDevices: () => Promise.reject(new Error('no')) }]
-    ])('si el navegador %s, el juego sigue igual y el audio se crea con el gesto', async (_, value) => {
-      devices(value);
-      engine.dispose();
-      engine = new SoundEngine({ on: true, volume: 60 });
-      await jest.advanceTimersByTimeAsync(10);
-      gesture();
-      engine.play('cannon', true, 0);
-      expect(outcomes()).toEqual(['played']);
+      ['dice que no', { enumerateDevices: () => Promise.reject(new Error('no')) }],
+      // QA179-2: el estándar no lo permite, pero una extensión puede cambiar la función
+      ['lanza un error al preguntarle', { enumerateDevices: () => { throw new Error('no'); } }],
+      ['no devuelve una promesa', { enumerateDevices: () => undefined }]
+    ])('si el navegador %s, el juego sigue igual, sin errores, y el audio se crea con el gesto', async (_, value) => {
+      const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const unhandled = jest.fn();
+      process.on('unhandledRejection', unhandled);
+      try {
+        devices(value);
+        engine.dispose();
+        engine = new SoundEngine({ on: true, volume: 60 });
+        await jest.advanceTimersByTimeAsync(10);
+        gesture();
+        engine.play('cannon', true, 0);
+        expect(outcomes()).toEqual(['played']);
+        await new Promise(jest.requireActual<typeof import('timers')>('timers').setImmediate); // Node avisa del rechazo sin atender al acabar el turno
+        expect(unhandled).not.toHaveBeenCalled();
+        expect(errors).not.toHaveBeenCalled();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
     });
   });
 
