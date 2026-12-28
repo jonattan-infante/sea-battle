@@ -11922,7 +11922,7 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 ## Triaje de QA-178: el Galeón se acepta, con 4 arreglos antes de fusionar (2026-12-27)
 *Producto, leyendo QA-178 y el código de `a88db97a`, sin correr nada. Los datos de la CI del #210 y de AC-142 son del lead.*
 
-**Se aceptan AC-166, AC-167, AC-168, AC-202 y AC-307.** AC-306 queda a falta de verlo en staging: (f) cumple con el run 52175317046 (0 perdidas de 1 653, p95 de 97,5 ms y un Galeón a flote en las 10 ventanas), y QA lo añade a su informe. **AC-169, aceptado:** en (b), las 20 respuestas aciertan los 6 barcos y ninguna cruza el Galeón con otro (`qa-178/evaluadores/salida/respuestas.md`, leídas por producto contra la clave). El guion da 19 porque lee mal la primera línea de `g1 · e04`; su tabla es correcta, y con 19 también pasa. *Lo que no prueba:* las imágenes llevan las etiquetas con el nombre, como en la partida, así que dice que se reconoce jugando, y no que baste la silueta. De eso responden las reglas medidas de (a).
+**Se aceptan AC-166, AC-167, AC-168, AC-202 y AC-307.** AC-306 queda a falta de verlo en staging: (f) cumple con el run 52175317046 (0 perdidas de 1 653, p95 de 97,5 ms y un Galeón a flote en las 10 ventanas), y QA lo añade a su informe. **AC-169, aceptado:** en (b), las 20 respuestas aciertan los 6 barcos y ninguna cruza el Galeón con otro (`qa-178/evaluadores/salida/respuestas.md`, leídas por producto contra la clave). El guion da 19 porque lee mal la primera línea de `g1 · e04`; su tabla es correcta, y con 19 también pasa. *Lo que no prueba:* las imágenes llevan las etiquetas con el nombre, como en la partida, así que dice que se reconoce jugando, y no que baste la silueta. De eso responden las reglas medidas de (a), **menos una que el modelo final no cumple: el contraste de las portas en sombra (O-383).**
 
 ### Los hallazgos
 
@@ -11934,7 +11934,7 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 | **QA178-5** «Invitado 1PMA y Invitado UOIB» | **Antes** | «e» si el nombre siguiente empieza por «i» o «hi», salvo «hia», «hie», «hio» y «hiu»; en los demás, «y». Vale también para el Capitán (`hud-logic.ts:74-78`) |
 | **QA178-3** Al escapar dañado quedan llamas y humo unos 3 s | **Espera: O-375, P3** | `game-ux` elige: aceptarlo por escrito, quitarlos o cambiarlos por una nube. Hasta entonces, «sin efecto» de AC-307 (g) se lee como sin efecto nuevo |
 | **QA178-6** En móvil, el «+108 XP» queda bajo los números de daño | **Espera: O-376, P3** | En 390×844, con otro jugador disparando, el número de XP propio se lee entero ≥ 0,5 s. No se pierde el dato: el aviso del botín ya lo dice |
-| **QA178-7** En el modelo final, las portas en sombra contrastan menos que la letra de AD-41 (a) | **No frena, sin número** | `game-ux` aclara en AD-41 (a) sobre qué versión se mide. El modelo se acepta: las 8 se leen |
+| **QA178-7** En el modelo final, las portas en sombra contrastan menos que la letra de AD-41 (a) | **No frena: O-383, P3** (antes, sin número) | «O-383», al final del archivo. **El modelo final no cumple el 15:** se acepta con una excepción |
 
 ### Las 2 observaciones de juego: O-377, para la versión siguiente
 **Nada nuevo en pantalla en la 1.6.** Ni el aviso ni el panel dicen cuánto da, y nadie sabe cuándo se va. Son mejoras reales, pero ningún AC las pide y las 2 cuestan más de lo que parecen:
@@ -12092,7 +12092,7 @@ AC-297, ya ──────────┘           ├─ AC-142 oficial, en
 3. **AC-142 sin control:** `git diff --name-only a88db97a H1 -- server src/game e2e/stress` solo da tests. Si da otra cosa, va también el control.
 4. **El sonido:** entre la cabeza final del #211 y H1 no cambian `src/client/sound` ni `e2e/sound.spec.ts`. Si cambian, vuelven las 5 corridas de O-371.
 
-**H2** es H1 con los 2 huecos del CHANGELOG y los informes de C4: `git diff --name-only H1 H2` solo da `.md` y esos `.json`. Se quita la etiqueta antes de subirla. El lead comprueba antes, solo leyendo, que el ruleset de `main` no pide ningún check de los que se saltan: según `:91` de `ci.yml`, el único es `verify`. **El informe de QA y mi aceptación se escriben mientras corre su CI.**
+**H2** es H1 con los 2 huecos del CHANGELOG y los informes de C4: `git diff --name-only H1 H2` solo da `.md` y esos `.json`. Se quita la etiqueta antes de subirla. El ruleset de `main` exige un solo check, `verify` (leído por el lead el 2026-12-28), así que no falta ninguno de los que se saltan. **El informe de QA y mi aceptación se escriben mientras corre su CI.**
 
 ### 3. Las reglas, fijadas antes de medir
 - **Un rojo en H1 que se arregla solo en `e2e/` o en textos** repite la CI y nada más: valen C3, AC-142, AC-297 y el Galeón en staging. Si toca `src/` o `server/`, vuelve a producto con el diff, y se repite solo lo que ese diff cambie.
@@ -12117,7 +12117,7 @@ AC-297, ya ──────────┘           ├─ AC-142 oficial, en
 ### 5. El CHANGELOG, el README y el texto del PR
 - **El hueco de las pruebas sin comprobar.** Ejemplo con el resultado de la 1.5.0: «son 2 de 21, y las 2 pasan en un equipo con tarjeta AMD: la respuesta al primer clic (AC-14) y parar el ataque con 2 toques en el móvil (AC-125)». Con 0, se quita la línea entera. Si (e3) sale verde, se quita también la última.
 - **`README.md:26`:** «- **Versión actual: 1.6.0.** Trae el Galeón del tesoro, un barco cargado de oro que da una vuelta alrededor del puerto y se va si nadie lo hunde. La 1.5 trajo el sonido, la pantalla de los 20 niveles y la portada de ahora, y la 1.4, los pertrechos. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).» En `:27`, el final pasa a «cañoneras, el Capitán pirata y el Galeón del tesoro».
-- **Lo que el jugador no ve,** para el texto del PR: O-354, O-362, O-369, O-372 y O-373 (pruebas), AC-98 (qué entrada mide), O-366 y QA179-2 (casos a los que a mano no se llega). **Se ve poco y queda abierto:** O-374 a O-376.
+- **Lo que el jugador no ve,** para el texto del PR: O-354, O-362, O-369, O-372 y O-373 (pruebas), AC-98 (qué entrada mide), O-366 y QA179-2 (casos a los que a mano no se llega). **Se ve poco y queda abierto:** O-374 a O-376 y O-383.
 
 ### 6. Si O-359 entra
 
@@ -12163,3 +12163,19 @@ Va en un PR aparte, y QA mide su cierre (`:10891`) antes de H1. La guía y el RE
 1. **Fusiona el PR con «Rebase and merge»:** [[enlace]]
 2. **Espera a que te confirme** que lo que ha quedado en `main` es exactamente lo que se probó. Entonces pulsa **«Review deployments»** y aprueba `production`.
 ```
+
+## O-383 (P3): las portas del Galeón, en sombra, casi se funden con la franja (2026-12-28)
+*Hallazgo de QA (QA178-7) y de `game-ux` (ART-DIRECTION §18, «AD-41 (a): las portas del Galeón», `:2094-2111`). Las medidas son suyas; producto no ha medido nada.*
+
+**AC-169 (a) sigue aceptado, con una excepción escrita: el modelo final no cumple el contraste de 15 de AD-41 (a).**
+- **La regla se aclaró después de medir.** Cuando QA-178 midió, la letra pedía ≥ 15 sin decir en qué versión, y el modelo final daba de 12,4 a 16,4 en sombra, con 8 de 16 portas por debajo. El 2026-12-28, `game-ux` escribió que el 15 se exige en la versión sencilla (45,5 a 55,4). **Eso ordena la regla; no hace que el modelo final la cumpla.**
+- **Por qué se acepta igual:** las 8 portas se cuentan y en color se ven (ΔE76 de 46 o más). Y no son la única señal de que va armado: también lo dicen la marca de peligro del panel y sus andanadas (GDD `:785`).
+- **A quién afecta:** con deuteranopía simulada, la diferencia en sombra baja a 9,7-15,3, y las portas parecen cortes de la franja. Los 20 aciertos de AC-169 (b) no cubren este caso: no simulaban daltonismo, y los barcos llevaban su nombre.
+
+**Se cierra con las 2 cosas:**
+1. **El modelo.** En el GLB, a 1440×900 con N1 y en los 4 rumbos, las 8 portas dan ≥ 15 de L\* y ΔE76 ≥ 25 con la franja, en visión normal, protan, deutan y tritan. Cambia D88 v2, así que pide lámina nueva y el visto bueno de Jonattan (AC-192).
+2. **La prueba.** Hoy ningún e2e mide este contraste en el Galeón: no está en `CLASSES` (`e2e/hull-detail.spec.ts:28`). Uno nuevo exige las 8 portas con ≥ 15 en la versión sencilla, en los 4 rumbos, y escribe en el log lo que da el GLB. Cuando entre el modelo nuevo, exige también el punto 1. Mutante: con las portas del color de la franja, cae.
+
+- **Cuándo:** el punto 2, en el próximo PR de pruebas, sin esperar a la lámina. El 1, con O-374, que ya regenera el Galeón.
+- **Hasta entonces,** si un PR cambia la receta del Galeón o la luz, lo mide QA a mano.
+- **No frena la 1.6** ni va en «Límites conocidos»: no se pierde ningún dato para jugar. En C6, la fila de AC-169 lleva esta excepción.
