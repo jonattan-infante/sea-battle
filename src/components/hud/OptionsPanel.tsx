@@ -3,7 +3,7 @@
 // (E22, D153, §20.9) va en SoundControls.tsx. El estado vive en src/client/options-store.ts; el teclado de la espera lo lee
 // GameApp.tsx (routeKey). Abrirlo, cambiar una opción y cerrarlo no envían nada al servidor (AC-205), salvo el viewAt(null)
 // de volver a «Centrada» (AC-207), que sale de la vista. Medidas y colores: globals.css («Opciones», §20)
-import React, { useSyncExternalStore } from 'react';
+import React, { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Bindable, isArrowCode, keyLabel, keyText, VIEW_ACTIONS } from '../../client/key-bindings';
 import { CameraMode } from '../../client/options';
 import { useOptions } from '../../client/options-store';
@@ -121,6 +121,8 @@ function KeyRow({ action }: { action: Bindable }) {
   );
 }
 
+const OPENING_GUARD_MS = 300; // O-381: como el velo de la pantalla de niveles (O-360)
+
 export function OptionsPanel() {
   const open = useOptions((s) => s.open);
   const camera = useOptions((s) => s.camera);
@@ -130,13 +132,23 @@ export function OptionsPanel() {
   const layout = useHudLayout();
   const shortSheet = useShortSheet();
   const fine = useFinePointer();
+  const openedAt = useRef(0);
+  useLayoutEffect(() => {
+    if (open) openedAt.current = performance.now();
+  }, [open]);
+  // El 2.º toque de un doble toque en el botón cae ya en el panel: en el velo o, en vertical, en «Centrada». Recién abierto se
+  // pierde entero, en la fase de captura, antes de que lo vea ninguna pieza; solo la ✕ responde. Cuenta cuándo fue el toque
+  // (timeStamp), no cuándo lo atiende un hilo ocupado
+  const dropEarlyTap = (e: React.MouseEvent) => {
+    if (e.timeStamp - openedAt.current < OPENING_GUARD_MS && !(e.target as Element).closest('.options__close')) e.stopPropagation();
+  };
   if (!open) return null;
   const desk = layout === 'desktop';
   const brief = layout === 'landscape' || shortSheet; // sin el rótulo «Cámara» y con las descripciones cortas
   // Un clic o un toque fuera solo cierra el panel: el velo, transparente, lo recibe entero, así que no navega ni
   // selecciona (AC-205). Es un diálogo no modal: no atrapa el foco, porque las teclas del juego siguen activas (§20.2)
   return (
-    <div className="options-scrim" onClick={(e) => e.target === e.currentTarget && setOpen(false)} data-testid="options-scrim">
+    <div className="options-scrim" onClickCapture={dropEarlyTap} onClick={(e) => e.target === e.currentTarget && setOpen(false)} data-testid="options-scrim">
       <section className="options" role="dialog" aria-label="Opciones" data-testid="options-panel">
         <header className="options__head">
           <h2 className="options__title">Opciones</h2>

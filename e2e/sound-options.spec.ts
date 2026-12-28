@@ -7,7 +7,7 @@ import { PORTS } from '../playwright.config';
 import { OPTIONS_KEY } from '../src/client/options';
 import { SOUND_KEY } from '../src/client/sound/settings';
 import { C2S } from '../src/game/protocol';
-import { closePwWelcome, enterGame, presetOptions, trackSocket, waitFor } from './helpers';
+import { closePwWelcome, enterGame, PANEL_READY_MS, presetOptions, trackSocket, waitFor } from './helpers';
 import { intents } from './net';
 import { earCaughtUp, heard, installEar, peakIn, SILENCE, stats, watchConsole } from './sound-page';
 
@@ -44,6 +44,7 @@ const press = (page: Page, id: string, touch = false) => (touch ? page.getByTest
 async function openOptions(page: Page, touch = false): Promise<void> {
   await press(page, 'options-button', touch);
   await expect(page.getByTestId('options-panel')).toBeVisible();
+  await page.waitForTimeout(PANEL_READY_MS); // O-381
 }
 async function enter(page: Page): Promise<void> {
   await enterGame(page, EMPTY);
