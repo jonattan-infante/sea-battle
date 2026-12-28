@@ -122,14 +122,25 @@ test.describe('Landing', () => {
 });
 
 test.describe('Partida como invitado', () => {
-  test('AC-98: de la landing a jugando en ≤ 5 s, pasando por "Izando velas"', async ({ page }) => {
-    await page.goto('/');
-    const t0 = Date.now();
-    await page.getByTestId('cta-guest').click();
-    await page.waitForFunction(() => window.__SEA_BATTLE__?.ready() === true, null, { timeout: 15_000 });
-    const elapsed = Date.now() - t0;
-    console.log(`AC-98: jugando en ${elapsed} ms`);
-    expect(elapsed).toBeLessThanOrEqual(5000);
+  // AC-98 (a), en caliente (producto, 2026-12-27): se mide con un navegador que ya entró una vez. Con el WebGL por software de la
+  // CI, la 1.ª entrada de un navegador tarda alrededor del doble, y que AC-98 fuera la 1.ª o no dependía del reparto de los
+  // shards. La previa va dentro del test, en otro contexto que se cierra antes: un reintento abre otro navegador, y así la
+  // repite. Su tiempo y el cociente salen siempre en el log, sin tope. La fría, con 5 s, la mide QA en la AMD (AC-98 b)
+  test('AC-98: de la landing a jugando en ≤ 5 s, pasando por "Izando velas"', async ({ browser, page }) => {
+    test.setTimeout(120_000);
+    const enter = async (p: Page, timeout: number) => {
+      await p.goto('/');
+      const t0 = Date.now();
+      await p.getByTestId('cta-guest').click();
+      await p.waitForFunction(() => window.__SEA_BATTLE__?.ready() === true, null, { timeout });
+      return Date.now() - t0;
+    };
+    const first = await browser.newContext();
+    const cold = await enter(await first.newPage(), 60_000);
+    await first.close();
+    const warm = await enter(page, 15_000);
+    console.log(`AC-98: jugando en ${warm} ms en caliente · la entrada previa, en frío, ${cold} ms · cociente ${(cold / warm).toFixed(2)}`);
+    expect(warm).toBeLessThanOrEqual(5000);
   });
 
   test('AC-65/66: al aparecer está en la zona segura, con aviso y el botón Puerto activo', async ({ page }) => {
