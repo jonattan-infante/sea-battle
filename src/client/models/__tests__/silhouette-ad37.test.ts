@@ -96,10 +96,9 @@ const VALUES_9_2: Record<string, Partial<Pick<Silhouette, 'masts' | 'rig' | 'cas
   brig: { masts: 2, rig: 'Q·G', castles: 'camareta de popa' },
   frigate: { masts: 3, rig: 'Q·Q·G', castles: 'alcázar y castillo de proa', bands: 1 },
   line: { masts: 3, rig: 'Q·Q·T', castles: 'popa alta y castillo de proa', bands: 2 },
-  merchant: { masts: 3, rig: 'Q·Q·T' }
+  merchant: { masts: 3, rig: 'Q·Q·T' },
+  galleon: { masts: 4, rig: 'Q·Q·T·T', castles: 'popa alta y castillo de proa' }
 };
-// Las clases de la tabla que aún no tienen receta: el Galeón del tesoro (pasivo, §10.1) no existe todavía como entidad
-const NOT_YET = ['galleon'];
 
 describe('AD-37 (a): las clases del mismo look se distinguen por la silueta (§9.2)', () => {
   test('los valores de §9.2 de cada clase (palos, aparejo, castillos y franjas) son los de su receta', () => {
@@ -108,10 +107,6 @@ describe('AD-37 (a): las clases del mismo look se distinguen por la silueta (§9
 
   test('cada rasgo que la tabla de §9.2 da a un par difiere en las recetas, con el cociente de esloras de la tabla', () => {
     for (const [a, b, traits, ratio] of TABLE_9_2) {
-      if (!SHIP_RECIPES[a] || !SHIP_RECIPES[b]) {
-        expect([a, b].filter((id) => !SHIP_RECIPES[id])).toEqual(expect.arrayContaining([expect.stringMatching(new RegExp(`^(${NOT_YET.join('|')})$`))]));
-        continue;
-      }
       const L = Math.max(sil[a].L, sil[b].L) / Math.min(sil[a].L, sil[b].L);
       const decimals = String(ratio).split('.')[1]?.length ?? 0;
       expect([a, b, Number(L.toFixed(decimals))]).toEqual([a, b, ratio]);
@@ -135,9 +130,9 @@ describe('AD-37 (a): las clases del mismo look se distinguen por la silueta (§9
     }
   });
 
-  test('los pares del mismo look son los 10 del jugador y los 3 del pirata; el pasivo (el mercante) aún no tiene pareja', () => {
+  test('los pares del mismo look son los 10 del jugador, los 3 del pirata y el del pasivo (el mercante y el Galeón)', () => {
     expect(pairs.map(([a, b]) => `${a}-${b}`).sort()).toEqual(
-      ['sloop-brig', 'sloop-schooner', 'sloop-frigate', 'sloop-line', 'brig-schooner', 'brig-frigate', 'brig-line', 'schooner-frigate', 'schooner-line', 'frigate-line', 'pirate-captain', 'pirate-gunboat', 'captain-gunboat'].sort()
+      ['sloop-brig', 'sloop-schooner', 'sloop-frigate', 'sloop-line', 'brig-schooner', 'brig-frigate', 'brig-line', 'schooner-frigate', 'schooner-line', 'frigate-line', 'pirate-captain', 'pirate-gunboat', 'captain-gunboat', 'merchant-galleon'].sort()
     );
   });
 });

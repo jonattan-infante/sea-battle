@@ -39,3 +39,17 @@ function subscribeTouch(onChange: () => void): () => void {
 export function useTouchButtons(): boolean {
   return useSyncExternalStore(subscribeTouch, () => touchQuery().matches, () => false);
 }
+
+// La hoja baja de Opciones (O-367; ART-DIRECTION §20.10, D154): en un móvil de menos de 700 px de alto va sin el rótulo
+// «Cámara» y con las descripciones cortas, para no tapar el barco. La misma media query que baja sus tarjetas en globals.css
+export const SHORT_SHEET_QUERY = '(max-width: 699.98px) and (max-height: 699.98px)';
+
+function subscribeShort(onChange: () => void): () => void {
+  const list = window.matchMedia(SHORT_SHEET_QUERY);
+  list.addEventListener('change', onChange);
+  return () => list.removeEventListener('change', onChange);
+}
+
+export function useShortSheet(): boolean {
+  return useSyncExternalStore(subscribeShort, () => window.matchMedia(SHORT_SHEET_QUERY).matches, () => false);
+}

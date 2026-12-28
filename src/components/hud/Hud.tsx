@@ -8,7 +8,7 @@ import type { GameClient } from '../../client/game-client';
 import { HINTS } from '../../client/hints';
 import {
   addTicker,
-  DANGER_TEXT,
+  dangerText,
   hudSignals,
   isLowHp,
   levelText,
@@ -254,7 +254,7 @@ function TargetPanel({ actions }: { actions: HudActions }) {
         ) : danger ? (
           <div className="hud-target__meta is-danger" data-testid="target-type">
             <Alert size={12} />
-            <span>{DANGER_TEXT}</span>
+            <span>{dangerText(target.relation)}</span>
           </div>
         ) : (
           <div className="hud-target__meta" data-testid="target-type">{target.classLabel} · {attitudeOf(target)}</div>
@@ -382,7 +382,7 @@ function ZoneSlot({ client }: { client: GameClient }) {
   return null;
 }
 
-function Toasts({ client }: { client: GameClient }) {
+export function Toasts({ client }: { client: GameClient }) {
   const toasts = useHud((s) => s.toasts);
   const slot = useHud((s) => zoneSlotOf(s.me));
   const unsaved = useHud((s) => s.saveWarning);
@@ -413,7 +413,7 @@ function Toasts({ client }: { client: GameClient }) {
       ))}
       {/* En móvil el feed no tiene caja propia: sus líneas van como toasts (§12.2). En escritorio miden 0 × 0 y no cuentan */}
       {feed.map((f) => (
-        <div key={`f${f.id}`} className={`toast feed-as-toast toast--${f.tone === 'danger' ? 'danger' : f.tone === 'gold' ? 'warn' : 'ok'}`} data-hud-block="">
+        <div key={`f${f.id}`} className={`toast feed-as-toast toast--${f.tone === 'gold' ? 'warn' : f.tone}`} data-hud-block="">
           <FeedText line={f} />
         </div>
       ))}

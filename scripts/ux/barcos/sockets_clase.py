@@ -70,8 +70,9 @@ def sockets(cls, fam, rig):
     return out, info
 
 
-def checks(cls, fam, socks, ex, info):
-    z = np.load(RT.need(os.path.join(CC.OUT, f'{cls}_{fam}_lod0.npz'), f'{cls}_{fam}_lod0.npz (clase_curvo.py)')); p, r = z['p'], z['r']; hull = p[r > 0.5]
+def checks(cls, fam, socks, ex, info, npz=None):
+    npz = npz or f'{cls}_{fam}_lod0.npz'
+    z = np.load(RT.need(os.path.join(CC.OUT, npz), f'{npz} (clase_curvo.py)')); p, r = z['p'], z['r']; hull = p[r > 0.5]
     S = {n: np.array(q) for n, q, _ in socks}; res = {}
     res['AS-V03 eslora del casco'] = [round(float(np.ptp(hull[:, 2])), 3), round(float(np.ptp(hull[:, 2]) / ex['sb_length'] - 1), 4)]
     res['AS-V03 manga del casco'] = [round(float(np.ptp(hull[:, 0])), 3), round(float(np.ptp(hull[:, 0]) / ex['sb_beam'] - 1), 4)]

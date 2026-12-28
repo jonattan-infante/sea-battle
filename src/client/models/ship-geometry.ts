@@ -149,7 +149,8 @@ interface MastDef {
   topY?: number; // cofa (LOD0)
 }
 
-interface BoxDef { size: Vec3; pos: Vec3; kind: 'castle' | 'lantern' | 'cargo' | 'figurehead' }
+// trim: castillo con los costados y el espejo dorados (la popa del Galeón)
+interface BoxDef { size: Vec3; pos: Vec3; kind: 'castle' | 'lantern' | 'cargo' | 'figurehead'; trim?: true }
 interface FireAt { z: number; y?: number }
 
 export interface ShipRecipe {
@@ -179,6 +180,7 @@ export interface ShipRecipe {
   cannon: [number, number, number]; // radio superior (boca), inferior, largo
   sailStyle: 'plain' | 'notched' | 'striped' | 'banded'; // banded: 4 filas con la inferior de franja (Capitán, I2)
   sailStripe?: string; // franja propia de la receta (D46) cuando su facción no la tiene
+  band?: string; // color propio de la franja de portas (el oro del Galeón, §8.4)
   deckD36?: readonly [string, string]; // tablas alternas de D36 (clara, oscura) en lugar de los 3 tonos de §8.2.2 (I2)
   deckLod1?: string; // cubierta lisa de LOD1 propia de la receta, cuando no es la media de su facción (Cañonera, §8.4)
   battery?: 'deck'; // cañones sobre cubierta, en cureña y sin portas (Cañonera, §8.4)
@@ -357,6 +359,40 @@ const MERCHANT: ShipRecipe = {
   radius: 12, mastHeight: 17.5, pick: [4.9, 17.5, 11.0]
 };
 
+// Galeón del tesoro (1.6; §8.4): la versión sencilla de D88 v2, la que se ve hasta que llega su GLB y si no llega. Los colores
+// del Mercante con la franja de portas y la popa alta en oro, 4 palos y 8 cañones por banda
+const GALLEON_HULL = { ...MERCHANT, assetId: 'npc_merchant_galleon', L: 36, B: 12.0, F: 3.4, D: 1.8, bowsprit: 7.0, railH: 1.2 } as const satisfies ShipRecipe;
+const galleonDeck = (z: number) => deckY(GALLEON_HULL, z / 36);
+const galleonT = [0.55, 1.0].map((f) => jibTip(3.4, 36, 7, f));
+const GALLEON: ShipRecipe = {
+  ...GALLEON_HULL,
+  masts: [
+    { z: 11.0, h: 24, squares: [{ w: 12.4, h: 4.8, yb: 6.2 }, { w: 10.0, h: 4.0, yb: 11.2 }], topY: 11.0 },
+    { z: 1.5, h: 27, squares: [{ w: 14.0, h: 5.4, yb: 6.2 }, { w: 11.4, h: 4.6, yb: 11.8 }, { w: 8.6, h: 3.4, yb: 16.6 }], topY: 11.6 },
+    { z: -7.5, h: 18, lateen: { A: [-5.0, 6.5], B: [-12.4, 7.0], C: [-13.2, 16.0] } },
+    { z: -14.0, h: 14, baseY: galleonDeck(-14.8) + 4.0, lateen: { A: [-12.0, 9.2], B: [-18.4, 9.6], C: [-19.0, 15.5] } } // sobre la popa
+  ],
+  flagMast: 1,
+  jibs: [
+    { H: [0, 18.0, 11.0], T: galleonT[0], C: jibClew([0, 18.0, 11.0], galleonT[0], 5.6) },
+    { H: [0, 21.0, 11.0], T: galleonT[1], C: jibClew([0, 21.0, 11.0], galleonT[1], 6.2) }
+  ],
+  boxes: [
+    { size: [10.4, 2.0, 9.0], pos: [0, galleonDeck(-13) + 1.0, -13.0], kind: 'castle', trim: true },
+    { size: [9.4, 2.0, 5.5], pos: [0, galleonDeck(-14.8) + 3.0, -14.8], kind: 'castle', trim: true },
+    { size: [8.0, 1.4, 6.0], pos: [0, galleonDeck(13.5) + 0.7, 13.5], kind: 'castle' },
+    ...[-3.0, 0, 3.0].map((x): BoxDef => ({ size: [0.5, 0.7, 0.5], pos: [x, galleonDeck(-14.8) + 4.35, -17.3], kind: 'lantern' })),
+    ...[galleonDeck(-13) + 1.0, galleonDeck(-14.8) + 3.0].flatMap((y) => [-2.8, 0, 2.8].map((x): BoxDef => ({ size: [1.0, 0.8, 0.06], pos: [x, y, -17.58], kind: 'lantern' }))),
+    ...[5.6, -3.2].flatMap((z) => [1.6, -1.6].map((x): BoxDef => ({ size: [1.6, 1.1, 1.1], pos: [x, galleonDeck(z) + 0.55, z], kind: 'cargo' })))
+  ],
+  barrels: [],
+  // AS-V17, los mismos sitios que en su GLB: _01 fuera del castillo de proa y _03 sobre el 2.º piso de la popa
+  fire: [{ z: 8.1 }, undefined, { z: -14.0, y: galleonDeck(-14.8) + 4.3 }],
+  cannonZ: [-12.0, -8.8, -5.6, -2.4, 0.8, 4.0, 7.2, 10.4], cannonY: 1.95, cannon: [0.26, 0.32, 1.6],
+  band: SHIP_LOOKS.merchant.trim, trimRail: true, cannonScale: 1.2,
+  radius: 19, mastHeight: 27, pick: [7.0, 27.0, 18.0]
+};
+
 // Capitán pirata (I2, jefe; §8.4, D43, D45, D46): perfil fino con caída de 6°, cuadras negras con la fila inferior de
 // franja roja, sin foques (el bauprés solo lleva el mascarón), el estandarte en lugar de la bandera, el cañón de la Fragata
 // (misma F y misma línea de cañones) y cofas solo en el trinquete y la mayor
@@ -411,7 +447,8 @@ export const SHIP_RECIPES: Record<string, ShipRecipe> = {
   pirate: PIRATE,
   merchant: MERCHANT,
   captain: CAPTAIN,
-  gunboat: GUNBOAT
+  gunboat: GUNBOAT,
+  galleon: GALLEON
 };
 
 export const LOD_PX: [number, number] = [72, 64]; // LOD0 si L·ppm ≥ 72; LOD1 si < 64 (histéresis)
@@ -712,7 +749,7 @@ function castle(g: GeoBuilder, r: ShipRecipe, look: ShipLook, box: BoxDef, plank
   const [x, y, z] = box.pos;
   const [x0, x1, y0, y1, z0, z1] = [x - w / 2, x + w / 2, y - h / 2, y + h / 2, z - d / 2, z + d / 2];
   const ya = Math.min(y1, y0 + AO_HEIGHT);
-  const side = lin(look.rail);
+  const side = lin(box.trim ? look.trim : look.rail);
   const dark = ao(side);
   const corners: [number, number][] = [[x0, z1], [x1, z1], [x1, z0], [x0, z0], [x0, z1]];
   for (let i = 0; i < 4; i++) {
@@ -735,14 +772,15 @@ function castle(g: GeoBuilder, r: ShipRecipe, look: ShipLook, box: BoxDef, plank
   return planksAt;
 }
 
-// Paleta de un barco: la de su facción con lo propio de la receta (la franja del Capitán, D46; las tablas de D36 del
-// Capitán y la Cañonera, y la cubierta lisa de LOD1 de la Cañonera)
+// Paleta de un barco: la de su facción con lo propio de la receta (la franja del Capitán, D46; la de portas del Galeón; las
+// tablas de D36 del Capitán y la Cañonera, y la cubierta lisa de LOD1 de la Cañonera)
 export function shipLook(r: ShipRecipe): ShipLook {
   const look = SHIP_LOOKS[r.look];
-  if (!r.sailStripe && !r.deckD36 && !r.deckLod1) return look;
+  if (!r.sailStripe && !r.band && !r.deckD36 && !r.deckLod1) return look;
   return {
     ...look,
     ...(r.sailStripe && { sailStripe: r.sailStripe }),
+    ...(r.band && { band: r.band }),
     ...(r.deckD36 && { deck: r.deckD36[0], deckMid: null, deckAlt: r.deckD36[1] }),
     ...(r.deckLod1 && { deckLod1: r.deckLod1 })
   };

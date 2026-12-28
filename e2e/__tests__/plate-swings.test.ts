@@ -1,7 +1,7 @@
 // AC-290 (b), la alarma de vaivenes (BACKLOG, «AC-290: la alarma con el log de dev, y A con una regla medible (O-321)», §2): los
 // 4 sitios, el cambio justificado y el vaivén legítimo de e2e/plate-swings.ts, con casos escritos a mano. Las distancias de ship-1
 // son las del log de dev del 2026-12-13 en 390×844 (BACKLOG, misma sección, §1)
-import { alarm, b1Verdict, Box, Change, describeEntry, Distances, distances, dueFrame, exitTimings, freeElsewhere, fullBodyBefore, hadPass, HiddenSample, PassPlate, PassReading, PASS_WAIT_MS, SiteGeometry, sites, Site, State, StateChange, timed, timedVerdict, toChange, unjustified } from '../plate-swings';
+import { alarm, b1Step, B1Step, Box, Change, describeEntry, Distances, distances, dueFrame, exitTimings, freeElsewhere, fullBodyBefore, hadPass, HiddenSample, PassPlate, PassReading, PASS_WAIT_MS, SiteGeometry, sites, Site, State, StateChange, timed, timedVerdict, toChange, unjustified } from '../plate-swings';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -245,6 +245,15 @@ const geo13 = (x: number, y: number): SiteGeometry => ({ body: [0, 0, 73, 35], h
 const screen = (blocks: Box[]) => ({ W: 390, H: 844, blocks });
 const reading = (t: number, passes: number, blocks: Box[]): PassReading => ({ t, passes, ...screen(blocks) });
 const plateAt = (g: SiteGeometry, hud: boolean, since: PassPlate['since'] = null): PassPlate => ({ ...g, hud, since });
+// (b1) de una placa en lecturas seguidas: el veredicto de cada una
+const b1Of = (series: [PassPlate, PassReading][]): B1Step['verdict'][] => {
+  let room: B1Step['room'] = null;
+  return series.map(([p, r]) => {
+    const step = b1Step(room, p, r);
+    room = step.room;
+    return step.verdict;
+  });
+};
 
 describe('AC-295: (b1) y la regla 3, juzgadas por las pasadas de la capa', () => {
   test('hadPass: ≥ 1 pasada desde que se ocultó, o ≥ 2 000 ms sin ninguna (O-353)', () => {
@@ -264,11 +273,53 @@ describe('AC-295: (b1) y la regla 3, juzgadas por las pasadas de la capa', () =>
     // La premisa: es el (b1) que cae con el juicio en ms (oculta en las 2 lecturas, con los 2 costados a ≥ 17 px y dentro)
     const d = distances(p, r2);
     expect([d.sites.abajo.d, d.sites.izquierda.d, d.sites.derecha.d, d.sites.arriba.d].map(Math.round)).toEqual([-17, 24, 24, -7]);
-    expect(b1Verdict(p, r2, q, r1)).toBe('sin pasada');
+    expect(b1Of([[q, r1], [p, r2]])).toEqual([null, 'sin pasada']);
     // La pasada de los 44,367 s la saca a la derecha, a 28,8 px. Si no la hubiera sacado, la lectura siguiente, ya con la pasada, cuenta
     const after = plateAt(geo2(161.9, 115.8), true, since);
     expect(distances(after, reading(44367, P + 1, blocks)).sites.derecha.d).toBeCloseTo(28.8, 1);
-    expect(b1Verdict(after, reading(44441, P + 1, blocks), p, r2)).toBe('cuenta');
+    expect(b1Of([[q, r1], [p, r2], [after, reading(44441, P + 1, blocks)]])).toEqual([null, 'sin pasada', 'cuenta']);
+  });
+
+  // O-362 (QA-169 §4.1): las lecturas de la traza del flaky del run 50815050533, shard 9 (flaky-ac290/lecturas.json), con los mismos
+  // bloques. La única pasada mientras está oculta, la 274 (44,376 s), la ve a 13,2 px, sin sitio; las 2 lecturas siguientes la ven a
+  // 17,0 px, y la pasada 275 (44,744 s) la saca a la derecha
+  describe('O-362: (b1) cuenta desde la 1.ª lectura con sitio', () => {
+    const blocks = [...HUD_390, AVISO];
+    const since = { t: 44235.7, passes: 273 };
+    const hidden = (y: number) => plateAt(geo2(161.1, y), true, since);
+    const side = (y: number) => distances(geo2(161.1, y), screen(blocks)).sites.derecha.d;
+    const series: [PassPlate, PassReading][] = [
+      [hidden(91.3), reading(44235.9, 273, blocks)],
+      [hidden(98.5), reading(44313, 273, blocks)],
+      [hidden(104.04), reading(44510.6, 274, blocks)],
+      [hidden(104.04), reading(44710.7, 274, blocks)]
+    ];
+
+    test('ship-2 a los 44,7 s: la pasada de antes de tener sitio no cuenta', () => {
+      // La premisa: en la pasada 274 no había sitio, en las 2 lecturas sí, y desde que se ocultó hubo una pasada (la regla de antes)
+      expect([side(100.23), side(104.04)].map((d) => d.toFixed(1))).toEqual(['13.2', '17.0']);
+      expect(hadPass(since, 44710.7, 274)).toBe(true);
+      expect(b1Of(series)).toEqual([null, null, null, 'sin pasada']);
+      expect(b1Of([...series, [plateAt(geo2(154.5, 112.9), false), reading(44910.9, 275, blocks)]])).toEqual([null, null, null, 'sin pasada', null]);
+    });
+
+    test('si la pasada 275, ya con sitio, no la hubiera sacado, la lectura siguiente cuenta', () => {
+      expect(b1Of([...series, [hidden(112.9), reading(44910.9, 275, blocks)]])).toEqual([null, null, null, 'sin pasada', 'cuenta']);
+    });
+
+    test('la cuenta empieza otra vez si pierde el sitio, si se ve entre medias o si se oculta de nuevo', () => {
+      const room = (t: number, passes: number, s = since): [PassPlate, PassReading] => [plateAt(geo2(161.1, 110), true, s), reading(t, passes, blocks)];
+      const tight: [PassPlate, PassReading] = [hidden(98.5), reading(44800, 275, blocks)];
+      const seen: [PassPlate, PassReading] = [plateAt(geo2(161.1, 110), false), reading(44800, 275, blocks)];
+      for (const between of [tight, seen]) expect(b1Of([room(44600, 274), between, room(45000, 276), room(45200, 276), room(45400, 277)])).toEqual([null, null, null, 'sin pasada', 'cuenta']);
+      const again = { t: 44700, passes: 275 };
+      expect(b1Of([room(44600, 274), room(44800, 275, again), room(45000, 275, again), room(45200, 276, again)])).toEqual([null, null, 'sin pasada', 'cuenta']);
+    });
+
+    test('una placa oculta desde antes de empezar a mirar (sin since) se juzga igual', () => {
+      const p = plateAt(geo2(161.1, 110), true);
+      expect(b1Of([[p, reading(200, 1, blocks)], [p, reading(400, 1, blocks)], [p, reading(600, 2, blocks)]])).toEqual([null, 'sin pasada', 'cuenta']);
+    });
   });
 
   test('(1) ship-13, la regla 3: oculta a los 33,013 s a 7,0 px, y la pasada de los 33,227 s la lleva arriba, a 30,5 px', () => {
@@ -295,8 +346,8 @@ describe('AC-295: (b1) y la regla 3, juzgadas por las pasadas de la capa', () =>
     const blocks = [...HUD_390, AVISO];
     const since = { t: 0, passes: P };
     const p = plateAt(geo2(166, 111), true, since);
-    const verdicts = [400, 800, 1200, 1600, 2000, 2400].map((t) => b1Verdict(p, reading(t, P, blocks), p, reading(t - 200, P, blocks)));
-    expect(verdicts).toEqual(['sin pasada', 'sin pasada', 'sin pasada', 'sin pasada', 'cuenta', 'cuenta']);
+    const verdicts = b1Of([0, 400, 800, 1200, 1600, 2000, 2400].map((t) => [p, reading(t, P, blocks)]));
+    expect(verdicts).toEqual([null, 'sin pasada', 'sin pasada', 'sin pasada', 'sin pasada', 'cuenta', 'cuenta']);
   });
 
   test('la regla 3 con la pasada: si la placa sigue oculta tras ella, se juzga con esa muestra; en el límite (2 000 ms), si no llega ninguna', () => {
@@ -381,8 +432,8 @@ describe('O-353: la regla 1 con la placa compacta, la «oculta» que deshace la 
     const p = plateAt(geo2(166, 111), true, since);
     // Con el límite de 1 000 ms de AC-295 contaba (b1); con 2 000 ms, no
     expect(PASS_WAIT_MS).toBe(2000);
-    expect(b1Verdict(p, reading(1100, P, blocks), p, reading(1000, P, blocks))).toBe('sin pasada');
+    expect(b1Of([[p, reading(0, P, blocks)], [p, reading(1100, P, blocks)]])).toEqual([null, 'sin pasada']);
     // Tras la pasada de los 1 200 ms, si la placa siguiera oculta con sitio, sí cuenta
-    expect(b1Verdict(p, reading(1300, P + 1, blocks), p, reading(1100, P, blocks))).toBe('cuenta');
+    expect(b1Of([[p, reading(0, P, blocks)], [p, reading(1100, P, blocks)], [p, reading(1300, P + 1, blocks)]])).toEqual([null, 'sin pasada', 'cuenta']);
   });
 });

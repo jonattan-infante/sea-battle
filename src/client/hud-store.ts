@@ -5,7 +5,7 @@ import { ShipKind } from '../game/constants';
 import { PlayerView, ShipState } from '../game/types';
 import type { Rank } from '../game/xp';
 import type { ConnectionState } from './game-client';
-import { SHOP_UNAVAILABLE, type Reward } from './hud-logic';
+import { PORT_FIRE_TOAST_KEY, SHOP_UNAVAILABLE, type PortBlock, type Reward } from './hud-logic';
 import type { PwKind } from '../game/pertrechos-texts';
 import { familyDoneText, familyResolved, FAMILY_BUY_FAILED, FAMILY_SELECT_FAILED, FAMILY_TIMEOUT_MS, FamilyIntent, routeNotice } from './shop-logic';
 import type { Notice } from '../game/types';
@@ -92,6 +92,7 @@ interface HudState {
   target: TargetHud | null;
   shopOpen: boolean;
   levelsOpen: boolean; // la pantalla de niveles e insignias (AC-190): nunca a la vez que la tienda
+  levelsNotice: PortBlock['toast'] | null; // el motivo de P dentro de ella (O-361, D155): uno a la vez
   toasts: Toast[];
   feed: FeedLine[];
   hint: number | null; // pista de primera sesión (0 navegar, 1 seleccionar, 2 atacar)
@@ -134,6 +135,7 @@ function scheduleDismiss(id: number, kind: Toast['kind']) {
 }
 let shopNoticeTimer: ReturnType<typeof setTimeout> | undefined;
 let familyTimer: ReturnType<typeof setTimeout> | undefined;
+let levelsNoticeTimer: ReturnType<typeof setTimeout> | undefined;
 const FEED_MS = 5000; // AC-78
 const MAX_FEED = 4;
 
@@ -146,6 +148,7 @@ export const useHud = create<HudState>((set) => ({
   target: null,
   shopOpen: false,
   levelsOpen: false,
+  levelsNotice: null,
   toasts: [],
   feed: [],
   hint: null,
@@ -172,7 +175,7 @@ export const useHud = create<HudState>((set) => ({
     const s = useHud.getState();
     if (open && overlayShown(s)) return;
     if (open && s.shopOpen) s.setShopOpen(false);
-    set({ levelsOpen: open });
+    set({ levelsOpen: open, levelsNotice: null }); // su aviso se va con ella, y siempre se abre sin él
   },
   setFreeView: (free) => set((s) => (s.freeView === free ? s : { freeView: free })),
   pushToast: (kind, text, rank, options) => {
@@ -206,6 +209,18 @@ export const useHud = create<HudState>((set) => ({
     setTimeout(() => useHud.setState((s) => (s.feed.some((f) => f.id === id) ? { feed: s.feed.filter((f) => f.id !== id) } : s)), FEED_MS);
   }
 }));
+
+// Por qué P no abre el puerto. A la columna del HUD o, con la pantalla de niveles abierta, dentro de ella, porque la columna
+// queda detrás del velo (O-361; §12.11, D155): el mismo aviso con el texto al día y otros 3,5 s. Si ese motivo ya estaba en la
+// columna, de antes de abrirla, se quita: no sale 2 veces
+export function showPortBlock(notice: PortBlock['toast']): void {
+  const { kind, text, fire } = notice;
+  const s = useHud.getState();
+  if (!s.levelsOpen) return s.pushToast(kind, text, undefined, fire && { key: PORT_FIRE_TOAST_KEY, fire });
+  clearTimeout(levelsNoticeTimer);
+  useHud.setState({ levelsNotice: notice, toasts: s.toasts.filter((t) => (fire ? t.key !== PORT_FIRE_TOAST_KEY : t.text !== text)) });
+  levelsNoticeTimer = setTimeout(() => useHud.setState({ levelsNotice: null }), TOAST_MS);
+}
 
 // AC-132 (D50, ART-DIRECTION §12.5): el aviso aparece en la misma llamada en que llega el estado del servidor y se queda
 // al menos 3 s, para que un corte de un instante no parpadee. Al confirmarse la escritura se quita y en su lugar sale el

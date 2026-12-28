@@ -174,6 +174,10 @@ export async function enterGame(page: Page, base = ''): Promise<void> {
   await page.waitForFunction(() => window.__SEA_BATTLE__?.ready() === true, null, { timeout: 120_000 });
 }
 
+// En los 300 ms siguientes a abrirse, el velo de la pantalla de niveles (O-360) y el panel de Opciones entero, salvo la ✕
+// (O-381), no atienden los toques: así un doble toque no hace nada de más. Un test que los toca al abrirlos espera antes esto
+export const PANEL_READY_MS = 350;
+
 // La bienvenida a los pertrechos (1.4; D143, AC-261 f) sale en cada entrada del invitado en cuanto no queda ninguna pista de
 // primera sesión, así que con `sea-battle-hints` = 3 sale al entrar. Las capturas y los tests que miden el HUD la cierran como
 // el jugador, con ✕. Devuelve si estaba.

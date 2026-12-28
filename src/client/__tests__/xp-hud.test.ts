@@ -104,6 +104,14 @@ describe('XP en el feed (AC-152; GDD §14, «XP ganada»: cada tramo solo si es 
     expect(rewardLines(batch)).toEqual([{ lead: 'Hundiste a', name: 'Pirata', gold: 105, xp: 30 }]);
   });
 
+  test('AC-307 (d): el Galeón, «Hundiste a Galeón del tesoro +600 oro · +160 XP»', () => {
+    const batch: RewardDraft[] = [];
+    pushKillReward(batch, 'kill', 'Galeón del tesoro', at);
+    pushGoldReward(batch, 'kill', 600, at);
+    pushXpReward(batch, 'kill', 160, at);
+    expect(lines(batch)).toEqual(['Hundiste a Galeón del tesoro +600 oro · +160 XP']);
+  });
+
   test('(b) NPC, quien ayudó: «Botín +5 oro · +3 XP», y en el mercante, «Botín +5 oro» (AC-145)', () => {
     const batch: RewardDraft[] = [];
     pushGoldReward(batch, 'kill', 5, at);

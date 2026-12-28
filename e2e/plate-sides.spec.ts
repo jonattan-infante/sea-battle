@@ -11,8 +11,9 @@
 // centro proyectado cumple 0 ≤ sx ≤ ancho y 0 ≤ sy ≤ alto: es «un barco que se ve» de §11.6, la premisa de (b1) y (b2).
 // (b1) 0 lecturas de una placa ajena viva, con el centro del casco dentro de la pantalla y fuera de todo bloque, oculta por el HUD
 //      cuando, en esa lectura y en la anterior, alguno de los 4 sitios cabe a ≥ 17 px (16 + 1 de redondeo) de todo bloque y dentro
-//      de la pantalla. Desde AC-295, solo si la capa ha tenido ocasión de sacarla: desde que se ocultó, ≥ 1 pasada de la capa
-//      (runtime.platePasses()) o ≥ 2 000 ms (O-353; 1 000 en AC-295); las que no, van al log como «sin pasada».
+//      de la pantalla. Desde AC-295, solo si la capa ha tenido ocasión de sacarla: desde la 1.ª lectura con sitio (O-362; antes,
+//      desde que se ocultó), ≥ 1 pasada de la capa (runtime.platePasses()) o ≥ 2 000 ms (O-353; 1 000 en AC-295); las que no, van al
+//      log como «sin pasada».
 // (b2) De las lecturas de esas mismas placas, las ocultas por el HUD, sin más condición: ≤ 3 % en 1440×900, ≤ 8 % en 390×844 y
 //      ≤ 7 % en 844×390.
 // (b3) Cada placa visible y no compacta con data-plate-side distinto de below está en la caja de ese sitio, y en los costados en
@@ -57,7 +58,7 @@ import { Browser, expect, Page, test } from '@playwright/test';
 import { closePwWelcome, enterGame, me, ships } from './helpers';
 import { sailTo } from './net';
 import { startOwnServer } from './own-server';
-import { alarm, b1Verdict, Box, describeEntry, distances, fullBodyBefore, HiddenSince, hiddenSample, inside, minSep, overlap, PASS_WAIT_MS, Screen, SiteGeometry, sites, StateChange, toChange, unjustified } from './plate-swings';
+import { alarm, b1Step, B1Step, Box, describeEntry, distances, fullBodyBefore, HiddenSince, hiddenSample, inside, minSep, overlap, PASS_WAIT_MS, Screen, SiteGeometry, sites, StateChange, toChange, unjustified } from './plate-swings';
 import { FrameScan, newScan, OUT_MS, OUT_PX, OutRun, scanFrame } from './plate-frames';
 
 const SECONDS = Number(process.env.AC290_SECONDS ?? 110);
@@ -259,7 +260,7 @@ interface Verdict {
   hiddenAll: number;
   b1: string[];
   b1All: number; // al log: (b1) contado también con el casco fuera de la pantalla
-  b1NoPass: string[]; // AC-295, al log: lecturas que serían (b1) sin que la capa haya tenido su pasada (ni 2 000 ms) desde que se ocultó
+  b1NoPass: string[]; // AC-295, al log: lecturas que serían (b1) sin que la capa haya tenido su pasada (ni 2 000 ms) desde que hay sitio (O-362)
   b1NoPassCount: number;
   hiddenOnce: number;
   hiddenDetail: string[];
@@ -274,8 +275,10 @@ interface Verdict {
 
 function judge(readings: Reading[]): Verdict {
   const v: Verdict = { readings: readings.length, counted: 0, hidden: 0, countedAll: 0, hiddenAll: 0, b1: [], b1All: 0, b1NoPass: [], b1NoPassCount: 0, hiddenOnce: 0, hiddenDetail: [], b3: [], b3Checked: 0, b3Entries: 0, b4: [], b4Overlaps: [], b4OverlapCount: 0, sides: {} };
+  let b1s = new Map<string, B1Step>(); // (b1) de cada placa en la lectura anterior
   readings.forEach((r, i) => {
     const before = i > 0 ? readings[i - 1] : null;
+    b1s = new Map(r.plates.map((p) => [p.id, b1Step(b1s.get(p.id)?.room ?? null, p, r)]));
     const prev = new Map((before?.plates ?? []).map((p) => [p.id, p]));
     for (const p of r.plates) {
       if (p.own || !p.alive || !hullFree(p, r.blocks)) continue;
@@ -289,8 +292,8 @@ function judge(readings: Reading[]): Verdict {
         v.hiddenAll++;
         const s = sites(p);
         const detail = `${p.id} a ${at(r)}: casco (${p.hull.map(Math.round).join(', ')})${seen ? '' : ' fuera de la pantalla'}, placa ${p.body[2].toFixed(0)} × ${p.body[3].toFixed(0)}, ${(Object.keys(s) as (keyof typeof s)[]).map((k) => `${k} ${minSep(s[k], r.blocks).toFixed(0)} px${inside(s[k], r.W, r.H) ? '' : ' (fuera)'}`).join(' · ')}`;
-        // AC-295: oculta teniendo sitio en esta lectura y en la anterior, y con la pasada de la capa desde que se ocultó (o 2 000 ms)
-        const b1 = b1Verdict(p, r, q, before);
+        // AC-295: oculta teniendo sitio en esta lectura y en la anterior, y con la pasada de la capa desde que hay sitio (o 2 000 ms)
+        const { verdict: b1, room } = b1s.get(p.id)!;
         if (b1 === 'cuenta') v.b1All++;
         if (!seen) continue;
         v.hidden++;
@@ -298,7 +301,7 @@ function judge(readings: Reading[]): Verdict {
         if (b1 === 'cuenta' && v.b1.length < 20) v.b1.push(detail); // (b1)
         if (b1 === 'sin pasada') {
           v.b1NoPassCount++;
-          if (v.b1NoPass.length < 20) v.b1NoPass.push(`${detail} · oculta hace ${(r.t - p.since!.t).toFixed(0)} ms, sin ninguna pasada`);
+          if (v.b1NoPass.length < 20) v.b1NoPass.push(`${detail} · con sitio desde hace ${(r.t - room!.t).toFixed(0)} ms, sin ninguna pasada`);
         }
         continue;
       }

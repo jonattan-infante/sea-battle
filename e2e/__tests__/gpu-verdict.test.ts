@@ -23,6 +23,11 @@ const spec = (title: string, line: number, project: string, results: unknown[], 
   tags,
   tests: [{ projectName: project, expectedStatus: 'passed', results }]
 });
+// Un disco con estos archivos y ninguno más, para readReference
+const enoent = (f: string): never => {
+  throw Object.assign(new Error(`ENOENT: no such file or directory, open '${f}'`), { code: 'ENOENT' });
+};
+const reader = (files: Record<string, string>) => (f: string) => files[f] ?? enoent(f);
 const report = (specs: unknown[], errors: unknown[] = []): JsonReport => ({ suites: [{ specs: [], suites: [{ specs }] }], errors } as unknown as JsonReport);
 
 test('lee el estado, la cadencia del adjunto y el veredicto de cada @gpu, también en suites anidadas, y deja fuera los que no lo son', () => {
@@ -321,9 +326,6 @@ describe('O-306: la salvaguarda frente a la versión anterior', () => {
   // (i) del lead: sin referencia, o si la que hay no se puede leer, el log lo dice y la salvaguarda no inventa ninguna
   test('(b) sin referencia, o con una que no se lee o que no tiene ningún @gpu, el resumen da el motivo y no salta', () => {
     const now = report([nv('A @gpu', 1)]);
-    const enoent = (f: string) => {
-      throw new Error(`ENOENT: no such file or directory, open '${f}'`);
-    };
     const cases: [string, (f: string) => string, RegExp][] = [
       ['', enoent, /^no hay ningún informe de \(d\) de otra versión en docs\/game\/qa\/$/],
       ['docs/game/qa/gpu-report-1.3.9.json', enoent, /^no se puede leer docs\/game\/qa\/gpu-report-1\.3\.9\.json: ENOENT: no such file or directory/],
@@ -347,7 +349,7 @@ describe('O-306: la salvaguarda frente a la versión anterior', () => {
   // El control del relanzamiento (forzarlo en un run, ii del lead): la referencia con todos los @gpu en verde
   test('(a) el control: con «control:», la referencia lleva todos los @gpu en verde, y cada NO VERIFICADO de ahora la hace saltar', () => {
     const before = report([nv('A @gpu', 1), red('B @gpu', 2), green('C @gpu', 3)]);
-    const read = () => JSON.stringify(before);
+    const read = reader({ 'x.json': JSON.stringify(before) }); // sin relanzamiento (O-373)
     expect(gpuRows(readReference('x.json', read) as JsonReport).map((r) => r.verdict)).toEqual([CADENCE_NOT_VERIFIED, 'rojo', 'verde']); // sin el prefijo, tal cual
     const control = readReference('control:x.json', read) as JsonReport;
     expect(gpuRows(control).map((r) => r.verdict)).toEqual(['verde', 'verde', 'verde']);
@@ -358,6 +360,45 @@ describe('O-306: la salvaguarda frente a la versión anterior', () => {
 
   test('(a) cada sitio se relanza una vez: 2 tests de la misma línea (los de un bucle) dan una sola', () => {
     expect(relaunchLocations(gpuRows(report([nv('A 0 ms @gpu', 562), nv('A 100 ms @gpu', 562), nv('B @gpu', 647)])))).toEqual(['e2e/camera.spec.ts:562', 'e2e/camera.spec.ts:647']);
+  });
+});
+
+// O-373 (QA175-1): un test NO VERIFICADO en el informe de referencia y verificado en su relanzamiento cuenta como verificado, así que si la
+// versión siguiente lo da NO VERIFICADO, la salvaguarda salta. El relanzamiento se guarda junto a la referencia, con «-relaunch»
+describe('O-373: la referencia lleva su relanzamiento', () => {
+  const REF = 'docs/game/qa/gpu-report-1.5.0.json';
+  const fromRepo = (f: string) => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8');
+  const green = (title: string) => spec(title, 1, 'desktop', [result('passed', SMOOTH)]);
+  const nv = (title: string) => spec(title, 1, 'desktop', [result('failed', BIMODAL, { error: 'Error: vuelta en ≤ 250 ms' })]);
+
+  // «La versión siguiente» repite el informe de la 1.5.0: los mismos 5 NO VERIFICADOS. 3 de ellos salieron verdes al relanzar
+  test('con los 2 informes de la 1.5.0 saltan los 3 que verificó el relanzamiento, y no AC-14 ni AC-125 con Atacar ×2', () => {
+    const now = JSON.parse(fromRepo(REF)) as JsonReport;
+    const notVerified = gpuRows(now).filter((r) => r.verdict.startsWith('NO VERIFICADO'));
+    expect(notVerified.map((r) => r.where)).toEqual(['gameplay.spec.ts:145', 'input-toggle.spec.ts:334', 'input-toggle.spec.ts:377', 'input-toggle.spec.ts:733', 'input-toggle.spec.ts:542']);
+    const tripped = regressions(gpuRows(now), readReference(REF, fromRepo) as JsonReport);
+    expect(tripped.map((r) => [r.where, r.project, r.title])).toEqual([
+      ['input-toggle.spec.ts:334', 'desktop', expect.stringMatching(/^AC-125: Espacio ×2 /)],
+      ['input-toggle.spec.ts:377', 'desktop', expect.stringMatching(/^AC-125: Esc ×2 /)],
+      ['input-toggle.spec.ts:733', 'desktop', expect.stringMatching(/^AC-128 \(d\): .* con 100 ms de retardo /)]
+    ]);
+    expect(gpuSummary(now, undefined, readReference(REF, fromRepo)).relaunch).toEqual(['e2e/input-toggle.spec.ts:334', 'e2e/input-toggle.spec.ts:377', 'e2e/input-toggle.spec.ts:733']);
+  });
+
+  test('sin el informe del relanzamiento, la referencia es la de siempre y no salta ninguno de los 3', () => {
+    const only = (f: string) => (f === REF ? fromRepo(f) : enoent(f));
+    expect(regressions(gpuRows(JSON.parse(fromRepo(REF)) as JsonReport), readReference(REF, only) as JsonReport)).toEqual([]);
+  });
+
+  test('el relanzamiento solo suma: no quita un verde de la referencia, y el que repite NO VERIFICADO sigue sin contar', () => {
+    const ref = readReference('x.json', reader({ 'x.json': JSON.stringify(report([green('A @gpu'), nv('B @gpu'), nv('C @gpu')])), 'x-relaunch.json': JSON.stringify(report([nv('A @gpu'), nv('B @gpu'), green('C @gpu')])) })) as JsonReport;
+    expect(regressions(gpuRows(report([nv('A @gpu'), nv('B @gpu'), nv('C @gpu')])), ref).map((r) => r.title)).toEqual(['A @gpu', 'C @gpu']);
+  });
+
+  test('un relanzamiento que está y no se lee, o sin ningún @gpu, deja la salvaguarda sin referencia y con el motivo', () => {
+    const base = JSON.stringify(report([green('A @gpu')]));
+    expect(readReference('x.json', reader({ 'x.json': base, 'x-relaunch.json': '{"suites": [' }))).toEqual(expect.stringMatching(/^no se puede leer x-relaunch\.json: \S/));
+    expect(readReference('x.json', reader({ 'x.json': base, 'x-relaunch.json': JSON.stringify(report([])) }))).toBe('x-relaunch.json no es un informe de (d): no tiene ningún @gpu');
   });
 });
 

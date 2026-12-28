@@ -7,7 +7,7 @@ import { DEFAULT_BINDINGS } from '../src/client/key-bindings';
 import { OPTIONS_KEY, parseOptions } from '../src/client/options';
 import { MAP_HALF_SIZE } from '../src/game/constants';
 import { C2S } from '../src/game/protocol';
-import { clerkSettled, enterGame, hud, me, presetOptions, ships, trackSocket, waitFor } from './helpers';
+import { clerkSettled, enterGame, hud, me, PANEL_READY_MS, presetOptions, ships, trackSocket, waitFor } from './helpers';
 import { intents } from './net';
 import { boxEdges, MIN_EDGES, SAIL_POINTS } from './sail-points';
 
@@ -283,6 +283,7 @@ type Box = { x: number; y: number; width: number; height: number };
 const openOptions = async (page: Page) => {
   await page.getByTestId('options-button').click();
   await expect(page.getByTestId('options-panel')).toBeVisible();
+  await page.waitForTimeout(PANEL_READY_MS); // O-381
 };
 const closed = (page: Page) => expect(page.getByTestId('options-panel')).toHaveCount(0);
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;

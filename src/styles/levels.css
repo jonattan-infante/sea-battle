@@ -112,3 +112,12 @@ button.hud-player__level { padding: 0; cursor: pointer; text-underline-offset: 3
 }
 
 @media (prefers-reduced-motion: reduce) { .levels__fill { transition: none; } }
+
+/* ---------- El aviso de P dentro de la pantalla de niveles (1.6; D155; ART-DIRECTION §12.11; O-361) ----------
+   Va al final de levels.css. La caja es la de .shop__notice (§14) y el dibujo, el del aviso del puerto (D125). Aquí cambian
+   2 cosas: el fondo es opaco, porque debajo hay texto y al 85 % se mezclan los dos, y el texto puede ir en 2 líneas */
+.levels__notice { white-space: normal; text-wrap: balance; background: #0b1a24; box-shadow: 0 0 0 1px var(--ui-line), 0 4px 14px rgba(43, 29, 14, 0.35); }
+/* La hoja da al aviso su ancho − 32; en el modal apaisado de menos de 700 px vuelve a medir 360 */
+@media (max-height: 499.98px) and (orientation: landscape) {
+  .levels__notice { left: 0; right: 0; width: 360px; max-width: calc(100% - 32px); }
+}

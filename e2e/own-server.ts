@@ -80,7 +80,8 @@ function guard(child: ChildProcess) {
   child.once('exit', () => watchdog.stdin?.end());
 }
 
-// env: variables extra del servidor (p. ej. { SEA_BATTLE_NPCS: '0' }); AUTH_BYPASS=1 siempre, como el harness.
+// env: variables extra del servidor (p. ej. { SEA_BATTLE_NPCS: '0' }); AUTH_BYPASS=1 siempre, como el harness,
+// y sin el Galeón del tesoro (AC-306 e): el spec que lo necesite pasa SEA_BATTLE_GALLEON.
 // onOutput: recibe todo lo que el servidor escribe por stdout y stderr (el arnés de estrés lo guarda en su log).
 // Igual que reuseExistingServer: false, nunca se usa un servidor ajeno: si el puerto está ocupado, falla al momento, y
 // el servidor solo cuenta como listo cuando lo anuncia el proceso que se acaba de lanzar (no basta con que /healthz
@@ -94,7 +95,7 @@ export async function startOwnServer(env: Record<string, string> = {}, onOutput?
     if (!(await isFree(port))) throw new Error(`El puerto ${port} está ocupado: no se reutiliza un servidor ajeno`);
     const child = spawn(process.execPath, ['dist/server/index.js'], {
       cwd: ROOT,
-      env: { ...process.env, AUTH_BYPASS: '1', NEXT_DIST_DIR: '.next-e2e', NODE_ENV: 'production', ...env, PORT: String(port) },
+      env: { ...process.env, AUTH_BYPASS: '1', SEA_BATTLE_GALLEON: '0', NEXT_DIST_DIR: '.next-e2e', NODE_ENV: 'production', ...env, PORT: String(port) },
       stdio: ['ignore', 'pipe', 'pipe']
     });
     proc = child;

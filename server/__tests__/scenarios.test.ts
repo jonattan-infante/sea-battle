@@ -101,7 +101,7 @@ describe('escenario "showcase" para capturas', () => {
 // a ≤ 120 m (world.ts sobrescribía su espera de 1e9), así que el estado del servidor dependía de lo que pasó antes
 describe('piratas fijos de los escenarios (DT-04)', () => {
   test.each(SCENARIOS)('en "%s", todos los piratas esperan en su puesto (holdPosition)', (name) => {
-    const world = createWorld({ seed: 1, spawnNpcs: false, i2: I2_SCENARIOS.includes(name) });
+    const world = createWorld({ seed: 1, spawnNpcs: false, i2: I2_SCENARIOS.includes(name), galleon: Infinity });
     applyScenario(world, name);
     const roaming = [...world.ships.values()].filter((s) => s.kind === 'pirate' && s.holdPosition !== true);
     expect(roaming.map((s) => `${s.id} en (${s.pos.x.toFixed(0)}, ${s.pos.z.toFixed(0)})`)).toEqual([]);

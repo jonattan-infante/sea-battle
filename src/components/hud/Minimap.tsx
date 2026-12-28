@@ -3,7 +3,7 @@
 // en el pie del mismo panel (D39), sobre su fondo, y el panel entero es un bloque del HUD para las placas (§11.4).
 // Pantalla: +X a la derecha y −Z arriba (norte), igual que la cámara del juego.
 import React, { useEffect, useRef } from 'react';
-import { CAPTAIN_CLASS, INTEREST_RADIUS, MAP_HALF_SIZE } from '../../game/constants';
+import { CAPTAIN_CLASS, GALLEON_CLASS, INTEREST_RADIUS, MAP_HALF_SIZE } from '../../game/constants';
 import type { GameClient, RenderShip } from '../../client/game-client';
 import { sectorOf } from '../../client/hud-logic';
 import { drawPlaces, drawShipMarker, MARKER_COLORS } from '../../client/minimap-markers';
@@ -97,11 +97,14 @@ export default function Minimap({
         ctx.stroke();
       }
 
-      // Orden de dibujo (D43): mercantes y jugadores, piratas y cañoneras (drawShipMarker), el capitán y, encima de todo,
-      // el ▲ propio. El capitán llega siempre, también fuera del área de interés (GDD §13), y su marcador desaparece al hundirse
+      // Orden de dibujo (D43, D73): mercantes y jugadores, el galeón, piratas y cañoneras (drawShipMarker), el capitán y, encima
+      // de todo, el ▲ propio. El capitán y el galeón llegan siempre, también fuera del área de interés (GDD §13), y su marcador
+      // desaparece al hundirse
       let captain: RenderShip | null = null;
-      for (const hostile of [false, true]) for (const ship of client.getShips()) {
-        if (ship.state === 'dead' || ship.id === client.myShipId || (ship.kind === 'pirate') !== hostile) continue;
+      const layerOf = (ship: RenderShip) => (ship.kind === 'pirate' ? 2 : ship.classId === GALLEON_CLASS ? 1 : 0);
+      for (const layer of [0, 1, 2]) for (const ship of client.getShips()) {
+        if (ship.state === 'dead' || ship.id === client.myShipId || layerOf(ship) !== layer) continue;
+        if (layer === 1 && ship.state !== 'alive') continue;
         if (ship.classId === CAPTAIN_CLASS) {
           if (ship.state === 'alive') captain = ship;
           continue;

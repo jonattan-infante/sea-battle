@@ -57,10 +57,29 @@ export function captainSpawnText(sector: PirateSectorId, lair: Vec2): string {
 }
 
 export function captainDownText(names: string[], more: number): string {
-  if (names.length === 0) return 'El Capitán pirata ha caído';
+  return downText('El Capitán pirata', names, more);
+}
+
+// Los avisos del Galeón del tesoro (1.6, AC-166 e), con las mismas reglas
+export function galleonSpawnText(sector: PirateSectorId, at: Vec2): string {
+  return `¡Galeón del tesoro en el ${REGIONS[sector]}, sector ${sectorOf(at.x, at.z)}!`;
+}
+
+export const GALLEON_GONE_TEXT = 'El Galeón del tesoro ha escapado';
+
+export function galleonDownText(names: string[], more: number): string {
+  return downText('El Galeón del tesoro', names, more);
+}
+
+// «e» ante «i» o «hi», salvo en «hia», «hie», «hio» y «hiu» (hielo). NFD separa la tilde: «Íñigo» también empieza por «i»
+const andBefore = (next: string) => (/^(i|hi(?![aeou]))/i.test(next.normalize('NFD')) ? 'e' : 'y');
+
+function downText(who: string, names: string[], more: number): string {
+  if (names.length === 0) return `${who} ha caído`;
   const list = more > 0 ? [...names, `${more} más`] : names;
-  const text = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}`;
-  return `El Capitán pirata ha caído: ${text}`;
+  const last = list[list.length - 1];
+  const text = list.length === 1 ? last : `${list.slice(0, -1).join(', ')} ${andBefore(last)} ${last}`;
+  return `${who} ha caído: ${text}`;
 }
 
 // ---------- Experiencia (1.1; GDD §10b y §14, ART-DIRECTION §12.9) ----------
@@ -212,7 +231,10 @@ export function rangeText(target: Pick<TargetHud, 'relation' | 'attackable' | 'i
 // Marca de peligro (AC-189, D77): «este barco es demasiado fuerte para ti ahora», con el coste de hundirlo en solitario de
 // src/game/stats.ts. Solo los NPC a flote: el cliente no conoce las mejoras de los demás jugadores, el mercante no
 // dispara, y al empezar el hundimiento ya no hay nada que costar (se quita en el mismo commit que «Hundido»)
-export const DANGER_TEXT = 'Demasiado fuerte para tu barco';
+// El texto sustituye a «<clase> · hostil», así que el del Galeón, pasivo pero con cañones, lo dice él (§10.1; AC-307 c)
+export function dangerText(relation: Relation): string {
+  return relation === 'merchant' ? 'Pasivo · muy fuerte para tu barco' : 'Demasiado fuerte para tu barco';
+}
 
 export function targetDanger(target: { kind: ShipKind; classId: string; state: ShipState }, player: PlayerView | null): boolean {
   return target.kind !== 'player' && target.state === 'alive' && !!player && tooStrong(target.classId, player);

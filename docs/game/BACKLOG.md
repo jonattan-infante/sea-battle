@@ -1351,7 +1351,7 @@ Si A tumba el proceso o pierde progreso, el fallo es P0, y con la 1.0 ya en prod
 ## E12 — Pantallas y flujo (§15) · P0
 
 ### H-1201 Entrada al juego · P0
-- **AC-98** — Dado un usuario en la landing, cuando inicia sesión, entonces pasa por "Conectando" y está jugando en ≤ 5 s con el servidor local. Verificación: e2e.
+- **AC-98** — Dado un usuario en la landing, cuando inicia sesión, entonces pasa por "Conectando" y está jugando en ≤ 5 s con el servidor local. Verificación: e2e. *Desde la 1.6 manda la letra de «AC-98: qué entrada mide», al final del archivo.*
 
 ### H-1202 Desconexión del servidor · P0
 - **AC-99** — Dado un jugador en partida, cuando el servidor se cae, entonces aparece el overlay del estado "Desconectado" (título visible "Sin conexión", ART-DIRECTION §16.2) y se hacen 3 reintentos (1 s, 2 s y 4 s). Si el servidor vuelve, el jugador entra de nuevo sin recargar la página; si no, se muestran los botones "Reintentar" y "Salir". Verificación: e2e (parar y arrancar el servidor).
@@ -1554,7 +1554,7 @@ Si A tumba el proceso o pierde progreso, el fallo es P0, y con la 1.0 ya en prod
 
 ### H-1502 Galeón del tesoro, pasivo que responde al fuego (§9) · P2
 *Cambiada el 2026-10-18 a petición de Jonattan, sobre la lámina D88 (cita en AC-192): sin escolta pirata, y responde con fuerza si lo atacan. Antes era «Galeón del tesoro con escolta»: 2 piratas lo escoltaban, y él huía como el mercante y no disparaba. Las cifras nuevas son de producto (GDD §9).*
-- **AC-166** — Dado el servidor en marcha, cuando pasan 10 min desde el arranque o desde que el último galeón se hundió o escapó, entonces aparece 1 galeón (nunca 2), sin escolta, en el anillo de 250 m, a ≥ 150 m de todos los jugadores; todos reciben el aviso «¡Galeón del tesoro en el <región>, sector <celda>!» (texto de ux, ART-DIRECTION §10.1 con D49: la región es el cuadrante de su punto de aparición, escrito entero, y la celda, la de la rejilla del minimapa) y ven su marcador en el minimapa desde cualquier punto, fuera del área de interés. Si completa la vuelta sin hundirse, el galeón desaparece y todos ven «El Galeón del tesoro ha escapado»; si se hunde, «El Galeón del tesoro ha caído: A, B y C». Verificación: unitario + Jest+socket (aviso y marcador fuera del área de interés).
+- **AC-166** (*en la 1.6 manda la letra de «El Galeón en la 1.6: criterios definitivos», al final del archivo; vale para AC-166 a AC-169 y AC-202*) — Dado el servidor en marcha, cuando pasan 10 min desde el arranque o desde que el último galeón se hundió o escapó, entonces aparece 1 galeón (nunca 2), sin escolta, en el anillo de 250 m, a ≥ 150 m de todos los jugadores; todos reciben el aviso «¡Galeón del tesoro en el <región>, sector <celda>!» (texto de ux, ART-DIRECTION §10.1 con D49: la región es el cuadrante de su punto de aparición, escrito entero, y la celda, la de la rejilla del minimapa) y ven su marcador en el minimapa desde cualquier punto, fuera del área de interés. Si completa la vuelta sin hundirse, el galeón desaparece y todos ven «El Galeón del tesoro ha escapado»; si se hunde, «El Galeón del tesoro ha caído: A, B y C». Verificación: unitario + Jest+socket (aviso y marcador fuera del área de interés).
 - **AC-167** — Dado un galeón en su ruta y dos jugadores atacables, A y B, a ≤ 60 m, cuando A le hace daño, entonces en el tick siguiente el galeón elige a A como objetivo y le dispara una andanada de 8 balas (24 de daño, 60 % de precisión), y no dispara a B mientras B no le haga daño. Además:
   - (a) con A y B agresores, elige al que más daño le hizo en los últimos 10 s, y si ninguno se lo hizo en ese tiempo, al más cercano;
   - (b) a los 15 s del último daño de A, A deja de ser agresor y el galeón deja de dispararle;
@@ -10786,7 +10786,7 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 - **AC-298 — Qué suena.** Dado un jugador con sonido, cuando ocurre uno de los 5 sucesos de la tabla de GDD §18, entonces empieza su sonido ≤ 50 ms después de dibujarse su efecto, y solo ese:
   - (a) una andanada da 1 cañonazo, tenga los cañones que tenga, y después 1 impacto si acierta alguna bala o 1 salpicadura si no acierta ninguna;
   - (b) un hundimiento da 1 sonido por barco, y el botín, 1 por cobro propio. El botín de otro no suena;
-  - (c) nada más suena: ni navegar, ni la tienda, ni los avisos, ni subir de nivel. **(d) La excepción a los 50 ms** (*añadida el 2026-12-26, después de medir; motivo en «El PR de la versión 1.5.0», §12*): si se entra directo a `/game`, lo que se pide entre el primer gesto y la creación del audio suena en cuanto el audio existe, 1 vez y sin perderse. Tope: ≤ 120 ms desde que se pide, en la GPU AMD; en cualquier equipo, si pasa de 0,5 s ya no suena (AC-302). Desde la portada no hay excepción.
+  - (c) nada más suena: ni navegar, ni la tienda, ni los avisos, ni subir de nivel. **(d) La excepción a los 50 ms** (*añadida el 2026-12-26, después de medir; motivo en «El PR de la versión 1.5.0», §12*): si se entra directo a `/game`, lo que se pide entre el primer gesto y la creación del audio suena en cuanto el audio existe, 1 vez y sin perderse. Tope: ≤ 120 ms desde que se pide, en la GPU AMD; en cualquier equipo, si pasa de 0,5 s ya no suena (AC-302). Desde la portada no hay excepción. ***Desde la 1.6, (d) es la de «Aceptación de QA-179», al final del archivo.***
 
   Verificación: Jest, con una lista de sucesos de entrada y los sonidos pedidos de salida; e2e de un combate contra un pirata hasta cobrar, con el registro de sonidos del puente de pruebas (`window.__SEA_BATTLE__`) frente a los sucesos recibidos: mismo número y mismo tipo.
 - **AC-299 — Distancia y tope.** Dado un combate, cuando se pide un sonido, entonces:
@@ -11568,3 +11568,647 @@ Con llvmpipe en local no hubo ningún «late» en 5, pero 2 pasaron de 399 ms. S
 - **Se reabre como posible regresión** si una pose pasa de 8 px en la versión nueva y no en la 1.4.2.
 
 **Quién hace qué:** el lead comitea esta sección y QA-175, añade O-373 a la lista de §8 en el texto del PR y sube H2. QA lee C2 de H2 con la tabla de arriba. La fusión y el botón siguen siendo de Jonattan (C9).
+
+#### El relanzamiento de `gpu-tests` en H2: AD-32 y los 2 de AC-125 (fijado antes del resultado)
+*Lo decide producto el 2026-12-26, a pregunta del lead, con el relanzamiento sin correr y sin ninguna medida de AD-32 sobre la 1.5.0 en la AMD. No he corrido nada. Se basa en QA-176 §3.1 (H2 `1473cd93`, run 51938830210) y en `e2e/hud-plates.spec.ts`. Ya sabía que la 1.4.2 pasó AD-32 5 de 5 en la AMD (`:10684`).*
+
+**AD-32 lo decide la GPU AMD, y se mide ya. Los 2 de AC-125 no frenan, salvo que salgan rojos.**
+
+| El relanzamiento | AD-32, 1440×900 | AC-125, Espacio ×2 y Esc ×2 |
+|---|---|---|
+| **(a) Verifica** | Va al QA-REPORT. La AMD hace falta igual | Va al QA-REPORT, y nada más |
+| **(b) Repite NO VERIFICADO** | Va al QA-REPORT con los 2 runs. Decide la AMD | Va al QA-REPORT con los 2 runs y el verde de la H1 nueva. No frena |
+| **(c) No arranca otra vez** | Va al QA-REPORT. Decide la AMD | Como (b): vale el verde de la H1 nueva |
+| **(d) Rojo de verdad** | Vuelve a producto antes del botón, aunque la AMD pase | Vuelve a producto antes del botón |
+
+**Es rojo de verdad** lo que `gpu-verdict.ts` da por rojo (con un `timedOut` leído por `:5967-5976`), y también una aserción que no depende de los frames (`:4510`): en AD-32, un cruce con el HUD, la placa encima de un aviso o un commit de React. Cada test se lee por separado, y no hay un tercer relanzamiento.
+
+**La letra que cambia:** `:7320` manda a producto «el que repite NO VERIFICADO, el que cae y el que no corrió». **Desde ahora, en H2, el que repite y el que no corrió van al QA-REPORT sin volver,** si ese test quedó verificado en H1 y `git diff --name-only H1 H2` solo da lo que admite §2. Es `:6318`, y extiende a cualquier test lo que `:7764-7767` decía solo de AC-128 (d). En H1, `:7320` sigue entera. **AD-32 cumple esa condición, y aun así le pido la AMD.**
+
+**Por qué AD-32 sí y AC-125 no:**
+- **AD-32 cayó en su regla en frames,** hecha para aguantar un runner lento, y es la segunda vez en 7 corridas. Otro verde ahí diría poco. Es el criterio de `:10683`, y no depende de GitHub.
+- **No hay indicio de regresión:** las etiquetas no cambian desde `v1.4.2` y la H1 nueva pasó. Pero el sonido añade trabajo al mismo hilo, y AD-32 no se ha medido con él en la AMD.
+- **En AC-125 no cayó nada:** 1 de 8 rondas de cada uno se quedó sin medir, y las 8 se midieron al relanzar en la H1 nueva.
+
+**La medida de AD-32, de QA. Puede empezar ya,** sin esperar a GitHub:
+1. **Qué:** `e2e/hud-plates.spec.ts:626`, con el build de `7462edf` o el de H2, que son el mismo código. GPU AMD, 1 worker, 0 reintentos, la máquina en reposo y el turno del navegador cogido.
+2. **Cuántas:** las 5 primeras corridas válidas, en 10 intentos como mucho. Se apuntan todas.
+3. **Válida:** ≥ 90 % del tiempo del test en frames de ≤ 34 ms, y las 6 vueltas con sus ms asertados (ninguna línea «NO VERIFICADA»). Una aserción que no depende de los frames cuenta siempre, también en una corrida no válida.
+
+| Sale | Qué se hace |
+|---|---|
+| **5 de 5 válidas en verde** | AD-32 queda verificado en la 1.5.0. No vuelve, salvo por (d) |
+| **Cae una válida, o una aserción que no depende de los frames** | Se para y vuelve a producto antes del botón, con su log. QA corre además 5 válidas sobre `v1.4.2`, para saber si es de la 1.5 |
+| **No salen 5 válidas en 10** | Vuelve a producto. En la 1.4.2 salieron 5 de 5, así que algo cambió en la máquina o en el juego |
+
+**Cuánto se espera al runner:** se relanza 1 vez, cuando acabe `ac90-relative`. Si a los 30 minutos de pedirlo no ha empezado, y la AMD y el resto del QA-176 están listos, el lead lo cancela y se lee como (c). Si ya empezó, se espera a que acabe y cuenta lo que salga.
+
+**El CHANGELOG sigue valiendo, y no hay H3.** Su línea describe el primer run de la H1 nueva (`:6315`): 2 de 21 sin comprobar, y otras 3 que pasaron al relanzarlas. Lo de H2 no la hace falsa (`:6318`). Lo que no dice, que AD-32 cayó en H2 por 1 frame y qué dio la AMD, va en el QA-176, en el texto del PR y en 1 línea de C8. Solo se reabre si AD-32 vuelve a producto.
+
+### 13. La 1.5.0, ACEPTADA por producto (C6), y el mensaje a Jonattan (C8)
+*Lo decide producto el 2026-12-26, a pregunta del lead, sin correr nada: solo lectura de `docs/game/qa/QA-REPORT-2026-12-26-176.md` y `-174.md`, de los logs de AD-32 (`qa-artifacts/release-1-5/qa-176-ad32/`) y del relanzamiento (`c2-h2/int3/`). Son datos del lead, sin comprobar por producto: que el run 51938830210 acaba en `success` y C7 (prod en `306098c`, `schemaVersion: 1`, sin migraciones, a las 11:41Z).*
+
+**La 1.5.0 se acepta para publicarla con H2 (`1473cd93c3252834b1608cc4a422c24da5a61808`).** QA-176 la da APROBADO CON OBSERVACIONES, C2 a C5 están cumplidos y nada vuelve a producto. **Publicar lo decide Jonattan:** esta aceptación no lo sustituye.
+
+#### Id por id
+
+| Id | Decisión | Informe | Lo que se acepta sin verificar, o con excepción |
+|---|---|---|---|
+| **AC-190**, la pantalla de niveles | Aceptado (`:10883`) | QA-169; (h), QA-174 | O-359 a O-361, P3 |
+| **AC-298**, qué suena y cuándo | Aceptado (`:10982`), **con la excepción (d)** | QA-171, QA-174 y QA-175 | Justo tras el primer gesto, entrando directo a `/game`, puede pasar de 50 ms (O-371) |
+| **AC-299**, distancia y tope de voces | Aceptado (`:10983`) | QA-171 | — |
+| **AC-300**, volumen y silencio | Aceptado (`:10984`) | QA-171 | Safari |
+| **AC-301**, el primer gesto | Aceptado (`:10985` y `:11288`) | QA-171, QA-173 y QA-174 §1 | Safari e iOS. O-370, P3 |
+| **AC-302**, la pestaña oculta | Aceptado (`:10986`), con la excepción de O-366 | QA-171 | iOS |
+| **AC-303**, sin coste | Aceptado (`:10987`). El `@perf` que faltaba está hecho | QA-171 y QA-174 §2 | La batería (O-368) |
+| **AC-304**, de dónde salen los sonidos | Aceptado (`:10988`) | QA-171 | Que cada sonido suene a lo que dice: ninguna prueba lo puede decir |
+| **AC-305**, la portada | Aceptado (`:10930`) | QA-172 | Un móvil real, Safari y Firefox |
+| **O-357 (1) y (4)** | Aceptado (`:10914-10916`). (2) y (3) siguen abiertos | QA-170 | — |
+| **O-358** | **Aceptado y cerrado aquí:** cumple la regla de `:10857-10860` y la de C3 (4). AC-14, 5 válidas de 5, con la marca en ≤ 15 ms (tope, 50) y el primer movimiento en ≤ 258 (tope, 350). AC-301, 5 de 5, con la marca en ≤ 9 ms y el audio en «none». `:240`, 5 de 5 sin «late», y `:77`, 5 de 5 | QA-174 §1, sobre `334b801`. Vale para H2, que lleva el mismo juego (QA-176 §1) | En el runner, AC-14 sigue sin comprobar |
+| **El fallo de AC-301** (#207) | Aceptado (`:11288`) | QA-173 | O-369, P3 de proceso |
+| **AD-32**, la vuelta de las etiquetas | **Verificado en la 1.5.0.** Cayó en H2 por 1 frame; al relanzarlo pasa, y en la AMD, 5 válidas de 5, con 267 ms como máximo (tope, 350). Es el caso (a) de la regla fijada antes | QA-176 §3.1 y §3.2 | Por qué cae a veces en el runner: HIPÓTESIS, su ritmo |
+| **AC-125, Espacio ×2 y Esc ×2** | Verificados al relanzar, en H1 y en H2 | QA-175 y QA-176 §3.1 | — |
+| **O-372** | No es una regresión. P3, 1.5.x | QA-175 §1 bis | La frecuencia, sin explicar |
+| **QA175-1 → O-373** | P3 de proceso, antes del PR de la versión siguiente | QA-175 §5 | — |
+
+**Las 6 láminas coinciden** con su sha256 (QA-176 §7).
+
+#### Lo que se publica sabiéndolo
+1. **El sonido:** sin probar en Safari ni en iPhone, sin medir la batería, y con O-366, O-370 y O-371. No consta que Jonattan haya oído `sonidos.wav`, y su silencio no cuenta como visto bueno (`:10991`).
+2. **2 de 21 pruebas `@gpu`, sin comprobar en el runner:** AC-14, que en la AMD pasa, y AC-125 con Atacar ×2 en el móvil, con 5 de 8 combinaciones.
+3. **NO VERIFICADOS:** (c), porque el runner no tiene GPU real, y (e3), por cadencia.
+4. **(b) es un dato:** A/B 0,900 y A/A 1,021 frente a la 1.4.2. No demuestra una mejora, y el 5 % frente a la 1.3.1 sigue en el CHANGELOG.
+5. **Lo demás de «Límites conocidos»:** los móviles pequeños (O-359 y O-367) y los 2 casos de las etiquetas (O-345 y O-346).
+
+**La aceptación vale para ese contenido:**
+1. **Si H2 cambia, o si `main` deja de estar en `306098c` antes de fusionar,** vuelve a producto. Por eso esta sección y QA-176 no se suben al #208: van con la primera rama de la versión siguiente, como en `:10734`.
+2. **C7 se repite justo antes de C8.** Si prod no da `306098c`, C8 no se manda.
+3. **Entre los 2 clics,** el lead comprueba que `git rev-parse <punta de main>^{tree} 1473cd93^{tree}` da 2 líneas iguales. Si no, se lo dice a Jonattan y no se pide el botón. Después del deploy, `/healthz` de prod da ese commit, y existen el tag `v1.5.0` y la release.
+
+#### C8: el mensaje a Jonattan
+
+```markdown
+**La 1.5.0 está lista para publicar. Faltan tus 2 clics.** Las pruebas obligatorias han pasado, y QA y producto la han aprobado.
+
+**Qué cambia para quien juega**
+- **El juego suena:** cañonazos, impactos, balas al agua, hundimientos y el oro que cobras. Se activa, se calla y se ajusta en Opciones.
+- **Hay una pantalla de niveles:** los 20 niveles, las 5 insignias y lo que te falta para el siguiente. Se abre con la tecla N o tocando el icono de tu barco.
+- **La portada es nueva:** enseña el mapa y los barcos de ahora.
+
+**Qué cambia por dentro:** varias pruebas son más fiables. No cambia la partida guardada, ni hay que tocar la base de datos.
+
+**Qué se publica sabiéndolo**
+- **No me consta que hayas oído los sonidos,** y ninguna prueba puede decir si suenan bien. Están en `/home/jonas/Documentos/Proyectos/sea-battle/qa-artifacts/release-1-5/sonidos.wav`. Si algo no te gusta, se cambia en una versión siguiente.
+- **El sonido no está probado en Safari ni en iPhone,** y no hemos medido cuánta batería gasta.
+- **El primer sonido puede llegar tarde** si se entra directo a la partida, sin pasar por la portada: hasta 0,1 segundos en tu equipo con tarjeta AMD, y hasta 0,42 en una prueba sin tarjeta gráfica. Si pasa de medio segundo, ese sonido no se oye. Solo ocurre al empezar.
+- **Una prueba de las etiquetas de los barcos falló 1 vez en GitHub, por una sola imagen de retraso.** Al repetirla pasó, y en tu equipo pasó 5 de 5.
+- **La respuesta al primer clic ya está comprobada en tu equipo, 5 de 5:** la marca del destino sale a tiempo y el barco arranca a tiempo, también con el sonido. En GitHub no se puede comprobar.
+- **Queda sin comprobar del todo** que el ataque se pare al tocar 2 veces seguidas Atacar en el móvil: se midieron 5 de 8 combinaciones, y ninguna falló.
+- **Lo demás está en «Límites conocidos» del CHANGELOG:** ajustes en móviles pequeños, 2 casos en que una etiqueta puede tapar otra, cuánto alarga la entrada cargar tu barco, y el 5 % de trabajo de más frente a la 1.3.1, que ya venía de la 1.4.2.
+
+**Si algo sale mal,** se vuelve a la 1.4.2, que es lo que hay ahora en producción. Nadie pierde su partida. También lo decides tú.
+
+**Tus 2 clics, en este orden**
+1. **Fusiona el PR #208 con «Rebase and merge»:** https://github.com/jonattan-infante/sea-battle/pull/208
+2. **Espera a que te confirme** que lo que ha quedado en `main` es exactamente lo que se probó. Entonces pulsa **«Review deployments»** y aprueba `production`.
+```
+
+## La 1.6: alcance decidido, el Galeón del tesoro y 3 grupos de arreglos (2026-12-27)
+***Decidido por Jonattan el 2026-12-27 («Si, adelante», dato del lead):** la opción A y los 3 PR de §2. También aceptó que `game-ux` apruebe las láminas de O-361 y O-367, y solo esas 2; las demás siguen con AC-192. Lo de abajo es la propuesta que leyó. La escribió producto sin correr nada, con lectura de esta rama (el código de la 1.5.0) y búsqueda web. Los tamaños (S, M, L) son relativos y estimados (HIPÓTESIS). Los criterios están en las 2 secciones siguientes.*
+
+**En corto:**
+- **Entra el Galeón del tesoro (opción A)** y 3 PR de arreglos. Era la única opción con reglas, criterios y lámina ya hechos.
+- **No cambia la partida guardada.** La vuelta atrás es a la 1.5.0.
+- **Su punto débil:** da oro, no lo gasta. El uso del oro al acabar la progresión sigue pendiente, y B queda como candidata para después.
+- **Las herramientas del modelo ya están en este Linux** (comprobado por el lead el 2026-12-27): Blender y KTX-Software, en `~/.local/bin`. Falta comprobar que la cadena entera genera el Galeón aquí.
+
+### 1. La feature principal: 3 opciones
+
+| | **A. El Galeón del tesoro (elegida)** | B. Cofres y llaves | C. Encargos del puerto |
+|---|---|---|---|
+| **Qué gana quien juega** | Un evento cerca del puerto, cada 10 min como poco: aviso a todos, marca en el minimapa y un barco rico que no ataca, pero responde con 8 cañones por banda. Se hunde en grupo, o solo con un barco mejorado, antes de que escape | Un motivo para volver a mares peligrosos: compras una llave en el puerto y buscas un cofre en el mar, que otro puede abrir antes | Un objetivo corto en cada salida («hunde 3 piratas»), con premio al cumplirlo |
+| **Qué hace Seafight** | Tiene NPC que aparecen por tiempo: Gilded Lion, «Spawns every 15 minutes»; HRMA Valencia, «Spawns every 4 hours» ([S12](https://board-en.seafight.com/threads/npcs.1823/)). Un galeón del tesoro no lo encuentro en Seafight: es adaptación nuestra (REFERENCE `:252`) | «These can only be opened using Chest Keys which can be purchased at various times.» / «Once the Chest has been opened, the Key will be lost.» ([S14](https://board-en.seafight.com/threads/chests-chest-loot-table.1974/)). El precio de la llave no lo he verificado | Encargos diarios por nivel: «Daily quests reset every 6 hours.» Uno pide hundir 2 NPC de un tipo y 3 de otro ([Seren, Team Leader, 2018-03-02](https://board-en.seafight.com/threads/daily-quests-levels-1-20.171927/)) |
+| **Tamaño** | **M.** Faltan el código y el modelo | **L.** Falta todo: reglas, economía, láminas y código | **L.** Igual, más un panel nuevo en 3 tamaños |
+| **Qué hay ya** | Reglas y números (GDD `:761-778`), criterios AC-166 a AC-169 y AC-202 (`:1555-1574`) y su XP (`src/game/constants.ts:449`). **No está en `SHIP_CLASSES`** (`:221-272` de ese archivo) | Los restos flotantes, que se recogen al pasar (`src/game/world.ts:1187-1190` y `:1300-1326`) | Nada: `src/` y `server/` no tienen encargos ni misiones |
+| **Partida guardada** | No cambia: un NPC no se guarda | Cabe sin cambiar el formato: `stock` admite una clave nueva (GDD `:1183`; `server/progress.ts:76` y `:116`) | Si se guardan, formato nuevo y **una versión puente antes** (GDD `:1226`). Sin guardar, se pierden al salir |
+| **Vuelta atrás** | A la 1.5.0, sin pérdidas | A la 1.5.0: conserva las llaves, pero no deja usarlas | A la 1.5.0 solo si no se guardan; si no, a la versión puente |
+| **Lámina de `game-ux`** | **No hace falta otra:** D88 v2 (`docs/game/art/D88-galeon-v2.png`), aprobada por Jonattan el 2026-10-20 (ART-DIRECTION `:915`), trae barco, placa, aviso y marca del minimapa | Sí: cofre, marca, llave en la tienda y apertura | Sí: el panel y el aviso |
+| **El oro** | **Añade:** 750 por galeón, 75 por minuto como mucho para todo el servidor (calculado). A cambio, contra él la Bala calibrada no hace perder oro a una Fragata con todo a nivel 3: 0 %, calculado (GDD `:620`) | **Lo gasta,** si la llave vale más que lo que da el cofre de media | Añade, salvo que pague en pertrechos o XP |
+| **Riesgo principal** | Generar el modelo en este Linux con la cadena que se hizo en el Mac (abajo) | El balance: un cofre que rinda de más es un atajo, y uno que rinda de menos no se usa | Alcance: es otro sistema, y por eso está fuera (GDD `:77`) |
+
+**Por qué A:**
+1. **Es la que cabe en una versión pequeña.** No queda nada por diseñar ni láminas por aprobar, y en B y C ese trabajo va antes del código.
+2. **Le da un sitio a la 1.4.** El Galeón tiene 2 400 de vida y se va: es el combate para gastar Pólvora y munición especial. Que la gente lo haga es HIPÓTESIS.
+3. **No cierra B.** Los cofres pueden ser la feature de la 1.7, y ahí el oro tendría su uso nuevo.
+
+**Los riesgos de A, dichos antes de empezar:**
+- **El modelo.** La cadena usa Blender 5.2.2 y KTX-Software, que ASSET-SPEC `:842` sitúa en el Mac. En este Linux están los 2, en `~/.local/bin` (lo comprobó el lead). Generar el Galeón de principio a fin aquí es lo primero que se prueba.
+- **La versión se prueba más que la 1.5.** Cambia lo que corre en el servidor, así que vuelve AC-142, el servidor lleno (`:7754`); con B y C, también. Y como necesita su receta en `ship-geometry.ts` (`:405` y `:950` de ese archivo), toca medir AC-297 en la AMD, unos 27 min (`:10407-10411`).
+- **Las pruebas largas.** El servidor principal de los e2e lleva NPC (`playwright.config.ts:78`), y a los 10 min aparecería un Galeón en pruebas que no lo esperan. Hay que resolverlo al escribir el código, no después.
+- **La curva de oro.** AC-168 pide que AC-60 no se mueva. Si el Galeón gasta números al azar de la misma semilla, las corridas cambian (HIPÓTESIS).
+- **1 frase del arte está vieja:** ART-DIRECTION `:1445` dice que el Galeón no dispara ni lleva marca de peligro. Manda GDD `:774`. La corrige `game-ux` al empezar.
+
+**Lo que miré y no propongo:**
+
+| Idea | Por qué no ahora |
+|---|---|
+| Corsario rápido (`:1879`) | Un hostil común más mueve la curva de oro, y no tiene reglas ni lámina |
+| Monstruo marino (GDD Q10) | Modelo, IA y quizá una segunda arma. Es más grande que B |
+| Tercera familia de barcos | Gastaría oro, pero pide versión puente (`server/progress.ts:93` y `:245`) y 5 modelos |
+| Chat, gremios, ranking | Sistemas aparte, sin nada hecho (GDD `:81`) |
+| Jugar sin tarjeta gráfica (`ROADMAP.md:22`) | Lo primero es contar cuántos entran así, y eso no se disfruta jugando |
+
+### 2. Los arreglos que entran: 3 PR
+**Los 9 candidatos del lead y O-373 siguen abiertos,** y entran todos. Sumo 3 de pruebas, porque su propia regla los trae aquí. Van agrupados por archivo, para gastar 1 CI y 1 informe de QA por grupo.
+
+| PR | Qué lleva | Por qué entra |
+|---|---|---|
+| **1. Sonido** | **O-366** (callar mientras arranca), **O-368** (parar el audio en reposo), **O-370** (la marca del primer clic) y **O-371** (el primer sonido, tarde) | Son del mismo archivo, `src/client/sound/engine.ts`, y 2 tiran en sentidos contrarios: se deciden juntos (`:11313` y `:11470`) |
+| | **O-369** (el registro de la prueba) | Va con el próximo PR que toque `e2e/sound.spec.ts` (`:11299`) |
+| **2. Pantallas pequeñas** | **O-359** (niveles en móvil apaisado), **O-360** (el doble toque la cierra) y **O-361** (`P` no dice por qué no abre) | Ya estaba decidido que van juntos (`:10897`). Están en «Límites conocidos» o se ven jugando |
+| | **O-367** (Opciones en 320×568 y 360×640) | Es la misma clase de arreglo. O-361 y O-367 pasan antes por `game-ux` (`:10893` y `:11001`) |
+| **3. Pruebas** | **O-373** (la salvaguarda de la GPU) | **Obligatorio antes del PR de la versión** (`:11549`). Quita relanzamientos a mano |
+| | **O-372** (la caja del barco, 10 px de más) | Da rojos falsos en AC-165, y el Galeón también se mide en capturas (AC-169) |
+| | **O-362** (la prueba de etiquetas mira antes de tiempo) | *Añadido.* Su permiso para fallar solo valía en la 1.5 (`:10903`). Es de pruebas y pequeño |
+| | **O-354** (parejas de prueba junto a una isla) | *Añadido.* Su límite es «antes de cualquier cambio de la economía» (`:9587`), y las 3 opciones la cambian |
+
+- **O-368 y O-371 tienen salida si no se puede:** se cierran como aceptados y se escribe (`:11029` y `:11471`). No alargan la versión.
+- **El PR de sonido reabre la aceptación del sonido:** QA repite AC-298, AC-301 y AC-302, y las 5 corridas en la AMD (`:11384`). Por eso va el primero.
+- **Si la versión se alarga, se recorta en este orden:** O-372, el PR 2 y el PR 1. No se recortan O-373 ni O-354.
+- **Si el sonido molesta a Jonattan,** el PR 1 sale solo como 1.5.1, como ya aceptó.
+
+### 3. Los que esperan
+
+| Id | Por qué espera |
+|---|---|
+| **O-345 y O-346** | Cambian el reparto de las etiquetas, y antes piden letra y diseño (`:8187` y `:8363`). Son P3 y ya están en «Límites conocidos» |
+| **O-349** | Sin trabajo por ahora: falta que la CI dé un tramo de más de 120 ms (`:8802` y `:10851`). Sigue la regla de `:8796` |
+| **O-352** (P2 de proceso) | Arreglarlo cambia una partida que comparten 2 pruebas (`:9356`). Su firma se prorroga a la 1.6 (`:9359-9368`) |
+| **O-356** | Varias ventanas de medida por un 5 % que no se nota a 60 fps (`:10855`). **AC-297 sí se mide 1 vez** con la opción A |
+| **O-357 (2) y (3)** | No se ven en la AMD (`:10692`). Las trazas, que en GitHub caducan el 2026-12-28, ya están en `qa-artifacts/release-1-4/1-4-2/o357-trazas/` |
+| **O-363 y O-364** | Van en la próxima regeneración de `islands.glb`, con la portada recapturada (`:10925`). La 1.6 no la necesita |
+| **O-365** | Va con el primer PR que toque `LandingBackdrop.tsx` (`:10949`). La 1.6 no lo toca. Sobran 15-45 KB, sin efecto visible |
+
+**De lo que el `ROADMAP.md` tenía en «Ahora» con la 1.5 (hoy `:19` y `:20`), tampoco entra nada.** El tirón de la entrada es P2 (`:2182`), más grave que estos P3, pero su criterio se mide en el Mac, que ya no existe (`:2102`), y nadie sabe aún qué causa su parte mayor (`:2103`). Antes hay que rehacer el criterio. La revisión de los escollos (`:2181`) no depende de la versión. Los 2 bajan a «Próximo» en el ROADMAP.
+
+### 4. Lo que decidió Jonattan
+
+| # | Pregunta | Respuesta (2026-12-27) |
+|---|---|---|
+| 1 | ¿Qué feature lleva la 1.6: el Galeón, los cofres o los encargos? | **El Galeón** |
+| 2 | ¿Quién aprueba las láminas del panel de Opciones (O-367) y del aviso de `P` (O-361)? | **`game-ux`, solo esas 2** |
+
+**Si quiere cambiar algún sonido,** lo más barato es decirlo antes del PR 1. No frena nada.
+
+### 5. Qué manda para trabajar
+- **El Galeón:** «El Galeón en la 1.6: criterios definitivos», abajo.
+- **El PR de sonido:** «O-370 y O-371 en la 1.6», abajo, y los cierres de O-366 (`:11012`), O-368 (`:11028`) y O-369 (`:11307`).
+- **El PR de pantallas pequeñas:** los cierres de O-359 a O-361 (`:10891-10893`) y de O-367 (`:11017-11022`).
+- **El PR de pruebas:** los de O-354 (`:9589-9593`), O-362 (`:10904`), O-372 (`:11484` y `:11567`) y O-373 (`:11549`).
+- **El plan del PR de la versión** se escribe cuando estén las piezas.
+
+## El Galeón en la 1.6: criterios definitivos (2026-12-27)
+*Producto, leyendo el código de la 1.5.0 y sin correr nada. **Esta letra sustituye a la de AC-166 a AC-169 y AC-202** (`:1557-1574`), que es de antes de la 1.3 y la 1.4. Los números del barco no cambian: GDD §9, tabla «Estadísticas» y «Galeón del tesoro». AC-306 y AC-307 son nuevos. Los nombres de eventos, opciones y variables son propuesta: dev puede cambiarlos si lo dice en el PR.*
+
+**Lo que se decide aquí:**
+
+| Pregunta | Decisión | Por qué |
+|---|---|---|
+| ¿Qué pasa en los e2e? | **Apagado por defecto en todos.** Lo enciende el test que lo necesita | Sus servidores viven más de 10 min, y un barco nuevo cambiaría pruebas que no hablan de él |
+| ¿Y en el estrés (AC-142)? | **Encendido, con una espera de 60 s en vez de 600** | Es el peor caso del servidor. Con 600 s saldría solo al final de la medida |
+| ¿Cómo no se mueve AC-60? | **El Galeón tiene su propio azar** y el bot no lo mira | Así la curva sale igual al tick, y no solo parecida |
+| ¿Suena distinto? | **No: como los demás** | Su andanada ya es un cañonazo, su hundimiento también suena, y los avisos no suenan (AC-298 c) |
+| ¿Qué ve quien entra con él vivo? | **Su marca en el minimapa, sin el aviso** | Es la regla del Capitán (GDD `:758`), y el primer frame no lleva eventos (`server/game-server.ts:448`) |
+
+**2 reglas viejas que se corrigen:**
+- **La ruta.** Los 8 puntos van a 22,5° + 45° × k, y no en los múltiplos de 45°: en el mapa 1.1, los del NE y el SO caerían en el margen de T1 y T2 (a 37,9 y 27,6 m de su centro; hacen falta 42, calculado).
+- **El bot de AC-60 ya no se aparta 150 m.** Era por los piratas de la escolta. El Galeón no ataca a quien no le ha hecho daño, y apartarse movería la curva.
+
+### AC-166 — Aparece, avisa y escapa
+Dado el servidor con el Galeón encendido, entonces:
+- (a) **cuándo:** aparece 1 a los 600 s de mundo del arranque, y otro a los 600 s de que el anterior se hunda o escape. Nunca hay 2;
+- (b) **dónde:** en uno de los 8 puntos a 250 m del puerto, a 22,5° + 45° × k, todos navegables con su margen de 20 m en los mapas 1.0 y 1.1. Es el que tiene más lejos a su jugador más cercano; en empate o sin jugadores, al azar. Si ninguno está a ≥ 150 m de todos los jugadores, lo intenta en el tick siguiente;
+- (c) **ruta:** recorre los 8 puntos siempre en el mismo sentido y vuelve al primero. Sin que nadie lo ataque, tarda de 290 a 360 s en el mapa 1.1 (unos 312 calculados a mano, HIPÓTESIS: si la simulación da otra cosa, dev trae el dato y no cambia la velocidad);
+- (d) **escapa** al cerrar la vuelta, también en combate: sale del mundo sin oro, XP ni restos, quien lo atacaba deja de atacar y las andanadas en vuelo se pierden;
+- (e) **aviso a todos,** estén donde estén: al aparecer, «¡Galeón del tesoro en el <región>, sector <celda>!», con las funciones del Capitán; al escapar, «El Galeón del tesoro ha escapado»; al hundirse, «El Galeón del tesoro ha caído: A, B y C», con quienes cobran;
+- (f) **marca:** su ▣ se ve en el minimapa desde cualquier punto mientras está a flote. Quien entra con él vivo la ve desde el primer frame, sin aviso;
+- (g) al terminar de hundirse sale del mundo, como el Capitán. No cuenta para los 10 hundidos que llaman al Capitán.
+
+Verificación: Jest para (a) a (d) y (g), con la semilla fija; Jest con sockets para (e) y (f), con un cliente a > 300 m y otro que entra tarde.
+
+### AC-167 — Solo responde a quien le hace daño
+**Agresor:** jugador que le hizo daño (> 0) en los últimos 15 s. Dado un Galeón con jugadores cerca, entonces:
+- (a) dispara en el tick siguiente al primer daño: 8 balas de 24, al 60 %, y luego cada 5 s;
+- (b) elige entre los agresores atacables a ≤ 60 m: de los que le dieron en los últimos 10 s, el que más daño acumula, como el pirata (`src/game/world.ts:1356-1364`); si no hay, el más cercano, sin conservar el objetivo de antes. «Atacable» es `isAttackablePlayer`, la misma regla de todos: el que está en la zona segura bajo fuego también cuenta (E20), aunque desde su ruta no lo alcanza (GDD `:1084`);
+- (c) no dispara a un agresor a > 60 m, con protección o protegido por la zona, ni a nadie pasados 15 s de su último daño;
+- (d) con algún agresor, aunque esté lejos, va a 7 m/s; sin ninguno, a 5. Ni persigue ni huye: sigue su ruta;
+- (e) su andanada pone «bajo fuego» al blanco, como cualquiera. Pasar a su lado sin atacarlo, no;
+- (f) en 600 s simulados, con unos que lo atacan y otros que solo pasan a ≤ 60 m, 0 disparos a quien no era agresor.
+
+Mutantes que caen por aserción: dispara al atacable más cercano, en (f); conserva la huida del mercante, en (d). Verificación: Jest.
+
+### AC-168 — Recompensa, curva y límites
+- (a) Dado un Galeón dañado al 70 % por A y al 30 % por B, cuando se hunde, entonces cobran 420 y 180 de oro y 112 y 48 de XP, y quedan restos de 150.
+- (b) **AC-60 no se mueve:** con el Galeón encendido y las semillas 1 y 2, el bot da los mismos ticks que fija `ac60-pinned-curve.test.ts:18`, y el log dice cuántos Galeones salieron (≥ 3 por corrida). El bot no lo elige como objetivo. Mutante: si el Galeón usa el azar del mundo, cae.
+- (c) **Con 42 barcos** (20 jugadores, 20 NPC, el Capitán y el Galeón) siguen en verde AC-03, AC-88 y AC-89, con sus cotas de siempre.
+- (d) **Navegación:** AC-20 suma su clase, y AC-22 y AC-171, su margen de 20 m.
+
+Verificación: Jest, Jest con sockets y `test:perf`.
+
+### AC-202 — Duelos
+La letra de `:1567-1573` vale entera, **sin pertrechos en ningún bando.** Con Bala ligera, un barco con cañones N1 (75 m) también lo hunde sin recibir daño: es lo que hace esa munición (GDD §7b, duelo 3), y no sale a cuenta como atajo. A la Balandra N1 le costaría unos 540 de oro por 750, en unos 143 s (calculado, sin cota). Verificación: Jest.
+
+### AC-169 — Se reconoce de un vistazo
+Dadas capturas a 1,0× en 1440×900 y 390×844, en color y en grises, entonces:
+- (a) el Galeón coincide con su lámina, `docs/game/art/D88-galeon-v2.png`, y cumple las reglas medibles de `game-ux` (AD-37 y AD-41), también frente al Navío español, al británico y al sin familia (cierra O-D106-6, `:2674`);
+- (b) en las 4 imágenes de la escena de ART-DIRECTION `:2042`, con el otro jugador en un Navío español, el que más se le parece, ≥ 4 de 5 evaluadores aciertan los 6 barcos, y nadie pone el Galeón como hostil ni como otro jugador;
+- (c) su ▣ se distingue de las otras 6 marcas del minimapa (AD-29).
+
+Verificación: `qa:capture`, las reglas de ux y 20 llamadas a evaluadores con Sonnet. **El lead pide el sí de Jonattan antes de la tanda,** como en AC-277.
+
+### AC-306 — Azar propio e interruptor de pruebas
+- (a) **Azar propio:** todo lo que el Galeón sortea (dónde sale en un empate y si sus balas aciertan) sale de un generador suyo, sembrado con la semilla del mundo. Lo prueba AC-168 (b).
+- (b) **En `createWorld` está apagado por defecto,** como el I2: es la base de los tests. El servidor sin variables lo enciende, con 600 s.
+- (c) **`SEA_BATTLE_GALLEON`:** `0` lo apaga, y un entero de 1 a 600 es la espera en segundos. Con otro valor quedan los 600, y el arranque lo avisa. **En Railway no hace nada:** es una herramienta de pruebas, dentro de E-2 (`:1957`), y no una palanca para prod.
+- (d) Con `SEA_BATTLE_NPCS=0` no aparece solo. Los escenarios lo ponen a mano, como al Capitán.
+- (e) **`startOwnServer` y los servidores de invitado de `playwright.config.ts` (`:78-81`) llevan `SEA_BATTLE_GALLEON=0` por defecto.** En el de Clerk (`:80`) no hace falta: ningún test juega en él. Ningún e2e de antes cambia lo que espera. La soak (AC-91) no cambia: va sin NPC.
+- (f) **AC-142 va con `SEA_BATTLE_GALLEON=60`.** La corrida solo cuenta si en ≥ 5 de las 10 ventanas de 1 min hubo un Galeón a flote en algún momento, y el informe da cuántos salieron y los segundos a flote. Así vale también si los bots lo hunden pronto. Una orden de ataque que se cruza con su huida es «rechazada» si llega cuando ya ha escapado (el servidor avisa, como con un barco hundido) y «anulada» si la aceptó y escapó justo después; nunca «perdida». La «rechazada» solo cuenta en el tiempo de respuesta, como cualquier orden contestada (`e2e/stress/run.ts:460`).
+
+Verificación: Jest del arranque (sin variable, con 0, con 60, con un valor roto y con el entorno de Railway) y el informe de AC-142. En staging, QA ve salir uno a los 10 min del arranque.
+
+### AC-307 — En el HUD y al oído, uno más
+- (a) **Sonido:** su andanada da 1 cañonazo y su resultado, y su hundimiento, 1 sonido, con las distancias de AC-299. Aparecer y escapar no suenan. Ningún sonido nuevo.
+- (b) **Etiqueta:** la moneda y «Galeón del tesoro» sin recortar en 1440×900, 390×844 y 844×390. En el reparto cuenta como cualquier NPC, sin prioridad propia.
+- (c) **Panel del objetivo:** la marca de peligro sigue la regla de AC-189: sale con la Balandra N1 y con el Bergantín de cañones y casco N2, y no con la Fragata con todo a N3. Con marca dice «Pasivo · muy fuerte para tu barco», sin recortar en los 3 tamaños; sin ella, «Galeón del tesoro · pasivo» en escritorio y nada en móvil, como el mercante. Los piratas conservan su texto. `stats.test.ts:40`, que hoy pide lo contrario, cambia a propósito.
+- (d) **Feed:** «Hundiste a Galeón del tesoro +600 oro · +160 XP», por el camino de siempre.
+- (e) **Fuera de pantalla:** si te dispara sin verse, sale el indicador del borde, como con cualquier atacante.
+- (f) **Modelo:** va en `npcClasses` solo si está encendido, y se baja en segundo plano. La entrada no lo espera, y no cuenta en la cota de las 10 combinaciones (`ship-glb.test.ts:818`). Pesa ≤ 400 KB. Hasta que llega, se ve su versión sencilla.
+- (g) **La forma, de `game-ux`** (ART-DIRECTION `:908-916`; aceptada por producto el 2026-12-27): aparecer es un aviso `warn`, y hundirse o escapar, una línea `info` del feed (en móvil, un aviso). Con el Astillero o los niveles abiertos quedan detrás, como los del Capitán. El indicador de (e) lleva la moneda. Al escapar desaparece de golpe, sin efecto, y su panel se cierra.
+
+Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón para el texto de (c) en los 3 tamaños, (b), (e), (f) y (g).
+
+### Orden y reparto
+1. **dev, ya:** la simulación y la red (AC-166 a AC-168, AC-202 y AC-306). No espera al modelo.
+2. **`game-ux`:** el GLB del Galeón con su cadena, y la corrección de ART-DIRECTION `:1445`.
+3. **dev:** el cliente (AC-307 y el ▣) y la receta sencilla en `ship-geometry.ts`; después, el GLB. No puede salir ningún Galeón encendido con la forma de la Balandra, que es la de respaldo (`ship-geometry.ts:950`).
+4. **QA:** AC-169, la regresión, AC-142 y AC-297.
+
+**O-354 va antes de fusionar el Galeón** (`:9587`).
+
+## O-370 y O-371 en la 1.6: gana la marca del clic (2026-12-27)
+*Producto, sin correr nada: lee los datos de «El PR de la versión 1.5.0», §12, y `src/client/sound/engine.ts` de la 1.5.0.*
+
+**Si no caben los dos, gana O-370.** Quien entra directo a `/game` hace siempre un primer clic y mira si el juego responde. Que algo suene justo en los ~55 ms siguientes es una coincidencia.
+
+**En la AMD deberían caber los dos** (HIPÓTESIS, por las sondas de dev, `:11366`): crear el audio tras el primer frame dio 31-39 ms, frente a los 71-91 de hoy. El conflicto solo queda en equipos lentos.
+
+**La regla para dev:** los 50 ms fijos (`WAKE_DELAY_MS`, `engine.ts:12` y `:123-127`) se cambian por «cuando se haya pintado el primer frame después del gesto», con un tope de 300 ms si no llega ninguno. Con frames de 200 ms, la marca sale antes que el audio, y aun con el tope el sonido debería entrar antes de los 0,5 s en que se descarta (HIPÓTESIS: lo dice la fila 2.ª). `engine.test.ts:196`, que hoy pide crearlo entre 30 y 60 ms, cambia a propósito.
+
+| Orden | Qué | Con qué se cierra |
+|---|---|---|
+| 1.º | **La marca del clic (O-370)** | Su letra de `:11312`, sin cambios. AC-14 y AC-301 siguen en verde |
+| 2.º | **No perder sonidos** | Con llvmpipe, 20 corridas con un sonido pedido en el gesto. Si se pierde alguno en más de 2, **vuelve a producto antes de fusionar.** Con el motor de hoy no se perdió en ninguna de 37 (`:11367`) |
+| 3.º | **Que suene pronto (O-371)** | ≤ 50 ms en la AMD con el sonido 0, 20, 40 y 60 ms después del gesto, 5 corridas. **Si cumple,** se retira la excepción (d) de AC-298 en equipos como ese; en los lentos, el tope es el de siempre, 0,5 s. **Si no cumple,** la excepción se queda con sus 120 ms y O-371 se cierra como aceptado |
+
+- **Sustituye a `:11471`,** que pedía 0 sonidos perdidos con llvmpipe.
+- **O-368 cede ante AC-298,** como ya decía `:11029`: si despertar el audio no cabe en 50 ms, el audio no se para.
+
+## O-374 (P3): de lejos, un hueco oscuro en la popa de 3 barcos (2026-12-27)
+*Hallazgo de `game-ux` al entregar el Galeón (ASSET-SPEC §13, `:964-967`). Las medidas son suyas.*
+
+- **Qué pasa:** el modelo lejano (LOD1) quita la galería de popa y deja a la vista la sombra que había debajo. Lo llevan el Galeón y, ya en prod, la Fragata y el Navío españoles. En el Galeón mide 3,7 × 4,7 px y se lee como una ventana más; en los otros 2 no hay medida.
+- **No frena la 1.6** ni va en «Límites conocidos»: no toca lo que identifica al barco.
+- **Se cierra con:** los 3 llevan en LOD1 una galería simple y cumplen «Color de LOD1» (ASSET-SPEC §7) sin excepción, con el LOD0 y el atlas idénticos. Los 2 españoles siguen dentro de la cota de 1 020 000 B, a la que hoy le quedan 4 193 (`ship-glb.test.ts:818-828`).
+- **Cuándo y quién:** en la próxima regeneración de los barcos, los 3 a la vez. `game-ux` los genera y dev los mete en el repo.
+
+## El PR de pruebas de la 1.6: el ¼ de px de O-372 y el relanzamiento en C4 (2026-12-27)
+*Producto, leyendo `test/1-6-harness` (`ef72f3ee`) sin correr nada. Las cuentas de poses son de dev. La aceptación del PR espera a QA-177.*
+
+- **O-372: vale ¼ de px de la imagen, y no 1 px.** Cambia `:11484`: no cuentan las piezas sueltas de menos de ¼ de px de ancho (`e2e/ship-box.ts:14`).
+  - **Por qué:** es más estricto. Con los 2 umbrales se arreglan las mismas 18 poses, que miden ≤ 0,06 px. Pero con 1 px no contaría la bandera en 906 de 960, y una caja que sobrara 10 px solo por arriba caería en 58; con ¼ cae en 668.
+  - **Lo demás del cierre no cambia:** el tope de 8 px, la caja 10 px más grande y los 3 puntos de `:11567`. Si otra pose pasa de 8 px, no se sube el ¼: vuelve a producto.
+- **O-373: C4 suma un archivo desde la 1.6.** Si corre `gpu-tests-relaunch`, QA guarda también su informe, `docs/game/qa/gpu-report-<versión>-relaunch.json`, salga como salga, sin correos ni diff. Sin él, C4 no está hecho.
+  - **H2 puede llevarlo,** como el otro `.json` (`:6613`).
+  - **La regla de `:11548` deja de valer** cuando este PR esté fusionado.
+
+## El PR de sonido de la 1.6: la regla de O-368, y O-366 y O-370 (2026-12-27)
+*Producto, leyendo `fix/1-6-sound` y los logs de dev (`qa-artifacts/release-1-6/sonido-dev/`), sin correr nada. La regla se fija antes de que mida QA-179, pero ya sabiendo el ciclo de 54 ms de dev.*
+
+**O-368 se queda si pasa esta medida. Si no, se quita su commit (`ee65d0a9`) y se cierra como aceptado,** como en la 1.5.0.
+
+**El ciclo de 54 ms no queda explicado por la carga.** Su corrida está anotada «en calma» (`final.txt:1-3`, carga de 3,93 al empezar), y con 3,4 a 6,3 a propósito dio 25-28 (`wake-carga.txt`). Salió al correr el archivo entero, y en ese ciclo hubo un frame de 51 ms (`final-sonido.log:65-70`). HIPÓTESIS: se paró la página, y no el audio. Por eso QA mide de las 2 formas.
+
+| | La medida de QA-179 |
+|---|---|
+| **Dónde** | La GPU AMD, sin otros agentes ni Playwright, con la carga de 1 min ≤ 4 antes de cada corrida, anotada antes de ver los ms |
+| **Cuánto** | 42 ciclos del test de O-368 (`e2e/sound.spec.ts:520`): 30 con el test solo y 12 con el archivo entero. Si una corrida se corta, sus ciclos ya medidos cuentan y se sigue hasta los 42 |
+| **Pasa** | Como mucho 1 de 42 por encima de 50 ms, ninguno por encima de 120, y los 42 cañonazos suenan |
+| **No pasa** | 2 o más por encima de 50, 1 por encima de 120, o 1 sonido perdido. No se repite para conseguirlo |
+| **No cuenta** | Un ciclo por debajo de 30 fps, o con otro proceso pesado anotado. Se repite |
+
+- **Si pasa con 1 por encima,** AC-298 suma la excepción **(e):** el primer sonido tras 10 s de silencio puede llegar hasta 120 ms después de su efecto, el tope que ya admite (d). Con 0, AC-298 no cambia.
+- **Por qué 1 y no 0:** 1 de 42 no se distingue de un tirón suelto. Si de verdad fallara 1 de cada 10, esta regla lo pararía el 93 % de las veces (calculado).
+- **El riesgo en iOS se acepta.** En el código de WebKit, el primer arranque con un gesto quita la restricción, así que despertar no debería pedir otro toque ([`AudioContext.cpp`](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/webaudio/AudioContext.cpp), `willBeginPlayback`; sin probar en un iPhone). Si lo pidiera, se pierde lo que suene hasta el toque siguiente, y ese toque lo arregla (`engine.test.ts:629`).
+- **El ahorro no se promete.** Parar el audio es lo que recomienda [MDN](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/suspend) para gastar menos, pero aquí no está medido. El CHANGELOG dice que el audio se para tras 10 s sin sonar nada, y no que ahorre batería. «Límites conocidos» dice que en iPhone está sin probar. Si alguien lo sufre, se quita el commit.
+
+**O-366: vale el fundido.** Su cierre (`:11012`) pasa a ser: si el audio aún no había arrancado, pico 0; si ya corría, ≤ 0,05 durante los 40 ms del fundido y 0 después. Cortar de golpe daría un chasquido, y AC-300 (a) y AC-302 ya dan 100 y 250 ms para callar. QA lo lee en el log.
+
+**O-370: valen los 250 ms en vez de 300.** Cubren los frames de 100 y 200 ms de su cierre y dejan más margen antes de los 0,5 s. Por debajo de 4 fps, la marca puede salir después de crear el audio, y se acepta.
+
+**O-370 y O-371 caben los dos, según dev.** Si QA-179 lo confirma con la tabla de «O-370 y O-371 en la 1.6», se retira la excepción (d) de AC-298 en equipos como la AMD.
+
+**QA comprueba además** que entrar en `/game` no enseña ningún permiso ni aviso: el motor pregunta ahora por los dispositivos de audio para arrancar antes (`engine.ts:79-82`).
+
+## Triaje de QA-178: el Galeón se acepta, con 4 arreglos antes de fusionar (2026-12-27)
+*Producto, leyendo QA-178 y el código de `a88db97a`, sin correr nada. Los datos de la CI del #210 y de AC-142 son del lead.*
+
+**Se aceptan AC-166, AC-167, AC-168, AC-202 y AC-307.** AC-306 queda a falta de verlo en staging: (f) cumple con el run 52175317046 (0 perdidas de 1 653, p95 de 97,5 ms y un Galeón a flote en las 10 ventanas), y QA lo añade a su informe. **AC-169, aceptado:** en (b), las 20 respuestas aciertan los 6 barcos y ninguna cruza el Galeón con otro (`qa-178/evaluadores/salida/respuestas.md`, leídas por producto contra la clave). El guion da 19 porque lee mal la primera línea de `g1 · e04`; su tabla es correcta, y con 19 también pasa. *Lo que no prueba:* las imágenes llevan las etiquetas con el nombre, como en la partida, así que dice que se reconoce jugando, y no que baste la silueta. De eso responden las reglas medidas de (a), **menos una que el modelo final no cumple: el contraste de las portas en sombra (O-383).**
+
+### Los hallazgos
+
+| Hallazgo | Decisión | Se cierra con |
+|---|---|---|
+| **QA178-1** Una andanada fallada no cuenta como agresión, y ningún test lo vigila | **Antes** | Jest: 8 balas falladas, 0 andanadas de respuesta. El mutante Q1 cae |
+| **QA178-2** El ▣ se quita al hundirse, y ningún test lo vigila | **Antes** | Test del minimapa: hundiéndose, 0 marcas ▣. El mutante Q4 cae |
+| **QA178-4** En móvil, «ha escapado» y «ha caído» salen en verde de éxito | **Antes** | Las líneas `info` llevan el borde `--ui-info`, también las del Capitán. Las de éxito, oro y peligro no cambian (`Hud.tsx:416`) |
+| **QA178-5** «Invitado 1PMA y Invitado UOIB» | **Antes** | «e» si el nombre siguiente empieza por «i» o «hi», salvo «hia», «hie», «hio» y «hiu»; en los demás, «y». Vale también para el Capitán (`hud-logic.ts:74-78`) |
+| **QA178-3** Al escapar dañado quedan llamas y humo unos 3 s | **Espera: O-375, P3** | `game-ux` elige: aceptarlo por escrito, quitarlos o cambiarlos por una nube. Hasta entonces, «sin efecto» de AC-307 (g) se lee como sin efecto nuevo |
+| **QA178-6** En móvil, el «+108 XP» queda bajo los números de daño | **Espera: O-376, P3** | En 390×844, con otro jugador disparando, el número de XP propio se lee entero ≥ 0,5 s. No se pierde el dato: el aviso del botín ya lo dice |
+| **QA178-7** En el modelo final, las portas en sombra contrastan menos que la letra de AD-41 (a) | **No frena: O-383, P3** (antes, sin número) | «O-383», al final del archivo. **El modelo final no cumple el 15:** se acepta con una excepción |
+
+### Las 2 observaciones de juego: O-377, para la versión siguiente
+**Nada nuevo en pantalla en la 1.6.** Ni el aviso ni el panel dicen cuánto da, y nadie sabe cuándo se va. Son mejoras reales, pero ningún AC las pide y las 2 cuestan más de lo que parecen:
+- **La recompensa** cambia el aviso o el panel de D88 v2, que aprobó Jonattan. Pide lámina y su visto bueno (AC-192).
+- **El aviso de huida** toca el tick del servidor, así que obliga a repetir AC-142 (`:7754`).
+
+**En la 1.6 lo cuentan los textos:** el CHANGELOG y la guía del jugador dicen que reparte 600 de oro según el daño, que deja una caja de 150 y que se va tras una vuelta de unos 5 minutos. «Límites conocidos» dice que el juego aún no avisa de cuándo se va.
+
+**O-377 (P3) se cierra con:** Dado un Galeón a flote, cuando un jugador recibe su aviso o lo selecciona, entonces lee cuánto oro reparte; y cuando le quedan 45 s de ruta o menos, entonces todos reciben un aviso, 1 vez. Las 2 cosas van en una sola lámina de `game-ux`.
+
+### Qué frena la fusión en `feat/release-1-6`
+
+| Qué | ¿Frena? |
+|---|---|
+| Los 4 arreglos, con la CI en verde y QA mirando solo ese diff y los mutantes Q1 y Q4 | **Sí** |
+| Los 20 evaluadores de AC-169 (b) | **Ya no:** pasan |
+| O-354, fusionado antes con el PR de pruebas (`:9587`) | **Sí,** hasta que se fusione el #209, ya aceptado |
+| AC-297 | **No.** Va sobre H1, como dice su letra (`:10411`). Se puede adelantar en la rama de la versión, y vale si después no cambia ninguna de sus rutas |
+| Verlo salir a los 10 min en staging (AC-306) | **No.** Staging se abre con el PR de la versión. Sin ese dato no hay botón |
+
+**AC-142 y los evaluadores no se repiten** por los 4 arreglos si el diff no toca `server/`, `src/game/` (salvo tests), los modelos, las etiquetas ni el dibujo del minimapa.
+
+## Aceptación de QA-177: el PR de pruebas (#209) se fusiona (2026-12-27)
+*Producto, leyendo QA-177 sobre `ef72f3ee`, sin correr nada.*
+
+**O-354, O-362, O-372 y O-373, aceptados y cerrados.** Con la fusión caducan la firma de O-362 (`:10903`) y la regla de `:11548`, y el Galeón ya no espera a O-354.
+
+- **«CI en verde a la primera»: se da por cumplida, con 1 excepción.** El run 52174513942 pasó al primer intento y con los tests del PR en verde; su único `flaky` es U5. La regla de `:4056` pide además que QA atribuya la causa con la traza, y QA-177 la deja sin comprobar. **Aquí no se espera a eso:** la traza sirve para saber si la caída es del PR, y no puede serlo, porque ni U5 ni el juego cambian (QA-177 §1 y §6). La causa pasa a O-378. Vale solo para este PR.
+- **O-372 se cierra con la frecuencia sin explicar,** como permitía `:11567`: las poses salen repartidas, y las 2 caídas de 7 encajan con el azar (3 %). Lo que prueba el arreglo son las 18 poses, no las 12 corridas.
+- **Cifras corregidas:** con el umbral de 1 px, QA mide 57 y 891 poses donde dev daba 58 y 906 (`:11888`). El 668 de ¼ coincide. No cambia la decisión.
+
+| Hallazgo | Se cierra con | Cuándo |
+|---|---|---|
+| **QA177-1 → O-378 (P3).** U5 cae a veces: la razón mínima del Capitán a 315° dio 0,6276, y la cota es 0,6297 (`e2e/ship-shadow.spec.ts:263`) | Primero, la causa: la traza de ese run, que QA guarda antes de que caduque, y un barrido de la fase del balanceo que diga en cuáles baja de la cota y en cuántos píxeles. Si son píxeles sueltos del borde, fase fija y 20 de 20 en la CI, **sin bajar la cota.** Si es una zona del casco, decide `game-ux` | En el próximo PR de pruebas. No frena la 1.6 |
+| **QA177-2 → O-379 (P3).** La prueba de la caja no vigila por separado los lados derecho y de abajo | Un caso por lado en `e2e/__tests__/ship-box.test.ts`. El mutante B7 cae | En el próximo PR que toque ese test |
+
+**Si U5 vuelve a caer en la 1.6, también en H1 o H2** (fijado ahora): se admite solo si cae por la razón mínima del Capitán a 315°, con ≥ 0,62, y pasa al reintentar. Cualquier otra caída de U5 es un rojo de verdad.
+
+## AC-98: qué entrada mide (2026-12-27)
+*Producto, leyendo la prueba (`e2e/gameplay.spec.ts:125`), los logs de la CI y los de QA (`qa-178/ci-777e623f/ac98/` y `qa-178/logs/ac98-*.log`), sin correr nada. El A/B de dev, con +22 ms como peor diferencia, es dato del lead.*
+
+**Las 2 entradas se miden, cada una donde el número dice algo del juego:** la CI, en caliente; la AMD, en frío. **Las 2 con el tope de siempre, 5 s.**
+
+**Por qué la CI no puede vigilar la entrada en frío:**
+
+| Dónde | Primera entrada del navegador | Las siguientes |
+|---|---|---|
+| CI, con llvmpipe | 2 698, 2 986, 5 144 y 5 878 ms | De 1 218 a 2 058 ms, en 12 runs |
+| GPU AMD, 6 corridas de QA | De 1 078 a 1 120 ms | De 1 070 a 1 111 ms |
+
+- **Lo frío es el navegador, no la máquina.** El reintento, con el servidor ya caliente, tardó más (5 878): tras un fallo, Playwright abre otro navegador.
+- **Con una GPU real casi no hay diferencia,** así que el sobrecoste es del WebGL por software. HIPÓTESIS: compilar los shaders. En la AMD puede taparlo la caché de shaders del disco, y por eso (b) la quita.
+
+> **AC-98 — De la portada a jugando** — Dado un usuario en la portada, con el servidor local, cuando entra, entonces está jugando en ≤ 5 s:
+> - (a) **en caliente, en cada CI:** con un navegador que ya ha entrado una vez al juego. La entrada previa va en otro contexto del mismo navegador, que se cierra antes de medir. Su tiempo y el cociente entre las 2 van siempre al log, sin tope, y no tumban la prueba;
+> - (b) **en frío, en cada versión:** en la GPU AMD, con el navegador recién abierto y sin caché de shaders en disco (`MESA_SHADER_CACHE_DISABLE=true`), 5 de 5 corridas. Va en C3.
+>
+> Verificación: (a) e2e; (b) QA, con la misma prueba y el tiempo de la entrada previa.
+
+**El cambio de la prueba va en el #210,** porque es ese PR el que movió AC-98 al primer puesto. Con 4 condiciones:
+1. **Un commit aparte,** que solo toca `e2e/`. Así no se repiten AC-142 ni los evaluadores.
+2. **QA confirma el A/B.** Si el Galeón sí hace más lenta la entrada, esto no vale y vuelve a producto.
+3. **La prueba sigue cazando una entrada lenta:** con 5 s de espera añadidos a la entrada, cae por su aserción.
+4. **QA corre (b) una vez sobre esa cabeza, antes de fusionar.** Es lo que la CI deja de vigilar. Si alguna pasa de 5 s, vuelve a producto.
+
+El run 52189216518 queda como rojo: la cabeza nueva necesita su CI en verde a la primera.
+
+**O-380 (P3), para la versión siguiente:** ponerle tope en la CI al cociente entre la entrada en frío y la caliente, que no depende de lo rápido que vaya el runner. **Se cierra con** el tope escrito a partir de ≥ 10 runs. Y con que la prueba compruebe la pantalla «Izando velas…», que su título promete y no mira.
+
+## Aceptación de QA-180: el PR de pantallas pequeñas (#212), con 2 arreglos antes de fusionar (2026-12-27)
+*Producto, leyendo QA-180 y el código de `ba904008`, sin correr nada.*
+
+**O-360, O-361 y O-367, aceptados.** Se cierran al fusionar. **O-359 no va en este PR: su diseño espera el visto bueno de Jonattan** (AC-192), porque su delegación en `game-ux` solo cubre O-361 y O-367. El lead ya se lo ha pedido. Si llega a tiempo, va en un PR pequeño aparte. Si no, pasa a la versión siguiente: su línea de «Límites conocidos» (`:10897`) sigue en el CHANGELOG de la 1.6, y el ROADMAP deja de prometer la pantalla de niveles en «Ahora».
+
+| Hallazgo | Decisión | Se cierra con |
+|---|---|---|
+| **QA180-1** Un test del PR es inestable, 7 caídas de 17 | **Antes,** en un commit solo de `e2e/` | Ese test, 16 de 16 con `--repeat-each` |
+| **QA180-2 → O-381 (P3)** El doble toque en Opciones lo cierra o cambia la cámara | **Antes,** en otro commit del #212 | Lo de abajo |
+
+**O-381 — El doble toque en Opciones no hace nada de más.** Dado el botón de Opciones y la cámara en «Libre», cuando el jugador lo toca 2 veces separadas 0, 80 y 200 ms, entonces, en los 5 tamaños:
+- (a) el panel queda abierto, caiga donde caiga el 2.º toque;
+- (b) **en los 300 ms desde que se abre, el panel no atiende ningún toque:** ni el velo, ni las tarjetas de cámara, ni el sonido, ni las teclas. La cámara sigue en «Libre», `sea-battle-options` y `sea-battle-sound` no cambian ni un byte, y salen 0 mensajes. El toque se pierde: no se aplica después;
+- (c) **la excepción es la ✕,** que cierra al instante, y también `Esc`, como en O-360;
+- (d) desde los 300 ms, todo como antes: a los 400 ms, un toque en el velo cierra y uno en «Centrada» la elige.
+
+La cuenta usa la hora del toque, como `Levels.tsx:77-78`. Mutante: con la guarda solo en el velo, cae en los 3 móviles verticales. Verificación: e2e en los 5 tamaños y Jest a 299 y 300 ms.
+
+- **Por qué entra:** cambia y guarda un ajuste que el jugador no ha tocado a propósito, y el arreglo copia uno que ya está en el PR.
+- **QA mira solo ese diff** y repite `camera-options` y `sound-options`. Lo demás de QA-180 sigue valiendo.
+- **Si se complica,** sale a su propio PR y el #212 se fusiona sin él.
+
+**El motivo de `P` vive en un solo sitio:** si ya estaba en la columna, `P` lo quita de allí y lo enseña en el panel. Producto lo acepta. La frase la añade `game-ux` en §12.11, con la aclaración de AD-41 (a) que tiene pendiente (QA178-7). No frena la fusión.
+
+## Aceptación de QA-179: el PR de sonido (#211), con 3 arreglos antes de fusionar (2026-12-27)
+*Producto, leyendo QA-179 y el código de `ee65d0a9`, sin correr nada.*
+
+**O-366, O-368, O-369, O-370 y O-371, aceptados.** Se cierran al fusionar. O-368 se queda: 45 ciclos válidos, 0 por encima de 50 ms. AC-298 no necesita la excepción (e).
+
+**La excepción (d) de AC-298 se retira.** Su letra pasa a ser:
+> **(d)** Si se entra directo a `/game`, lo que se pide antes de que exista el audio suena 1 vez y no se pierde. A ≥ 30 fps, en ≤ 50 ms desde su efecto, como todo lo demás. Por debajo, con 1 frame en medio como mucho. La espera del audio cuenta desde que se pinta el primer frame tras el gesto, o desde que se pide el sonido si es después (`engine.ts:154-161`), y su tope son los 0,5 s de siempre. Lo que ya llega a pantalla más de 0,5 s tarde no suena, como en AC-302.
+
+| Hallazgo | Decisión | Se cierra con |
+|---|---|---|
+| **QA179-1** La prueba de O-371 cae con sonidos que cumplen | **Antes** | La letra de abajo |
+| **QA179-2** Si `enumerateDevices` lanza o no devuelve una promesa, el juego no abre | **Antes.** Es raro, pero un adelanto del sonido no puede dejar sin juego | En los 2 casos se entra al juego, suena tras el clic y hay 0 errores en la consola. Jest, y QA repite su sonda |
+| **QA179-4** Nada vigila que un sonido nuevo cancele el plazo del reposo | **Antes.** Es solo una prueba | Jest: un hundimiento a los 9,6 s de silencio suena entero. Cae el mutante de QA que no cancela el plazo |
+| **QA179-3** Al volver suena un resto de 3-8 ms | **Aceptado, sin número.** A mano no se llega: hay que ocultar la pestaña < 4 ms después de volver. Y su pico, ≤ 0,028, cabe en el tope de O-366 | El cierre de O-366 admite, al regresar, ≤ 10 ms con pico ≤ 0,05 |
+| **QA179-5** Desde cuándo cuentan los 0,5 s | **Aceptado como pide QA:** la alternativa es perder el sonido | Está en (d). Solo vale para lo que espera a que se cree el audio; al volver de una pestaña oculta, AC-302 no cambia |
+
+**La letra de la prueba de QA179-1** (`e2e/sound.spec.ts:287-288`). Cada caso se mide con una regla, y siempre con una de las 2:
+- **a ≥ 30 fps,** ≤ 50 ms, sin mirar los frames;
+- **por debajo,** 1 frame en medio como mucho. **No se sube a 2:** con frames de 400 ms daría por bueno un retraso de casi 1 s.
+
+**Pasa** con 10 de 10 en la AMD en calma. Y tiene que seguir cayendo con 3 mutantes: con «espera 60 ms más», en la AMD y por los ms; con «suena 2 frames más tarde», con llvmpipe y por los frames; con «lo que espera se tira», en las 2.
+
+- **QA-179 sigue valiendo** si en `src/` solo cambia `warmUp()`. QA mira ese diff, y la fusión pasa su propia CI, porque la base ya trae el Galeón.
+- **En C3 de la 1.6,** QA juega 1 combate contra el Galeón con sonido (AC-307 a). *Cambiado el 2026-12-28:* las 5 corridas de esta prueba en C3 ya no hacen falta, por lo que dice «El PR de la versión 1.6.0: el plan».
+- **CHANGELOG de la 1.6:** se quita de «Límites conocidos» que el audio sigue en marcha sin sonar nada (`:11166`) y el panel de Opciones justo en móviles muy pequeños (`:11168`, por O-367). La de entrar directo a la partida (`:11167`) se queda solo para equipos lentos, sin la cifra de la AMD. La de Safari y iPhone (`:11165`) no cambia.
+
+## El PR de la versión 1.6.0: el plan (2026-12-28)
+*Producto, leyendo el código, `ci.yml` y QA-176 a QA-180, sin correr nada. Parte de la lista C de la 1.5.0 (`:11102-11117`). Lo que aquí no se nombra sigue como allí. Son datos del lead: `feat/release-1-6` en `051e9a67`, con el #209, el #210 y el #212.*
+
+**H1 se mide entera 1 vez. H2 solo cambia textos y va sin la etiqueta `staging`: corre `verify` y el e2e, y nada de macOS ni de staging.**
+
+**Por qué tardó la 1.5.0:** de la primera H1 a H2 pasaron 5 h 21 min (de 05:45 a 11:06 UTC, `qa-178/ci-777e623f/ac98/runs.txt`), porque un test cayó en H1 y hubo que hacer otra. Después, los trabajos de macOS se quedaron sin máquina y H2 necesitó 3 intentos (QA-176 §1). Este plan quita lo segundo de H2 y abarata lo primero (§3).
+
+```
+#211 dentro ─► H1, con etiqueta ─┬─ CI: verify, e2e, GPU, staging y entrada ─┐
+AC-297, ya ──────────┘           ├─ AC-142 oficial, en otra máquina ─────────┼─► H2, sin etiqueta ─► [J] 2 clics
+                                 └─ AMD: C3, mientras corre la CI ───────────┘   (verify y e2e)
+```
+
+### 1. Antes de H1
+1. **AC-297 se mide ya,** sobre `051e9a67`, mientras corre la CI del #211 y la máquina está en reposo (unos 27 min). Toca por su letra (`:10411`): cambian `overlays.ts` y `ship-geometry.ts`. Vale para H1 si sus 4 rutas no cambian entre `051e9a67` y H1.
+2. **El #211, fusionado,** con su CI en verde y QA conforme con los 3 retoques.
+3. **O-359:** si el sí de Jonattan no ha llegado para entonces, no entra (§6).
+4. **`docs/1-6-scope`, fusionada,** y el PR contra `main` con ≤ 100 commits. `main` y prod dan `c4bbd77a`.
+
+### 2. Qué se corre en cada cabeza
+
+| Qué | H1 | H2 | Se da por hecho con |
+|---|---|---|---|
+| **`verify` y e2e** | Sí | Sí | Verde a la primera, con la regla de §3. En H1, ningún test por encima del 75 % de su tope |
+| **GPU en macOS** (`gpu-tests`) | Sí | **No** | 0 rojos frente a `gpu-report-1.5.0.json` y su `-relaunch` (O-373). Lo que quede NO VERIFICADO, con §3 |
+| **Staging y la entrada** (e1 a e3) | Sí | **No** | (e1) en verde y staging en el SHA de H1 antes y después. `schemaVersion: 1` y `migrationsApplied: []` |
+| **AC-142, la oficial** | Sí, 1 vez | No | APROBADO, y un Galeón a flote en ≥ 5 de 10 minutos (AC-306 f). Va en paralelo y no alarga nada |
+| **El Galeón en staging** (AC-306) | Sí | No | QA ve su aviso y su ▣. **Vale el 2.º, hacia los 25 min de `startedAt`** (`/healthz`): en los primeros ~20 min la prueba de la entrada usa la misma cuenta de QA. Salen a los 600 s, y luego cada ~908 s si nadie los hunde (calculado). Si la prueba sigue corriendo, el siguiente |
+| **C3, en local** | Sí | No | (1) `test:perf`. (2) La soak de 10 min: el motor del sonido cambió, y en QA-179 no consta. (3) `qa:capture` frente a D88 v2, D154 y D155, y 1 combate con sonido contra el Galeón. (4) Que recargar la página devuelve el sonido tras parar el servidor 1,2 s (O-385) |
+| **C3, en la AMD** | Sí | No | AC-98 (b), 5 de 5 (`:11993`). AC-14 y AC-125 con Atacar ×2 en 390×844, 5 válidas de cada una: en macOS no se han comprobado enteras en ninguna versión desde la 1.4.0 |
+| **C4, el informe de la GPU** | Sí | Lo lleva | `gpu-report-1.6.0.json` y, si hubo relanzamiento, `-relaunch.json` |
+
+**C1, los 4 diffs que sostienen esto** (lead, con su salida en el texto del PR):
+1. **La partida guardada:** `git diff --stat v1.5.0 H1 -- server/progress.ts server/persistence.ts server/db`, vacío. Si no, vuelve a producto.
+2. **Los interruptores:** en `server/features.ts` solo entra `SEA_BATTLE_GALLEON`, que en Railway no hace nada (`:36-39`).
+3. **AC-142 sin control:** `git diff --name-only a88db97a H1 -- server src/game e2e/stress` solo da tests. Si da otra cosa, va también el control.
+4. **El sonido:** entre la cabeza final del #211 y H1 no cambian `src/client/sound` ni `e2e/sound.spec.ts`. Si cambian, vuelven las 5 corridas de O-371.
+
+**H2** es H1 con los 2 huecos del CHANGELOG y los informes de C4: `git diff --name-only H1 H2` solo da `.md` y esos `.json`. Se quita la etiqueta antes de subirla. El ruleset de `main` exige un solo check, `verify` (leído por el lead el 2026-12-28), así que no falta ninguno de los que se saltan. **El informe de QA y mi aceptación se escriben mientras corre su CI.**
+
+### 3. Las reglas, fijadas antes de medir
+- **Un rojo en H1 que se arregla solo en `e2e/` o en textos** repite la CI y nada más: valen C3, AC-142, AC-297 y el Galeón en staging. Si toca `src/` o `server/`, vuelve a producto con el diff, y se repite solo lo que ese diff cambie.
+- **Un flaky no obliga a relanzar si QA lee su traza** y la causa es de la prueba o de la máquina: se apunta con un id. Si es del juego o no se sabe, vuelve a producto. *Cambia `:7595`, que no admitía ninguno sin firma escrita antes.* Con firma ya escrita: U5 (`:11974`), O-352 (`:9359-9369`) y el combate de AC-298 («O-384», al final).
+- **Un test de GPU que repite NO VERIFICADO tras relanzarse** se mide en la AMD: 5 corridas válidas, con ≥ 90 % del tiempo en frames de ≤ 34 ms, en 10 intentos. Pasa: queda verificado, sin volver a producto. Cae una válida: vuelve. No salen 5: queda declarado. *Cambia `:7320`; es lo que ya se hizo con AC-119 y AD-32.*
+- **No se espera a `ac90-relative` ni a `gpu-probe`,** ni arrancados ni en cola. El primero es un dato sin cota, y el segundo ya sabemos qué da. Si acaban, van al informe.
+- **Si 1 hora después de poder arrancar, `gpu-tests` o `entry-staging` siguen sin máquina,** se relanzan 1 vez. Si siguen igual, vuelve a producto.
+
+### 4. Lo que sale frente a la 1.5.0, y por qué
+
+| Sale | Por qué no aporta |
+|---|---|
+| macOS y staging en H2 | Miden el mismo juego que en H1. En prod tampoco se despliega el SHA de H2, sino el que deja «Rebase and merge» |
+| El control de AC-142 | Vigila que la prueba detecte una fuga, no el juego. Ya cumplió sobre `a88db97a` (QA-178 A.4). *Excepción a `:4217`* |
+| 20 corridas de sonido en la AMD (O-358 y O-371) | QA-179 las hizo, y QA179-1 pide otras 10 sobre el código final. Queda AC-14 |
+| Volver a producto por cada NO VERIFICADO | Lo decide la AMD con una regla escrita |
+| 8 de los 10 huecos del CHANGELOG | 4 eran cifras de la entrada que el propio texto decía que no valen como prueba, y otro, el nombre de una tarjeta que ya sabemos que es virtual. Quedan la fecha y la lista de pruebas sin comprobar |
+| Los evaluadores, los duelos y el ensayo de la vuelta atrás | Los 2 primeros están aceptados, y sin formato nuevo no hay nada que ensayar |
+
+**O-382 (P3, de proceso):** que `ac90-relative` y `gpu-probe` corran solo a mano, y no con cada etiqueta. Se propone con el alcance de la versión siguiente, porque dejar (b) como dato lo decidió Jonattan (`ci.yml:718-721`).
+
+### 5. El CHANGELOG, el README y el texto del PR
+- **El hueco de las pruebas sin comprobar.** Ejemplo con el resultado de la 1.5.0: «son 2 de 21, y las 2 pasan en un equipo con tarjeta AMD: la respuesta al primer clic (AC-14) y parar el ataque con 2 toques en el móvil (AC-125)». Con 0, se quita la línea entera. Si (e3) sale verde, se quita también la última.
+- **`README.md:26`:** «- **Versión actual: 1.6.0.** Trae el Galeón del tesoro, un barco cargado de oro que da una vuelta alrededor del puerto y se va si nadie lo hunde. La 1.5 trajo el sonido, la pantalla de los 20 niveles y la portada de ahora, y la 1.4, los pertrechos. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).» En `:27`, el final pasa a «cañoneras, el Capitán pirata y el Galeón del tesoro».
+- **Lo que el jugador no ve,** para el texto del PR: O-354, O-362, O-369, O-372 y O-373 (pruebas), AC-98 (qué entrada mide), O-366 y QA179-2 (casos a los que a mano no se llega). **Se ve poco y queda abierto:** O-374 a O-376 y O-383.
+
+### 6. Si O-359 entra
+
+| Archivo | Cambio |
+|---|---|
+| `CHANGELOG.md`, «Límites conocidos» | Se quita la línea «En un móvil en horizontal de menos de 700 px…» |
+| `CHANGELOG.md`, «Cambiado» | Nueva, detrás de la del panel de Opciones: «- **La pantalla de niveles cabe mejor en un móvil pequeño en horizontal:** al abrirla, tu nivel se ve entero.» |
+| `ROADMAP.md`, «Próximo» | Se quita la primera línea |
+| C8, §8 | Se quita la línea de la pantalla de niveles |
+
+Va en un PR aparte, y QA mide su cierre (`:10891`) antes de H1. La guía y el README no cambian.
+
+### 7. La vuelta atrás: a la 1.5.0, y la partida no cambia
+- **Lo leído:** `server/progress.ts` y `server/persistence.ts` tienen las mismas líneas que en la 1.5.0 (232 y 295), la única migración sigue siendo la 1, y los barcos que se guardan son los mismos 5: el Galeón no está entre ellos. El navegador guarda las mismas 5 claves. **Es un indicio; la prueba es el diff 1 de C1.**
+- **El oro y la experiencia del Galeón** son oro y experiencia normales, y la 1.5.0 los lee.
+- **El riesgo que queda:** el Galeón no se puede apagar solo en prod. Si falla, se vuelve a la 1.5.0 entera, y lo decide Jonattan.
+
+### 8. C6 a C9
+**C6:** el informe de QA, con una fila por id y las sha256 de D88 v2, D154 y D155, y mi aceptación. **C7:** `/healthz` de prod da `c4bbd77a`. **C8:** el mensaje de abajo. **C9:** los 2 clics de Jonattan, con el árbol de `main` comprobado contra H2 entre uno y otro. Si H2 o `main` cambian, vuelve a producto.
+
+```markdown
+**La 1.6.0 está lista para publicar. Faltan tus 2 clics.** Las pruebas obligatorias han pasado, y QA y producto la han aprobado.
+
+**Qué cambia para quien juega**
+- **El Galeón del tesoro:** un barco cargado de oro que aparece cada 10 minutos o más, da una vuelta alrededor del puerto y se va. No ataca, pero responde si le das. Reparte 600 de oro entre quienes lo hunden.
+- **El sonido:** se para solo cuando no suena nada, y el primer clic responde antes en un equipo lento.
+- **Pantallas pequeñas:** Opciones cabe en los móviles más pequeños, y un doble toque ya no cierra lo que acabas de abrir.
+
+**Qué cambia por dentro:** varias pruebas son más fiables. No cambia la partida guardada, ni hay que tocar la base de datos.
+
+**Qué se publica sabiéndolo**
+- **El juego no dice cuánto da el Galeón ni avisa antes de que se vaya.** Lo cuenta la guía, y es de lo primero para la versión siguiente.
+- **El Galeón no se puede apagar por separado.** Si diera problemas, habría que volver a la 1.5.0.
+- **El sonido sigue sin probarse en Safari ni en iPhone.**
+- **Si el servidor se atasca cerca de 1 segundo, el juego puede quedarse sin sonido un rato.** Ya pasaba en la 1.5.0, y recargar la página lo arregla. No sabemos si ocurre en producción; es el primer arreglo de la versión siguiente.
+- **La pantalla de niveles sigue quedando justa en un móvil pequeño en horizontal.** Su diseño espera tu visto bueno. [[se quita si O-359 entra]]
+- [[pruebas sin comprobar, en 1 línea]]
+
+**Si quieres verlo antes,** está en https://sea-battle-staging.up.railway.app. El Galeón sale a los 10 minutos de arrancar el servidor.
+
+**Si algo sale mal,** se vuelve a la 1.5.0, que es lo que hay ahora en producción. Nadie pierde su partida. También lo decides tú.
+
+**Tus 2 clics, en este orden**
+1. **Fusiona el PR con «Rebase and merge»:** [[enlace]]
+2. **Espera a que te confirme** que lo que ha quedado en `main` es exactamente lo que se probó. Entonces pulsa **«Review deployments»** y aprueba `production`.
+```
+
+## O-383 (P3): las portas del Galeón, en sombra, casi se funden con la franja (2026-12-28)
+*Hallazgo de QA (QA178-7) y de `game-ux` (ART-DIRECTION §18, «AD-41 (a): las portas del Galeón», `:2094-2111`). Las medidas son suyas; producto no ha medido nada.*
+
+**AC-169 (a) sigue aceptado, con una excepción escrita: el modelo final no cumple el contraste de 15 de AD-41 (a).**
+- **La regla se aclaró después de medir.** Cuando QA-178 midió, la letra pedía ≥ 15 sin decir en qué versión, y el modelo final daba de 12,4 a 16,4 en sombra, con 8 de 16 portas por debajo. El 2026-12-28, `game-ux` escribió que el 15 se exige en la versión sencilla (45,5 a 55,4). **Eso ordena la regla; no hace que el modelo final la cumpla.**
+- **Por qué se acepta igual:** las 8 portas se cuentan y en color se ven (ΔE76 de 46 o más). Y no son la única señal de que va armado: también lo dicen la marca de peligro del panel y sus andanadas (GDD `:785`).
+- **A quién afecta:** con deuteranopía simulada, la diferencia en sombra baja a 9,7-15,3, y las portas parecen cortes de la franja. Los 20 aciertos de AC-169 (b) no cubren este caso: no simulaban daltonismo, y los barcos llevaban su nombre.
+
+**Se cierra con las 2 cosas:**
+1. **El modelo.** En el GLB, a 1440×900 con N1 y en los 4 rumbos, las 8 portas dan ≥ 15 de L\* y ΔE76 ≥ 25 con la franja, en visión normal, protan, deutan y tritan. Cambia D88 v2, así que pide lámina nueva y el visto bueno de Jonattan (AC-192).
+2. **La prueba.** Hoy ningún e2e mide este contraste en el Galeón: no está en `CLASSES` (`e2e/hull-detail.spec.ts:28`). Uno nuevo exige las 8 portas con ≥ 15 en la versión sencilla, en los 4 rumbos, y escribe en el log lo que da el GLB. Cuando entre el modelo nuevo, exige también el punto 1. Mutante: con las portas del color de la franja, cae.
+
+- **Cuándo:** el punto 2, en el próximo PR de pruebas, sin esperar a la lámina. El 1, con O-374, que ya regenera el Galeón.
+- **Hasta entonces,** si un PR cambia la receta del Galeón o la luz, lo mide QA a mano.
+- **No frena la 1.6** ni va en «Límites conocidos»: no se pierde ningún dato para jugar. En C6, la fila de AC-169 lleva esta excepción.
+
+## O-384 y O-385: los 2 hallazgos de la adenda de QA-179 (2026-12-28)
+*Producto, leyendo la adenda (§B.3 y §B.4), los logs de `qa-179b/` y el código de `fix/1-6-sound`, sin correr nada.*
+
+### O-384 (P3, de prueba; QA179-6): el combate de AC-298 da un rojo falso si la página se para
+**Se cierra con la regla de QA, tal cual:** la prueba apunta el retraso de cada suceso y los frames. Repite el combate, 2 veces como mucho, solo si lo que sale «late» llegó > 0,5 s tarde **y** lo cubre un frame de ≥ 500 ms. Un «late» sin ese frame es rojo. Con la página parada 700 ms pasa tras repetir, y con el servidor parado 1,2 s cae. **Va en el próximo PR que toque `e2e/sound.spec.ts`,** no antes de H1.
+
+**La firma para H1 y H2, fijada ahora.** La prueba de hoy no guarda los frames y corre sin traza, así que se lee con lo que sí escribe:
+1. cae solo el combate de AC-298, y solo por la aserción de que todo sale en «played» (`e2e/sound.spec.ts:234`);
+2. lo que no suena es siempre «late», y son 4 sonidos como mucho. En los 2 casos conocidos fueron 2, la salpicadura y el acierto del primer impacto; el 4 es margen mío, sin medir.
+
+| Con la firma | Qué se hace |
+|---|---|
+| **Pasa al reintentar** | Se admite sin repetir la CI. QA corre el combate 5 veces en la AMD sobre H1, y las 5 suenan enteras. Valen también para H2 |
+| **Cae también en el reintento** | Se relanza solo ese shard, 1 vez, y QA hace las mismas 5. Si vuelve a caer, vuelve a producto |
+| **Más de 4, u otro resultado que no sea «late»** | Es un rojo de verdad. Puede ser O-385 |
+
+Las 5 en la AMD son la garantía: la firma sola no distingue una parada de la página de un fallo pequeño del juego.
+
+### O-385 (P2; QA179-7): si el servidor se para cerca de 1 s, el juego se queda sin sonido
+**Sube a P2, y no entra en la 1.6.** Ya está en la 1.5.0, y arreglarlo cambia el reloj del cliente, que obligaría a repetir medio C3.
+
+- **No dura 21 s: no se había recuperado cuando acabó la prueba.** El último sonido, 21 s después, seguía llegando 769 ms tarde (`combate-servidor.log:34`). El reloj se corrige 2 ms por mensaje, y con los barcos quietos casi no llegan mensajes: bajó 8 ms en 12 s. Con barcos moviéndose cerca serían unos 20 s, y con una parada de 3 s, casi 2 minutos (calculado).
+- **Puede no ser solo el sonido.** Con ese mismo reloj se mueven los barcos y corren las cuentas del HUD (`game-client.ts:338` y `:461`). HIPÓTESIS, sin medir: mientras dura, los demás barcos van a saltos y los segundos de «Bajo fuego» se adelantan 1 s.
+- **Por qué no es P1:** no sabemos si pasa en prod. Hace falta una parada de unos 0,8 s, y en AC-142, con 20 jugadores, la mayor fue de 4 ms. Esa máquina no es la de Railway.
+- **Un corte de red no lo provoca,** por lo que leo en el código: el servidor sigue contando, y al volver los mensajes el reloj es el de antes. Solo se pierde lo del corte. Sí lo haría una red que se vuelve > 0,5 s más lenta y se queda así.
+
+> **Se cierra con:** Dado un combate, cuando el servidor se para 1,2 s o 3 s, o la red se vuelve 0,6 s más lenta y se queda así, entonces a los 2 s de volver los mensajes todo lo nuevo suena, y el retraso es de ≤ 100 ms. Y dado un corte de red de 1,2 s, el reloj no salta. Verificación: Jest de `game-client.ts` con el reloj simulado, en los 4 casos, y e2e con la sonda de QA. Mutante: con los 2 ms por mensaje de hoy, cae. **No se sube el tope de 0,5 s de AC-302:** taparía el síntoma.
+
+**Cuándo:** de los arreglos, el primero de la versión siguiente. Antes de construirlo, QA mide si los barcos y el HUD también se ven afectados.
+
+**En la 1.6 va en «Límites conocidos» y en C8.** Dicen que recargar la página lo arregla: es lectura del código (`game-client.ts:154`), y **QA lo comprueba en C3 con su sonda.** Si no es así, esa frase se quita en H2.

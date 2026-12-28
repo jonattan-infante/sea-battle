@@ -263,7 +263,9 @@ export const hadPass = (since: HiddenSince, t: number, passes: number): boolean 
 
 // (b1) de AC-290 (b): una lectura de una placa oculta por el HUD (is-hud en ella y en la anterior), con algún sitio a ≥ 17 px de todo
 // bloque y dentro de la pantalla en las 2, cuenta si, además, la capa ha tenido ocasión de sacarla (hadPass); si no, es «sin pasada»,
-// que va al log. Sin `since` (oculta desde antes de empezar a mirar), cuenta. null: no es (b1)
+// que va al log. null: no es (b1). O-362: la ocasión se cuenta desde la 1.ª lectura con sitio (`room`), no desde que se ocultó: una
+// pasada de antes, sin sitio, no podía sacarla (QA-169 §4.1). Lectura a lectura: `room` es lo que devolvió la anterior para esa placa
+// (null si no estaba, se veía o no tenía sitio). Si se ocultó otra vez entre las 2 lecturas (since), se empieza de nuevo
 export const B1_ROOM_PX = 17;
 export const anyFits = (g: SiteGeometry, s: Screen, margin: number) => Object.values(sites(g)).some((b) => minSep(b, s.blocks) >= margin && inside(b, s.W, s.H));
 export interface PassPlate extends SiteGeometry {
@@ -274,10 +276,14 @@ export interface PassReading extends Screen {
   t: number;
   passes: number; // el contador de pasadas de la capa en la lectura
 }
-export function b1Verdict(p: PassPlate, r: PassReading, q: PassPlate | undefined, before: PassReading | null): 'cuenta' | 'sin pasada' | null {
-  if (!p.hud || !q?.hud || !before) return null;
-  if (!anyFits(p, r, B1_ROOM_PX) || !anyFits(q, before, B1_ROOM_PX)) return null;
-  return !p.since || hadPass(p.since, r.t, r.passes) ? 'cuenta' : 'sin pasada';
+export interface B1Step {
+  room: HiddenSince | null; // la 1.ª lectura, de las seguidas hasta esta, con la placa oculta y con sitio
+  verdict: 'cuenta' | 'sin pasada' | null;
+}
+export function b1Step(room: HiddenSince | null, p: PassPlate, r: PassReading): B1Step {
+  if (!p.hud || !anyFits(p, r, B1_ROOM_PX)) return { room: null, verdict: null };
+  if (!room || (p.since && p.since.t > room.t)) return { room: { t: r.t, passes: r.passes }, verdict: null };
+  return { room, verdict: hadPass(room, r.t, r.passes) ? 'cuenta' : 'sin pasada' };
 }
 
 // La regla 3 y los cambios que graba la página (sampleInPage, en e2e/plate-sides.spec.ts)

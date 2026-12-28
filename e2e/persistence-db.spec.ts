@@ -174,6 +174,27 @@ test('AC-132: con la BD caída en partida, el aviso es el primero de la columna,
   await expect(page.getByTestId('shop')).toHaveCount(0);
   await page.screenshot({ path: path.join(SHOTS, 'ac132-unsaved.png') });
 
+  // O-361 (D155): con los niveles abiertos, el motivo sale dentro de ellos, siguen abiertos y no va además a la columna, que
+  // queda detrás. En los 5 tamaños de §12.11, a 16 px del borde de abajo y entero, en 1 línea o, donde no cabe, en 2
+  await page.keyboard.press('KeyN');
+  const notice = page.getByTestId('levels-notice');
+  for (const [width, height, w, h] of [[1440, 900, 360, 36], [390, 844, 358, 36], [844, 390, 360, 36], [360, 640, 328, 54], [320, 568, 288, 54]]) {
+    await page.setViewportSize({ width, height });
+    await page.keyboard.press('KeyP');
+    await expect(notice).toHaveText('La tienda no está disponible: no podemos guardar');
+    const m = await notice.evaluate((el) => {
+      const [b, p] = [el, el.parentElement!].map((e) => e.getBoundingClientRect());
+      return { w: b.width, h: b.height, bottom: p.bottom - parseFloat(getComputedStyle(el.parentElement!).borderBottomWidth) - b.bottom, cut: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight, svgs: el.querySelectorAll('svg').length };
+    });
+    console.log(`O-361, guardado caído en ${width}×${height}: ${JSON.stringify(m)}`);
+    expect([m.w - w, m.h - h, m.bottom - 16].every((d) => Math.abs(d) <= 1), `${width}×${height}: ${JSON.stringify(m)}`).toBe(true);
+    expect([m.cut, m.svgs]).toEqual([false, 0]);
+  }
+  expect(await page.getByTestId('toasts').textContent()).not.toContain('La tienda no está disponible: no podemos guardar'); // una vez: con reintentos, uno de más caducaría solo
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.keyboard.press('KeyN');
+  await expect(notice).toHaveCount(0);
+
   // Vuelve la BD: el reintento escribe, el aviso se va y sale «Progreso guardado»
   const t0 = Date.now();
   proxy.restore();

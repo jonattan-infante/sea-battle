@@ -1,0 +1,110 @@
+{
+ "anchos": [
+  {
+   "texto": "Bajo fuego: el puerto abre tras 10 s sin disparos",
+   "fuente": "500 14px Barlow",
+   "ancho": 286.9
+  },
+  {
+   "texto": "El puerto solo abre en la zona segura",
+   "fuente": "500 14px Barlow",
+   "ancho": 221.8
+  },
+  {
+   "texto": "La tienda no está disponible: no podemos guardar",
+   "fuente": "500 14px Barlow",
+   "ancho": 303.3
+  },
+  {
+   "texto": "Centrada",
+   "fuente": "600 16px Barlow",
+   "ancho": 64.6
+  },
+  {
+   "texto": "Centrada",
+   "fuente": "600 15px Barlow",
+   "ancho": 60.6
+  },
+  {
+   "texto": "Demasiado fuerte para tu barco",
+   "fuente": "600 12px Barlow",
+   "ancho": 166.4
+  },
+  {
+   "texto": "Demasiado fuerte para tu barco",
+   "fuente": "600 11px Barlow",
+   "ancho": 152.5
+  },
+  {
+   "texto": "Pasivo · Demasiado fuerte para tu barco",
+   "fuente": "600 12px Barlow",
+   "ancho": 208.6
+  },
+  {
+   "texto": "Pasivo · Demasiado fuerte para tu barco",
+   "fuente": "600 11px Barlow",
+   "ancho": 191.2
+  },
+  {
+   "texto": "Pasivo · muy fuerte para tu barco",
+   "fuente": "600 12px Barlow",
+   "ancho": 172.2
+  },
+  {
+   "texto": "Pasivo · muy fuerte para tu barco",
+   "fuente": "600 11px Barlow",
+   "ancho": 157.8
+  },
+  {
+   "texto": "Galeón del tesoro · pasivo",
+   "fuente": "500 12px Barlow",
+   "ancho": 132.1
+  },
+  {
+   "texto": "¡Galeón del tesoro en el noroeste, sector B10!",
+   "fuente": "500 14px Barlow",
+   "ancho": 274.2
+  },
+  {
+   "texto": "El Galeón del tesoro ha escapado",
+   "fuente": "500 13px Barlow",
+   "ancho": 185.6
+  },
+  {
+   "texto": "El Galeón del tesoro ha caído: MMMMMMMMMMMMMMMM, MMMMMMMMMMMMMMMM, MMMMMMMMMMMMMMMM y 9 más",
+   "fuente": "500 13px Barlow",
+   "ancho": 671.3
+  },
+  {
+   "texto": "El Galeón del tesoro ha caído: Barbarroja, Capitana Ana y Marinero 7",
+   "fuente": "500 13px Barlow",
+   "ancho": 379.9
+  }
+ ],
+ "contraste": {
+  "tarjeta": {
+   "texto": 10.2,
+   "llama": 4.6,
+   "borde_oro": 6.9,
+   "fondo_contra_papel": 10.5
+  },
+  "papel": {
+   "texto": 10.6,
+   "llama": 4.7,
+   "borde_oro": 7.1,
+   "fondo_contra_papel": 9.6
+  },
+  "nivel actual": {
+   "texto": 10.9,
+   "llama": 4.9,
+   "borde_oro": 7.3,
+   "fondo_contra_papel": 8.9
+  },
+  "tarjeta oscura": {
+   "texto": 15.7,
+   "llama": 7,
+   "borde_oro": 10.5,
+   "fondo_contra_papel": 1
+  }
+ }
+}

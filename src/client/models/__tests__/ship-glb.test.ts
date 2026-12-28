@@ -316,6 +316,24 @@ describe('BACKLOG :423-:427: solo se precargan los modelos de los barcos que pue
     expect(prefetchClasses(I2_ON)).toEqual(['sloop', 'brig', 'schooner', 'frigate', 'line', 'pirate', 'merchant', 'gunboat', 'captain']);
   });
 
+  // AC-307 (f): el Galeón se baja en segundo plano, detrás del propio, solo si la bienvenida dice que puede salir
+  test('el GLB del Galeón se encola solo si está en npcClasses, detrás del propio, y mientras tanto se pinta su versión sencilla', async () => {
+    const { calls, loader, fetchGlb } = fakeLoader();
+    const store = new ShipGlbStore({ sloop: '/models/ship_sloop.glb', galleon: SHIP_GLB.galleon! }, () => loader, fetchGlb);
+    store.request('sloop', true);
+    store.prefetchAll(prefetchClasses(I2_ON));
+    store.pump(gl);
+    calls[0].resolve(await glb('sloop'));
+    await settle();
+    store.pump(gl);
+    expect(calls.map((c) => c.url)).toEqual(['/models/ship_sloop.glb']);
+    store.prefetchAll(prefetchClasses({ npcClasses: [...I2_ON.npcClasses, 'galleon'] }));
+    store.pump(gl);
+    expect(calls.map((c) => c.url)).toEqual(['/models/ship_sloop.glb', SHIP_GLB.galleon]);
+    expect(store.model('galleon')).toBe(getShipModel('galleon'));
+    expect(getShipModel('galleon').recipe.assetId).toBe('npc_merchant_galleon'); // nunca la Balandra de respaldo
+  });
+
   test('con el I2 apagado no se encolan la Cañonera ni el Capitán; encendido, sí, una vez cada uno y detrás del propio', async () => {
     const { calls, loader, fetchGlb } = fakeLoader();
     const store = new ShipGlbStore(manifest, () => loader, fetchGlb);
@@ -829,6 +847,15 @@ describe('§13: los GLB de public/models llevan el hash de su contenido', () => 
   });
 });
 
+// AC-307 (f): el Galeón, fuera de la cota de las 10, con la suya: ≤ 400 KB en archivo con su KTX2 (ASSET-SPEC §5 y §13)
+test('el Galeón del tesoro pesa 175 766 B en archivo con su KTX2, ≤ 400 000', () => {
+  const file = path.join(ROOT, 'public', SHIP_GLB.galleon!);
+  const [ktx2] = externalUris(new Uint8Array(fs.readFileSync(file))).filter((u) => u.endsWith('.ktx2'));
+  const total = fs.statSync(file).size + fs.statSync(path.join(ROOT, 'public', 'models', ktx2)).size;
+  expect(total).toBeLessThanOrEqual(400_000);
+  expect(total).toBe(175_766);
+});
+
 describe('§1: el GLB comprimido como pide el contrato (meshopt, cuantización y KTX2 ETC1S)', () => {
   // e2e/fixtures/ship_sloop_etc1s_meshopt.glb, de scripts/glb/make-ship-fixture.ts con gltf-transform y toktx. La
   // cuantización deja en cada nodo de LOD una escala y un desplazamiento, que el loader hornea en la geometría
@@ -1151,6 +1178,7 @@ describe('AS-V10 (D90): cada textura KTX2 de un GLB lleva su respaldo', () => {
       ['ship_line_gb', 256, 'image/png'],
       ['npc_pirate_gunboat', 128, 'image/png'], // la medida de ux, en ASSET-SPEC §13 (la Cañonera y el Capitán de la receta)
       ['npc_pirate_captain', 128, 'image/png'],
+      ['npc_merchant_galleon', 256, 'image/png'], // el Galeón de D88 v2 (1.6, §8.4): el de 128² no pasa la regla de 4b
       ['islands', 128, 'image/png'], // la medida de ux en ASSET-SPEC §9.7 (las 15 islas, una fila por archivo) y §9.8 (el puerto)
       ['island_port', 256, 'image/jpeg'],
       // Las 4 clases de D95 en las 2 familias (1.3, AC-227): PNG de 128², el más pequeño que pasa (<clase>-medidas.json de ux)

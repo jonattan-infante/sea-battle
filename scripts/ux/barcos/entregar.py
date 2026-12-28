@@ -1,11 +1,12 @@
 # Uso (desde la raíz del repo), tras sockets_curvo.py, blender_curvo.py <id> export y comprimir_cadena.sh (la misma UX_OUT):
-#   python3 -I scripts/ux/barcos/entregar.py [navios | canonera2 | capitan | familias]   →  $UX_OUT/entrega/dentro/<sb_id>.glb (la entrega a dev-render: la KTX2 y el respaldo
+#   python3 -I scripts/ux/barcos/entregar.py [navios | canonera2 | capitan | galeon | familias]   →  $UX_OUT/entrega/dentro/<sb_id>.glb (la entrega a dev-render: la KTX2 y el respaldo
 #   en el BIN; el paso 4c lo hace su externalizeKtx2), y de contraste <sb_id>.<hash>.glb y <sb_id>_atlas.<hash>.ktx2 con el 4c
 #   de aquí; entrega.json (o entrega-<conjunto>.json) con las medidas, también la eslora del casco en la caja y en la flotación
 #   (AS-V03). Con `canonera2`, la Cañonera de la receta (D91, 2.ª vuelta; tras sockets_canonera2.py), con el respaldo de 128²,
 #   que pasa la regla de 4b (lamina_canonera2.py, turno C2: ΔE76 1,651 frente a 1,779). Con `capitan`, el Capitán de la receta
 #   (D91; tras sockets_capitan.py), con el respaldo PNG de 128², el lado más pequeño que pasa (lamina_capitan.py, turno CP1:
-#   ΔE76 1,140 frente a 1,280; el JPEG de 128² no pasa). Con `familias` (la 1.3, AC-227), las 10 combinaciones: las 4 clases
+#   ΔE76 1,140 frente a 1,280; el JPEG de 128² no pasa). Con `galeon`, el Galeón del tesoro (D88 v2; tras sockets_galeon.py;
+#   todo seguido, cadena_galeon.sh), con el respaldo PNG de 256² (ASSET-SPEC §8.4: 128² no pasa). Con `familias` (la 1.3, AC-227), las 10 combinaciones: las 4 clases
 #   del jugador de clase_curvo.py (D95; tras sockets_clase.py y blender_curvo.py <clase>_<fam> export) con el atlas
 #   atlas_<clase>_<fam> y el respaldo PNG de 128², el lado más pequeño que pasa la regla de 4b en las 8 (lamina_clase.py,
 #   <clase>-medidas.json), y los 2 Navíos como `navios`; todas con la bandera de geometría de D104 en sus npz
@@ -34,7 +35,8 @@ CAD = os.path.join(RT.OUT, 'cadena'); DST = os.path.join(RT.OUT, 'entrega'); TMP
 # (id, nombre del atlas, sb_id, lado del respaldo, regiones del atlas)
 SETS = {'navios': (('navio_gb', 'gb', 'ship_line_gb', 256, NCV.AT.R), ('navio_es', 'es', 'ship_line_es', 256, NCV.AT.R)),
         'canonera2': (('canonera2', 'canonera2', 'npc_pirate_gunboat', 128, C2.AT.R),),
-        'capitan': (('capitan', 'capitan', 'npc_pirate_captain', 128, CPT.AT.R),)}
+        'capitan': (('capitan', 'capitan', 'npc_pirate_captain', 128, CPT.AT.R),),
+        'galeon': (('galeon', 'galeon', 'npc_merchant_galleon', 256, CC.AT.R),)}
 SETS['familias'] = tuple((f'{c}_{f}', f'{c}_{f}', f'{CC.CLASES[c]["sid"]}_{f}', 128, CC.AT.R) for c in ('sloop', 'schooner', 'brig', 'frigate') for f in ('gb', 'es')) + SETS['navios']
 
 
@@ -42,6 +44,7 @@ def ref_png_bytes(ref, id_, side):
     """Los bytes medidos del respaldo de ese lado: los Navíos, en respaldo-d90.json (respaldo_curvo.py); las 4 clases, en
     <clase>-medidas.json (lamina_clase.py)."""
     if id_ in ref: return ref[id_].get(f'png{side}', {}).get('bytes')
+    if '_' not in id_: return None  # el Capitán, la Cañonera y el Galeón: la medida está en su lámina, no en estos json
     cls, fam = id_.rsplit('_', 1); med = os.path.join(CAD, f'{cls}-medidas.json')
     if cls in CC.CLASES and os.path.exists(med): return json.load(open(med))[fam]['respaldo'].get(f'png{side}', {}).get('bytes')
     return None

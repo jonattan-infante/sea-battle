@@ -23,8 +23,8 @@ Todo lo demás está en la [guía del jugador](docs/GUIA-DEL-JUGADOR.md).
 
 ### Qué hay nuevo y qué viene
 
-- **Versión actual: 1.5.0.** El juego suena, y se ajusta en Opciones; una pantalla enseña los 20 niveles y lo que te falta para el siguiente; y la portada enseña el mapa y los barcos de ahora. La 1.4 trajo los pertrechos: 2 poderes de 15 s y 2 municiones especiales que se compran en el puerto. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).
-- **Lo que ya hay en el mar:** 5 barcos, de la Balandra al Navío de línea, cada uno con sus mejoras; 2 familias que cambian el aspecto de tu flota, la británica y la española; 8 islas, 4 calas piratas y un paso entre escollos; y mercantes, piratas, cañoneras y el Capitán pirata.
+- **Versión actual: 1.6.0.** Trae el Galeón del tesoro, un barco cargado de oro que da una vuelta alrededor del puerto y se va si nadie lo hunde. La 1.5 trajo el sonido, la pantalla de los 20 niveles y la portada de ahora, y la 1.4, los pertrechos. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).
+- **Lo que ya hay en el mar:** 5 barcos, de la Balandra al Navío de línea, cada uno con sus mejoras; 2 familias que cambian el aspecto de tu flota, la británica y la española; 8 islas, 4 calas piratas y un paso entre escollos; y mercantes, piratas, cañoneras, el Capitán pirata y el Galeón del tesoro.
 - **Lo que viene**, en lenguaje llano y sin fechas, está en la [hoja de ruta](ROADMAP.md).
 - **Para que vaya fluido**, el navegador tiene que usar la tarjeta gráfica (la «aceleración por hardware», que suele venir activada). Sin ella, el juego va muy lento.
 

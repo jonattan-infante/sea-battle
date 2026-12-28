@@ -3,13 +3,13 @@
 // (E22, D153, §20.9) va en SoundControls.tsx. El estado vive en src/client/options-store.ts; el teclado de la espera lo lee
 // GameApp.tsx (routeKey). Abrirlo, cambiar una opción y cerrarlo no envían nada al servidor (AC-205), salvo el viewAt(null)
 // de volver a «Centrada» (AC-207), que sale de la vista. Medidas y colores: globals.css («Opciones», §20)
-import React, { useSyncExternalStore } from 'react';
+import React, { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Bindable, isArrowCode, keyLabel, keyText, VIEW_ACTIONS } from '../../client/key-bindings';
 import { CameraMode } from '../../client/options';
 import { useOptions } from '../../client/options-store';
 import { ACTION_NAMES, noticeText } from '../../client/options-text';
 import { ArrowCode, ArrowUp, Close, Move, Recenter, Settings } from './icons';
-import { HudLayout, useHudLayout } from './layout';
+import { HudLayout, useHudLayout, useShortSheet } from './layout';
 import { SoundControls } from './SoundControls';
 
 // Las teclas solo salen en la forma de escritorio y con un puntero fino, el principal (AC-205, §20.2)
@@ -57,7 +57,8 @@ export function OptionsButton() {
   );
 }
 
-// §20.3: la descripción de «Libre» en táctil no habla de teclas. En 844×390, 1 línea cada una, para que quepa el sonido (§20.9)
+// §20.3: la descripción de «Libre» en táctil no habla de teclas. En 844×390, 1 línea cada una, para que quepa el sonido (§20.9), y
+// en la hoja baja, las mismas en 2 líneas (§20.10)
 const CAMERA: { mode: CameraMode; name: string; text: Record<HudLayout, string>; Icon: typeof Recenter }[] = [
   {
     mode: 'centered',
@@ -120,6 +121,8 @@ function KeyRow({ action }: { action: Bindable }) {
   );
 }
 
+const OPENING_GUARD_MS = 300; // O-381: como el velo de la pantalla de niveles (O-360)
+
 export function OptionsPanel() {
   const open = useOptions((s) => s.open);
   const camera = useOptions((s) => s.camera);
@@ -127,13 +130,25 @@ export function OptionsPanel() {
   const setCamera = useOptions((s) => s.setCamera);
   const reset = useOptions((s) => s.reset);
   const layout = useHudLayout();
+  const shortSheet = useShortSheet();
   const fine = useFinePointer();
+  const openedAt = useRef(0);
+  useLayoutEffect(() => {
+    if (open) openedAt.current = performance.now();
+  }, [open]);
+  // El 2.º toque de un doble toque en el botón cae ya en el panel: en el velo o, en vertical, en «Centrada». Recién abierto se
+  // pierde entero, en la fase de captura, antes de que lo vea ninguna pieza; solo la ✕ responde. Cuenta cuándo fue el toque
+  // (timeStamp), no cuándo lo atiende un hilo ocupado
+  const dropEarlyTap = (e: React.MouseEvent) => {
+    if (e.timeStamp - openedAt.current < OPENING_GUARD_MS && !(e.target as Element).closest('.options__close')) e.stopPropagation();
+  };
   if (!open) return null;
   const desk = layout === 'desktop';
+  const brief = layout === 'landscape' || shortSheet; // sin el rótulo «Cámara» y con las descripciones cortas
   // Un clic o un toque fuera solo cierra el panel: el velo, transparente, lo recibe entero, así que no navega ni
   // selecciona (AC-205). Es un diálogo no modal: no atrapa el foco, porque las teclas del juego siguen activas (§20.2)
   return (
-    <div className="options-scrim" onClick={(e) => e.target === e.currentTarget && setOpen(false)} data-testid="options-scrim">
+    <div className="options-scrim" onClickCapture={dropEarlyTap} onClick={(e) => e.target === e.currentTarget && setOpen(false)} data-testid="options-scrim">
       <section className="options" role="dialog" aria-label="Opciones" data-testid="options-panel">
         <header className="options__head">
           <h2 className="options__title">Opciones</h2>
@@ -141,7 +156,7 @@ export function OptionsPanel() {
             <Close size={desk ? 18 : 22} />
           </button>
         </header>
-        {layout !== 'landscape' && <h3 className="options__heading">Cámara</h3>}
+        {!brief && <h3 className="options__heading">Cámara</h3>}
         <div className="options__cameras" role="radiogroup" aria-label="Cámara">
           {CAMERA.map(({ mode, name, text, Icon }) => (
             <button
@@ -158,7 +173,7 @@ export function OptionsPanel() {
               </span>
               <span className="options__camera-name">{name}</span>
               <span className="options__radio" aria-hidden="true" />
-              <span className="options__camera-text">{text[layout]}</span>
+              <span className="options__camera-text">{text[brief ? 'landscape' : layout]}</span>
             </button>
           ))}
         </div>

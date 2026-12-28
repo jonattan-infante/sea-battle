@@ -1,5 +1,5 @@
 // Arnés de estrés: percentiles y pendiente por mínimos cuadrados (la de AC-91, que AC-142 usa para la memoria)
-import { bucket, h1Closure, percentile, slope, summarize } from '../stats';
+import { bucket, galleonPresence, h1Closure, percentile, slope, summarize } from '../stats';
 
 describe('estadística del arnés de estrés', () => {
   test('percentil por rango más cercano sobre los valores ordenados', () => {
@@ -29,6 +29,14 @@ describe('estadística del arnés de estrés', () => {
     const times = [999, 1000, 1500, 1999, 2000, 3999, 4000];
     expect(bucket(times, 1000, 1000, 3)).toEqual([3, 1, 1]);
     expect(bucket(times, 1000, 1000, 3, [1, 2, 3, 4, 5, 6, 7])).toEqual([2 + 3 + 4, 5, 6]);
+  });
+
+  // AC-306 (f): medida de 5 ventanas de 100 ms desde 1 000. A empieza antes de la medida, B cabe en la 4.ª y C sale después
+  test('galleonPresence cuenta las ventanas con un Galeón a flote, cuántos fueron y los segundos dentro de la medida', () => {
+    const spans = [{ id: 'a', from: 400, to: 1150 }, { id: 'b', from: 1310, to: 1390 }, { id: 'c', from: 1500, to: 1900 }];
+    expect(galleonPresence(spans, 1000, 100, 5)).toEqual({ windows: 3, galleons: 2, afloatS: 0 });
+    expect(galleonPresence([{ id: 'a', from: 61_000, to: 200_000 }], 60_000, 60_000, 10)).toEqual({ windows: 3, galleons: 1, afloatS: 139 });
+    expect(galleonPresence([], 0, 60_000, 10)).toEqual({ windows: 0, galleons: 0, afloatS: 0 });
   });
 
   // #151, cierre de H1 (producto, 2026-12-06): los bots con ≥ 1 compra de munición y las andanadas especiales de los 20 en la

@@ -1,12 +1,14 @@
-// Uso: en una copia del código de 4b4c688 con code/ship-geometry-lamina.patch (ver la cabecera de
-// scripts/ux/barcos/galeon.py): npx tsx export-rig-galeon2.ts <salida.json>. No corre en la CI.
+// Uso (desde la raíz del repo): npx tsx scripts/ux/laminas/code/export-rig-galeon2.ts <salida.json>. No corre en la CI.
+// Sale del generador del repo. La lámina D88 v2 se hizo con una copia de 4b4c688 y code/ship-geometry-lamina.patch, un commit
+// que ya no está en ningún clon (2026-12-27); el parche solo añadía las franjas propias (`bands`), que entraron en el código
+// con D102 y que esta receta no usa. Se comprueba con los triángulos que midió ASSET-SPEC §8.4: 2 659 / 463
 // LÁMINA para Jonattan (no es código del juego): el Galeón del tesoro armado (D88 v2; GDD §9 desde el 2026-10-18: sin
 // escolta y 8 cañones por banda) con la receta de ASSET-SPEC §8.4 (`npc_merchant_galleon`), en el formato de
 // export-rig-clases.ts para que barcos/galeon_curvo.py le ponga el casco de D91: el barco del juego entero en LOD0 y LOD1 con
 // su _rim_mask, la receta, los extras y los sockets. Exporta también el Mercante y el Pirata de hoy enteros, para compararlos
 // en la lámina (AD-41 b y AC-169).
 import fs from 'fs';
-import { getShipModel, SHIP_RECIPES, deckY, deckHalfBeam, ShipRecipe } from './src/client/models/ship-geometry';
+import { getShipModel, SHIP_RECIPES, deckY, deckHalfBeam, ShipRecipe } from '../../../../src/client/models/ship-geometry';
 const base = SHIP_RECIPES.merchant;
 const L = 36, F = 3.4, BS = 7.0;
 const S = [0, 1.25 * F, L / 2 - 1] as const;
@@ -57,3 +59,4 @@ out.sockets = { port: s.cannonsPort.map(v), stbd: s.cannonsStbd.map(v), smoke: v
 out.hullBox = [m.hullBox.min.toArray(), m.hullBox.max.toArray()];
 fs.writeFileSync(process.argv[2], JSON.stringify(out));
 console.log('galleon tris', m.triangles.join('/'));
+if (m.triangles.join('/') !== '2659/463') throw new Error('el aparejo no es el de D88 v2: se esperaban 2659/463 triángulos (ASSET-SPEC §8.4)');

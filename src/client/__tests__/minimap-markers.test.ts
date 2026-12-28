@@ -1,9 +1,14 @@
+/** @jest-environment jsdom */
 // Marcadores del minimapa (ART-DIRECTION §4.3), a DPR 1 y 2. O-40 (D43): la Cañonera pirata es un ▬ de 11 × 5 px,
 // horizontal en cualquier rumbo. D63 (D87): el pirata es un ◆ de 8 px de diagonal, el mercante un ■ de 7 y el otro
 // jugador un ○ de 8, con la banda de su color de radio 2 a 3,5 px y el contorno de 1 a 4,5 (el centro, vacío). Se graba lo
 // que dibuja drawShipMarker con un contexto falso: el trazado entre beginPath y fill, y el relleno y cada trazo (color y
 // grosor) en el momento de fill y stroke
-import { GUNBOAT_CLASS, ISLAND_SHAPES_1_1, ISLANDS, MAP_1_0, MAP_1_1, MAP_HALF_SIZE, PORT_SHAPE_1_1, SAFE_ZONE_RADIUS } from '../../game/constants';
+import { GALLEON_CLASS, GUNBOAT_CLASS, ISLAND_SHAPES_1_1, ISLANDS, MAP_1_0, MAP_1_1, MAP_HALF_SIZE, PORT_SHAPE_1_1, SAFE_ZONE_RADIUS } from '../../game/constants';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import Minimap from '../../components/hud/Minimap';
+import type { GameClient, RenderShip } from '../game-client';
 import {
   AnchorContext,
   drawIslands,
@@ -84,6 +89,18 @@ describe('Marcadores del minimapa (O-40 y D63)', () => {
       });
     });
 
+    test(`D73 a DPR ${dpr}: el Galeón del tesoro es un ▣ de 10 px con un hueco de 4: banda azul de 3 px y contorno de 1 px por fuera y por dentro, igual en 8 rumbos`, () => {
+      const d = record('merchant', GALLEON_CLASS, 0, AT.x, AT.y, dpr);
+      expect(d).toEqual({
+        path: [['rect', AT.x - 3.5 * dpr, AT.y - 3.5 * dpr, 7 * dpr, 7 * dpr]],
+        fill: null,
+        strokes: [{ color: OUTLINE, width: 5 * dpr }, { color: '#6CC3F5', width: 3 * dpr }]
+      });
+      // Medio lado en px CSS: el trazo va centrado en el cuadrado, así que cubre de 3,5 − ancho / 2 a 3,5 + ancho / 2
+      expect(d.strokes.map((s) => [2 * (3.5 - s.width / dpr / 2), 2 * (3.5 + s.width / dpr / 2)])).toEqual([[2, 12], [4, 10]]);
+      for (const heading of HEADINGS) expect(record('merchant', GALLEON_CLASS, heading, AT.x, AT.y, dpr)).toEqual(d);
+    });
+
     test(`D63 a DPR ${dpr}: el otro jugador es un ○ de 8 px: banda de radio 2 a 3,5 px, contorno de 1 a 4,5 y el centro vacío`, () => {
       const d = record('player', 'sloop', 1, AT.x, AT.y, dpr);
       expect(d).toEqual({
@@ -96,6 +113,42 @@ describe('Marcadores del minimapa (O-40 y D63)', () => {
       expect(d.strokes.map((s) => [r - s.width / dpr / 2, r + s.width / dpr / 2])).toEqual([[1, 4.5], [2, 3.5]]);
     });
   }
+});
+
+// QA178-2 (AC-166 f): el componente entero, con un cliente que solo tiene al Galeón. Una marca ▣ es su banda azul: un trazo de 3 px
+describe('El ▣ del Galeón solo sale mientras está a flote (AC-166 f)', () => {
+  beforeEach(() => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  test('a flote, 1 marca; hundiéndose y hundido, 0', () => {
+    let marks = 0;
+    const state: Record<string, unknown> = {};
+    const ctx = new Proxy(state, {
+      get: (t, k: string) => (k in t ? t[k] : () => void (k === 'stroke' && t.strokeStyle === '#6CC3F5' && t.lineWidth === 3 && marks++)),
+      set: (t, k: string, v) => ((t[k] = v), true)
+    });
+    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as null);
+    jest.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 182, height: 182 } as DOMRect);
+    const galleon = { id: 'g', kind: 'merchant', classId: GALLEON_CLASS, x: 96, z: 231, heading: 0, state: 'alive' } as RenderShip;
+    const client = { myShipId: null, getShip: () => undefined, getShips: () => [galleon] } as unknown as GameClient;
+    const root = createRoot(document.body.appendChild(document.createElement('div')));
+    act(() => root.render(createElement(Minimap, { client, islands: [] })));
+    const redraw = (ship: RenderShip['state']) => {
+      galleon.state = ship;
+      marks = 0;
+      act(() => jest.advanceTimersByTime(500)); // 1 redibujado, a 2 Hz
+      return marks;
+    };
+    const seen = [redraw('alive'), redraw('sinking'), redraw('dead'), redraw('alive')];
+    act(() => root.unmount());
+    expect(seen).toEqual([1, 0, 0, 1]);
+  });
 });
 
 // ⚓ del puerto (D73, D87; ART-DIRECTION §4.3, aclarado en r11 52dd3a1): se graba la transformación, el trazado en las

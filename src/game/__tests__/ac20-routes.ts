@@ -2,7 +2,7 @@
 // procesos: entero en navigation.test.ts era la suite más larga (QA, 151,3 s sobre 4cd8c45; BACKLOG :1939). Cada clase hace
 // sus 1 000 rutas con la misma semilla (2026) que antes, así que las de las 5 clases de siempre son las mismas rutas.
 // AC-210 (c): con el mapa del juego (GAME_MAP, el del servidor sin variables), no con el de createWorld por defecto (el 1.0,
-// la base de los tests), como pedía AC-171 (BACKLOG :1606), y con las 7 clases que hay en el juego con el I2 encendido por
+// la base de los tests), como pedía AC-171 (BACKLOG :1606), y con todas las clases que hay en el juego con el I2 encendido por
 // defecto (AC-171 pide «por tipo de NPC»; AC-210 c, «con las clases que hay»)
 import { GAME_MAP, PlayerShipClass, SHIP_CLASSES, navClearance } from '../constants';
 import { segmentPointDistance } from '../nav';

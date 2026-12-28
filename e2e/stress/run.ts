@@ -33,7 +33,7 @@ import type { PlayerView } from '../../src/game/types';
 import { OwnServer, startOwnServer } from '../own-server';
 import { Bot, ExitState, OrderRecord, REPAIR_GAP_MS, repairGaps } from './bot';
 import { seedStressRows, STRESS_START_STOCK } from './seed';
-import { bucket, h1Closure, r1, r2, roundSummary, summarize, Summary } from './stats';
+import { bucket, galleonPresence, h1Closure, r1, r2, roundSummary, summarize, Summary } from './stats';
 import { AC142, evaluate, LoadWait, Measured, MIN_CORES, noiseBounds, ServerMinute, START_WAIT_EVERY_MS, START_WAIT_MAX_MS, sumUnknownRejections, waitForQuietLoad } from './thresholds';
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -168,7 +168,8 @@ async function main(): Promise<number> {
       {
         NODE_OPTIONS: '', // sin el cargador de tsx que hereda este proceso: el servidor corre en node pelado, como en Railway
         DATABASE_URL: cluster.url,
-        SEA_BATTLE_METRICS_MS: String(cfg.windowS * 1000)
+        SEA_BATTLE_METRICS_MS: String(cfg.windowS * 1000),
+        SEA_BATTLE_GALLEON: '60' // AC-306 (f): con el Galeón del tesoro, el peor caso; con 600 s saldría solo al final de la medida
       },
       (text) => {
         serverLog.write(text);
@@ -544,6 +545,9 @@ function analyze(i: AnalyzeInput) {
       gold: b.me?.gold ?? null
     };
   });
+  // AC-306 (f): el Galeón se envía a todos, así que basta el bot que más frames recibió
+  const witness = bots.reduce((a, b) => (b.framesAt.length > a.framesAt.length ? b : a));
+  const galleon = galleonPresence(witness.galleons.map((g) => ({ id: g.id, from: wall(g.from), to: wall(g.to) })), measureStart, W, n);
   const minutes: ServerMinute[] = i.minutesData.map((d) => ({
     lostTicks: d.server.perdidos,
     eldP99: d.server.eld_p99_ms,
@@ -578,7 +582,8 @@ function analyze(i: AnalyzeInput) {
       minStoresUse: Math.min(...perBot.map((b) => b.stores.use)),
       minSpecialVolleys: Math.min(...perBot.map((b) => b.stores.specialVolleys)),
       storesRefusals: perBot.reduce((a, b) => a + b.stores.refusals, 0),
-      storesRefusalKeys: new Set(perBot.flatMap((b) => Object.keys(b.stores.refusalsByKey))).size
+      storesRefusalKeys: new Set(perBot.flatMap((b) => Object.keys(b.stores.refusalsByKey))).size,
+      galleonMinutes: galleon.windows
     }
   };
   const ev = evaluate(measured, AC142);
@@ -619,6 +624,7 @@ function analyze(i: AnalyzeInput) {
       total: orders.filter((o) => o.outcome === 'anulada').length,
       reasons: orders.filter((o) => o.outcome === 'anulada').reduce<Record<string, number>>((acc, o) => ({ ...acc, [o.reason ?? '?']: (acc[o.reason ?? '?'] ?? 0) + 1 }), {})
     },
+    galleon, // AC-306 (f)
     uptimes: i.uptimes,
     errorLines: i.errorLines.slice(0, 50),
     progressMismatches: i.progress.mismatches,
@@ -674,6 +680,8 @@ function summaryMarkdown(r: Result): string {
     '| Criterio | Valor | Mínimo | |',
     '|---|---|---|---|',
     ...r.load.map(row),
+    '',
+    `Galeón del tesoro (SEA_BATTLE_GALLEON=60, AC-306 f): ${r.galleon.galleons} salieron o seguían a flote en la medida, ${r.galleon.afloatS} s a flote, en ${r.galleon.windows} de ${r.config.minutes} minutos.`,
     '',
     `Ritmos por bot y minuto: hundimientos PvP ${r.rates.pvpSinkingsPerBotMinute}, de NPC ${r.rates.npcSinkingsPerBotMinute}, compras ${r.rates.purchasesPerBotMinute}; órdenes por bot y segundo ${r.rates.ordersPerBotSecond} (el que más, ${r.rates.maxOrdersPerBotSecond}).`,
     '',

@@ -1,6 +1,7 @@
 // Simulación autoritativa del mundo (GDD §4–§12). TypeScript puro y determinista: sin React, three.js,
-// sockets, Date ni Math.random (todo el azar sale de world.rng).
+// sockets, Date ni Math.random (todo el azar sale de world.rng y, el del Galeón del tesoro, de world.galleon.rng).
 import {
+  AGGRESSOR_WINDOW,
   AmmoId,
   ARRIVE_DISTANCE,
   ATTACK_MAX_DISTANCE,
@@ -23,6 +24,9 @@ import {
   FamilyChoice,
   NO_FAMILY,
   NORMAL_AMMO,
+  GALLEON_CLASS,
+  GALLEON_ROUTE,
+  GALLEON_SPAWN_MIN_PLAYER_DISTANCE,
   GOLD_CAP,
   GUNBOATS_PER_SECTOR,
   GUNBOAT_CLASS,
@@ -97,7 +101,7 @@ import {
   WRECK_PICKUP_RADIUS
 } from './constants';
 import { Navigator, routeTo, segmentPointDistance } from './nav';
-import { GameEvent, NpcAi, Player, PlayerView, Ship, ShipSnapshot, Stock, World } from './types';
+import { DamageEntry, GameEvent, NpcAi, Player, PlayerView, Ship, ShipSnapshot, Stock, World } from './types';
 import { Vec2, angleDelta, createRng, distance, forward, headingTo, normalizeAngle } from './vec';
 import { BASE_LEVELS, effectiveRange, levelsOf, maxHpFor, stockLot, stockMax, stockPrice, volleyAccuracy, volleyDamage } from './stats';
 import { creditNpcXp, creditPvpXp, levelOf, levelRequirement, npcXp } from './xp';
@@ -125,11 +129,18 @@ export interface CreateWorldOptions {
   seed?: number;
   spawnNpcs?: boolean;
   i2?: boolean; // AC-187: apagado por defecto, la base de los tests (E-1); el servidor lo enciende salvo SEA_BATTLE_I2=0 (AC-210)
+  // Galeón del tesoro (AC-306): s de espera entre uno y otro, o ∞ para que solo salga a mano. Sin la opción o con 0, apagado: la
+  // base de los tests. El servidor lo enciende con GALLEON_PERIOD (server/features.ts)
+  galleon?: number;
   map?: MapDef; // por defecto, el de la 1.0, la base de los tests (E-1); el servidor pone el de la 1.1 (MAP_1_1) salvo SEA_BATTLE_MAP=1.0
 }
 
+// Separa el azar del Galeón del del mundo, que sale de la misma semilla
+const GALLEON_SEED_SALT = 0x6a1e0;
+
 export function createWorld(options: CreateWorldOptions = {}): World {
   const map = options.map ?? MAP_1_0;
+  const seed = options.seed ?? 1;
   const world: World = {
     time: 0,
     tick: 0,
@@ -140,9 +151,10 @@ export function createWorld(options: CreateWorldOptions = {}): World {
     islands: map.islands,
     moorings: map.moorings,
     events: [],
-    rng: createRng(options.seed ?? 1),
+    rng: createRng(seed),
     nextId: 1,
     killsSinceBoss: 0,
+    galleon: options.galleon ? { wait: options.galleon, nextAt: options.galleon, rng: createRng(seed ^ GALLEON_SEED_SALT) } : null,
     i2: options.i2 ?? false,
     xpPairs: new Map(),
     pvpLog: []
@@ -167,9 +179,9 @@ export function createWorld(options: CreateWorldOptions = {}): World {
 
 // Las clases de NPC que pueden salir en este mundo, para la bienvenida (BACKLOG :425-:427): el cliente solo baja en segundo
 // plano los modelos de los barcos que puede ver. La Cañonera y el Capitán, solo con el I2, que es la única compuerta de
-// spawnGunboat y spawnCaptain (AC-187)
+// spawnGunboat y spawnCaptain (AC-187); el Galeón, solo si está encendido (AC-307 f)
 export function npcClasses(world: World): string[] {
-  return world.i2 ? ['pirate', 'merchant', GUNBOAT_CLASS, CAPTAIN_CLASS] : ['pirate', 'merchant'];
+  return ['pirate', 'merchant', ...(world.i2 ? [GUNBOAT_CLASS, CAPTAIN_CLASS] : []), ...(world.galleon ? [GALLEON_CLASS] : [])];
 }
 
 // ---------- Utilidades de reglas ----------
@@ -218,6 +230,15 @@ export function stockWith(stock: Partial<Record<string, number>>): Stock {
   const out = { ...stock } as Stock;
   for (const id of STOCK_IDS) out[id] = stock[id] ?? 0;
   return out;
+}
+
+// El punto más cercano de una lista; en un empate, el primero
+function nearestIndex(points: readonly Vec2[], pos: Vec2): number {
+  let nearest = 0;
+  points.forEach((p, i) => {
+    if (distance(p, pos) < distance(points[nearest], pos)) nearest = i;
+  });
+  return nearest;
 }
 
 // La vida máxima con el casco vive en stats.ts, que el cliente puede importar sin el grafo de rutas (AC-189)
@@ -272,8 +293,8 @@ export function isAttackablePlayer(world: World, ship: Ship): boolean {
 export function canAttack(world: World, attacker: Ship, target: Ship): boolean {
   if (!isAlive(attacker) || !isAlive(target) || attacker.id === target.id) return false;
   if (!cannonOf(world, attacker)) return false;
-  if (attacker.kind === 'merchant') return false;
-  if (attacker.kind === 'pirate') return isAttackablePlayer(world, target);
+  // El Galeón, el único pasivo con cañones, elige entre sus agresores (galleonTarget); aquí, la regla de todos
+  if (attacker.kind !== 'player') return isAttackablePlayer(world, target);
   if (target.kind === 'player') {
     return PVP_ENABLED && isAttackablePlayer(world, target) && !isZoneProtected(world, attacker) && !isProtected(world, attacker);
   }
@@ -432,6 +453,88 @@ export function spawnCaptain(world: World, at?: Vec2): Ship | null {
 // Aparición (AC-54): con 10 piratas o cañoneras hundidos desde su última muerte, si no hay ninguno
 function updateCaptain(world: World): void {
   if (world.killsSinceBoss >= CAPTAIN_KILLS_TO_SPAWN) spawnCaptain(world);
+}
+
+// ---------- Galeón del tesoro (§9, 1.6) ----------
+
+function isGalleon(ship: Ship): boolean {
+  return ship.classId === GALLEON_CLASS;
+}
+
+// De los 8 puntos de su ruta, el que tiene más lejos a su jugador más cercano; en un empate o sin jugadores, al azar con su
+// propio generador. null si ninguno está a ≥ 150 m de todos (se reintenta en el siguiente tick)
+function galleonStart(world: World, rng: () => number): number | null {
+  const players = [...world.ships.values()].filter((s) => s.kind === 'player' && s.state !== 'dead');
+  const nearest = GALLEON_ROUTE.map((p) => Math.min(...players.map((s) => distance(s.pos, p)))); // sin jugadores, ∞
+  const best = Math.max(...nearest);
+  if (best < GALLEON_SPAWN_MIN_PLAYER_DISTANCE) return null;
+  const tied = nearest.flatMap((d, k) => (d >= best - EPS ? [k] : []));
+  return tied[Math.floor(rng() * tied.length)];
+}
+
+// Hace aparecer al Galeón en un punto de su ruta (o en `at`, solo escenarios y tests: la vuelta empieza en el punto más
+// cercano) y avisa a todos (AC-166). null si está apagado, si ya hay uno, también hundiéndose, o si no hay punto libre
+export function spawnGalleon(world: World, at?: Vec2): Ship | null {
+  const clock = world.galleon;
+  if (!clock || [...world.ships.values()].some(isGalleon)) return null;
+  const first = at ? nearestIndex(GALLEON_ROUTE, at) : galleonStart(world, clock.rng);
+  if (first === null) return null;
+  const route = GALLEON_ROUTE.map((_, i) => ({ ...GALLEON_ROUTE[(first + i) % GALLEON_ROUTE.length] }));
+  const pos = at ?? route[0];
+  const ship = newShip(world, GALLEON_CLASS, SHIP_CLASSES[GALLEON_CLASS].label, null, pos, headingTo(pos, route[1]));
+  ship.ai = { state: 'route', origin: { ...pos }, sector: -1, wait: 0, targetId: null, route, routeIndex: 1, fleeUntil: 0, threatId: null };
+  world.ships.set(ship.id, ship);
+  clock.nextAt = Infinity;
+  world.events.push({ type: 'galleon', shipId: ship.id, sector: PIRATE_SECTORS[sectorAt(pos)].id, pos: { ...pos } });
+  return ship;
+}
+
+function updateGalleonClock(world: World): void {
+  if (world.galleon && world.time >= world.galleon.nextAt - EPS) spawnGalleon(world);
+}
+
+// Se hundió o escapó: el siguiente sale al cabo de la espera, contada desde ahora
+function restartGalleonClock(world: World): void {
+  if (world.galleon) world.galleon.nextAt = world.time + world.galleon.wait;
+}
+
+// Agresor (AC-167): el jugador que le hizo daño en los últimos 15 s
+function aggressors(world: World, ship: Ship): DamageEntry[] {
+  return ship.damage.filter((d) => world.time - d.at <= AGGRESSOR_WINDOW + EPS);
+}
+
+// A quién dispara: de los agresores atacables a tiro, el que más daño acumula de los que le dieron en los últimos 10 s, como el
+// pirata; si no hay, el más cercano. No conserva el objetivo de antes
+function galleonTarget(world: World, ship: Ship): Ship | null {
+  const range = cannonOf(world, ship)!.range;
+  const inRange = aggressors(world, ship).flatMap((d) => {
+    const s = world.ships.get(d.shipId);
+    return s && isAttackablePlayer(world, s) && distance(s.pos, ship.pos) <= range ? [{ d, s }] : [];
+  });
+  const recent = inRange.filter(({ d }) => world.time - d.at <= THREAT_WINDOW + EPS).sort((a, b) => b.d.amount - a.d.amount);
+  if (recent.length > 0) return recent[0].s;
+  return inRange.sort((a, b) => distance(a.s.pos, ship.pos) - distance(b.s.pos, ship.pos))[0]?.s ?? null;
+}
+
+// Recorre los 8 puntos y vuelve al primero sin parar en ninguno: pasa al siguiente a su radio de colisión, la distancia a la que
+// moveShip salta los waypoints. Al cerrar la vuelta escapa, también en combate: sale del mundo sin dar nada (AC-166 d). Las
+// andanadas en vuelo se pierden solas, porque updateProjectiles no encuentra al blanco o al tirador
+function updateGalleon(world: World, ship: Ship): void {
+  const ai = ship.ai!;
+  const waypoint = () => ai.route[ai.routeIndex % ai.route.length];
+  if (ship.anchored) {
+    // escenarios de prueba: no navega ni escapa, y responde desde su puesto
+  } else if (distance(ship.pos, waypoint()) <= classOf(ship).radius) {
+    if (ai.routeIndex >= ai.route.length) {
+      removeShip(world, ship);
+      restartGalleonClock(world);
+      world.events.push({ type: 'galleonGone', shipId: ship.id });
+      return;
+    }
+    ai.routeIndex += 1;
+    setDestination(world, ship, waypoint());
+  } else if (!ship.destination) setDestination(world, ship, waypoint());
+  ship.attackTargetId = galleonTarget(world, ship)?.id ?? null;
 }
 
 function merchantRoute(world: World): Vec2[] {
@@ -889,6 +992,7 @@ export function step(world: World, dt: number): void {
   updateLifecycle(world, dt);
   updateWrecks(world);
   updateCaptain(world);
+  updateGalleonClock(world);
 }
 
 export function drainEvents(world: World) {
@@ -909,6 +1013,7 @@ function speedCapOf(world: World, ship: Ship): number {
   const ai = ship.ai;
   if (!ai) return max;
   const stats = classOf(ship);
+  if (isGalleon(ship)) return aggressors(world, ship).length > 0 ? max : stats.patrolSpeed; // ni persigue ni huye (AC-167 d)
   switch (ai.state) {
     case 'patrol':
     case 'route':
@@ -1062,7 +1167,8 @@ function updateCombat(world: World, ship: Ship, dt: number): void {
 
   const powder = !!player && isPowerActive(world, player, 'powder');
   const cannons = classOf(ship).cannonsPerSide;
-  const hits = rollHits(world.rng, cannons, ship.accuracyOverride ?? volleyAccuracy(cannon.accuracy, ammo));
+  const rng = isGalleon(ship) && world.galleon ? world.galleon.rng : world.rng; // el Galeón, con su propio azar (AC-306 a)
+  const hits = rollHits(rng, cannons, ship.accuracyOverride ?? volleyAccuracy(cannon.accuracy, ammo));
   const duration = dist / CANNONBALL_SPEED;
   world.projectiles.push({
     id: world.nextId++,
@@ -1133,7 +1239,7 @@ function applyDamage(world: World, target: Ship, damage: number, attacker: Ship)
   if (target.kind === 'pirate' && ai.state !== 'combat' && huntable(world, target, attacker)) {
     ai.state = 'combat'; // represalia (§9), salvo contra quien no puede alcanzar en la zona (AC-251 b)
     ai.targetId = attacker.id;
-  } else if (target.kind === 'merchant') {
+  } else if (target.kind === 'merchant' && !isGalleon(target)) {
     ai.state = 'flee';
     ai.threatId = attacker.id;
     ai.fleeUntil = world.time + MERCHANT_FLEE_TIME;
@@ -1189,15 +1295,16 @@ function sinkShip(world: World, ship: Ship, killer: Ship | null): void {
       world.wrecks.push(wreck);
       world.events.push({ type: 'wreck', wreckId: wreck.id, pos: wreck.pos, gold: wreck.gold, expiresAt: wreck.expiresAt });
     }
-    if (isCaptain(ship)) {
-      // Su muerte reinicia la cuenta y no suma (§9). Feed para todos: hasta 3 nombres por daño y "y N más", y solo los de
-      // quienes cobran del reparto de arriba (AC-111)
-      world.killsSinceBoss = 0;
+    if (isCaptain(ship) || isGalleon(ship)) {
+      // Feed para todos: hasta 3 nombres por daño y "y N más", y solo los de quienes cobran del reparto de arriba (AC-111, AC-166 e)
       const names = recent
         .filter((d) => paid.has(d.playerId))
         .sort((a, b) => b.amount - a.amount || a.firstAt - b.firstAt)
         .map((d) => world.players.get(d.playerId)!.name);
-      world.events.push({ type: 'captainDown', shipId: ship.id, names: names.slice(0, 3), more: Math.max(0, names.length - 3), pos: { ...ship.pos } });
+      const type = isCaptain(ship) ? 'captainDown' : 'galleonDown';
+      world.events.push({ type, shipId: ship.id, names: names.slice(0, 3), more: Math.max(0, names.length - 3), pos: { ...ship.pos } });
+      if (isCaptain(ship)) world.killsSinceBoss = 0; // su muerte reinicia la cuenta y no suma (§9)
+      else restartGalleonClock(world);
     } else if (ship.kind === 'pirate') {
       world.killsSinceBoss += 1; // piratas y cañoneras; los mercantes no cuentan
     }
@@ -1232,8 +1339,8 @@ function updateLifecycle(world: World, dt: number): void {
     if (ship.state === 'alive') continue;
     ship.stateTimer -= dt;
     if (ship.state === 'sinking' && ship.stateTimer <= EPS) {
-      if (isCaptain(ship)) {
-        removeShip(world, ship); // no reaparece por tiempo: el siguiente nace tras otros 10 hundidos (§9)
+      if (isCaptain(ship) || isGalleon(ship)) {
+        removeShip(world, ship); // no reaparecen: el siguiente es otro barco, tras otros 10 hundidos o tras la espera (§9)
         continue;
       }
       ship.state = 'dead';
@@ -1335,6 +1442,7 @@ function hostileAiOf(ship: Ship): HostileAiStats {
 
 function updateAi(world: World, ship: Ship, dt: number): void {
   if (ship.kind === 'pirate') updatePirate(world, ship, dt);
+  else if (isGalleon(ship)) updateGalleon(world, ship);
   else updateMerchant(world, ship);
 }
 
@@ -1530,10 +1638,7 @@ function updateMerchant(world: World, ship: Ship): void {
     const threat = ai.threatId ? world.ships.get(ai.threatId) : undefined;
     if (world.time >= ai.fleeUntil || !threat) {
       // Vuelve a la ruta por el waypoint más cercano
-      let nearest = 0;
-      ai.route.forEach((p, i) => {
-        if (distance(p, ship.pos) < distance(ai.route[nearest], ship.pos)) nearest = i;
-      });
+      const nearest = nearestIndex(ai.route, ship.pos);
       ai.state = 'route';
       ai.threatId = null;
       ai.routeIndex = nearest;

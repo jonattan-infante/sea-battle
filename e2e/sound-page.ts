@@ -13,18 +13,29 @@ export const stats = (page: Page) => page.evaluate(() => window.__SEA_BATTLE__!.
 // - Un AudioWorklet, en el hilo del audio, que oye todas las muestras aunque el hilo de la página esté parado. En la CI (WebGL
 //   por software) un frame lo para hasta 800 ms y el oro suena 450: con solo el temporizador, sonaba y no se oía (run 51892670800)
 // - Un analizador con un temporizador, en el hilo de la página: cubre los primeros ms, mientras el worklet se carga
+// El worklet dice además cuándo vuelve a correr el audio tras estar parado (__woke), y __states guarda cada cambio de estado
 export type Heard = { at: number; peak: number }[];
 export async function installEar(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { __heard: { at: number; peak: number }[]; __heardTo: number };
+    const w = window as unknown as { __heard: { at: number; peak: number }[]; __heardTo: number; __woke: number[]; __states: { at: number; state: string }[] };
     w.__heard = [];
+    w.__woke = [];
+    w.__states = [];
     w.__heardTo = -Infinity;
     // En el hilo del audio no hay performance.now(): la hora de cada tramo va en Date.now()
     const clockOffset = performance.now() - Date.now();
     const tap = `registerProcessor('ear', class extends AudioWorkletProcessor {
       peak = 0;
       blocks = 0;
+      last = Date.now();
       process([input]) {
+        const now = Date.now();
+        if (now - this.last > 1000) this.port.postMessage({ woke: now });
+        if (now - this.last > 100 && this.blocks) { // se paró a mitad de un tramo: lo que oyó es de entonces, no de ahora
+          this.port.postMessage({ at: this.last, peak: this.peak });
+          this.peak = this.blocks = 0;
+        }
+        this.last = now;
         for (const channel of input) for (const v of channel) this.peak = Math.max(this.peak, Math.abs(v));
         if (++this.blocks === 8) { // 1024 muestras: 21 ms
           this.port.postMessage({ at: Date.now(), peak: this.peak });
@@ -37,6 +48,7 @@ export async function installEar(page: Page): Promise<void> {
     (AudioNode.prototype as unknown as { connect: typeof connect }).connect = function (to: AudioNode) {
       if (to instanceof AudioDestinationNode && this.context instanceof AudioContext) {
         const ctx = this.context;
+        ctx.addEventListener('statechange', () => w.__states.push({ at: performance.now(), state: ctx.state }));
         const ear = ctx.createAnalyser();
         ear.fftSize = 1024; // 21 ms
         const data = new Float32Array(ear.fftSize);
@@ -47,7 +59,8 @@ export async function installEar(page: Page): Promise<void> {
         }, 20);
         void ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([tap], { type: 'text/javascript' }))).then(() => {
           const worklet = new AudioWorkletNode(ctx, 'ear', { numberOfOutputs: 0 });
-          worklet.port.onmessage = ({ data: m }: MessageEvent<{ at: number; peak: number }>) => {
+          worklet.port.onmessage = ({ data: m }: MessageEvent<{ at: number; peak: number; woke?: number }>) => {
+            if (m.woke) return void w.__woke.push(m.woke + clockOffset);
             w.__heardTo = m.at + clockOffset;
             w.__heard.push({ at: w.__heardTo, peak: m.peak });
           };

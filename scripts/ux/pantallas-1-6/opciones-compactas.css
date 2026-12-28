@@ -1,0 +1,20 @@
+/* ---------- Opciones en móviles pequeños (1.6; D154; ART-DIRECTION §20.10; O-367) ----------
+   Va en globals.css detrás del último @media de «Opciones: sonido» (§20.9). capturas.mjs lo aplica tal cual sobre el juego.
+   Dos causas, dos cortes: el alto decide cuánto barco se ve; el ancho, si caben los controles */
+/* Hoja baja: menos de 700 px de alto. «Cámara» no se monta y las descripciones son las de 844×390, en 2 líneas (useShortSheet) */
+@media (max-width: 699.98px) and (max-height: 699.98px) {
+  .options__camera { height: 97px; }
+}
+/* Hoja estrecha: menos de 360 px de ancho. El interruptor toma la forma de 844×390, y el volumen, lo que queda */
+@media (max-width: 359.98px) {
+  .options__camera-icon { top: 13px; }
+  .options__camera-icon svg { width: 22px; height: 22px; }
+  .options__camera-name { left: 39px; font-size: 15px; }
+  .options__sound { grid-template-columns: 64px minmax(0, 1fr); }
+  .options__mute { grid-template: "icon switch" 20px "name name" 13px / 20px 28px; align-content: center; justify-content: center; gap: 3px 4px; padding: 0; font-size: 10px; font-weight: 500; }
+  .options__mute-icon svg { width: 20px; height: 20px; }
+  .options__mute-name { text-align: center; line-height: 13px; }
+  .options__switch { width: 28px; height: 16px; }
+  .options__switch::after { width: 8px; height: 8px; }
+  .options__mute[aria-checked="true"] .options__switch::after { left: 14px; }
+}

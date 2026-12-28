@@ -268,12 +268,20 @@ export const SHIP_CLASSES: Record<string, ShipClassStats> = {
     id: 'gunboat', label: 'Cañonera pirata', kind: 'pirate', length: 28, radius: 8, maxHp: 900,
     patrolSpeed: 5, maxSpeed: 8, accel: 2.5, brake: 4, turnRate: 50 * deg, cannonsPerSide: 6, price: 0,
     cannon: { damage: 20, accuracy: 0.55, range: 65, reload: 5.0 }, reward: 210, wreck: 50, respawnTime: 45
+  },
+  // Galeón del tesoro (§9, 1.6): pasivo, así que su kind es el del mercante, pero responde a quien le hace daño (AC-167). No
+  // reaparece por tiempo como un mercante: lo saca GALLEON_PERIOD
+  galleon: {
+    id: 'galleon', label: 'Galeón del tesoro', kind: 'merchant', length: 36, radius: 10, maxHp: 2400,
+    patrolSpeed: 5, maxSpeed: 7, accel: 2, brake: 3.5, turnRate: 40 * deg, cannonsPerSide: 8, price: 0,
+    cannon: { damage: 24, accuracy: 0.6, range: 60, reload: 5.0 }, reward: 600, wreck: 150, respawnTime: 0
   }
 };
 
 // El Capitán pirata se identifica por su clase: su kind es 'pirate' porque es de la facción hostil
 export const CAPTAIN_CLASS = 'captain';
 export const GUNBOAT_CLASS = 'gunboat';
+export const GALLEON_CLASS = 'galleon';
 
 export function navClearance(classId: string): number {
   return SHIP_CLASSES[classId].length / 2 + NAV_CLEARANCE_EXTRA;
@@ -368,6 +376,17 @@ export const HOSTILE_AI: Record<string, HostileAiStats> = {
 export const CAPTAIN_KILLS_TO_SPAWN = 10; // piratas o cañoneras hundidos desde su última muerte o desde el arranque
 export const CAPTAIN_LAIR_RADIUS = 440; // punto exterior del sector: su guarida
 export const CAPTAIN_SPAWN_MIN_PLAYER_DISTANCE = 150;
+
+// ---- Galeón del tesoro (§9, 1.6) ----
+export const GALLEON_PERIOD = 600; // s desde el arranque, o desde que el anterior se hundió o escapó
+export const GALLEON_SPAWN_MIN_PLAYER_DISTANCE = 150;
+export const AGGRESSOR_WINDOW = 15; // s desde su último daño en los que un jugador es agresor (AC-167)
+// Su ruta: 8 puntos a 250 m del puerto, a 22,5° + 45° × k, siempre en este sentido. En los múltiplos de 45°, los del NE y el
+// SO caen en el margen de T1 y T2
+export const GALLEON_ROUTE: readonly { x: number; z: number }[] = Array.from({ length: 8 }, (_, k) => {
+  const a = (22.5 + 45 * k) * deg;
+  return { x: PORT_POSITION.x + Math.sin(a) * 250, z: PORT_POSITION.z + Math.cos(a) * 250 };
+});
 
 // ---- Botín y economía (§10) ----
 export const STARTING_GOLD = 100;
