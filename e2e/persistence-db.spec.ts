@@ -190,7 +190,7 @@ test('AC-132: con la BD caída en partida, el aviso es el primero de la columna,
     expect([m.w - w, m.h - h, m.bottom - 16].every((d) => Math.abs(d) <= 1), `${width}×${height}: ${JSON.stringify(m)}`).toBe(true);
     expect([m.cut, m.svgs]).toEqual([false, 0]);
   }
-  await expect(page.getByTestId('toasts')).not.toContainText('La tienda no está disponible: no podemos guardar');
+  expect(await page.getByTestId('toasts').textContent()).not.toContain('La tienda no está disponible: no podemos guardar'); // una vez: con reintentos, uno de más caducaría solo
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.keyboard.press('KeyN');
   await expect(notice).toHaveCount(0);

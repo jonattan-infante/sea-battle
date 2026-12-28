@@ -473,12 +473,13 @@ test.describe('O-361: con los niveles abiertos, P dice dentro de ellos por qué 
       await pressUnderFire(page);
       await page.keyboard.press('KeyN');
       await expect(panel).toHaveCount(0);
+      // Se lee una vez: toHaveCount(0) reintenta, y un aviso de más caducaría solo a los 3,5 s sin que nadie lo viera
+      const shown = async () => ({ panel: await notice.count(), anywhere: await page.getByText(FIRE_TEXT).count() });
       await page.waitForTimeout(300);
-      await expect(notice).toHaveCount(0);
-      await expect(page.getByText(FIRE_TEXT)).toHaveCount(0);
+      expect(await shown()).toEqual({ panel: 0, anywhere: 0 });
       await page.keyboard.press('KeyN');
       await expect(panel).toBeVisible();
-      await expect(notice).toHaveCount(0);
+      expect(await shown()).toEqual({ panel: 0, anywhere: 0 });
 
       // Sin la marca, P abre el puerto y cierra los niveles, como siempre
       await waitFor(() => hud(page), (h) => !(h.me as { underFireMark: boolean }).underFireMark, 15_000, 100);
