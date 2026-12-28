@@ -6,6 +6,42 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.6.0] - [[fecha]]
+
+### Añadido
+
+- **El Galeón del tesoro.** Un barco grande y lento, cargado de oro, que da una vuelta alrededor del puerto y se va. El primero sale 10 minutos después de arrancar el servidor, y cada uno de los siguientes, 10 minutos después de que el anterior se hunda o escape. Nunca hay 2. Al aparecer, un aviso dice a todos dónde está, por ejemplo «¡Galeón del tesoro en el noroeste, sector C5!», y una marca azul y cuadrada lo sigue en el minimapa desde cualquier punto del mapa.
+- **No ataca a nadie, pero se defiende.** Puedes pasar a su lado sin peligro. Si le haces daño, acelera y te dispara con 8 cañones por banda mientras estés a 60 m o menos. Tiene 2 400 de vida. Con la Balandra de serie, tú solo, te hunde; un Bergantín con los Cañones y el Casco a nivel 2, o una Fragata, puede con él. En grupo es más fácil.
+- **Reparte un buen botín.** Son 600 de oro y 160 de experiencia, repartidos según el daño que hizo cada uno, y una caja de restos con 150 de oro para el primero que pase. Si completa la vuelta, de unos 5 minutos, escapa sin dar nada, también en mitad de un combate.
+
+### Cambiado
+
+- **El audio se para tras 10 segundos sin sonar nada,** y el sonido siguiente lo despierta: en el equipo con tarjeta AMD en el que lo medimos, en menos de 0,05 segundos. Antes se quedaba en marcha todo el tiempo.
+- **Tu primer clic responde antes en un equipo lento.** Si entras directo a la partida, sin pasar por la portada, la marca del destino ya no espera a que arranque el audio. Y lo que suena justo con ese primer clic llega a tiempo en el equipo con tarjeta AMD en el que lo medimos: en menos de 0,05 segundos, cuando antes eran hasta 0,1.
+- **El panel de Opciones cabe en los móviles más pequeños.** Con 320×568 y 360×640, los botones del volumen se ven enteros y el panel ya no tapa tu barco.
+- **Un doble toque ya no hace nada de más.** En el icono de tu barco, abría y cerraba la pantalla de niveles. En el botón de Opciones, cerraba el panel o, en el móvil en vertical, podía cambiarte la cámara.
+- **`P` te dice por qué no abre el puerto también con la pantalla de niveles abierta:** porque estás bajo fuego, porque estás fuera de la zona segura o porque la tienda no está disponible. Antes, el aviso quedaba detrás.
+- **En el móvil, el aviso de que ha caído el Capitán pirata lleva el borde azul de las noticias,** y no el verde de tus logros.
+- **Interno: pruebas más fiables.** La medida de la caja de cada barco ya no cuenta piezas que casi no se ven, los duelos de prueba no se juegan junto a una isla, y la prueba de la entrada mide siempre con el navegador en las mismas condiciones. Y una prueba con tarjeta gráfica que en la versión anterior solo se comprobó al repetirla se vigila ahora como las demás.
+
+### Operación
+
+- **Sin migración de la base de datos.** La partida guardada tiene el mismo formato que en la 1.5.0, y el Galeón no se guarda.
+- **Sin interruptores nuevos en producción.** La variable `SEA_BATTLE_GALLEON` es solo para las pruebas: en el servidor publicado no hace nada. El Galeón no se puede apagar por separado.
+- **La vuelta atrás es a la 1.5.0,** que lee todo lo que guarda la 1.6.0. El oro y la experiencia ganados con el Galeón se conservan.
+
+### Límites conocidos
+
+- **El juego no dice cuánto da el Galeón ni avisa antes de que se vaya.** Reparte 600 de oro, y se va unos 5 minutos después de aparecer, o antes si lo atacan, porque navega más deprisa.
+- **El sonido no está probado en Safari ni en iPhone.** Las pruebas son en Chromium. Si al volver al juego, o después de un rato en silencio, no suena, toca la pantalla.
+- **En un equipo lento, lo que suene justo con tu primer clic puede llegar tarde si entras directo a la partida,** sin pasar por la portada. En una prueba sin tarjeta gráfica llegó hasta 1,4 segundos después del clic, porque la imagen también tardaba. Solo puede pasar al empezar, hasta que el audio arranca.
+- **En un móvil en horizontal de menos de 700 px de ancho, la lista de niveles se ve mejor en vertical.** En horizontal solo cabe un trozo, y tu nivel puede quedar fuera de la vista al abrirla.
+- **En 2 casos, una etiqueta todavía puede quedar sobre otra.** La de tu objetivo puede quedar sobre la tuya, porque las 2 se ven siempre enteras. Y la de un barco que acaba de aparecer puede montarse sobre otra durante menos de una décima de segundo.
+- **El juego da al navegador más trabajo que la 1.3.1 en las imágenes más costosas: un 5 %, medido con la 1.4.2 en un equipo con tarjeta AMD.** En la 1.6.0 no lo hemos vuelto a medir, y nada de lo que trae lo reduce. A 60 fps no se nota, aunque en un equipo que ya va justo podría notarse.
+- **Las pruebas automáticas no miden cuántas imágenes por segundo da el juego con una tarjeta gráfica real,** porque las máquinas de GitHub donde corren no la tienen. Solo se ha medido en un equipo con tarjeta AMD, con la 1.4.0: iba a 60 con 41 barcos en combate.
+- **Algunas pruebas que piden tarjeta gráfica quedan sin comprobar en GitHub.** No quiere decir que el juego falle ahí: la máquina de pruebas no fue lo bastante fluida para saberlo. Detalle técnico: [[cuántas de 21, cuáles con su AC, y cuáles pasan en la AMD]].
+- **No está comprobado cuánto alarga la entrada esperar al modelo de tu barco, si tiene familia.** La espera tiene un tope de medio segundo, y eso sí se comprueba. La máquina de pruebas no es lo bastante fluida para medir la diferencia.
+
 ## [1.5.0] - 2026-12-26
 
 ### Añadido

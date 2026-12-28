@@ -2,7 +2,7 @@
 
 Sea Battle es un juego de barcos para el navegador. Navegas con un clic, hundes piratas y mercantes, cobras su oro y lo gastas en el puerto en barcos, en mejoras, en aspectos para tu flota y en poderes y munición especial. Compartes el mar con otros jugadores.
 
-Esta guía es de la versión 1.5.0.
+Esta guía es de la versión 1.6.0.
 
 ## Lo básico
 
@@ -164,17 +164,25 @@ El precio depende del barco. En oro, el nivel 2 y el nivel 3:
 | Pirata | Te ataca si te acercas a 70 m o si le das, y da vueltas a tu alrededor a unos 45 m | 450 | 55 m | 105 | 30 |
 | Cañonera pirata | Te ataca a 80 m y mantiene la distancia: si te acercas a menos de 55 m, se aleja sin dejar de disparar. Es más lenta que cualquiera de tus barcos | 900 | 65 m | 210 | 60 |
 | Capitán pirata | El jefe. Te ataca a 90 m | 1 800 | 65 m | 600 | 240 |
+| Galeón del tesoro | Pasivo, pero responde a quien le hace daño. Sigue su ruta y se va | 2 400 | 60 m | 600 | 160 |
 
 - En el mar hay 8 mercantes, 8 piratas y 4 cañoneras. Cuando se hunden, vuelven a salir: el mercante a los 20 s, el pirata a los 30 s y la cañonera a los 45 s.
 - Hay 4 zonas piratas: al noreste, al noroeste, al suroeste y al sureste. Si te alejas más de 110 m de un pirata o de una cañonera, te deja y vuelve a su zona, donde recupera toda la vida.
 - **El Capitán pirata** aparece cuando se han hundido 10 piratas o cañoneras en el servidor desde que cayó el anterior. Sale en la guarida de la zona pirata con menos jugadores, y nunca hay dos a la vez. Al aparecer, todos reciben un aviso, por ejemplo «¡Capitán pirata en el noroeste, sector B2!», y su icono se ve en el minimapa desde cualquier punto. Si se aleja más de 150 m de su guarida, o tú te alejas más de 110 m de él, vuelve a la guarida y recupera toda la vida.
-- **«Demasiado fuerte para tu barco».** El panel del objetivo te avisa cuando hundir ese barco tú solo te costaría más de la mitad de tu vida. Con la Balandra y los cañones de nivel 1, sale con las cañoneras y con el Capitán.
+- **El Galeón del tesoro** es un evento cerca del puerto, y nunca hay dos a la vez:
+  - **Cuándo sale.** El primero, 10 minutos después de arrancar el servidor. Los demás, 10 minutos después de que el anterior se hunda o escape.
+  - **Dónde está.** Al aparecer, todos reciben un aviso, por ejemplo «¡Galeón del tesoro en el noroeste, sector C5!», y una marca azul y cuadrada lo sigue en el minimapa desde cualquier punto. Da una vuelta alrededor del puerto, a unos 250 m.
+  - **Cómo se defiende.** Puedes pasar a su lado sin peligro. Si le haces daño, te dispara mientras estés a 60 m o menos, con 8 cañones por banda, y navega más deprisa. Deja de dispararte 15 s después de tu último acierto.
+  - **Con qué barco.** La Balandra de serie, sola, no puede con él. Un Bergantín con los Cañones y el Casco a nivel 2 lo hunde, pero pierde buena parte de su vida. Con Cañones de nivel 2 o 3 llegas más lejos que él: si guardas la distancia, no te alcanza.
+  - **Cuánto da.** 600 de oro y 160 de experiencia, repartidos según el daño, y una caja con 150 de oro.
+  - **Cuándo se va.** Al completar la vuelta, unos 5 minutos después de aparecer, o antes si lo atacan. Se va aunque estés en pleno combate, sin dar nada, y el juego no avisa antes.
+- **«Demasiado fuerte para tu barco».** El panel del objetivo te avisa cuando hundir ese barco tú solo te costaría más de la mitad de tu vida. Con la Balandra y los cañones de nivel 1, sale con las cañoneras y con el Capitán. Con el Galeón dice «Pasivo · muy fuerte para tu barco».
 
 ## Oro y botín
 
 - Empiezas con 100 de oro. La bala rasa no se paga; la munición especial y los poderes, sí.
-- Cuando se hunde uno de los barcos de la tabla de arriba, su oro se reparte entre los jugadores que le dieron durante el último minuto, según el daño que hizo cada uno. Por eso al Capitán conviene atacarlo en grupo.
-- Además, deja una caja de restos con más oro: 15 el mercante, 25 el pirata, 50 la cañonera y 150 el Capitán. Se la lleva el primero que pase a menos de 8 m, y desaparece a los 30 s.
+- Cuando se hunde uno de los barcos de la tabla de arriba, su oro se reparte entre los jugadores que le dieron durante el último minuto, según el daño que hizo cada uno. Por eso al Capitán y al Galeón conviene atacarlos en grupo.
+- Además, deja una caja de restos con más oro: 15 el mercante, 25 el pirata, 50 la cañonera, y 150 el Capitán y el Galeón. Se la lleva el primero que pase a menos de 8 m, y desaparece a los 30 s.
 
 ## Experiencia y niveles
 
@@ -182,7 +190,7 @@ El precio depende del barco. En oro, el nivel 2 y el nivel 3:
 - Hundir a otro jugador da 100 de experiencia, repartida por daño. Da más si tiene más nivel que tú (hasta un 50 % más), y menos si tiene menos: si tiene 4 niveles menos que tú, o más de 4, nada. Al mismo jugador, en los 30 minutos que siguen a la primera vez, solo le sacas experiencia una vez más, y la mitad.
 - La experiencia nunca se pierde, tampoco al hundirte.
 - Tu insignia y tu nivel salen en tu panel, junto a la barra de experiencia, y un aviso te dice cuándo subes de nivel. Al seleccionar a otro jugador, su panel dice su barco, su nivel y su insignia.
-- **La pantalla de niveles** enseña los 20 niveles y las 5 insignias, con la experiencia que pide cada uno y la que te falta para el siguiente. Ábrela con `N` o pulsando el icono de tu barco, en tu panel; en el ordenador, también pulsando tu nivel. Puedes mirarla en combate, pero el juego no se para. Hundido no se abre.
+- **La pantalla de niveles** enseña los 20 niveles y las 5 insignias, con la experiencia que pide cada uno y la que te falta para el siguiente. Ábrela con `N` o pulsando el icono de tu barco, en tu panel; en el ordenador, también pulsando tu nivel. Puedes mirarla en combate, pero el juego no se para. Con ella abierta, `P` pasa al puerto o te dice por qué no abre. Hundido no se abre.
 
 | Insignia | Niveles | Experiencia para llegar |
 |---|---|---|

@@ -12051,5 +12051,115 @@ La cuenta usa la hora del toque, como `Levels.tsx:77-78`. Mutante: con la guarda
 **Pasa** con 10 de 10 en la AMD en calma. Y tiene que seguir cayendo con 3 mutantes: con «espera 60 ms más», en la AMD y por los ms; con «suena 2 frames más tarde», con llvmpipe y por los frames; con «lo que espera se tira», en las 2.
 
 - **QA-179 sigue valiendo** si en `src/` solo cambia `warmUp()`. QA mira ese diff, y la fusión pasa su propia CI, porque la base ya trae el Galeón.
-- **En C3 de la 1.6,** QA corre 5 veces esta prueba en la AMD, en lugar de lo que pedía `:11384`, y juega 1 combate contra el Galeón con sonido (AC-307 a).
+- **En C3 de la 1.6,** QA juega 1 combate contra el Galeón con sonido (AC-307 a). *Cambiado el 2026-12-28:* las 5 corridas de esta prueba en C3 ya no hacen falta, por lo que dice «El PR de la versión 1.6.0: el plan».
 - **CHANGELOG de la 1.6:** se quita de «Límites conocidos» que el audio sigue en marcha sin sonar nada (`:11166`) y el panel de Opciones justo en móviles muy pequeños (`:11168`, por O-367). La de entrar directo a la partida (`:11167`) se queda solo para equipos lentos, sin la cifra de la AMD. La de Safari y iPhone (`:11165`) no cambia.
+
+## El PR de la versión 1.6.0: el plan (2026-12-28)
+*Producto, leyendo el código, `ci.yml` y QA-176 a QA-180, sin correr nada. Parte de la lista C de la 1.5.0 (`:11102-11117`). Lo que aquí no se nombra sigue como allí. Son datos del lead: `feat/release-1-6` en `051e9a67`, con el #209, el #210 y el #212.*
+
+**H1 se mide entera 1 vez. H2 solo cambia textos y va sin la etiqueta `staging`: corre `verify` y el e2e, y nada de macOS ni de staging.**
+
+**Por qué tardó la 1.5.0:** de la primera H1 a H2 pasaron 5 h 21 min (de 05:45 a 11:06 UTC, `qa-178/ci-777e623f/ac98/runs.txt`), porque un test cayó en H1 y hubo que hacer otra. Después, los trabajos de macOS se quedaron sin máquina y H2 necesitó 3 intentos (QA-176 §1). Este plan quita lo segundo de H2 y abarata lo primero (§3).
+
+```
+#211 dentro ─► H1, con etiqueta ─┬─ CI: verify, e2e, GPU, staging y entrada ─┐
+AC-297, ya ──────────┘           ├─ AC-142 oficial, en otra máquina ─────────┼─► H2, sin etiqueta ─► [J] 2 clics
+                                 └─ AMD: C3, mientras corre la CI ───────────┘   (verify y e2e)
+```
+
+### 1. Antes de H1
+1. **AC-297 se mide ya,** sobre `051e9a67`, mientras corre la CI del #211 y la máquina está en reposo (unos 27 min). Toca por su letra (`:10411`): cambian `overlays.ts` y `ship-geometry.ts`. Vale para H1 si sus 4 rutas no cambian entre `051e9a67` y H1.
+2. **El #211, fusionado,** con su CI en verde y QA conforme con los 3 retoques.
+3. **O-359:** si el sí de Jonattan no ha llegado para entonces, no entra (§6).
+4. **`docs/1-6-scope`, fusionada,** y el PR contra `main` con ≤ 100 commits. `main` y prod dan `c4bbd77a`.
+
+### 2. Qué se corre en cada cabeza
+
+| Qué | H1 | H2 | Se da por hecho con |
+|---|---|---|---|
+| **`verify` y e2e** | Sí | Sí | Verde a la primera, con la regla de §3. En H1, ningún test por encima del 75 % de su tope |
+| **GPU en macOS** (`gpu-tests`) | Sí | **No** | 0 rojos frente a `gpu-report-1.5.0.json` y su `-relaunch` (O-373). Lo que quede NO VERIFICADO, con §3 |
+| **Staging y la entrada** (e1 a e3) | Sí | **No** | (e1) en verde y staging en el SHA de H1 antes y después. `schemaVersion: 1` y `migrationsApplied: []` |
+| **AC-142, la oficial** | Sí, 1 vez | No | APROBADO, y un Galeón a flote en ≥ 5 de 10 minutos (AC-306 f). Va en paralelo y no alarga nada |
+| **El Galeón en staging** (AC-306) | Sí | No | QA ve su aviso y su ▣. **Vale el 2.º, hacia los 25 min de `startedAt`** (`/healthz`): en los primeros ~20 min la prueba de la entrada usa la misma cuenta de QA. Salen a los 600 s, y luego cada ~908 s si nadie los hunde (calculado). Si la prueba sigue corriendo, el siguiente |
+| **C3, en local** | Sí | No | (1) `test:perf`. (2) La soak de 10 min: el motor del sonido cambió, y en QA-179 no consta. (3) `qa:capture` frente a D88 v2, D154 y D155, y 1 combate con sonido contra el Galeón |
+| **C3, en la AMD** | Sí | No | AC-98 (b), 5 de 5 (`:11993`). AC-14 y AC-125 con Atacar ×2 en 390×844, 5 válidas de cada una: en macOS no se han comprobado enteras en ninguna versión desde la 1.4.0 |
+| **C4, el informe de la GPU** | Sí | Lo lleva | `gpu-report-1.6.0.json` y, si hubo relanzamiento, `-relaunch.json` |
+
+**C1, los 4 diffs que sostienen esto** (lead, con su salida en el texto del PR):
+1. **La partida guardada:** `git diff --stat v1.5.0 H1 -- server/progress.ts server/persistence.ts server/db`, vacío. Si no, vuelve a producto.
+2. **Los interruptores:** en `server/features.ts` solo entra `SEA_BATTLE_GALLEON`, que en Railway no hace nada (`:36-39`).
+3. **AC-142 sin control:** `git diff --name-only a88db97a H1 -- server src/game e2e/stress` solo da tests. Si da otra cosa, va también el control.
+4. **El sonido:** entre la cabeza final del #211 y H1 no cambian `src/client/sound` ni `e2e/sound.spec.ts`. Si cambian, vuelven las 5 corridas de O-371.
+
+**H2** es H1 con los 2 huecos del CHANGELOG y los informes de C4: `git diff --name-only H1 H2` solo da `.md` y esos `.json`. Se quita la etiqueta antes de subirla. El lead comprueba antes, solo leyendo, que el ruleset de `main` no pide ningún check de los que se saltan: según `:91` de `ci.yml`, el único es `verify`. **El informe de QA y mi aceptación se escriben mientras corre su CI.**
+
+### 3. Las reglas, fijadas antes de medir
+- **Un rojo en H1 que se arregla solo en `e2e/` o en textos** repite la CI y nada más: valen C3, AC-142, AC-297 y el Galeón en staging. Si toca `src/` o `server/`, vuelve a producto con el diff, y se repite solo lo que ese diff cambie.
+- **Un flaky no obliga a relanzar si QA lee su traza** y la causa es de la prueba o de la máquina: se apunta con un id. Si es del juego o no se sabe, vuelve a producto. *Cambia `:7595`, que no admitía ninguno sin firma escrita antes.* Con firma ya escrita: U5 (`:11974`) y O-352 (`:9359-9369`).
+- **Un test de GPU que repite NO VERIFICADO tras relanzarse** se mide en la AMD: 5 corridas válidas, con ≥ 90 % del tiempo en frames de ≤ 34 ms, en 10 intentos. Pasa: queda verificado, sin volver a producto. Cae una válida: vuelve. No salen 5: queda declarado. *Cambia `:7320`; es lo que ya se hizo con AC-119 y AD-32.*
+- **No se espera a `ac90-relative` ni a `gpu-probe`,** ni arrancados ni en cola. El primero es un dato sin cota, y el segundo ya sabemos qué da. Si acaban, van al informe.
+- **Si 1 hora después de poder arrancar, `gpu-tests` o `entry-staging` siguen sin máquina,** se relanzan 1 vez. Si siguen igual, vuelve a producto.
+
+### 4. Lo que sale frente a la 1.5.0, y por qué
+
+| Sale | Por qué no aporta |
+|---|---|
+| macOS y staging en H2 | Miden el mismo juego que en H1. En prod tampoco se despliega el SHA de H2, sino el que deja «Rebase and merge» |
+| El control de AC-142 | Vigila que la prueba detecte una fuga, no el juego. Ya cumplió sobre `a88db97a` (QA-178 A.4). *Excepción a `:4217`* |
+| 20 corridas de sonido en la AMD (O-358 y O-371) | QA-179 las hizo, y QA179-1 pide otras 10 sobre el código final. Queda AC-14 |
+| Volver a producto por cada NO VERIFICADO | Lo decide la AMD con una regla escrita |
+| 8 de los 10 huecos del CHANGELOG | 4 eran cifras de la entrada que el propio texto decía que no valen como prueba, y otro, el nombre de una tarjeta que ya sabemos que es virtual. Quedan la fecha y la lista de pruebas sin comprobar |
+| Los evaluadores, los duelos y el ensayo de la vuelta atrás | Los 2 primeros están aceptados, y sin formato nuevo no hay nada que ensayar |
+
+**O-382 (P3, de proceso):** que `ac90-relative` y `gpu-probe` corran solo a mano, y no con cada etiqueta. Se propone con el alcance de la versión siguiente, porque dejar (b) como dato lo decidió Jonattan (`ci.yml:718-721`).
+
+### 5. El CHANGELOG, el README y el texto del PR
+- **El hueco de las pruebas sin comprobar.** Ejemplo con el resultado de la 1.5.0: «son 2 de 21, y las 2 pasan en un equipo con tarjeta AMD: la respuesta al primer clic (AC-14) y parar el ataque con 2 toques en el móvil (AC-125)». Con 0, se quita la línea entera. Si (e3) sale verde, se quita también la última.
+- **`README.md:26`:** «- **Versión actual: 1.6.0.** Trae el Galeón del tesoro, un barco cargado de oro que da una vuelta alrededor del puerto y se va si nadie lo hunde. La 1.5 trajo el sonido, la pantalla de los 20 niveles y la portada de ahora, y la 1.4, los pertrechos. El detalle de cada versión está en el [CHANGELOG](CHANGELOG.md).» En `:27`, el final pasa a «cañoneras, el Capitán pirata y el Galeón del tesoro».
+- **Lo que el jugador no ve,** para el texto del PR: O-354, O-362, O-369, O-372 y O-373 (pruebas), AC-98 (qué entrada mide), O-366 y QA179-2 (casos a los que a mano no se llega). **Se ve poco y queda abierto:** O-374 a O-376.
+
+### 6. Si O-359 entra
+
+| Archivo | Cambio |
+|---|---|
+| `CHANGELOG.md`, «Límites conocidos» | Se quita la línea «En un móvil en horizontal de menos de 700 px…» |
+| `CHANGELOG.md`, «Cambiado» | Nueva, detrás de la del panel de Opciones: «- **La pantalla de niveles cabe mejor en un móvil pequeño en horizontal:** al abrirla, tu nivel se ve entero.» |
+| `ROADMAP.md`, «Próximo» | Se quita la primera línea |
+| C8, §8 | Se quita la línea de la pantalla de niveles |
+
+Va en un PR aparte, y QA mide su cierre (`:10891`) antes de H1. La guía y el README no cambian.
+
+### 7. La vuelta atrás: a la 1.5.0, y la partida no cambia
+- **Lo leído:** `server/progress.ts` y `server/persistence.ts` tienen las mismas líneas que en la 1.5.0 (232 y 295), la única migración sigue siendo la 1, y los barcos que se guardan son los mismos 5: el Galeón no está entre ellos. El navegador guarda las mismas 5 claves. **Es un indicio; la prueba es el diff 1 de C1.**
+- **El oro y la experiencia del Galeón** son oro y experiencia normales, y la 1.5.0 los lee.
+- **El riesgo que queda:** el Galeón no se puede apagar solo en prod. Si falla, se vuelve a la 1.5.0 entera, y lo decide Jonattan.
+
+### 8. C6 a C9
+**C6:** el informe de QA, con una fila por id y las sha256 de D88 v2, D154 y D155, y mi aceptación. **C7:** `/healthz` de prod da `c4bbd77a`. **C8:** el mensaje de abajo. **C9:** los 2 clics de Jonattan, con el árbol de `main` comprobado contra H2 entre uno y otro. Si H2 o `main` cambian, vuelve a producto.
+
+```markdown
+**La 1.6.0 está lista para publicar. Faltan tus 2 clics.** Las pruebas obligatorias han pasado, y QA y producto la han aprobado.
+
+**Qué cambia para quien juega**
+- **El Galeón del tesoro:** un barco cargado de oro que aparece cada 10 minutos o más, da una vuelta alrededor del puerto y se va. No ataca, pero responde si le das. Reparte 600 de oro entre quienes lo hunden.
+- **El sonido:** se para solo cuando no suena nada, y el primer clic responde antes en un equipo lento.
+- **Pantallas pequeñas:** Opciones cabe en los móviles más pequeños, y un doble toque ya no cierra lo que acabas de abrir.
+
+**Qué cambia por dentro:** varias pruebas son más fiables. No cambia la partida guardada, ni hay que tocar la base de datos.
+
+**Qué se publica sabiéndolo**
+- **El juego no dice cuánto da el Galeón ni avisa antes de que se vaya.** Lo cuenta la guía, y es de lo primero para la versión siguiente.
+- **El Galeón no se puede apagar por separado.** Si diera problemas, habría que volver a la 1.5.0.
+- **El sonido sigue sin probarse en Safari ni en iPhone.**
+- **La pantalla de niveles sigue quedando justa en un móvil pequeño en horizontal.** Su diseño espera tu visto bueno. [[se quita si O-359 entra]]
+- [[pruebas sin comprobar, en 1 línea]]
+
+**Si quieres verlo antes,** está en https://sea-battle-staging.up.railway.app. El Galeón sale a los 10 minutos de arrancar el servidor.
+
+**Si algo sale mal,** se vuelve a la 1.5.0, que es lo que hay ahora en producción. Nadie pierde su partida. También lo decides tú.
+
+**Tus 2 clics, en este orden**
+1. **Fusiona el PR con «Rebase and merge»:** [[enlace]]
+2. **Espera a que te confirme** que lo que ha quedado en `main` es exactamente lo que se probó. Entonces pulsa **«Review deployments»** y aprueba `production`.
+```
