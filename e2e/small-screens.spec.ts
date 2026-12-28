@@ -244,12 +244,19 @@ const readNotice = (page: Page) =>
       count: document.querySelectorAll('.levels__notice').length,
       passes: !el.contains(under) && panel.contains(under), // el clic pasa a lo que hay debajo
       column: [...document.querySelectorAll('[data-testid="toasts"] .toast')].map((e) => e.textContent).filter((c) => /puerto/.test(c!)),
-      uf: (window.__SEA_BATTLE__!.me() as { underFireUntil: number }).underFireUntil, now: window.__SEA_BATTLE__!.serverTime()
+      left: (window as unknown as { __left: number }).__left
     };
   });
 type Notice = NonNullable<Awaited<ReturnType<typeof readNotice>>>;
 
 async function pressP(page: Page): Promise<Notice> {
+  // Los segundos de marca que tiene el HUD al pulsar P, que son los que enseña el aviso. Leídos después no valen: una andanada
+  // que llega entre medias la renueva (QA180-1)
+  await page.evaluate(() => {
+    const d = window.__SEA_BATTLE__!;
+    const save = () => ((window as unknown as { __left: number }).__left = (d.hud() as { me: { underFireUntil: number } }).me.underFireUntil - d.serverTime());
+    window.addEventListener('keydown', save, { capture: true, once: true });
+  });
   await page.keyboard.press('KeyP');
   await expect(page.getByTestId('levels-notice')).toBeVisible();
   const n = (await readNotice(page))!;
@@ -259,7 +266,7 @@ async function pressP(page: Page): Promise<Notice> {
 async function pressUnderFire(page: Page): Promise<Notice> {
   const n = await pressP(page);
   const s = Number(FIRE_TEXT.exec(n.text)?.[1]);
-  expect(Math.abs(s - Math.ceil(n.uf - n.now)), `«${n.text}», con ${(n.uf - n.now).toFixed(2)} s de marca`).toBeLessThanOrEqual(1);
+  expect(Math.abs(s - Math.ceil(n.left)), `«${n.text}», con ${n.left.toFixed(2)} s de marca al pulsar P`).toBeLessThanOrEqual(1);
   expect([n.fire, n.key, n.border]).toEqual([1, 'port-under-fire', 'rgb(255, 122, 122)']);
   return n;
 }
@@ -271,11 +278,13 @@ const goTo = async (page: Page, p: { x: number; z: number }) => {
   await sailTo(page, p.x, p.z);
   await waitFor(() => me(page), (s) => !!s && Math.hypot(s.x - p.x, s.z - p.z) < 4, 60_000, 200);
 };
-// Atacar al mercante, que no se hunde, renueva la marca con cada andanada
+// Atacar al mercante, que no se hunde, renueva la marca con cada andanada. Espera a la de este ataque: que haya marca no basta,
+// porque la anterior puede seguir viva (QA180-1). Se mira en el HUD, que la recibe a 10 Hz y es de donde la lee P
 async function openFire(page: Page): Promise<void> {
   const merchant = (await ships(page)).find((s) => s.kind === 'merchant')!;
+  const before = (await me(page))!.underFireUntil;
   await page.evaluate((id) => window.__SEA_BATTLE__!.runtime().client.attack(id), merchant.id);
-  await waitFor(() => hud(page), (h) => (h.me as { underFireMark: boolean }).underFireMark, 15_000, 50);
+  await waitFor(() => hud(page), (h) => (h.me as { underFireUntil: number }).underFireUntil > before, 15_000, 50);
 }
 
 test.describe('O-361: con los niveles abiertos, P dice dentro de ellos por qué no abre el puerto', () => {
