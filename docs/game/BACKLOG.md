@@ -12082,7 +12082,7 @@ AC-297, ya ──────────┘           ├─ AC-142 oficial, en
 | **Staging y la entrada** (e1 a e3) | Sí | **No** | (e1) en verde y staging en el SHA de H1 antes y después. `schemaVersion: 1` y `migrationsApplied: []` |
 | **AC-142, la oficial** | Sí, 1 vez | No | APROBADO, y un Galeón a flote en ≥ 5 de 10 minutos (AC-306 f). Va en paralelo y no alarga nada |
 | **El Galeón en staging** (AC-306) | Sí | No | QA ve su aviso y su ▣. **Vale el 2.º, hacia los 25 min de `startedAt`** (`/healthz`): en los primeros ~20 min la prueba de la entrada usa la misma cuenta de QA. Salen a los 600 s, y luego cada ~908 s si nadie los hunde (calculado). Si la prueba sigue corriendo, el siguiente |
-| **C3, en local** | Sí | No | (1) `test:perf`. (2) La soak de 10 min: el motor del sonido cambió, y en QA-179 no consta. (3) `qa:capture` frente a D88 v2, D154 y D155, y 1 combate con sonido contra el Galeón |
+| **C3, en local** | Sí | No | (1) `test:perf`. (2) La soak de 10 min: el motor del sonido cambió, y en QA-179 no consta. (3) `qa:capture` frente a D88 v2, D154 y D155, y 1 combate con sonido contra el Galeón. (4) Que recargar la página devuelve el sonido tras parar el servidor 1,2 s (O-385) |
 | **C3, en la AMD** | Sí | No | AC-98 (b), 5 de 5 (`:11993`). AC-14 y AC-125 con Atacar ×2 en 390×844, 5 válidas de cada una: en macOS no se han comprobado enteras en ninguna versión desde la 1.4.0 |
 | **C4, el informe de la GPU** | Sí | Lo lleva | `gpu-report-1.6.0.json` y, si hubo relanzamiento, `-relaunch.json` |
 
@@ -12096,7 +12096,7 @@ AC-297, ya ──────────┘           ├─ AC-142 oficial, en
 
 ### 3. Las reglas, fijadas antes de medir
 - **Un rojo en H1 que se arregla solo en `e2e/` o en textos** repite la CI y nada más: valen C3, AC-142, AC-297 y el Galeón en staging. Si toca `src/` o `server/`, vuelve a producto con el diff, y se repite solo lo que ese diff cambie.
-- **Un flaky no obliga a relanzar si QA lee su traza** y la causa es de la prueba o de la máquina: se apunta con un id. Si es del juego o no se sabe, vuelve a producto. *Cambia `:7595`, que no admitía ninguno sin firma escrita antes.* Con firma ya escrita: U5 (`:11974`) y O-352 (`:9359-9369`).
+- **Un flaky no obliga a relanzar si QA lee su traza** y la causa es de la prueba o de la máquina: se apunta con un id. Si es del juego o no se sabe, vuelve a producto. *Cambia `:7595`, que no admitía ninguno sin firma escrita antes.* Con firma ya escrita: U5 (`:11974`), O-352 (`:9359-9369`) y el combate de AC-298 («O-384», al final).
 - **Un test de GPU que repite NO VERIFICADO tras relanzarse** se mide en la AMD: 5 corridas válidas, con ≥ 90 % del tiempo en frames de ≤ 34 ms, en 10 intentos. Pasa: queda verificado, sin volver a producto. Cae una válida: vuelve. No salen 5: queda declarado. *Cambia `:7320`; es lo que ya se hizo con AC-119 y AD-32.*
 - **No se espera a `ac90-relative` ni a `gpu-probe`,** ni arrancados ni en cola. El primero es un dato sin cota, y el segundo ya sabemos qué da. Si acaban, van al informe.
 - **Si 1 hora después de poder arrancar, `gpu-tests` o `entry-staging` siguen sin máquina,** se relanzan 1 vez. Si siguen igual, vuelve a producto.
@@ -12152,6 +12152,7 @@ Va en un PR aparte, y QA mide su cierre (`:10891`) antes de H1. La guía y el RE
 - **El juego no dice cuánto da el Galeón ni avisa antes de que se vaya.** Lo cuenta la guía, y es de lo primero para la versión siguiente.
 - **El Galeón no se puede apagar por separado.** Si diera problemas, habría que volver a la 1.5.0.
 - **El sonido sigue sin probarse en Safari ni en iPhone.**
+- **Si el servidor se atasca cerca de 1 segundo, el juego puede quedarse sin sonido un rato.** Ya pasaba en la 1.5.0, y recargar la página lo arregla. No sabemos si ocurre en producción; es el primer arreglo de la versión siguiente.
 - **La pantalla de niveles sigue quedando justa en un móvil pequeño en horizontal.** Su diseño espera tu visto bueno. [[se quita si O-359 entra]]
 - [[pruebas sin comprobar, en 1 línea]]
 
@@ -12179,3 +12180,35 @@ Va en un PR aparte, y QA mide su cierre (`:10891`) antes de H1. La guía y el RE
 - **Cuándo:** el punto 2, en el próximo PR de pruebas, sin esperar a la lámina. El 1, con O-374, que ya regenera el Galeón.
 - **Hasta entonces,** si un PR cambia la receta del Galeón o la luz, lo mide QA a mano.
 - **No frena la 1.6** ni va en «Límites conocidos»: no se pierde ningún dato para jugar. En C6, la fila de AC-169 lleva esta excepción.
+
+## O-384 y O-385: los 2 hallazgos de la adenda de QA-179 (2026-12-28)
+*Producto, leyendo la adenda (§B.3 y §B.4), los logs de `qa-179b/` y el código de `fix/1-6-sound`, sin correr nada.*
+
+### O-384 (P3, de prueba; QA179-6): el combate de AC-298 da un rojo falso si la página se para
+**Se cierra con la regla de QA, tal cual:** la prueba apunta el retraso de cada suceso y los frames. Repite el combate, 2 veces como mucho, solo si lo que sale «late» llegó > 0,5 s tarde **y** lo cubre un frame de ≥ 500 ms. Un «late» sin ese frame es rojo. Con la página parada 700 ms pasa tras repetir, y con el servidor parado 1,2 s cae. **Va en el próximo PR que toque `e2e/sound.spec.ts`,** no antes de H1.
+
+**La firma para H1 y H2, fijada ahora.** La prueba de hoy no guarda los frames y corre sin traza, así que se lee con lo que sí escribe:
+1. cae solo el combate de AC-298, y solo por la aserción de que todo sale en «played» (`e2e/sound.spec.ts:234`);
+2. lo que no suena es siempre «late», y son 4 sonidos como mucho. En los 2 casos conocidos fueron 2, la salpicadura y el acierto del primer impacto; el 4 es margen mío, sin medir.
+
+| Con la firma | Qué se hace |
+|---|---|
+| **Pasa al reintentar** | Se admite sin repetir la CI. QA corre el combate 5 veces en la AMD sobre H1, y las 5 suenan enteras. Valen también para H2 |
+| **Cae también en el reintento** | Se relanza solo ese shard, 1 vez, y QA hace las mismas 5. Si vuelve a caer, vuelve a producto |
+| **Más de 4, u otro resultado que no sea «late»** | Es un rojo de verdad. Puede ser O-385 |
+
+Las 5 en la AMD son la garantía: la firma sola no distingue una parada de la página de un fallo pequeño del juego.
+
+### O-385 (P2; QA179-7): si el servidor se para cerca de 1 s, el juego se queda sin sonido
+**Sube a P2, y no entra en la 1.6.** Ya está en la 1.5.0, y arreglarlo cambia el reloj del cliente, que obligaría a repetir medio C3.
+
+- **No dura 21 s: no se había recuperado cuando acabó la prueba.** El último sonido, 21 s después, seguía llegando 769 ms tarde (`combate-servidor.log:34`). El reloj se corrige 2 ms por mensaje, y con los barcos quietos casi no llegan mensajes: bajó 8 ms en 12 s. Con barcos moviéndose cerca serían unos 20 s, y con una parada de 3 s, casi 2 minutos (calculado).
+- **Puede no ser solo el sonido.** Con ese mismo reloj se mueven los barcos y corren las cuentas del HUD (`game-client.ts:338` y `:461`). HIPÓTESIS, sin medir: mientras dura, los demás barcos van a saltos y los segundos de «Bajo fuego» se adelantan 1 s.
+- **Por qué no es P1:** no sabemos si pasa en prod. Hace falta una parada de unos 0,8 s, y en AC-142, con 20 jugadores, la mayor fue de 4 ms. Esa máquina no es la de Railway.
+- **Un corte de red no lo provoca,** por lo que leo en el código: el servidor sigue contando, y al volver los mensajes el reloj es el de antes. Solo se pierde lo del corte. Sí lo haría una red que se vuelve > 0,5 s más lenta y se queda así.
+
+> **Se cierra con:** Dado un combate, cuando el servidor se para 1,2 s o 3 s, o la red se vuelve 0,6 s más lenta y se queda así, entonces a los 2 s de volver los mensajes todo lo nuevo suena, y el retraso es de ≤ 100 ms. Y dado un corte de red de 1,2 s, el reloj no salta. Verificación: Jest de `game-client.ts` con el reloj simulado, en los 4 casos, y e2e con la sonda de QA. Mutante: con los 2 ms por mensaje de hoy, cae. **No se sube el tope de 0,5 s de AC-302:** taparía el síntoma.
+
+**Cuándo:** de los arreglos, el primero de la versión siguiente. Antes de construirlo, QA mide si los barcos y el HUD también se ven afectados.
+
+**En la 1.6 va en «Límites conocidos» y en C8.** Dicen que recargar la página lo arregla: es lectura del código (`game-client.ts:154`), y **QA lo comprueba en C3 con su sonda.** Si no es así, esa frase se quita en H2.
