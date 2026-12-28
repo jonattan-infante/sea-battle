@@ -13,7 +13,7 @@ import { planVoices } from '../src/client/sound/mix';
 import { SAMPLE_RATE, synthesize } from '../src/client/sound/synth';
 import { createRng } from '../src/game/vec';
 import { NOT_VERIFIED_MS } from './cadence';
-import { cadence, msBound } from './frame-rule';
+import { cadence, msAsserted, msBound } from './frame-rule';
 import { clickWater, closePwWelcome, commits, enterGame, entryOf, installCommitCounter, me, slowFrames, trackSocket, waitFor } from './helpers';
 import { intentNames, sailTo } from './net';
 import { startOwnServer } from './own-server';
@@ -25,6 +25,7 @@ test.use({ trace: 'off' });
 
 const EMPTY = `http://localhost:${PORTS.empty}`;
 const SETTLED = 0.5; // s: el limitador, ya en su sitio
+const MIN_FRAMES = 6; // con menos, no se sabe a cuántos fps va: O-371 mira los frames
 
 // Un cobro propio que llega por el socket, como si lo mandara el servidor: un suceso cuando el test lo necesita
 const PAY_ME = () => {
@@ -242,10 +243,11 @@ test.describe('Sonido (E22)', () => {
   });
 
   // O-371. Entrando directo a /game, el audio se crea después del primer gesto. Cada caso, en un navegador recién abierto: el
-  // servicio de audio del navegador arranca con el primer audio de todas sus páginas, y eso es lo que costaba. Los ms se
-  // asertan solo con la escena a ≥ 30 fps (msBound); en cualquier equipo, que suene, y como mucho en el frame siguiente. A los
-  // 0 ms se dispara dentro del clic: el fogonazo sale en el mismo frame que la marca, y el audio aún no existe. Si el frame que
-  // lo dibuja llega más de 0,5 s tarde, no suena (AC-302), con audio o sin él: solo entonces se repite el caso
+  // servicio de audio del navegador arranca con el primer audio de todas sus páginas, y eso es lo que costaba. En cualquier
+  // equipo, que suene. Y a su hora, con una sola regla por caso (QA179-1): a ≥ 30 fps, los ms (msBound), sin mirar los frames,
+  // porque a 60 fps caben 2 en los 50 ms; por debajo, 1 frame en medio como mucho. A los 0 ms se dispara dentro del clic: el
+  // fogonazo sale en el mismo frame que la marca, y el audio aún no existe. Si el frame que lo dibuja llega más de 0,5 s tarde,
+  // no suena (AC-302), con audio o sin él: solo entonces se repite el caso
   test('AC-298: entrando directo a /game, lo que ocurre 0, 20, 40 y 60 ms después del primer clic suena en ≤ 50 ms, y no se pierde', async () => {
     test.setTimeout(600_000);
     const left = [0, 20, 40, 60];
@@ -284,8 +286,9 @@ test.describe('Sonido (E22)', () => {
         left.shift();
         expect(x.cannons.map((c) => c.outcome)).toEqual(['played']);
         expect(loudAt).toBeDefined();
-        expect(between).toBeLessThanOrEqual(1);
-        msBound(label, at - drawn, 50, cadence(x.frames.filter((f) => f.p > x.gestureAt! - 1000 && f.p < at + 1000)));
+        const c = cadence(x.frames.filter((f) => f.p > x.gestureAt! - 1000 && f.p < at + 1000));
+        msBound(label, at - drawn, 50, c, MIN_FRAMES);
+        if (!msAsserted(c, MIN_FRAMES)) expect(between, `${label}: frames entre su fogonazo y el sonido`).toBeLessThanOrEqual(1);
       } finally {
         await browser.close();
       }
