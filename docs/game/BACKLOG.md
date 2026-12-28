@@ -1351,7 +1351,7 @@ Si A tumba el proceso o pierde progreso, el fallo es P0, y con la 1.0 ya en prod
 ## E12 — Pantallas y flujo (§15) · P0
 
 ### H-1201 Entrada al juego · P0
-- **AC-98** — Dado un usuario en la landing, cuando inicia sesión, entonces pasa por "Conectando" y está jugando en ≤ 5 s con el servidor local. Verificación: e2e.
+- **AC-98** — Dado un usuario en la landing, cuando inicia sesión, entonces pasa por "Conectando" y está jugando en ≤ 5 s con el servidor local. Verificación: e2e. *Desde la 1.6 manda la letra de «AC-98: qué entrada mide», al final del archivo.*
 
 ### H-1202 Desconexión del servidor · P0
 - **AC-99** — Dado un jugador en partida, cuando el servidor se cae, entonces aparece el overlay del estado "Desconectado" (título visible "Sin conexión", ART-DIRECTION §16.2) y se hacen 3 reintentos (1 s, 2 s y 4 s). Si el servidor vuelve, el jugador entra de nuevo sin recargar la página; si no, se muestran los botones "Reintentar" y "Salir". Verificación: e2e (parar y arrancar el servidor).
@@ -11972,3 +11972,34 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 | **QA177-2 → O-379 (P3).** La prueba de la caja no vigila por separado los lados derecho y de abajo | Un caso por lado en `e2e/__tests__/ship-box.test.ts`. El mutante B7 cae | En el próximo PR que toque ese test |
 
 **Si U5 vuelve a caer en la 1.6, también en H1 o H2** (fijado ahora): se admite solo si cae por la razón mínima del Capitán a 315°, con ≥ 0,62, y pasa al reintentar. Cualquier otra caída de U5 es un rojo de verdad.
+
+## AC-98: qué entrada mide (2026-12-27)
+*Producto, leyendo la prueba (`e2e/gameplay.spec.ts:125`), los logs de la CI y los de QA (`qa-178/ci-777e623f/ac98/` y `qa-178/logs/ac98-*.log`), sin correr nada. El A/B de dev, con +22 ms como peor diferencia, es dato del lead.*
+
+**Las 2 entradas se miden, cada una donde el número dice algo del juego:** la CI, en caliente; la AMD, en frío. **Las 2 con el tope de siempre, 5 s.**
+
+**Por qué la CI no puede vigilar la entrada en frío:**
+
+| Dónde | Primera entrada del navegador | Las siguientes |
+|---|---|---|
+| CI, con llvmpipe | 2 698, 2 986, 5 144 y 5 878 ms | De 1 218 a 2 058 ms, en 12 runs |
+| GPU AMD, 6 corridas de QA | De 1 078 a 1 120 ms | De 1 070 a 1 111 ms |
+
+- **Lo frío es el navegador, no la máquina.** El reintento, con el servidor ya caliente, tardó más (5 878): tras un fallo, Playwright abre otro navegador.
+- **Con una GPU real casi no hay diferencia,** así que el sobrecoste es del WebGL por software. HIPÓTESIS: compilar los shaders. En la AMD puede taparlo la caché de shaders del disco, y por eso (b) la quita.
+
+> **AC-98 — De la portada a jugando** — Dado un usuario en la portada, con el servidor local, cuando entra, entonces está jugando en ≤ 5 s:
+> - (a) **en caliente, en cada CI:** con un navegador que ya ha entrado una vez al juego. La entrada previa va en otro contexto del mismo navegador, que se cierra antes de medir. Su tiempo y el cociente entre las 2 van siempre al log, sin tope, y no tumban la prueba;
+> - (b) **en frío, en cada versión:** en la GPU AMD, con el navegador recién abierto y sin caché de shaders en disco (`MESA_SHADER_CACHE_DISABLE=true`), 5 de 5 corridas. Va en C3.
+>
+> Verificación: (a) e2e; (b) QA, con la misma prueba y el tiempo de la entrada previa.
+
+**El cambio de la prueba va en el #210,** porque es ese PR el que movió AC-98 al primer puesto. Con 4 condiciones:
+1. **Un commit aparte,** que solo toca `e2e/`. Así no se repiten AC-142 ni los evaluadores.
+2. **QA confirma el A/B.** Si el Galeón sí hace más lenta la entrada, esto no vale y vuelve a producto.
+3. **La prueba sigue cazando una entrada lenta:** con 5 s de espera añadidos a la entrada, cae por su aserción.
+4. **QA corre (b) una vez sobre esa cabeza, antes de fusionar.** Es lo que la CI deja de vigilar. Si alguna pasa de 5 s, vuelve a producto.
+
+El run 52189216518 queda como rojo: la cabeza nueva necesita su CI en verde a la primera.
+
+**O-380 (P3), para la versión siguiente:** ponerle tope en la CI al cociente entre la entrada en frío y la caliente, que no depende de lo rápido que vaya el runner. **Se cierra con** el tope escrito a partir de ≥ 10 runs. Y con que la prueba compruebe la pantalla «Izando velas…», que su título promete y no mira.
