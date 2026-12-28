@@ -624,6 +624,29 @@ describe('O-368: el audio se para en reposo', () => {
     expect(contexts[1].state).toBe('suspended');
   });
 
+  // QA179-4: el plazo que ya corría se cancela al sonar algo; si no, vencería a mitad del hundimiento
+  test('un hundimiento a los 9,6 s de silencio suena entero, y el plazo vuelve a contar desde que acaba', async () => {
+    gesture();
+    const [ctx] = contexts;
+    engine.play('coin', true, 0);
+    while (engine.stats().active > 0) await wait(0.05);
+    await live(9.6);
+    expect(ctx.state).toBe('running');
+    const from = ctx.currentTime;
+    engine.play('sink', true, 0);
+    while (engine.stats().active > 0) {
+      expect(ctx.state).toBe('running');
+      await wait(0.05);
+    }
+    expect(ctx.currentTime - from).toBeGreaterThan(2.5); // dura 2,7 s, ±5 %
+    expect(ctx.sources[1].stopAt).toBe(Infinity); // nadie lo cortó
+    await live(9.5);
+    expect(ctx.state).toBe('running');
+    await live(1);
+    expect(ctx.state).toBe('suspended');
+    expect(outcomes()).toEqual(['played', 'played']);
+  });
+
   test('en reposo no lo despiertan ni un clic, ni un suceso que no suena, ni ocultar y volver', async () => {
     gesture();
     await live(11);
