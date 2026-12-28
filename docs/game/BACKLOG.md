@@ -10786,7 +10786,7 @@ Por eso solo entra lo que es trabajo sin uso, con un arreglo local y sin riesgo 
 - **AC-298 — Qué suena.** Dado un jugador con sonido, cuando ocurre uno de los 5 sucesos de la tabla de GDD §18, entonces empieza su sonido ≤ 50 ms después de dibujarse su efecto, y solo ese:
   - (a) una andanada da 1 cañonazo, tenga los cañones que tenga, y después 1 impacto si acierta alguna bala o 1 salpicadura si no acierta ninguna;
   - (b) un hundimiento da 1 sonido por barco, y el botín, 1 por cobro propio. El botín de otro no suena;
-  - (c) nada más suena: ni navegar, ni la tienda, ni los avisos, ni subir de nivel. **(d) La excepción a los 50 ms** (*añadida el 2026-12-26, después de medir; motivo en «El PR de la versión 1.5.0», §12*): si se entra directo a `/game`, lo que se pide entre el primer gesto y la creación del audio suena en cuanto el audio existe, 1 vez y sin perderse. Tope: ≤ 120 ms desde que se pide, en la GPU AMD; en cualquier equipo, si pasa de 0,5 s ya no suena (AC-302). Desde la portada no hay excepción.
+  - (c) nada más suena: ni navegar, ni la tienda, ni los avisos, ni subir de nivel. **(d) La excepción a los 50 ms** (*añadida el 2026-12-26, después de medir; motivo en «El PR de la versión 1.5.0», §12*): si se entra directo a `/game`, lo que se pide entre el primer gesto y la creación del audio suena en cuanto el audio existe, 1 vez y sin perderse. Tope: ≤ 120 ms desde que se pide, en la GPU AMD; en cualquier equipo, si pasa de 0,5 s ya no suena (AC-302). Desde la portada no hay excepción. ***Desde la 1.6, (d) es la de «Aceptación de QA-179», al final del archivo.***
 
   Verificación: Jest, con una lista de sucesos de entrada y los sonidos pedidos de salida; e2e de un combate contra un pirata hasta cobrar, con el registro de sonidos del puente de pruebas (`window.__SEA_BATTLE__`) frente a los sucesos recibidos: mismo número y mismo tipo.
 - **AC-299 — Distancia y tope.** Dado un combate, cuando se pide un sonido, entonces:
@@ -12027,3 +12027,29 @@ La cuenta usa la hora del toque, como `Levels.tsx:77-78`. Mutante: con la guarda
 - **Si se complica,** sale a su propio PR y el #212 se fusiona sin él.
 
 **El motivo de `P` vive en un solo sitio:** si ya estaba en la columna, `P` lo quita de allí y lo enseña en el panel. Producto lo acepta. La frase la añade `game-ux` en §12.11, con la aclaración de AD-41 (a) que tiene pendiente (QA178-7). No frena la fusión.
+
+## Aceptación de QA-179: el PR de sonido (#211), con 3 arreglos antes de fusionar (2026-12-27)
+*Producto, leyendo QA-179 y el código de `ee65d0a9`, sin correr nada.*
+
+**O-366, O-368, O-369, O-370 y O-371, aceptados.** Se cierran al fusionar. O-368 se queda: 45 ciclos válidos, 0 por encima de 50 ms. AC-298 no necesita la excepción (e).
+
+**La excepción (d) de AC-298 se retira.** Su letra pasa a ser:
+> **(d)** Si se entra directo a `/game`, lo que se pide antes de que exista el audio suena 1 vez y no se pierde. A ≥ 30 fps, en ≤ 50 ms desde su efecto, como todo lo demás. Por debajo, con 1 frame en medio como mucho. La espera del audio cuenta desde que se pinta el primer frame tras el gesto, o desde que se pide el sonido si es después (`engine.ts:154-161`), y su tope son los 0,5 s de siempre. Lo que ya llega a pantalla más de 0,5 s tarde no suena, como en AC-302.
+
+| Hallazgo | Decisión | Se cierra con |
+|---|---|---|
+| **QA179-1** La prueba de O-371 cae con sonidos que cumplen | **Antes** | La letra de abajo |
+| **QA179-2** Si `enumerateDevices` lanza o no devuelve una promesa, el juego no abre | **Antes.** Es raro, pero un adelanto del sonido no puede dejar sin juego | En los 2 casos se entra al juego, suena tras el clic y hay 0 errores en la consola. Jest, y QA repite su sonda |
+| **QA179-4** Nada vigila que un sonido nuevo cancele el plazo del reposo | **Antes.** Es solo una prueba | Jest: un hundimiento a los 9,6 s de silencio suena entero. Cae el mutante de QA que no cancela el plazo |
+| **QA179-3** Al volver suena un resto de 3-8 ms | **Aceptado, sin número.** A mano no se llega: hay que ocultar la pestaña < 4 ms después de volver. Y su pico, ≤ 0,028, cabe en el tope de O-366 | El cierre de O-366 admite, al regresar, ≤ 10 ms con pico ≤ 0,05 |
+| **QA179-5** Desde cuándo cuentan los 0,5 s | **Aceptado como pide QA:** la alternativa es perder el sonido | Está en (d). Solo vale para lo que espera a que se cree el audio; al volver de una pestaña oculta, AC-302 no cambia |
+
+**La letra de la prueba de QA179-1** (`e2e/sound.spec.ts:287-288`). Cada caso se mide con una regla, y siempre con una de las 2:
+- **a ≥ 30 fps,** ≤ 50 ms, sin mirar los frames;
+- **por debajo,** 1 frame en medio como mucho. **No se sube a 2:** con frames de 400 ms daría por bueno un retraso de casi 1 s.
+
+**Pasa** con 10 de 10 en la AMD en calma. Y tiene que seguir cayendo con 3 mutantes: con «espera 60 ms más», en la AMD y por los ms; con «suena 2 frames más tarde», con llvmpipe y por los frames; con «lo que espera se tira», en las 2.
+
+- **QA-179 sigue valiendo** si en `src/` solo cambia `warmUp()`. QA mira ese diff, y la fusión pasa su propia CI, porque la base ya trae el Galeón.
+- **En C3 de la 1.6,** QA corre 5 veces esta prueba en la AMD, en lugar de lo que pedía `:11384`, y juega 1 combate contra el Galeón con sonido (AC-307 a).
+- **CHANGELOG de la 1.6:** se quita de «Límites conocidos» que el audio sigue en marcha sin sonar nada (`:11166`) y el panel de Opciones justo en móviles muy pequeños (`:11168`, por O-367). La de entrar directo a la partida (`:11167`) se queda solo para equipos lentos, sin la cifra de la AMD. La de Safari y iPhone (`:11165`) no cambia.
