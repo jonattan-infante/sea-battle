@@ -2106,7 +2106,7 @@ Captura estándar = `npm run qa:capture` con zoom 1,0×, sin modales y el barco 
 
 *Medido por `game-ux` sobre las capturas de QA-178 (`arte/oro-*` y `arte/sencilla-*`), con el método de su `scripts/portas.py` y la deuteranopía de `scripts/ux/pal.py`. Ningún e2e lo mide hoy en el Galeón (`e2e/hull-detail.spec.ts` no lo incluye): lo mide QA.*
 
-**Hallazgo propuesto, P3, sin número hasta que producto lo registre: en sombra, las portas del GLB casi se funden con la franja para quien no distingue el rojo del verde.** En color se leen las 8; en grises y con deuteranopía parecen cortes de la franja. No frena la 1.6: lo pasivo y lo rico no dependen de las portas, y en AC-169 (b) las 20 respuestas acertaron los 6 barcos, también en grises.
+**Hallazgo propuesto, P3, O-383: en sombra, las portas del GLB casi se funden con la franja para quien no distingue el rojo del verde.** En color se leen las 8; en grises y con deuteranopía parecen cortes de la franja. No frena la 1.6: lo pasivo y lo rico no dependen de las portas, y en AC-169 (b) las 20 respuestas acertaron los 6 barcos, también en grises.
 - **Se cierra con:** en el GLB, a 1440×900 con N1 y en los 4 rumbos, las 8 portas con contraste de L\* ≥ 15 y ΔE76 ≥ 25 con la franja, en visión normal, protan, deutan y tritan.
 - **Por dónde:** oscurecer el rojo de dentro de la tapa o agrandar la boca negra. Cambia el atlas de D88 v2, que aprobó Jonattan, así que pide lámina nueva.
 
