@@ -75,10 +75,12 @@ export class SoundEngine {
   }
 
   // Preguntar por los dispositivos arranca el servicio de audio del navegador sin bloquear, sin gesto, sin permisos y sin
-  // avisos. La respuesta no se usa. Donde no se pueda, el audio se crea igual, solo que tarda más
-  private warmUp(): void {
-    const { mediaDevices } = navigator as Partial<Navigator>;
-    mediaDevices?.enumerateDevices?.().catch(() => {});
+  // avisos. La respuesta no se usa. Donde no se pueda, el audio se crea igual, solo que tarda más: que falle, que lance o que
+  // no devuelva una promesa (una extensión que la cambie) no puede dejar sin juego
+  private async warmUp(): Promise<void> {
+    try {
+      await (navigator as Partial<Navigator>).mediaDevices?.enumerateDevices?.();
+    } catch {}
   }
 
   // d: metros al centro de la vista. late: s de retraso del suceso. frame: para el registro
