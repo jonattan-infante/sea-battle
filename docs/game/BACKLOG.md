@@ -12007,7 +12007,7 @@ El run 52189216518 queda como rojo: la cabeza nueva necesita su CI en verde a la
 ## Aceptación de QA-180: el PR de pantallas pequeñas (#212), con 2 arreglos antes de fusionar (2026-12-27)
 *Producto, leyendo QA-180 y el código de `ba904008`, sin correr nada.*
 
-**O-360, O-361 y O-367, aceptados.** Se cierran al fusionar. **O-359 no va en este PR y sigue dentro de la 1.6** (§2 del alcance): su spec está en ART-DIRECTION §12.11 y solo toca `levels.css`.
+**O-360, O-361 y O-367, aceptados.** Se cierran al fusionar. **O-359 no va en este PR: su diseño espera el visto bueno de Jonattan** (AC-192), porque su delegación en `game-ux` solo cubre O-361 y O-367. El lead ya se lo ha pedido. Si llega a tiempo, va en un PR pequeño aparte. Si no, pasa a la versión siguiente: su línea de «Límites conocidos» (`:10897`) sigue en el CHANGELOG de la 1.6, y el ROADMAP deja de prometer la pantalla de niveles en «Ahora».
 
 | Hallazgo | Decisión | Se cierra con |
 |---|---|---|
