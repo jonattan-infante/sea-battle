@@ -12003,3 +12003,27 @@ Verificación: Jest para (a), (c) y (d); e2e con un escenario con el Galeón par
 El run 52189216518 queda como rojo: la cabeza nueva necesita su CI en verde a la primera.
 
 **O-380 (P3), para la versión siguiente:** ponerle tope en la CI al cociente entre la entrada en frío y la caliente, que no depende de lo rápido que vaya el runner. **Se cierra con** el tope escrito a partir de ≥ 10 runs. Y con que la prueba compruebe la pantalla «Izando velas…», que su título promete y no mira.
+
+## Aceptación de QA-180: el PR de pantallas pequeñas (#212), con 2 arreglos antes de fusionar (2026-12-27)
+*Producto, leyendo QA-180 y el código de `ba904008`, sin correr nada.*
+
+**O-360, O-361 y O-367, aceptados.** Se cierran al fusionar. **O-359 no va en este PR y sigue dentro de la 1.6** (§2 del alcance): su spec está en ART-DIRECTION §12.11 y solo toca `levels.css`.
+
+| Hallazgo | Decisión | Se cierra con |
+|---|---|---|
+| **QA180-1** Un test del PR es inestable, 7 caídas de 17 | **Antes,** en un commit solo de `e2e/` | Ese test, 16 de 16 con `--repeat-each` |
+| **QA180-2 → O-381 (P3)** El doble toque en Opciones lo cierra o cambia la cámara | **Antes,** en otro commit del #212 | Lo de abajo |
+
+**O-381 — El doble toque en Opciones no hace nada de más.** Dado el botón de Opciones y la cámara en «Libre», cuando el jugador lo toca 2 veces separadas 0, 80 y 200 ms, entonces, en los 5 tamaños:
+- (a) el panel queda abierto, caiga donde caiga el 2.º toque;
+- (b) **en los 300 ms desde que se abre, el panel no atiende ningún toque:** ni el velo, ni las tarjetas de cámara, ni el sonido, ni las teclas. La cámara sigue en «Libre», `sea-battle-options` y `sea-battle-sound` no cambian ni un byte, y salen 0 mensajes. El toque se pierde: no se aplica después;
+- (c) **la excepción es la ✕,** que cierra al instante, y también `Esc`, como en O-360;
+- (d) desde los 300 ms, todo como antes: a los 400 ms, un toque en el velo cierra y uno en «Centrada» la elige.
+
+La cuenta usa la hora del toque, como `Levels.tsx:77-78`. Mutante: con la guarda solo en el velo, cae en los 3 móviles verticales. Verificación: e2e en los 5 tamaños y Jest a 299 y 300 ms.
+
+- **Por qué entra:** cambia y guarda un ajuste que el jugador no ha tocado a propósito, y el arreglo copia uno que ya está en el PR.
+- **QA mira solo ese diff** y repite `camera-options` y `sound-options`. Lo demás de QA-180 sigue valiendo.
+- **Si se complica,** sale a su propio PR y el #212 se fusiona sin él.
+
+**El motivo de `P` vive en un solo sitio:** si ya estaba en la columna, `P` lo quita de allí y lo enseña en el panel. Producto lo acepta. La frase la añade `game-ux` en §12.11, con la aclaración de AD-41 (a) que tiene pendiente (QA178-7). No frena la fusión.
